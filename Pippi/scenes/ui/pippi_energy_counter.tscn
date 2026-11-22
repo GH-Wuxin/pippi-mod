@@ -1,0 +1,40 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://Pippi/images/ui/energy.tres" id="1"]
+
+[node name="PippiEnergyCounter" type="Control"]
+layout_mode = 0
+offset_right = 116.0
+offset_bottom = 116.0
+
+[node name="Layers" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Beat" type="TextureRect" parent="Layers"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 54.0
+offset_bottom = 0.0
+mouse_filter = 2
+theme_override_constants/outline_size = 13
+theme_override_font_sizes/font_size = 34
+text = "3/3"
+horizontal_alignment = 1
+vertical_alignment = 1

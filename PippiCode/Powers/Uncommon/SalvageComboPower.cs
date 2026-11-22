@@ -1,0 +1,18 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Character;
+
+namespace Pippi.PippiCode.Powers;
+
+public sealed class SalvageComboPower : InstancedPippiPower
+{
+    public override async Task BeforeSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (PippiFight.For(Owner)?.Combo >= 100)
+            await CreatureCmd.GainBlock(Owner, Math.Min(Amount, Owner.Block), ValueProp.Unpowered, null);
+        await PowerCmd.Remove(this);
+    }
+}

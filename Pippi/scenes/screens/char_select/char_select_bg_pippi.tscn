@@ -1,0 +1,222 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Texture2D" path="res://Pippi/images/charui/char_select_bg.png" id="1_bg"]
+[ext_resource type="Texture2D" path="res://Pippi/images/charui/pippi_body.png" id="2_body"]
+[ext_resource type="Texture2D" path="res://Pippi/images/charui/pippi_head.png" id="3_head"]
+[ext_resource type="Texture2D" path="res://Pippi/images/charui/osu_hitcircle.png" id="4_hit"]
+[ext_resource type="Texture2D" path="res://Pippi/images/charui/osu_approach.png" id="5_approach"]
+
+[sub_resource type="Animation" id="Animation_idle"]
+resource_name = "idle"
+length = 12.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Character/HeadPivot:rotation")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.02, 0.0, -0.015, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Character/HeadPivot:position")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, -2), Vector2(0, 0), Vector2(0, 2), Vector2(0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Character/Body:scale")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.008, 1.012), Vector2(1, 1), Vector2(1.004, 1.006), Vector2(1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("HitCircle1:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 12),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 6.283]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("HitCircle1:modulate:a")
+tracks/4/interp = 2
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.22, 0.4, 0.22, 0.4, 0.22]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Approach1:scale")
+tracks/5/interp = 2
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.55, 0.55), Vector2(0.7, 0.7), Vector2(0.55, 0.55), Vector2(0.7, 0.7), Vector2(0.55, 0.55)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Approach1:modulate:a")
+tracks/6/interp = 2
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 3, 6, 9, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.28, 0.1, 0.28, 0.1, 0.28]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("HitCircle2:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 12),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, -6.283]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("HitCircle2:modulate:a")
+tracks/8/interp = 2
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 4, 8, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.16, 0.3, 0.16, 0.3]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Approach2:scale")
+tracks/9/interp = 2
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 4, 8, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0.5, 0.5), Vector2(0.68, 0.68), Vector2(0.5, 0.5), Vector2(0.68, 0.68)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Approach2:modulate:a")
+tracks/10/interp = 2
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 4, 8, 12),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.22, 0.08, 0.22, 0.08]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_idle"]
+_data = {
+"idle": SubResource("Animation_idle")
+}
+
+[node name="PippiCharSelectBg" type="Control"]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -960.0
+offset_top = -540.0
+offset_right = 960.0
+offset_bottom = 540.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Bg" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("1_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="HitCircle1" type="Sprite2D" parent="."]
+position = Vector2(1550, 180)
+scale = Vector2(0.5, 0.5)
+modulate = Color(1, 1, 1, 0.22)
+texture = ExtResource("4_hit")
+
+[node name="Approach1" type="Sprite2D" parent="."]
+position = Vector2(330, 260)
+scale = Vector2(0.8, 0.8)
+modulate = Color(1, 1, 1, 0.28)
+texture = ExtResource("5_approach")
+
+[node name="HitCircle2" type="Sprite2D" parent="."]
+position = Vector2(250, 800)
+scale = Vector2(0.35, 0.35)
+modulate = Color(1, 1, 1, 0.16)
+texture = ExtResource("4_hit")
+
+[node name="Approach2" type="Sprite2D" parent="."]
+position = Vector2(1730, 930)
+scale = Vector2(0.5, 0.5)
+modulate = Color(1, 1, 1, 0.22)
+texture = ExtResource("5_approach")
+
+[node name="Character" type="Node2D" parent="."]
+position = Vector2(1350, 300)
+scale = Vector2(0.62, 0.62)
+
+[node name="Body" type="Sprite2D" parent="Character"]
+centered = false
+position = Vector2(-513.5, 0)
+texture = ExtResource("2_body")
+
+[node name="HeadPivot" type="Node2D" parent="Character"]
+
+[node name="Head" type="Sprite2D" parent="Character/HeadPivot"]
+centered = false
+position = Vector2(-233.5, -360)
+texture = ExtResource("3_head")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_idle")
+}
+autoplay = "idle"

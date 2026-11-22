@@ -1,0 +1,26 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.ValueProps;
+
+namespace Pippi.PippiCode.Powers;
+
+public sealed class BackhandFlickPower : TurnLimitedPippiPower
+{
+    public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target != Owner || Owner.CombatState?.CurrentSide != CombatSide.Enemy || dealer?.Side != CombatSide.Enemy ||
+            !props.IsPoweredAttack() || !result.WasFullyBlocked || result.BlockedDamage <= 0 || TriggersThisTurn > 0)
+            return;
+        TriggersThisTurn++;
+        var attack = PileType.Discard.GetPile(Owner.Player!).Cards.FirstOrDefault(card => card.Type == CardType.Attack);
+        if (attack is null || (AutopilotModPower.IsAimedAttack(attack) && !dealer.IsHittable))
+            return;
+        Flash();
+        await AutopilotModPower.PlayDirected(choiceContext, attack, dealer, continueFromLeft: false);
+    }
+}

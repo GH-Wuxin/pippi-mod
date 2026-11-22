@@ -1,0 +1,14 @@
+{
+  "id": "Pippi",
+  "name": "Pippi",
+  "author": "Wuxin",
+  "description": "osu! Standard模式吉祥物pippi\n警告：极度超模，可以随便抓牌随便出牌一脚踢飞恐惧模式\n目前只支持Beta版本",
+  "version": "0.3.1-Beta",
+  "min_game_version": "0.107.0",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [
+    {"id": "BaseLib", "min_version": "3.4.8"}
+  ],
+  "affects_gameplay": true
+}

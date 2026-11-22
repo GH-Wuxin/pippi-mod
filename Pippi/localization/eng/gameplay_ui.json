@@ -1,0 +1,21 @@
+{
+  "PIPPI_PP_REWARD": "{Grade} rank　+{Amount} pp",
+  "PIPPI_TOUCH_TARGET": "Tap an enemy　{Tap}/{Total}",
+  "PIPPI_PP.tip": "Earn pp from combat grades. Spend it on extra rest site actions, selected events, or shop purchases at 2 pp per gold.",
+  "PIPPI_PP_SHOP.substitute_on": "Use pp: on",
+  "PIPPI_PP_SHOP.substitute_off": "Use pp: off",
+  "PIPPI_PP_SHOP.substitute_tip": "Let 2 pp pay for each 1 gold of a shop purchase.",
+  "PIPPI_PP_SHOP.priority_tip": "Choose which currency the shop spends first when pp payments are enabled.",
+  "PIPPI_PP_SHOP.gold_first": "Gold first",
+  "PIPPI_PP_SHOP.pp_first": "pp first",
+  "PIPPI_PP_SHOP.rate": "2 pp = 1 gold",
+  "PIPPI_PP_SHOP.gold_only": "Pay with gold only",
+  "PIPPI_PP_SHOP.paid": "Last purchase: {Payment}",
+  "PIPPI_PP_SHOP.slot_gold": "{Gold}",
+  "PIPPI_PP_SHOP.slot_mixed": "{Gold} + {Pp} pp",
+  "PIPPI_PP_SHOP.gold_amount": "{Gold} gold",
+  "PIPPI_PP_SHOP.pp_amount": "{Pp} pp",
+  "PIPPI_PP_SHOP.mixed_amount": "{Gold} gold + {Pp} pp",
+  "PIPPI_PP_SHOP.supporter_rate": "2 pp = 1 gold · half your pp back, up to {Cap}",
+  "PIPPI_PP_SHOP.paid_refund": "Paid {Payment}, refunded {Refund} pp"
+}

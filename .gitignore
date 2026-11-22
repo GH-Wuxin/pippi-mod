@@ -1,0 +1,17 @@
+.godot/
+bin/
+obj/
+/android/
+.git/
+.idea/
+.vs/
+publish/
+Properties/
+packages/
+.editorconfig
+*.user
+Directory.Build.props
+*.log
+__pycache__/
+/art_source/backup/
+/art_source/preview/

@@ -1,0 +1,21 @@
+{
+  "PIPPI_PP_REWARD": "{Grade} 评级　+{Amount} pp",
+  "PIPPI_TOUCH_TARGET": "点选敌人　{Tap}/{Total}",
+  "PIPPI_PP.tip": "战斗评级奖励。可用于火堆追加行动、部分事件，以及商店代付（2 pp 抵 1 金币）。",
+  "PIPPI_PP_SHOP.substitute_on": "pp 代付 开",
+  "PIPPI_PP_SHOP.substitute_off": "pp 代付 关",
+  "PIPPI_PP_SHOP.substitute_tip": "开启后，商店每 2 pp 可抵 1 金币。",
+  "PIPPI_PP_SHOP.priority_tip": "启用 pp 代付时，决定优先用哪种货币。",
+  "PIPPI_PP_SHOP.gold_first": "金币优先",
+  "PIPPI_PP_SHOP.pp_first": "pp 优先",
+  "PIPPI_PP_SHOP.rate": "2 pp 抵 1 金币",
+  "PIPPI_PP_SHOP.gold_only": "当前仅使用金币",
+  "PIPPI_PP_SHOP.paid": "刚才支付了 {Payment}",
+  "PIPPI_PP_SHOP.slot_gold": "{Gold}",
+  "PIPPI_PP_SHOP.slot_mixed": "{Gold} + {Pp} pp",
+  "PIPPI_PP_SHOP.gold_amount": "{Gold} 金币",
+  "PIPPI_PP_SHOP.pp_amount": "{Pp} pp",
+  "PIPPI_PP_SHOP.mixed_amount": "{Gold} 金币 + {Pp} pp",
+  "PIPPI_PP_SHOP.supporter_rate": "2 pp 抵 1 金币 · 下次返半，最多 {Cap} pp",
+  "PIPPI_PP_SHOP.paid_refund": "刚才支付了 {Payment}，返还 {Refund} pp"
+}

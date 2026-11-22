@@ -1,0 +1,21 @@
+{
+  "PIPPI-PIPPI.title": "Pippi",
+  "PIPPI-PIPPI.titleObject": "Pippi",
+  "PIPPI-PIPPI.shortTitle": "Pippi",
+  "PIPPI-PIPPI.description": "A passing rhythm-game girl, here to spread the word about osu!",
+  "PIPPI-PIPPI.flavor": "A traveler from beyond the Spire, searching for a way home.",
+  "PIPPI-PIPPI.selectMessage": "Let's see how far this road goes.",
+  "PIPPI-PIPPI.victoryMessage": "One step closer to home.",
+  "PIPPI-PIPPI.defeatMessage": "Not here... not yet.",
+  "PIPPI-PIPPI.pronounObject": "them",
+  "PIPPI-PIPPI.possessiveAdjective": "their",
+  "PIPPI-PIPPI.pronounPossessive": "theirs",
+  "PIPPI-PIPPI.pronounSubject": "they",
+  "PIPPI-PIPPI.goldMonologue": "Every coin is a step closer.",
+  "PIPPI-PIPPI.eventDeathPrevention": "I'm not done yet.",
+  "PIPPI-PIPPI.aromaPrinciple": "Every journey needs a little patience.",
+  "PIPPI-PIPPI.cardsModifierTitle": "Pippi Cards",
+  "PIPPI-PIPPI.cardsModifierDescription": "Pippi cards can now appear in rewards and shops.",
+  "PIPPI-PIPPI.banter.alive.endTurnPing": "Are you playing Save me?",
+  "PIPPI-PIPPI.banter.dead.endTurnPing": "Are you playing Save me?"
+}

@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://Pippi/images/creature_visuals/pippi/pippi_rest_site.png" id="1"]
+
+[node name="PippiRestSite" type="Node2D"]
+
+[node name="Visuals" type="Sprite2D" parent="."]
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("1")
+centered = false
+offset = Vector2(-374, -1118)
+
+[node name="ControlRoot" type="Control" parent="."]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Hitbox" type="Control" parent="ControlRoot"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = -88.0
+offset_top = -465.0
+offset_right = 231.0
+offset_bottom = 145.0

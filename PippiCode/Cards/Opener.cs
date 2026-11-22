@@ -1,0 +1,28 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.ValueProps;
+
+namespace Pippi.PippiCode.Cards;
+
+public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+{
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new DamageVar(5, ValueProp.Move)];
+
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    {
+        var combat = CombatState!;
+        bool firstAttack = cardPlay.IsFirstInSeries && !CombatManager.Instance.History.CardPlaysStarted.Any(entry =>
+            !ReferenceEquals(entry.CardPlay, cardPlay) && entry.CardPlay.Player == Owner &&
+            entry.CardPlay.Card.Type == CardType.Attack && entry.HappenedThisTurn(combat));
+
+        await AttackTarget(choiceContext, cardPlay);
+        if (firstAttack)
+            await CardPileCmd.Draw(choiceContext, 1, Owner);
+    }
+
+    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(3);
+}
