@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Commands;
@@ -13,7 +19,7 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(16, ValueProp.Move), new DynamicVar("Strip", 14)];
+        [new PeakDamageVar(18, 5), new PeakValueVar("Strip", 20, 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -21,7 +27,7 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         bool steal = CurrentBpm >= 200;
         var target = cardPlay.Target;
         int before = target.Block;
-        int requested = Math.Min(before, DynamicVars["Strip"].IntValue);
+        int requested = Math.Min(before, DynamicVars["Strip"].IntValue + 3 * PippiBalance.PeakTier(Owner));
         if (requested > 0)
         {
             await CreatureCmd.LoseBlock(choiceContext, target, requested, Owner.Creature);
@@ -29,12 +35,12 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
             if (steal && removed > 0)
                 await CreatureCmd.GainBlock(Owner.Creature, removed, ValueProp.Unpowered, cardPlay);
         }
-        await AttackTarget(choiceContext, cardPlay);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);
     }
 
     protected override void OnUpgrade()
     {
-        DynamicVars.Damage.UpgradeValueBy(4);
-        DynamicVars["Strip"].UpgradeValueBy(6);
+        DynamicVars.Damage.UpgradeValueBy(8);
+        DynamicVars["Strip"].UpgradeValueBy(10);
     }
 }

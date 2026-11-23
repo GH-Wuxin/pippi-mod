@@ -13,7 +13,8 @@ public sealed class BpFiftyPower : InstancedPippiPower
 
     public override async Task AfterCardExhausted(PlayerChoiceContext choiceContext, CardModel card, bool causedByEthereal)
     {
-        if (card.Owner.Creature.Side != Owner.Side || _remaining <= 0)
+        if (card.IsDupe || (PippiReplayScope.RepeatedCard is { } repeated && card != repeated) ||
+            card.Owner.Creature.Side != Owner.Side || _remaining <= 0)
             return;
         _remaining--;
         PippiFight.For(Owner)?.AddCardPp(Amount);

@@ -1,3 +1,8 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -12,21 +17,21 @@ namespace Pippi.PippiCode.Cards;
 public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(18, ValueProp.Move), new DynamicVar("Vulnerable", 1)];
+        [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 1)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        bool applyVulnerable = CurrentBpm >= 200;
-        await AttackTarget(choiceContext, cardPlay);
-        if (applyVulnerable && cardPlay.Target is { IsAlive: true } target)
-            await PowerCmd.Apply<VulnerablePower>(choiceContext, target, DynamicVars["Vulnerable"].IntValue, Owner.Creature, this);
+        ArgumentNullException.ThrowIfNull(cardPlay.Target);
+        int vulnerable = DynamicVars["Vulnerable"].IntValue + (CurrentBpm >= 200 ? 1 : 0);
+        await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, vulnerable, Owner.Creature, this);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10);
     }
 
     protected override void OnUpgrade()
     {
-        DynamicVars.Damage.UpgradeValueBy(5);
+        DynamicVars.Damage.UpgradeValueBy(10);
         DynamicVars["Vulnerable"].UpgradeValueBy(1);
     }
 }

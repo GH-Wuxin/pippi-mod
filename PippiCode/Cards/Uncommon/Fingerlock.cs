@@ -1,3 +1,8 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Commands;
@@ -14,16 +19,20 @@ public sealed class Fingerlock() : PippiCard(1, CardType.Attack, CardRarity.Unco
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<StrengthPower>()];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(12, ValueProp.Move), new DynamicVar("StrengthLoss", 5)];
+        [new PeakDamageVar(16, 5), new DynamicVar("StrengthLoss", 5)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        await AttackTarget(choiceContext, cardPlay);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);
         if (cardPlay.Target.IsAlive)
             await PowerCmd.Apply<FingerlockPower>(choiceContext, cardPlay.Target,
                 DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => DynamicVars["StrengthLoss"].UpgradeValueBy(3);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(6);
+        DynamicVars["StrengthLoss"].UpgradeValueBy(3);
+    }
 }

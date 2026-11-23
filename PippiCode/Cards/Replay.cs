@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -10,19 +16,26 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 15)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        if (!PippiBalance.FirstResolution(cardPlay))
+            return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        var skills = Owner.PlayerCombatState!.DiscardPile.Cards.Where(card => card.Type == CardType.Skill).ToArray();
+        var skills = PileType.Discard.GetPile(Owner).Cards.Where(card => card.Type == CardType.Skill && card != this).ToArray();
         if (skills.Length == 0)
             return;
-
-        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 1);
-        var selected = await CardSelectCmd.FromSimpleGrid(choiceContext, skills, Owner, prefs);
-        await CardPileCmd.Add(selected, PileType.Hand);
+        var selected = (await CardSelectCmd.FromSimpleGrid(choiceContext, skills, Owner,
+            new CardSelectorPrefs(SelectionScreenPrompt, 1))).FirstOrDefault();
+        if (selected is null)
+            return;
+        var moved = await CardPileCmd.Add(selected, PileType.Hand);
+        if (IsUpgraded && moved.success)
+            PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
     }
 
     protected override void OnUpgrade() => DynamicVars["Bpm"].UpgradeValueBy(10);

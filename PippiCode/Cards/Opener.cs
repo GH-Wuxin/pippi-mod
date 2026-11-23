@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -10,16 +16,16 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(5, ValueProp.Move)];
+        [new PeakDamageVar(7, 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var combat = CombatState!;
-        bool firstAttack = cardPlay.IsFirstInSeries && !CombatManager.Instance.History.CardPlaysStarted.Any(entry =>
+        bool firstAttack = PippiBalance.FirstResolution(cardPlay) && !CombatManager.Instance.History.CardPlaysStarted.Any(entry =>
             !ReferenceEquals(entry.CardPlay, cardPlay) && entry.CardPlay.Player == Owner &&
             entry.CardPlay.Card.Type == CardType.Attack && entry.HappenedThisTurn(combat));
 
-        await AttackTarget(choiceContext, cardPlay);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 3);
         if (firstAttack)
             await CardPileCmd.Draw(choiceContext, 1, Owner);
     }

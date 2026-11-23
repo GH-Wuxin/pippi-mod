@@ -9,10 +9,12 @@ public sealed class SlashAltPower : TurnLimitedPippiPower
         decimal amount, Creature? applier, out decimal modifiedAmount)
     {
         modifiedAmount = amount;
-        if (target != Owner || canonicalPower is not BpmPower || amount <= 0 || TriggersThisTurn > 0 ||
-            target.GetPowerAmount<BpmPower>() >= BpmPower.MaximumBpm)
+        decimal actualGain = Math.Min(amount, BpmPower.MaximumBpm - target.GetPowerAmount<BpmPower>());
+        if (target != Owner || canonicalPower is not BpmPower || actualGain < 20 ||
+            !CommonCardBudget.IsBest(this) || !CommonCardBudget.TryUseTurn(Owner, "SlashAlt", 1))
             return false;
-        modifiedAmount += Math.Min(amount, Amount);
+        // Spend the shared trigger before adding BPM; the added portion cannot recurse.
+        modifiedAmount += Math.Min(actualGain, Amount);
         return true;
     }
 

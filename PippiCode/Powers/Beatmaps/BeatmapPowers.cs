@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Progression;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
@@ -53,12 +54,24 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 
 public sealed class AiNoSukimaPower : RareBuff
 {
+    public override PowerStackType StackType => PowerStackType.Single;
     private static readonly SpireField<CardPlay, int> GainAtPlay = new(() => 0);
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Remaining", 12)];
+
+    protected override string SmartDescriptionLocKey
+    {
+        get
+        {
+            if (IsMutable && Owner?.Player is { PlayerCombatState: not null } player && Owner.CombatState is not null)
+                DynamicVars["Remaining"].BaseValue = RareCombatState.For(player).Remaining(player, "AiNoSukima", 12);
+            return base.SmartDescriptionLocKey;
+        }
+    }
 
     public override Task BeforeCardPlayed(CardPlay play)
     {
-        if (play.Player == Owner.Player && play.IsFirstInSeries)
-            GainAtPlay[play] = Amount;
+        if (play.Player == Owner.Player && PippiBalance.IsManual(play))
+            GainAtPlay[play] = 5;
         return Task.CompletedTask;
     }
 
@@ -68,6 +81,8 @@ public sealed class AiNoSukimaPower : RareBuff
             return Task.CompletedTask;
         int gain = GainAtPlay[play] + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
         GainAtPlay[play] = 0;
+        if (!RareCombatState.For(play.Player).SpendTurn(play.Player, "AiNoSukima", 12, play))
+            return Task.CompletedTask;
         return PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
     }
 }

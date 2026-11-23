@@ -33,19 +33,15 @@ internal sealed class PippiFight
         }
     }
     internal int HighestCombo { get; private set; }
-    internal Dictionary<CardModel, int> ReworkXCosts { get; } = new(ReferenceEqualityComparer.Instance);
-    public int DamageRevision { get; private set; }
     public int HealthLost { get; private set; }
-    public int DiscountProgress { get; set; }
-    public bool NextCardDiscounted => Combo is >= ComboPower.DiscountThreshold and < ComboPower.FullComboThreshold
-        && DiscountProgress >= (Combo >= ComboPower.FasterDiscountThreshold ? 1 : 2);
-    public Dictionary<CardPlay, (int DamageRevision, bool HadDiscountTier)> Plays { get; } =
-        new(ReferenceEqualityComparer.Instance);
+    // Spending Combo is separate from injury: neither Peppy nor the injury floor refunds a payment.
+    internal int ComboSpent { get; private set; }
+    internal bool FullComboUnlocked { get; set; }
+    internal bool FullComboRewardClaimed { get; set; }
     private int _gradePpBonus;
     private int _cardPp;
     private int _shopRefund;
     private int _restDiscount;
-    public HashSet<CardModel> FreeXThisTurn { get; } = new(ReferenceEqualityComparer.Instance);
     private bool _scored;
     private bool _perfectReward;
     private int _scoreV2Multiplier;
@@ -58,34 +54,39 @@ internal sealed class PippiFight
 
     public void AddCardPp(int points) => _cardPp += points;
 
-    internal async Task<int> LoseCombo(Creature creature, int amount)
+    internal Task<int> LoseCombo(Creature creature, int amount)
     {
-        int lost = Peppy.Active(creature.Player) ? 0 : Math.Min(Combo, amount);
+        int lost = Math.Clamp(amount, 0, Combo);
         if (lost <= 0)
-            return 0;
-        bool discounted = NextCardDiscounted;
-        bool full = Combo >= ComboPower.FullComboThreshold;
+            return Task.FromResult(0);
         Combo -= lost;
-        if (Combo < ComboPower.DiscountThreshold)
-            DiscountProgress = 0;
+        ComboSpent = (int)Math.Min(int.MaxValue, (long)ComboSpent + lost);
         creature.GetPower<ComboPower>()?.NotifyComboChanged(-lost);
-        if (discounted != NextCardDiscounted || full != (Combo >= ComboPower.FullComboThreshold))
-            RefreshHandCosts(creature.Player!);
-        if (Combo < ComboPower.FullComboThreshold && creature.GetPower<FullComboPower>() is { } power)
-            await PowerCmd.Remove(power);
-        return lost;
+        return Task.FromResult(lost);
+    }
+
+    internal void ApplyInjury(Creature creature)
+    {
+        if (creature.Player?.PlayerCombatState is not { } combat)
+            return;
+        var turn = PippiTurnBonuses.For(combat);
+        if (turn.InjuryComboPenaltyUsed)
+            return;
+        // Reserve before notifications: a multi-hit and status damage share this entire turn cycle.
+        turn.InjuryComboPenaltyUsed = true;
+        if (Peppy.Active(creature.Player))
+            return;
+        bool protectedByLazer = creature.Player.GetRelic<Lazer>() is { IsMelted: false };
+        if (protectedByLazer)
+            creature.Player.GetRelic<Lazer>()!.Flash();
+        int next = PippiBalanceRules.ComboAfterInjury(Combo, HighestCombo, protectedByLazer);
+        int change = next - Combo;
+        Combo = next;
+        if (change != 0)
+            creature.GetPower<ComboPower>()?.NotifyComboChanged(change);
     }
     public void BankShopRefund(int cap) => _shopRefund = Math.Max(_shopRefund, cap);
     public void BankRestDiscount(int amount) => _restDiscount = Math.Max(_restDiscount, amount);
-
-    public decimal ApplyEnergyBenefit(decimal cost)
-    {
-        if (cost <= 0)
-            return cost;
-        if (Combo >= ComboPower.FullComboThreshold)
-            return 0;
-        return NextCardDiscounted ? Math.Max(0, cost - 1) : cost;
-    }
 
     public static void RefreshHandCosts(Player player)
     {
@@ -132,18 +133,8 @@ internal sealed class PippiFight
                 return;
 
             fight.HealthLost += loss;
-            if (!Peppy.Active(__instance.Player))
-            {
-                int comboLoss = fight.Combo;
-                if (__instance.Player!.GetRelic<Lazer>() is { IsMelted: false } lazer)
-                {
-                    comboLoss = Lazer.ComboLoss;
-                    lazer.Flash();
-                }
-                else
-                    fight.DamageRevision++;
-                _ = TaskHelper.RunSafely(fight.LoseCombo(__instance, comboLoss));
-            }
+            // Source-aware injury handling runs in ComboPower.AfterDamageGiven. A raw HP setter
+            // cannot distinguish a paid HP cost from an enemy hit or a status card.
             if (__instance.GetPower<SuddenDeathModPower>() is { } suddenDeath)
                 _ = TaskHelper.RunSafely(PowerCmd.Remove(suddenDeath));
         }

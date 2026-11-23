@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -12,6 +13,8 @@ public sealed class SuddenDeathMod() : PippiModCard(1, CardType.Power, TargetTyp
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        if (!PippiBalance.FirstResolution(cardPlay))
+            return;
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         await PowerCmd.Apply<SuddenDeathModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }

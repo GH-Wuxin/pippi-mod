@@ -1,3 +1,10 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.HoverTips;
 using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -9,13 +16,18 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(18, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(20, 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
-        CreateAttack(cardPlay).TargetingAllOpponents(CombatState!)
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    {
+        await PippiCardAttacks.Create(this, cardPlay, 5).TargetingAllOpponents(CombatState!)
             .WithHitCount(CurrentCombo >= 200 && CurrentBpm >= 200 ? 2 : 1).OnlyPlayAnimOnce().Execute(choiceContext);
+    }
 
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(6);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(8);
+    }
 }

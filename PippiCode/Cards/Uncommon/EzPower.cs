@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -16,12 +22,28 @@ public sealed class EzPower() : PippiCard(1, CardType.Skill, CardRarity.Uncommon
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        var attack = (await CardSelectCmd.FromCombatPile(choiceContext, PileType.Exhaust.GetPile(Owner), Owner,
-            new CardSelectorPrefs(SelectionScreenPrompt, 1), card => card.Type == CardType.Attack)).FirstOrDefault();
-        if (attack is null)
+        if (!PippiBalance.FirstResolution(cardPlay))
             return;
-        var moved = await CardPileCmd.Add(attack, PileType.Hand);
-        if (moved.success && await PowerCmd.Apply<RecoveredAttackPower>(choiceContext, Owner.Creature, DynamicVars["Pp"].IntValue, Owner.Creature, this) is { } recovery)
+        var candidates = PileType.Exhaust.GetPile(Owner).Cards
+            .Where(card => card is not EzPower && (card.Type == CardType.Attack ||
+                (card.Type == CardType.Skill && card.GainsBlock))).ToArray();
+        if (candidates.Length == 0)
+            return;
+        var selected = (await CardSelectCmd.FromSimpleGrid(choiceContext, candidates, Owner,
+            new CardSelectorPrefs(SelectionScreenPrompt, 1))).FirstOrDefault();
+        if (selected is null)
+            return;
+        var moved = await CardPileCmd.Add(selected, PileType.Hand);
+        if (!moved.success)
+            return;
+        if (IsUpgraded)
+            PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
+        // A card exhausted from hand before being played must not accumulate recovery contracts.
+        foreach (var previous in Owner.Creature.Powers.OfType<RecoveredAttackPower>()
+            .Where(power => power.Card == moved.cardAdded).ToArray())
+            await PowerCmd.Remove(previous);
+        if (await PowerCmd.Apply<RecoveredAttackPower>(choiceContext, Owner.Creature,
+            DynamicVars["Pp"].IntValue, Owner.Creature, this) is { } recovery)
             recovery.Card = moved.cardAdded;
     }
 

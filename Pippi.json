@@ -2,13 +2,16 @@
   "id": "Pippi",
   "name": "Pippi",
   "author": "Wuxin",
-  "description": "osu! Standard模式吉祥物pippi\n警告：极度超模，可以随便抓牌随便出牌一脚踢飞恐惧模式\n目前只支持Beta版本",
-  "version": "0.3.1-Beta",
-  "min_game_version": "0.107.0",
+  "description": "osu! Standard模式吉祥物pippi\nBPM与Combo成长、章节防御与重整能力。普通恐惧模式强调爽感，Hard Rock保留高压敌人数值并要求构筑。\n适用于Beta分支；0.4首轮平衡版本。",
+  "version": "0.4.0-Beta",
+  "min_game_version": "0.113.0",
   "has_pck": true,
   "has_dll": true,
   "dependencies": [
-    {"id": "BaseLib", "min_version": "3.4.8"}
+    {
+      "id": "BaseLib",
+      "min_version": "3.4.8"
+    }
   ],
   "affects_gameplay": true
 }

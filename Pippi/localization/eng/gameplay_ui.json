@@ -17,5 +17,20 @@
   "PIPPI_PP_SHOP.pp_amount": "{Pp} pp",
   "PIPPI_PP_SHOP.mixed_amount": "{Gold} gold + {Pp} pp",
   "PIPPI_PP_SHOP.supporter_rate": "2 pp = 1 gold · half your pp back, up to {Cap}",
-  "PIPPI_PP_SHOP.paid_refund": "Paid {Payment}, refunded {Refund} pp"
+  "PIPPI_PP_SHOP.paid_refund": "Paid {Payment}, refunded {Refund} pp",
+  "PIPPI_REORGANIZE.button": "Regroup",
+  "PIPPI_REORGANIZE.used": "Regroup: Used",
+  "PIPPI_REORGANIZE.pending": "Regrouping…",
+  "PIPPI_REORGANIZE.tooltip": "Once per combat, during your turn, put up to 3 cards from your hand on the bottom of your draw pile. You may Exhaust up to 2 selected Status cards instead. Draw the same base number of cards. Normal draw limits and modifiers apply. This is not a card play.",
+  "PIPPI_REORGANIZE.select": "Choose up to 3 cards to Regroup.",
+  "PIPPI_REORGANIZE.exhaust_select": "You may Exhaust up to 2 of the selected Status cards instead.",
+  "PIPPI_FC.attack": "Full Combo: retrieve up to 1 Attack. Its next manual play is free this turn.",
+  "PIPPI_FC.block": "Full Combo: retrieve up to 1 directly blocking Skill. Its next manual play is free this turn.",
+  "PIPPI_FC.make_room": "Hand full: you may put 1 card on the bottom of your draw pile to make room.",
+  "PIPPI_BALANCE.status": "BPM {Bpm} / 450   Peak {Peak}\nTier q={Tier}   Block growth G={Growth}\nDiscounts {Discounts}   High-BPM guards {Blocks}\nExtra draws remaining {Draws}",
+  "PIPPI_BALANCE.tooltip": "Act growth: base draw 5/6/7; gain 8/16/24 unpowered Block on your first turn each combat.\nq increases every 30 peak BPM above 150, capped at 10. G=6 per completed Act +3q.\nOnly marked cards gain G, on their first native Block segment before Dexterity and Frail. An original card and its copies share one G grant per own turn.\nAfter the discount budget is spent, cards remain playable at normal cost. Automatic plays and replays do not consume manual-play rewards.",
+  "PIPPI_GROWTH.title": "Rhythm Growth",
+  "PIPPI_GROWTH.description": "q increases by 1 per 30 combat-peak BPM above 150, up to 10. Losing BPM does not reduce it. Block growth G=6 per completed Act +3q.\nRelevant values already include current growth. An original card and its copies share one first-segment G grant per own turn, before normal Dexterity and Frail. Replays do not repeat G. Starter Defend gains half G.",
+  "PIPPI_CRITICAL_EXHAUST.title": "Protected Exhaust",
+  "PIPPI_CRITICAL_EXHAUST.description": "This Exhaust limits resource loops and cannot be removed by an enchantment or upgrade. Additional replays repeat damage, native Block and debuffs; other resource effects resolve only once."
 }

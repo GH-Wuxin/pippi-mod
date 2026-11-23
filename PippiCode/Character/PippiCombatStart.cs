@@ -35,7 +35,7 @@ internal static class PippiCombatStart
                 await PowerCmd.Apply<ComboPower>(context, creature, 1, creature, null);
                 PippiFight.RefreshHandCosts(creature.Player);
             }
-            if (PippiFight.For(creature)?.Combo >= ComboPower.FullComboThreshold && !creature.HasPower<FullComboPower>())
+            if (PippiFight.For(creature)?.FullComboUnlocked == true && !creature.HasPower<FullComboPower>())
                 await PowerCmd.Apply<FullComboPower>(context, creature, 1, creature, null);
         }
     }

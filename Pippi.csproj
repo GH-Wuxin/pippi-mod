@@ -1,5 +1,5 @@
-﻿<Project Sdk="Godot.NET.Sdk/4.5.1" InitialTargets="CheckDependencyPaths">
-    <Import Project=".\Sts2PathDiscovery.props"/>
+<Project Sdk="Godot.NET.Sdk/4.5.1" InitialTargets="CheckDependencyPaths">
+    <Import Project=".\Sts2PathDiscovery.props" Condition="'$(UseReferenceAssemblies)' != 'true'"/>
     <PropertyGroup>
         <TargetFramework>net9.0</TargetFramework>
         <ImplicitUsings>true</ImplicitUsings>
@@ -11,6 +11,11 @@
         <AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
         <PathMap>$(AppOutputBase)=.\</PathMap>
         <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
+        <UseReferenceAssemblies Condition="'$(UseReferenceAssemblies)' == ''">false</UseReferenceAssemblies>
+        <BaseLibPackageVersion Condition="'$(UseReferenceAssemblies)' == 'true'">3.4.8</BaseLibPackageVersion>
+        <BaseLibPackageVersion Condition="'$(BaseLibPackageVersion)' == ''">*</BaseLibPackageVersion>
+        <ModAnalyzersPackageVersion Condition="'$(UseReferenceAssemblies)' == 'true'">0.2.1</ModAnalyzersPackageVersion>
+        <ModAnalyzersPackageVersion Condition="'$(ModAnalyzersPackageVersion)' == ''">*</ModAnalyzersPackageVersion>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -19,7 +24,7 @@
         <NoWarn>$(NoWarn);MSB3270</NoWarn>
     </PropertyGroup>
 
-    <ItemGroup Condition="Exists('$(Sts2DataDir)')" >
+    <ItemGroup Condition="'$(UseReferenceAssemblies)' != 'true' And Exists('$(Sts2DataDir)')" >
         <Reference Include="0Harmony">
             <HintPath>$(Sts2DataDir)/0Harmony.dll</HintPath>
             <Private>false</Private>
@@ -30,14 +35,20 @@
         </Reference>
     </ItemGroup>
 
+    <!-- Compile/API verification only: this package contains reference assemblies,
+         not a runnable installation of the game. Normal local-game builds are unchanged. -->
+    <ItemGroup Condition="'$(UseReferenceAssemblies)' == 'true'">
+        <PackageReference Include="Book.StS2.RefLib" Version="0.113.1-beta" PrivateAssets="All" ExcludeAssets="build;buildTransitive;runtime" />
+    </ItemGroup>
+
     <ItemGroup Condition="$(Publicize)">
         <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="All"/>
         <Publicize Include="sts2" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Alchyr.Sts2.BaseLib" Version="*" PrivateAssets="All"/>
-        <PackageReference Include="Alchyr.Sts2.ModAnalyzers" Version="*" />
+        <PackageReference Include="Alchyr.Sts2.BaseLib" Version="$(BaseLibPackageVersion)" PrivateAssets="All"/>
+        <PackageReference Include="Alchyr.Sts2.ModAnalyzers" Version="$(ModAnalyzersPackageVersion)" />
         <!-- Generates a .pck file when building if only using simple assets. May not work on all setups. Uncomment to test. -->
         <PackageReference Include="BSchneppe.StS2.PckPacker" Version="0.1.1" PrivateAssets="All" />
         <AdditionalFiles Include="Pippi/localization/**/*.json"/> <!-- Used by analyzer -->
@@ -45,6 +56,7 @@
 
     <ItemGroup>
         <Compile Remove="Pippi/**" />
+        <Compile Remove="tests/**" />
         <Compile Remove="materials/**" />
         <Compile Remove="shaders/**" />
         <Compile Remove="images/**" />
@@ -68,13 +80,13 @@
       <Folder Include="Pippi\images\relics\big\" />
     </ItemGroup>
     
-    <Target Name="CheckDependencyPaths" >
+    <Target Name="CheckDependencyPaths" Condition="'$(UseReferenceAssemblies)' != 'true'">
         <Error
                 Text=" Slay the Spire 2 data not found at path '$(Sts2DataDir)'"
                 Condition="'$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')" />
     </Target>
 
-    <Target Name="UpdateDependencyVersions" BeforeTargets="BeforeBuild" Condition="Exists('.godot/mono/temp/obj/project.assets.json')">
+    <Target Name="UpdateDependencyVersions" BeforeTargets="BeforeBuild" Condition="'$(UseReferenceAssemblies)' != 'true' And Exists('.godot/mono/temp/obj/project.assets.json')">
         <PropertyGroup>
             <ManifestPath>$(MSBuildProjectName).json</ManifestPath>
         </PropertyGroup>
@@ -98,25 +110,25 @@
                  Importance="high" />
     </Target>
     
-    <Target Name="CopyToModsFolderOnBuild" AfterTargets="PostBuildEvent">
+    <Target Name="CopyToModsFolderOnBuild" AfterTargets="PostBuildEvent" Condition="'$(UseReferenceAssemblies)' != 'true'">
         <Message Text="Copying .dll .pdb and .json to mods folder." Importance="high" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
         <Copy SourceFiles="$(AssemblyName).json" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
         <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
     </Target>
 
-    <Target Name="CopyQuickPck" AfterTargets="PackPck" Condition="Exists('$(PckPackerOutputPath)') And '$(PckPackerSkipped)' != 'true'">
+    <Target Name="CopyQuickPck" AfterTargets="PackPck" Condition="'$(UseReferenceAssemblies)' != 'true' And Exists('$(PckPackerOutputPath)') And '$(PckPackerSkipped)' != 'true'">
         <Message Text="Copying quick .pck to mods folder." Importance="high"/>
         <Copy SourceFiles="$(PckPackerOutputPath)"
               DestinationFolder="$(ModsPath)/$(MSBuildProjectName)" />
     </Target>
     
-    <Target Name="NeedGodotForPublish" BeforeTargets="Publish">
+    <Target Name="NeedGodotForPublish" BeforeTargets="Publish" Condition="'$(UseReferenceAssemblies)' != 'true'">
         <Error Text=" Godot path must be set up before publishing; Godot not found at path '$(GodotPath)'. Check Directory.Build.props file."
                Condition="'$(GodotPath)' == '' or !Exists('$(GodotPath)')"/>
     </Target>
     
-    <Target Name="GodotPublish" AfterTargets="Publish" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
+    <Target Name="GodotPublish" AfterTargets="Publish" Condition="'$(UseReferenceAssemblies)' != 'true' And '$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to a local temp path, then copying to the mods folder" Importance="high"/>
         <PropertyGroup>
             <GodotPckTemp>$(MSBuildProjectDirectory)/.godot/$(MSBuildProjectName)_export.pck</GodotPckTemp>

@@ -1,4 +1,5 @@
 using BaseLib.Cards;
+using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -7,11 +8,14 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Progression;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
 public sealed class BlueZenith() : BeatmapCard(40, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
+    private static readonly SavedSpireField<CardModel, bool> ContractClaimed = new(() => false, "PippiBlueZenithClaimed");
+    internal static void Initialize() => _ = ContractClaimed.Name;
     internal const int ElitePp = 200;
     internal const int BossPp = 500;
     internal const int EliteUpgrade = 50;
@@ -42,6 +46,12 @@ public sealed class BlueZenith() : BeatmapCard(40, CardType.Power, CardRarity.Ra
 
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
+        if (!PippiBalance.FirstResolution(play))
+            return Task.CompletedTask;
+        var original = PippiBalance.OriginalCard(this);
+        if (ContractClaimed[original] || !PippiEconomyClaims.TryClaim(this, "BlueZenithContract"))
+            return Task.CompletedTask;
+        ContractClaimed[original] = true;
         PpWallet.ActivateBlueZenith(Owner, IsUpgraded);
         return BlueZenithPower.Sync(context, Owner, this);
     }

@@ -1,3 +1,7 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.HoverTips;
@@ -10,20 +14,20 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class WaitForApproach() : PippiCard(3, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<WeakPower>()];
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(16, ValueProp.Move), new DynamicVar("Turns", 3)];
+        [new PeakDamageVar(40, 10), new DynamicVar("Turns", 2), new DynamicVar("Charge", 40)];
 
     private int _heldEnds;
-    private const int DamagePerTurn = 10;
+    private int DamagePerTurn => DynamicVars["Charge"].IntValue;
 
     public override Task AfterAutoPostPlayPhaseEntered(PlayerChoiceContext choiceContext, Player player)
     {
-        if (player == Owner && Pile?.Type == PileType.Hand)
+        if (player == Owner && Pile?.Type == PileType.Hand && _heldEnds < 3)
         {
             _heldEnds++;
             DynamicVars.Damage.BaseValue += DamagePerTurn;
@@ -61,14 +65,18 @@ public sealed class WaitForApproach() : PippiCard(3, CardType.Attack, CardRarity
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        bool ready = _heldEnds >= DynamicVars["Turns"].IntValue;
-        await AttackTarget(choiceContext, cardPlay);
-        if (ready && cardPlay.Target is { IsAlive: true } target)
+        ArgumentNullException.ThrowIfNull(cardPlay.Target);
+        if (_heldEnds >= DynamicVars["Turns"].IntValue)
         {
-            await PowerCmd.Apply<VulnerablePower>(choiceContext, target, 1, Owner.Creature, this);
-            await PowerCmd.Apply<WeakPower>(choiceContext, target, 1, Owner.Creature, this);
+            await PowerCmd.Apply<WeakPower>(choiceContext, cardPlay.Target, 1, Owner.Creature, this);
+            await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, 1, Owner.Creature, this);
         }
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Turns"].UpgradeValueBy(-1);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(20 + 20 * _heldEnds);
+        DynamicVars["Charge"].UpgradeValueBy(20);
+    }
 }

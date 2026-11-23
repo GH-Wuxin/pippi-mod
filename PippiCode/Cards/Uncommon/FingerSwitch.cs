@@ -1,3 +1,7 @@
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -11,21 +15,27 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FingerSwitch() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.RandomEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(10, ValueProp.Move)];
+    private static bool CanReroll(CardModel card) => card.EnergyCost.Canonical >= 0 && !card.Keywords.Contains(CardKeyword.Unplayable);
+
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(14, 4)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await CreateAttack(cardPlay).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
+        await PippiCardAttacks.Create(this, cardPlay, 4).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
             .WithHitCount(2).OnlyPlayAnimOnce().Execute(choiceContext);
-        if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
-            !Owner.PlayerCombatState!.Hand.Cards.Any(PpReworkPower.CanReroll))
+        if (!PippiBalance.FirstResolution(cardPlay))
             return;
-
-        var selection = await CardSelectCmd.FromHand(choiceContext, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
-            PpReworkPower.CanReroll, this);
+        if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
+            !Owner.PlayerCombatState!.Hand.Cards.Any(CanReroll))
+            return;
+        var selection = await CardSelectCmd.FromHand(choiceContext, Owner,
+            new CardSelectorPrefs(SelectionScreenPrompt, 1), CanReroll, this);
         if (selection.FirstOrDefault() is { } chosen)
-            PpReworkPower.Reroll(chosen);
+            PippiBalance.GrantNextPlayCost(chosen, Owner.RunState.Rng.CombatEnergyCosts.NextInt(4));
     }
 
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(5);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(6);
+    }
 }

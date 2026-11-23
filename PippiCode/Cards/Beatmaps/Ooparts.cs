@@ -4,6 +4,9 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -26,6 +29,16 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
                 await PowerCmd.Apply<WeakPower>(context, enemy, 1, Owner.Creature, this);
             }
         }
+    }
+
+    // This hook reports the amount after Artifact and all power modifiers, including a loss that reaches zero.
+    // Measuring the requested amount (or testing the returned power for null) would incorrectly grant Strength later.
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
+        decimal amount, Creature? applier, CardModel? cardSource)
+    {
+        if (cardSource == this && power is StrengthPower && amount < 0 && power.Owner.Side != Owner.Creature.Side)
+            RareCombatState.RecordTemporaryStrength(power.Owner, (int)-amount);
+        return Task.CompletedTask;
     }
 
     protected override void OnUpgrade()

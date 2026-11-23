@@ -11,7 +11,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class TouchDeviceMod() : PippiModCard(2, CardType.Attack, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(16, ValueProp.Move), new DynamicVar("Taps", 3)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(40, ValueProp.Move), new DynamicVar("Taps", 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -26,12 +26,16 @@ public sealed class TouchDeviceMod() : PippiModCard(2, CardType.Attack, TargetTy
                     : await TouchTargetChoice.Pick(choiceContext, Owner, previous, tap + 1, DynamicVars["Taps"].IntValue);
             if (target?.IsHittable != true)
                 break;
-            if (previous is not null && target != previous)
+            if (PippiBalance.FirstResolution(cardPlay) && previous is not null && target != previous)
                 await GainCombo(choiceContext, cardPlay, 30);
             await CreateAttack(cardPlay).Targeting(target).Execute(choiceContext);
             previous = target;
         }
     }
 
-    protected override void OnUpgrade() => DynamicVars["Taps"].UpgradeValueBy(1);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(10);
+        DynamicVars["Taps"].UpgradeValueBy(1);
+    }
 }

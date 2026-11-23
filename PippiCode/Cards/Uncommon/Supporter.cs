@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -14,13 +20,18 @@ public sealed class Supporter() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
     public override bool GainsBlock => true;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new BlockVar(14, ValueProp.Move), new DynamicVar("Cap", 40)];
+        [new GrowthBlockVar(16), new DynamicVar("Cap", 40)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        PippiFight.For(Owner.Creature)?.BankShopRefund(DynamicVars["Cap"].IntValue);
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+        if (PippiBalance.FirstResolution(cardPlay))
+            PippiFight.For(Owner.Creature)?.BankShopRefund(DynamicVars["Cap"].IntValue);
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Cap"].UpgradeValueBy(20);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Block.UpgradeValueBy(4);
+        DynamicVars["Cap"].UpgradeValueBy(20);
+    }
 }

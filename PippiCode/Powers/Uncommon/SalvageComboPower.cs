@@ -11,8 +11,9 @@ public sealed class SalvageComboPower : InstancedPippiPower
 {
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
-        if (PippiFight.For(Owner)?.Combo >= 100)
-            await CreatureCmd.GainBlock(Owner, Math.Min(Amount, Owner.Block), ValueProp.Unpowered, null);
+        if (!participants.Contains(Owner))
+            return;
+        await CreatureCmd.GainBlock(Owner, Math.Min(Amount, Owner.Block), ValueProp.Unpowered, null);
         await PowerCmd.Remove(this);
     }
 }

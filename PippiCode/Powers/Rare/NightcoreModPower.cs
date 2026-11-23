@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -20,7 +21,7 @@ public sealed class NightcoreModPower : InstancedPippiPower
 
     public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (cardPlay.Player != Owner.Player || !cardPlay.IsFirstInSeries)
+        if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay))
             return;
         if (_source == cardPlay.Card)
         {

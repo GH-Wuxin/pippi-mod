@@ -1,5 +1,6 @@
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.ValueProps;
 
@@ -7,17 +8,25 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class RestSliderPower : TurnLimitedPippiPower
 {
-    protected override string SmartDescriptionLocKey => Amount < 2 ? base.SmartDescriptionLocKey : Id.Entry + ".upgradedDescription";
+    private bool _drawNextTurn;
+    protected override string SmartDescriptionLocKey => Amount < 20 ? base.SmartDescriptionLocKey : Id.Entry + ".upgradedDescription";
 
-    internal async Task OnPlayDrain(PlayerChoiceContext choiceContext, CardPlay cardPlay, int before, int after)
+    // Only natural end-turn decay calls this; active BPM payments do not trigger it.
+    internal async Task OnNaturalDecay(PlayerChoiceContext choiceContext, int before, int after)
     {
-        int crossed = (before >= 200 && after < 200 ? 1 : 0) | (before >= 300 && after < 300 ? 2 : 0);
-        int unused = crossed & ~TriggersThisTurn;
-        if (unused == 0 || (Amount == 1 && TriggersThisTurn != 0))
+        if (after >= before || !CommonCardBudget.TryUseTurn(Owner, "RestSlider", 1))
             return;
-        TriggersThisTurn |= crossed;
+        int block = Owner.Powers.OfType<RestSliderPower>().Select(power => power.Amount).DefaultIfEmpty(Amount).Max();
+        _drawNextTurn |= (before >= 200 && after < 200) || (before >= 300 && after < 300);
         Flash();
-        await CreatureCmd.GainBlock(Owner, 12, ValueProp.Unpowered, cardPlay);
-        await CardPileCmd.Draw(choiceContext, 2, cardPlay.Player);
+        await CreatureCmd.GainBlock(Owner, block, ValueProp.Unpowered, null);
+    }
+
+    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
+    {
+        if (player != Owner.Player || !_drawNextTurn)
+            return;
+        _drawNextTurn = false;
+        await CardPileCmd.Draw(choiceContext, 2, player);
     }
 }

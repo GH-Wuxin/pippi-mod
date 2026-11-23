@@ -1,5 +1,7 @@
+using System.Threading;
 using HarmonyLib;
 using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Hooks;
@@ -9,78 +11,132 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Character;
 
+/// <summary>
+/// Native SpendEnergy captures exactly the amount paid. Never replace it with the energy left
+/// in the pool: BPM-free X cards have X=0, before explicit native X-value modifiers.
+/// </summary>
+[HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetAmountToSpend))]
 internal static class PippiEnergyXCost
 {
-    private static bool TryGetRoll(CardModel card, out int roll)
+    private static void Postfix(CardEnergyCost __instance, CardModel ____card, ref int __result)
     {
-        roll = 0;
-        return card.IsMutable && card.CombatState is not null &&
-            PippiFight.For(card.Owner.Creature)?.ReworkXCosts.TryGetValue(card, out roll) == true;
-    }
+        if (!__instance.CostsX || !____card.IsMutable || ____card.Owner?.Character is not Pippi ||
+            ____card.CombatState is not { } combat)
+            return;
 
-    private static int GetAmountToSpend(CardModel card, int cost)
-    {
-        var creature = card.Owner.Creature;
-        var fight = PippiFight.For(creature);
-        if (fight?.FreeXThisTurn.Contains(card) == true)
-            return 0;
-        decimal bpmCost = creature.GetPower<BpmPower>()?.ApplyEnergyBenefit(cost) ?? cost;
-        return (int)(fight?.ApplyEnergyBenefit(bpmCost) ?? bpmCost);
-    }
-
-    [HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetAmountToSpend))]
-    private static class Payment
-    {
-        private static void Postfix(CardEnergyCost __instance, CardModel ____card, ref int __result)
+        decimal cost;
+        if (PippiBalance.TryGetNextPlayCost(____card, out _))
         {
-            if (__instance.CostsX)
-                __result = TryGetRoll(____card, out _) ? __instance.GetWithModifiers(CostModifiers.All)
-                    : GetAmountToSpend(____card, __result);
+            // A deliberately fixed/rerolled price behaves like a normal price. Its
+            // affordability query below runs this identical pipeline before payment.
+            cost = Hook.ModifyEnergyCostInCombat(combat, ____card, __result);
         }
-    }
-
-    [HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetWithModifiers))]
-    private static class RolledPrice
-    {
-        private static void Postfix(CardEnergyCost __instance, CardModel ____card, CostModifiers modifiers, ref int __result)
+        else
         {
-            if (!__instance.CostsX || !modifiers.HasFlag(CostModifiers.Local) || !TryGetRoll(____card, out int roll))
+            // Ordinary native X ignores normal cost modifiers such as Borrowed Time
+            // and Tangled. Apply only Pippi's explicitly supported discount and BPM
+            // benefits, both of which can only reduce the energy actually available.
+            cost = PippiBalance.ApplyNextPlayCost(____card, __result);
+            if (____card.Owner.Creature.GetPower<BpmPower>() is { } bpm)
+                cost = bpm.ApplyEnergyBenefit(cost);
+        }
+        __result = Math.Max(0, (int)cost);
+    }
+}
+
+/// <summary>
+/// A temporary fixed price also needs to participate in CanPlay. Native X cards
+/// return zero from GetWithModifiers, even though GetAmountToSpend consumes energy;
+/// leaving that shortcut in place would let a rerolled X=2 be played with no energy.
+/// </summary>
+internal static class PippiRerolledXCost
+{
+    [HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetWithModifiers))]
+    private static class QuoteRerolledPrice
+    {
+        private static void Postfix(CardEnergyCost __instance, CardModel ____card,
+            CostModifiers modifiers, ref int __result)
+        {
+            if (!__instance.CostsX || !____card.IsMutable || ____card.Owner?.Character is not Pippi ||
+                !PippiBalance.TryGetNextPlayCost(____card, out int rolledCost))
                 return;
-            __result = modifiers.HasFlag(CostModifiers.Global)
-                ? (PippiFight.For(____card.Owner.Creature)?.FreeXThisTurn.Contains(____card) == true ? 0 :
-                    Math.Max(0, (int)Hook.ModifyEnergyCostInCombat(____card.CombatState!, ____card, roll)))
-                : roll;
+
+            if (modifiers.HasFlag(CostModifiers.Global) && ____card.CombatState is { } combat)
+            {
+                // Match GetAmountToSpend exactly, including the temporary permission
+                // and any remaining BPM benefit. This is a pure quote: no budget is used.
+                int availableEnergy = ____card.Owner.PlayerCombatState?.Energy ?? 0;
+                __result = Math.Max(0, (int)Hook.ModifyEnergyCostInCombat(combat, ____card, availableEnergy));
+            }
+            else if (modifiers.HasFlag(CostModifiers.Local))
+            {
+                __result = rolledCost;
+            }
         }
     }
 
     [HarmonyPatch(typeof(NCard), "UpdateEnergyCostVisuals")]
-    private static class RolledLabel
+    private static class DisplayRerolledPrice
     {
         private static void Postfix(NCard __instance, MegaLabel ____energyLabel)
         {
-            var card = __instance.Model;
-            if (__instance.Visibility == ModelVisibility.Visible && card is not null && card.EnergyCost.CostsX && TryGetRoll(card, out _))
-                ____energyLabel.SetTextAutoSize(card.EnergyCost.GetWithModifiers(CostModifiers.All).ToString());
+            if (__instance.Visibility != ModelVisibility.Visible ||
+                __instance.Model is not { IsMutable: true } card || !card.EnergyCost.CostsX ||
+                card.Owner?.Character is not Pippi || !PippiBalance.TryGetNextPlayCost(card, out _))
+                return;
+
+            // The original method has already updated the affordability color and the
+            // cannot-play indicator using the corrected GetWithModifiers quote.
+            ____energyLabel.SetTextAutoSize(card.EnergyCost.GetWithModifiers(CostModifiers.All).ToString());
+        }
+    }
+}
+
+/// <summary>
+/// Autoplay spends no energy. Replace only its first native energy-X capture with zero;
+/// leave skipXCapture, star capture, and later explicit X-value modifiers untouched.
+/// An AsyncLocal frame keeps nested/autoplaying players from sharing a capture flag.
+/// </summary>
+internal static class PippiAutoEnergyXCost
+{
+    private sealed class CaptureFrame(CardModel card)
+    {
+        internal readonly CardModel Card = card;
+        internal bool Pending = true;
+    }
+
+    private static readonly AsyncLocal<CaptureFrame?> Current = new();
+
+    [HarmonyPatch(typeof(CardCmd), nameof(CardCmd.AutoPlay))]
+    private static class EnterAutomaticCapture
+    {
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(CardModel card, bool skipXCapture, out CaptureFrame? __state)
+        {
+            __state = Current.Value;
+            Current.Value = !skipXCapture && card.EnergyCost.CostsX && card.Owner.Character is Pippi
+                ? new CaptureFrame(card) : null;
+        }
+
+        // The native async body captures this frame. Restore its caller immediately,
+        // not after completion, so unrelated multiplayer actions cannot inherit it.
+        private static void Postfix(CaptureFrame? __state) => Current.Value = __state;
+        private static Exception? Finalizer(Exception? __exception, CaptureFrame? __state)
+        {
+            Current.Value = __state;
+            return __exception;
         }
     }
 
     [HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.CapturedXValue), MethodType.Setter)]
-    private static class Effect
+    private static class CaptureOnlyPaidEnergy
     {
-        private static void Prefix(CardEnergyCost __instance, CardModel ____card, ref int value)
+        private static void Prefix(CardModel ____card, ref int value)
         {
-            if (__instance.CostsX && TryGetRoll(____card, out int roll))
-            {
-                value = roll;
+            if (Current.Value is not { Pending: true } frame || frame.Card != ____card)
                 return;
-            }
-            if (!__instance.CostsX || !____card.IsMutable ||
-                ____card.Owner.PlayerCombatState is not { } combat || value >= combat.Energy)
-                return;
-
-            // An energy discount preserves the value of the X effect.
-            if (GetAmountToSpend(____card, combat.Energy) == value)
-                value = combat.Energy;
+            frame.Pending = false;
+            value = 0;
         }
     }
 }

@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -12,14 +18,19 @@ public sealed class HandSpeed() : PippiCard(1, CardType.Skill, CardRarity.Basic,
 {
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Bpm", 40), new BlockVar(5, ValueProp.Move)];
+        [new DynamicVar("Bpm", 40), new GrowthBlockVar(8)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+        if (PippiBalance.FirstResolution(cardPlay))
+            await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Bpm"].UpgradeValueBy(20);
+    protected override void OnUpgrade()
+    {
+        DynamicVars["Bpm"].UpgradeValueBy(20);
+        DynamicVars.Block.UpgradeValueBy(4);
+    }
 }

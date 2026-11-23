@@ -7,22 +7,38 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Character;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Localization;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class ModFormPower : InstancedPippiPower
 {
-    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
+    private int _lastGrant = -1;
+
+    public override Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState) =>
+        player == Owner.Player ? ChooseMod(choiceContext) : Task.CompletedTask;
+
+    internal async Task ChooseMod(PlayerChoiceContext choiceContext)
     {
-        if (player != Owner.Player)
+        var player = Owner.Player!;
+        int turn = player.PlayerCombatState!.TurnNumber;
+        if (_lastGrant == turn || Owner.IsDead)
             return;
+        _lastGrant = turn;
         var mods = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<PippiModCard>();
-        if (CardFactory.GetDistinctForCombat(player, mods, 1, player.RunState.Rng.CombatCardGeneration)
-            .FirstOrDefault() is not PippiModCard card)
+        var choices = CardFactory.GetDistinctForCombat(player, mods, 3, player.RunState.Rng.CombatCardGeneration).ToList();
+        if (choices.Count == 0)
             return;
-        if (Amount >= 2)
-            CardCmd.Upgrade(card);
-        card.ApplyModFormKeywords();
-        await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, player);
+        foreach (var card in choices.OfType<PippiModCard>())
+        {
+            if (Amount >= 2)
+                CardCmd.Upgrade(card);
+            card.ApplyModFormKeywords();
+        }
+        var picked = (await CardSelectCmd.FromSimpleGrid(choiceContext, choices, player,
+            new CardSelectorPrefs(new LocString("cards", "PIPPI-MOD_FORM.selectionScreenPrompt"), 1))).FirstOrDefault();
+        if (picked is not null)
+            await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, player);
     }
 }

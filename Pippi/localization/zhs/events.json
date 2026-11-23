@@ -229,5 +229,7 @@
   "PIPPI_PP.DONE": "离开",
   "PIPPI_PP.KEY_YES": "同意买下钥匙",
   "PIPPI_PP.KEY_NO": "返回",
-  "PIPPI_PP.KEY_VOTE": "由{PpName}支付220 pp，全队同意后获得灯火钥匙并避免战斗。"
+  "PIPPI_PP.KEY_VOTE": "由{PpName}支付220 pp，全队同意后获得灯火钥匙并避免战斗。",
+  "PIPPI_PP.PROTECTED_EXHAUST": "这些牌的消耗是关键资源约束，不能通过附魔移除；请选择其它符合条件的牌。",
+  "PIPPI_PP.PROTECTED_EXHAUST_SELECT": "选择1张牌移除消耗。关键消耗牌不可选。"
 }

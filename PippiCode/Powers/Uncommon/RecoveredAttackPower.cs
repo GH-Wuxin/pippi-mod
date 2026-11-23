@@ -18,7 +18,7 @@ public sealed class RecoveredAttackPower : InstancedPippiPower
 
     public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
-        if (cardPlay.Card != Card || !cardPlay.IsFirstInSeries)
+        if (cardPlay.Card != Card || !PippiBalance.FirstResolution(cardPlay))
             return Task.CompletedTask;
         // Reserve the victory payout before a possible killing blow. The native play pipeline moves the card after all replays.
         PippiFight.For(Owner)?.AddCardPp(Amount);

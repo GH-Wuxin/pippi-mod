@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.CardSelection;
@@ -16,20 +22,19 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        bool free = CurrentCombo >= 100;
-        var attack = (await CardSelectCmd.FromCombatPile(choiceContext, PileType.Draw.GetPile(Owner), Owner,
-            new CardSelectorPrefs(SelectionScreenPrompt, 1), card => card.Type == CardType.Attack)).FirstOrDefault();
-        if (attack is null)
+        if (!PippiBalance.FirstResolution(cardPlay))
             return;
-        var moved = await CardPileCmd.Add(attack, PileType.Hand);
+        bool free = CurrentCombo >= 100;
+        var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card.Type == CardType.Attack).ToArray();
+        if (candidates.Length == 0)
+            return;
+        var selected = (await CardSelectCmd.FromSimpleGrid(choiceContext, candidates, Owner,
+            new CardSelectorPrefs(SelectionScreenPrompt, 1))).FirstOrDefault();
+        if (selected is null)
+            return;
+        var moved = await CardPileCmd.Add(selected, PileType.Hand);
         if (free && moved.success)
-        {
-            if (attack.EnergyCost.CostsX)
-                PippiFight.For(Owner.Creature)?.FreeXThisTurn.Add(attack);
-            else
-                attack.EnergyCost.SetThisTurn(0);
-            attack.SetStarCostThisTurn(0);
-        }
+            PippiBalance.GrantNextPlayFree(moved.cardAdded);
     }
 
     protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);

@@ -1,3 +1,8 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -13,12 +18,14 @@ public sealed class BoxSelect() : PippiCard(1, CardType.Skill, CardRarity.Common
 {
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new BlockVar(11, ValueProp.Move), new DynamicVar("Combo", 20)];
+        [new GrowthBlockVar(14), new DynamicVar("Combo", 40)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
+        if (!PippiBalance.FirstResolution(cardPlay))
+            return;
         var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, 2);
         int exhausted = await ExhaustFromHand(choiceContext, prefs);
         await GainCombo(choiceContext, cardPlay, exhausted * DynamicVars["Combo"].IntValue);
@@ -26,7 +33,7 @@ public sealed class BoxSelect() : PippiCard(1, CardType.Skill, CardRarity.Common
 
     protected override void OnUpgrade()
     {
-        DynamicVars.Block.UpgradeValueBy(3);
-        DynamicVars["Combo"].UpgradeValueBy(5);
+        DynamicVars.Block.UpgradeValueBy(4);
+        DynamicVars["Combo"].UpgradeValueBy(20);
     }
 }

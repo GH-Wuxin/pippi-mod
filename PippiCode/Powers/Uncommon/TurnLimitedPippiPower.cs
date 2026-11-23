@@ -11,7 +11,8 @@ public abstract class TurnLimitedPippiPower : InstancedPippiPower
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState)
     {
-        TriggersThisTurn = 0;
+        if (participants.Contains(Owner))
+            TriggersThisTurn = 0;
         return Task.CompletedTask;
     }
 }

@@ -1,3 +1,10 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -10,14 +17,18 @@ public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, 
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(15, ValueProp.Move), new DynamicVar("Pp", 10)];
+        [new PeakDamageVar(20, 6), new DynamicVar("Pp", 10)];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        // The attack can end the combat, so record the reward before resolving it.
-        PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
-        return AttackTarget(choiceContext, cardPlay);
+        // Reserve the finite reward before a potential killing blow.
+        if (PippiBalance.FirstResolution(cardPlay) && PippiEconomyClaims.TryClaim(this, "FarmPp"))
+            PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
     }
 
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(3);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Damage.UpgradeValueBy(8);
+    }
 }

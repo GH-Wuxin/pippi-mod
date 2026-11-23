@@ -5,33 +5,40 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Entities.Powers;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 
 namespace Pippi.PippiCode.Powers;
 
-public sealed class HiddenModPower : InstancedPippiPower
+public sealed class HiddenModPower : RareBuff
 {
-    private int _ownerTurns;
-    private bool _blocksAttacks;
+    public override PowerStackType StackType => PowerStackType.Single;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("TurnsUntil", 2)];
+
+    protected override string SmartDescriptionLocKey
+    {
+        get
+        {
+            if (IsMutable && Owner?.Player?.PlayerCombatState is { } combat && Owner.CombatState is not null)
+            {
+                int start = RareCombatState.For(Owner.Player).HiddenStartedOn ?? combat.TurnNumber;
+                DynamicVars["TurnsUntil"].BaseValue = 2 - Math.Max(0, combat.TurnNumber - start) % 2;
+            }
+            return base.SmartDescriptionLocKey;
+        }
+    }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState)
     {
         if (!participants.Contains(Owner))
             return Task.CompletedTask;
-        _ownerTurns++;
-        _blocksAttacks = _ownerTurns == 1;
-        return _ownerTurns % 2 == 0
-            ? PowerCmd.Apply<IntangiblePower>(choiceContext, Owner, 1, Owner, null)
-            : Task.CompletedTask;
-    }
-
-    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) =>
-        !_blocksAttacks || card.Owner != Owner.Player || card.Type != CardType.Attack;
-
-    public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (participants.Contains(Owner))
-            _blocksAttacks = false;
-        return Task.CompletedTask;
+        var state = RareCombatState.For(Owner.Player!);
+        int turn = Owner.Player!.PlayerCombatState!.TurnNumber;
+        if (state.HiddenStartedOn is not { } start || turn <= start || (turn - start) % 2 != 0 ||
+            state.HiddenLastGrant == turn)
+            return Task.CompletedTask;
+        state.HiddenLastGrant = turn;
+        return PowerCmd.Apply<IntangiblePower>(choiceContext, Owner, 1, Owner, null);
     }
 }

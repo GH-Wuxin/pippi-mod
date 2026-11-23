@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -11,21 +17,22 @@ public sealed class DeleteBeatmap() : PippiCard(1, CardType.Skill, CardRarity.Co
 {
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new CardsVar(2), new DynamicVar("ExhaustCount", 1), new BlockVar(5, ValueProp.Move)];
+        [new CardsVar(2), new DynamicVar("ExhaustCount", 1), new GrowthBlockVar(8)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
+        if (!PippiBalance.FirstResolution(cardPlay))
+            return;
         var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["ExhaustCount"].IntValue);
-        int exhausted = await ExhaustFromHand(choiceContext, prefs);
-        for (int index = 0; index < exhausted; index++)
-            await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay, fast: index > 0);
+        await ExhaustFromHand(choiceContext, prefs);
+        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
     protected override void OnUpgrade()
     {
         DynamicVars.Cards.UpgradeValueBy(1);
         DynamicVars["ExhaustCount"].UpgradeValueBy(1);
-        DynamicVars.Block.UpgradeValueBy(2);
+        DynamicVars.Block.UpgradeValueBy(4);
     }
 }

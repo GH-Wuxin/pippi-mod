@@ -1,3 +1,11 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -8,11 +16,13 @@ namespace Pippi.PippiCode.Cards;
 public sealed class RepeatSlider() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
 {
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DamageVar(1, ValueProp.Move), new DynamicVar("Hits", 4)];
+        [new PeakDamageVar(2, 1, 2), new DynamicVar("Hits", 4)];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
-        CreateAttack(cardPlay).TargetingAllOpponents(CombatState!)
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    {
+        await PippiCardAttacks.Create(this, cardPlay, 1, 2).TargetingAllOpponents(CombatState!)
             .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().Execute(choiceContext);
+    }
 
     protected override void OnUpgrade() => DynamicVars["Hits"].UpgradeValueBy(1);
 }

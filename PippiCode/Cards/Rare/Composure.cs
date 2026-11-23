@@ -2,22 +2,32 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Pippi.PippiCode.Character;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Composure() : PippiCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 25), new DynamicVar("Pp", 100)];
+    public override bool GainsBlock => true;
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new DynamicVar("Bpm", 40), new DynamicVar("Pp", 100), new BlockVar(12, ValueProp.Move)];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
-        return GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
+        if (PippiBalance.FirstResolution(cardPlay))
+        {
+            if (PippiEconomyClaims.TryClaim(this, "Composure"))
+                PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
+            await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
+        }
+        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
     }
 
     protected override void OnUpgrade()
     {
-        DynamicVars["Bpm"].UpgradeValueBy(10);
+        DynamicVars["Bpm"].UpgradeValueBy(20);
         DynamicVars["Pp"].UpgradeValueBy(50);
+        DynamicVars.Block.UpgradeValueBy(6);
     }
 }

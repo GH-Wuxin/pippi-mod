@@ -7,6 +7,8 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -18,19 +20,24 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
+        if (!PippiBalance.FirstResolution(play))
+            return;
         await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
-        if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
+        if (!PippiBalance.IsManual(play) || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
             return;
         var cards = await CardSelectCmd.FromHand(context, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
             card => card != this && !card.Keywords.Contains(CardKeyword.Unplayable) &&
                 Hook.ShouldPlay(CombatState!, card, out _, AutoPlayType.Default), this);
         if (cards.FirstOrDefault() is not { } chosen || chosen.Pile?.Type != PileType.Hand)
             return;
+        using var queue = RareAutoQueue.Start(play, [chosen], 1);
+        if (queue is null)
+            return;
 
         _pendingReplay = chosen;
         try
         {
-            await CardCmd.AutoPlay(context, chosen, null);
+            await queue.Play(chosen, () => CardCmd.AutoPlay(context, chosen, null));
         }
         finally
         {

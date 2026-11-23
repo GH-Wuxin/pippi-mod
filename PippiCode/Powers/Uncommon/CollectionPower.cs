@@ -9,18 +9,22 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class CollectionPower : InstancedPippiPower
 {
-    internal CardModel? Card { get; set; }
+    internal IReadOnlyList<CardModel> Cards { get; set; } = [];
 
-    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy) =>
-        card == Card && oldPileType == PileType.Hand && card.Pile?.Type != PileType.Hand
-            ? PowerCmd.Remove(this) : Task.CompletedTask;
+    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
+    {
+        if (oldPileType != PileType.Hand || card.Pile?.Type == PileType.Hand || !Cards.Contains(card))
+            return Task.CompletedTask;
+        Cards = Cards.Where(retained => retained != card).ToArray();
+        return Cards.Count == 0 ? PowerCmd.Remove(this) : Task.CompletedTask;
+    }
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {
         if (player != Owner.Player)
             return;
-        if (Card?.Pile?.Type == PileType.Hand)
-            await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, Card);
+        if (Cards.FirstOrDefault(card => card.Pile?.Type == PileType.Hand) is { } retained)
+            await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, retained);
         await PowerCmd.Remove(this);
     }
 }

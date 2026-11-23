@@ -1,3 +1,8 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
@@ -16,19 +21,29 @@ public sealed class AddToCollection() : PippiCard(1, CardType.Skill, CardRarity.
     public override bool GainsBlock => true;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new BlockVar(11, ValueProp.Move), new DynamicVar("Bpm", 40)];
+        [new GrowthBlockVar(14), new DynamicVar("Bpm", 40), new DynamicVar("RetainCount", 1)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
-        var selected = (await CardSelectCmd.FromHand(choiceContext, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
-            card => card != this, this)).FirstOrDefault();
-        if (selected is null)
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
+        if (!PippiBalance.FirstResolution(cardPlay))
             return;
-        selected.GiveSingleTurnRetain();
-        if (await PowerCmd.Apply<CollectionPower>(choiceContext, Owner.Creature, DynamicVars["Bpm"].IntValue, Owner.Creature, this) is { } collection)
-            collection.Card = selected;
+        var selected = (await CardSelectCmd.FromHand(choiceContext, Owner,
+            new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["RetainCount"].IntValue),
+            card => card != this, this)).ToArray();
+        if (selected.Length == 0)
+            return;
+        foreach (var card in selected)
+            card.GiveSingleTurnRetain();
+        if (await PowerCmd.Apply<CollectionPower>(choiceContext, Owner.Creature,
+            DynamicVars["Bpm"].IntValue, Owner.Creature, this) is { } collection)
+            collection.Cards = selected;
     }
 
-    protected override void OnUpgrade() => DynamicVars["Bpm"].UpgradeValueBy(20);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Block.UpgradeValueBy(4);
+        DynamicVars["Bpm"].UpgradeValueBy(20);
+        DynamicVars["RetainCount"].UpgradeValueBy(1);
+    }
 }

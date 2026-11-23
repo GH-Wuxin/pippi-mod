@@ -14,9 +14,9 @@ public sealed class BackhandFlickPower : TurnLimitedPippiPower
         ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         if (target != Owner || Owner.CombatState?.CurrentSide != CombatSide.Enemy || dealer?.Side != CombatSide.Enemy ||
-            !props.IsPoweredAttack() || !result.WasFullyBlocked || result.BlockedDamage <= 0 || TriggersThisTurn > 0)
+            !props.IsPoweredAttack() || !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
+            !CommonCardBudget.IsBest(this) || !CommonCardBudget.TryUseTurn(Owner, "BackhandFlick", 1))
             return;
-        TriggersThisTurn++;
         var attack = PileType.Discard.GetPile(Owner.Player!).Cards.FirstOrDefault(card => card.Type == CardType.Attack);
         if (attack is null || (AutopilotModPower.IsAimedAttack(attack) && !dealer.IsHittable))
             return;

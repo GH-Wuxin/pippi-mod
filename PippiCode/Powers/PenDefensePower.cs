@@ -19,7 +19,8 @@ public sealed class PenDefensePower : PippiPower
         DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
-            !result.WasFullyBlocked || result.BlockedDamage <= 0)
+            !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
+            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", 3))
             return Task.CompletedTask;
 
         return Owner.GetPower<ComboPower>()?.GainCombo(choiceContext, Amount, cardSource) ?? Task.CompletedTask;

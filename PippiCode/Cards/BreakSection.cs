@@ -1,3 +1,10 @@
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -10,10 +17,16 @@ public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Com
 {
     public override bool GainsBlock => true;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(18, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new GrowthBlockVar(24)];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
-        CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    {
+        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
+    }
 
-    protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(6);
+    protected override void OnUpgrade()
+    {
+        DynamicVars.Block.UpgradeValueBy(8);
+        AddKeyword(CardKeyword.Innate);
+    }
 }

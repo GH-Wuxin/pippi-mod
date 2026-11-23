@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
@@ -48,14 +49,28 @@ internal sealed partial class PpEventPage
     private void Enchant<T>(string key, int price, int amount) where T : EnchantmentModel
     {
         var enchant = ModelDb.Enchantment<T>();
-        if (!Owner.Deck.Cards.Any(enchant.CanEnchant)) return;
+        if (!Owner.Deck.Cards.Any(enchant.CanEnchant))
+        {
+            if (enchant is SoulsPower && Owner.Deck.Cards.Any(PippiProtectedExhaust.IsProtected))
+            {
+                var locked = new EventOption(room, null, Text(room, key, "title", price),
+                    Common("PROTECTED_EXHAUST"), Prefix(room, key), []);
+                offers.Add(new Offer(Owner, locked, null, () => Task.FromResult(false)));
+            }
+            return;
+        }
         Add(key, price, Nothing, true, prepare: async () =>
         {
+            var prompt = enchant is SoulsPower ? Common("PROTECTED_EXHAUST_SELECT") : CardSelectorPrefs.EnchantSelectionPrompt;
             var card = (await CardSelectCmd.FromDeckForEnchantment(Owner, enchant, amount,
-                Pick(CardSelectorPrefs.EnchantSelectionPrompt, 1))).FirstOrDefault();
-            if (card == null) return null;
+                Pick(prompt, 1))).FirstOrDefault();
+            // Selection is prepared before Pay() charges pp. Revalidate after the
+            // network choice so an invalid enchantment is never billed.
+            if (card == null || !enchant.CanEnchant(card)) return null;
             return () =>
             {
+                if (!enchant.CanEnchant(card))
+                    throw new InvalidOperationException("The selected enchantment is no longer valid.");
                 CardCmd.Enchant<T>(card, amount);
                 if (NCardEnchantVfx.Create(card) is { } effect) NRun.Instance?.GlobalUi.CardPreviewContainer.AddChildSafely(effect);
                 return Task.CompletedTask;

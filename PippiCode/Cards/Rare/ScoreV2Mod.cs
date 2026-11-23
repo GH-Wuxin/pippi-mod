@@ -13,6 +13,8 @@ public sealed class ScoreV2Mod() : PippiModCard(1, CardType.Skill, TargetType.Se
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        if (!PippiBalance.FirstResolution(cardPlay))
+            return;
         PippiFight.For(Owner.Creature)?.RecordScoreV2(IsUpgraded ? 2 : 1);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }

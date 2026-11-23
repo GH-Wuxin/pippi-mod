@@ -2,17 +2,29 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class BurningHeartPower : TurnLimitedPippiPower
 {
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Combo", 20)];
+    internal int ComboPerExhaust
+    {
+        get => DynamicVars["Combo"].IntValue;
+        set => DynamicVars["Combo"].BaseValue = value;
+    }
+
     public override async Task AfterCardExhausted(PlayerChoiceContext choiceContext, CardModel card, bool causedByEthereal)
     {
-        if (card.Owner.Creature.Side != Owner.Side || TriggersThisTurn >= 2)
+        if (card.IsDupe || (PippiReplayScope.RepeatedCard is { } repeated && card != repeated) ||
+            card.Owner.Creature.Side != Owner.Side || !CommonCardBudget.IsBest(this) ||
+            !CommonCardBudget.TryUseTurn(Owner, "BurningHeart", 2))
             return;
-        TriggersThisTurn++;
         Flash();
         await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, card);
+        if (Owner.GetPower<ComboPower>() is { } combo)
+            await combo.GainCombo(choiceContext, ComboPerExhaust, card);
     }
 }
