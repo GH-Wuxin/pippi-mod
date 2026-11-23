@@ -1,4 +1,13 @@
 {
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.title": "另找落脚点",
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.description": "支付{GoldCost}金币，重新随机待移除的牌。",
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.result": "你稳住身体，试着找另一处落脚点。",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.title": "退开",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.description": "离开，不获奖励且不改变牌组。下一场战斗开局少抽2张牌。",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.result": "你空手离开，停下来喘了口气。",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.title": "离开",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.description": "离开且不获奖励。",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.result": "你继续前行。",
   "PIPPI_CHEESE_PP.title": "撑开门再找",
   "PIPPI_CHEESE_PP.description": "花费 {PpCost} pp 安全翻找，获得天选芝士，免除生命损失。",
   "PIPPI_CHEESE_PP.result": "你撑开芝士门，让新鲜空气进来，浓香散开后，你在一大块切达芝士背后摸到了天选芝士。",

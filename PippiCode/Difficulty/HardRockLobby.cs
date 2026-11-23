@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using BaseLib.Utils;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
@@ -13,10 +14,16 @@ namespace Pippi.PippiCode.Difficulty;
 
 // A lobby message token only. It never enters the run's modifier list or the custom-run modifier pools.
 public sealed class HardRockSelection : ModifierModel { }
+public sealed class HiddenSelection : ModifierModel { }
+public sealed class DoubleTimeSelection : ModifierModel { }
+public sealed class NightcoreSelection : ModifierModel { }
+public sealed class FlashlightSelection : ModifierModel { }
+public sealed class SuddenDeathSelection : ModifierModel { }
+public sealed class PerfectSelection : ModifierModel { }
 
 internal static class HardRockLobby
 {
-    private const string ButtonName = "PippiHardRock";
+    private static readonly ConditionalWeakTable<Control, DreadModPanel> Panels = new();
     private static readonly ConditionalWeakTable<StartRunLobby, Selection> Lobbies = new();
     private static readonly ConditionalWeakTable<Player, Selection> StartingPlayers = new();
     private static SavedSpireField<IRunState, bool>? saved;
@@ -26,6 +33,7 @@ internal static class HardRockLobby
     {
         public bool Locked;
         public bool Enabled;
+        public ChallengeMode Modes;
     }
 
     public static void Install(Harmony harmony)
@@ -38,9 +46,15 @@ internal static class HardRockLobby
         if (initialized == null || changed == null || starting == null || AccessTools.Field(screen, "_lobby") == null) return;
 
         saved = new(() => false, "HardRockV1");
+        PippiChallengeModes.Install(harmony);
+        PippiTempoCombat.Install(harmony);
         harmony.Patch(initialized, postfix: Own(nameof(Open)));
         harmony.Patch(changed, prefix: Own(nameof(Refresh)));
         harmony.Patch(starting, prefix: Own(nameof(Lock)));
+        if (AccessTools.DeclaredMethod(screen, "PlayerChanged") is { } playerChanged)
+            harmony.Patch(playerChanged, postfix: Own(nameof(RefreshReadiness)));
+        if (AccessTools.DeclaredMethod(screen, "OnSubmenuClosed") is { } closed)
+            harmony.Patch(closed, prefix: Own(nameof(Close)));
         harmony.Patch(AccessTools.Method(typeof(StartRunLobby), nameof(StartRunLobby.GeneratePlayers)), postfix: Own(nameof(TagPlayers)));
         harmony.Patch(AccessTools.Method(typeof(RunState), nameof(RunState.CreateForNewRun)), postfix: Own(nameof(Start)));
         HardRockCombat.Install(harmony);
@@ -51,52 +65,34 @@ internal static class HardRockLobby
 
     private static void Open(Control __instance, StartRunLobby ____lobby)
     {
-        var screen = __instance;
-        var lobby = ____lobby;
-        // Godot caches this screen; a newly constructed lobby always starts with its own selection.
-        var button = screen.GetNodeOrNull<TextureButton>(ButtonName);
-        if (button == null)
+        // Godot caches Dread. Bind clicks to the current lobby, not the first one.
+        var view = Panels.GetValue(__instance, screen =>
         {
-            button = new TextureButton
-            {
-                Name = ButtonName, TextureNormal = GD.Load<Texture2D>(MainFile.ResPath + "/images/ui/hard_rock.png"),
-                IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
-                TooltipText = "困难模式", MouseFilter = Control.MouseFilterEnum.Stop
-            };
-            button.AnchorLeft = button.AnchorRight = 1f;
-            button.OffsetLeft = -228; button.OffsetRight = -144;
-            button.OffsetTop = 36; button.OffsetBottom = 120;
-            screen.AddChild(button);
-            // Resolve the current lobby when clicked, even after backing out and reopening the screen.
-            var getLobby = AccessTools.Property(screen.GetType(), "Lobby").GetMethod!.CreateDelegate<Func<StartRunLobby>>(screen);
-            button.Pressed += () =>
-            {
-                var current = getLobby();
-                if (current == null || current.GameMode != dread || current.NetService.Type == NetGameType.Client ||
-                    Lobbies.GetOrCreateValue(current).Locked) return;
-                var next = current.Modifiers.Where(m => m is not HardRockSelection).ToList();
-                if (next.Count == current.Modifiers.Count) next.Add(ModelDb.Modifier<HardRockSelection>().ToMutable());
-                current.SetModifiers(next);
-            };
-        }
-        Paint(button, lobby);
+            var getLobby = AccessTools.Property(screen.GetType(), "Lobby").GetMethod!
+                .CreateDelegate<Func<StartRunLobby?>>(screen);
+            return new DreadModPanel(screen, mode => Toggle(getLobby(), mode));
+        });
+        view.Close();
+        Repaint(__instance, ____lobby, animate: false);
     }
 
-    private static void Paint(TextureButton button, StartRunLobby lobby)
+    private static void Close(Control __instance)
     {
-        bool enabled = lobby.Modifiers.Any(m => m is HardRockSelection);
-        button.SelfModulate = enabled ? Colors.White : new Color(.44f, .44f, .44f, .90f);
-        button.Disabled = lobby.NetService.Type == NetGameType.Client || Lobbies.GetOrCreateValue(lobby).Locked;
-        button.FocusMode = button.Disabled ? Control.FocusModeEnum.None : Control.FocusModeEnum.All;
-        button.MouseDefaultCursorShape = button.Disabled ? Control.CursorShape.Arrow : Control.CursorShape.PointingHand;
+        if (Panels.TryGetValue(__instance, out var view))
+            view.Close();
+    }
+
+    private static void RefreshReadiness(Control __instance, StartRunLobby? ____lobby, StartRunLobbyPlayer player)
+    {
+        if (____lobby != null && player.id == ____lobby.LocalPlayer.id)
+            Repaint(__instance, ____lobby, animate: false);
     }
 
     private static bool Refresh(Control __instance, StartRunLobby ____lobby)
     {
-        // Dread's native listener throws for modifiers; consume only the empty/HR-only lobby update.
-        if (____lobby.Modifiers.Any(m => m is not HardRockSelection)) return true;
-        if (__instance.GetNodeOrNull<TextureButton>(ButtonName) is { } button) Paint(button, ____lobby);
-        return false;
+        Repaint(__instance, ____lobby, animate: true);
+        // Dread's native listener throws for modifiers; only consume our own token-only updates.
+        return ____lobby.Modifiers.Any(m => m is not HardRockSelection && TokenMode(m) == ChallengeMode.None);
     }
 
     private static void Lock(Control __instance, StartRunLobby ____lobby, ref IReadOnlyList<ModifierModel> modifiers)
@@ -105,20 +101,101 @@ internal static class HardRockLobby
         selection.Locked = true;
         // BeginRun carries the host's final snapshot, including for a late joiner.
         selection.Enabled = modifiers.Any(m => m is HardRockSelection);
-        if (selection.Enabled) modifiers = modifiers.Where(m => m is not HardRockSelection).ToArray();
-        if (__instance.GetNodeOrNull<TextureButton>(ButtonName) is { } button) Paint(button, ____lobby);
+        selection.Modes = ReadModes(modifiers);
+        if (selection.Enabled || selection.Modes != ChallengeMode.None)
+            modifiers = modifiers.Where(m => m is not HardRockSelection && TokenMode(m) == ChallengeMode.None).ToArray();
+        Repaint(__instance, ____lobby, animate: false);
     }
 
     private static void TagPlayers(StartRunLobby __instance, List<Player> __result)
     {
-        if (__result.Count > 0 && Lobbies.TryGetValue(__instance, out var selection) && selection.Locked && selection.Enabled)
-            StartingPlayers.Add(__result[0], selection);
+        if (__result.Count > 0 && Lobbies.TryGetValue(__instance, out var selection) && selection.Locked &&
+            (selection.Enabled || selection.Modes != ChallengeMode.None))
+            StartingPlayers.AddOrUpdate(__result[0], selection);
     }
 
     private static void Start(RunState __result)
     {
-        if (__result.GameMode == dread && __result.Players.Count > 0 && StartingPlayers.Remove(__result.Players[0]))
-            saved![__result] = true;
+        if (__result.GameMode != dread || __result.Players.Count == 0) return;
+        var first = __result.Players[0];
+        if (!StartingPlayers.TryGetValue(first, out var selection)) return;
+        StartingPlayers.Remove(first);
+        if (selection.Enabled) saved![__result] = true;
+        PippiChallengeModes.Start(__result, selection.Modes);
+    }
+
+    private static ChallengeMode TokenMode(ModifierModel modifier) => modifier switch
+    {
+        HiddenSelection => ChallengeMode.Hidden,
+        DoubleTimeSelection => ChallengeMode.DoubleTime,
+        NightcoreSelection => ChallengeMode.Nightcore,
+        FlashlightSelection => ChallengeMode.Flashlight,
+        SuddenDeathSelection => ChallengeMode.SuddenDeath,
+        PerfectSelection => ChallengeMode.Perfect,
+        _ => ChallengeMode.None
+    };
+
+    private static ChallengeMode ReadModes(IEnumerable<ModifierModel> modifiers)
+    {
+        var result = ChallengeMode.None;
+        foreach (var modifier in modifiers) result |= TokenMode(modifier);
+        if (result.HasFlag(ChallengeMode.Nightcore)) result &= ~ChallengeMode.DoubleTime;
+        if (result.HasFlag(ChallengeMode.Perfect)) result &= ~ChallengeMode.SuddenDeath;
+        return result;
+    }
+
+    private static ChallengeMode Mask(ChallengeMode mode) => mode switch
+    {
+        ChallengeMode.DoubleTime => ChallengeMode.DoubleTime | ChallengeMode.Nightcore,
+        ChallengeMode.SuddenDeath => ChallengeMode.SuddenDeath | ChallengeMode.Perfect,
+        _ => mode
+    };
+
+    private static ModifierModel? Token(ChallengeMode mode) => mode switch
+    {
+        ChallengeMode.Hidden => ModelDb.Modifier<HiddenSelection>(),
+        ChallengeMode.DoubleTime => ModelDb.Modifier<DoubleTimeSelection>(),
+        ChallengeMode.Nightcore => ModelDb.Modifier<NightcoreSelection>(),
+        ChallengeMode.Flashlight => ModelDb.Modifier<FlashlightSelection>(),
+        ChallengeMode.SuddenDeath => ModelDb.Modifier<SuddenDeathSelection>(),
+        ChallengeMode.Perfect => ModelDb.Modifier<PerfectSelection>(),
+        _ => null
+    };
+
+    private static bool Locked(StartRunLobby lobby) =>
+        Lobbies.GetOrCreateValue(lobby).Locked || lobby.LocalPlayer.isReady;
+
+    private static void Toggle(StartRunLobby? lobby, ChallengeMode mode)
+    {
+        if (lobby == null || lobby.GameMode != dread || lobby.NetService.Type == NetGameType.Client ||
+            Locked(lobby)) return;
+        if (mode == ChallengeMode.None)
+        {
+            var nextHr = lobby.Modifiers.Where(m => m is not HardRockSelection).ToList();
+            if (nextHr.Count == lobby.Modifiers.Count) nextHr.Add(ModelDb.Modifier<HardRockSelection>().ToMutable());
+            lobby.SetModifiers(nextHr);
+            return;
+        }
+        var mask = Mask(mode);
+        var current = ReadModes(lobby.Modifiers) & mask;
+        var next = current switch
+        {
+            ChallengeMode.None => mode,
+            ChallengeMode.DoubleTime => ChallengeMode.Nightcore,
+            ChallengeMode.SuddenDeath => ChallengeMode.Perfect,
+            _ => ChallengeMode.None
+        };
+        var modifiers = lobby.Modifiers.Where(m => (TokenMode(m) & mask) == 0).ToList();
+        if (Token(next) is { } token) modifiers.Add(token.ToMutable());
+        lobby.SetModifiers(modifiers);
+    }
+
+    private static void Repaint(Control screen, StartRunLobby lobby, bool animate)
+    {
+        if (!Panels.TryGetValue(screen, out var view))
+            return;
+        var locked = Locked(lobby);
+        view.Refresh(lobby.Modifiers.Any(m => m is HardRockSelection), ReadModes(lobby.Modifiers),
+            canEdit: !locked && lobby.NetService.Type != NetGameType.Client, locked, animate);
     }
 }
-

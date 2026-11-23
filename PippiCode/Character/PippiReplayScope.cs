@@ -36,9 +36,9 @@ internal static class PippiReplayScope
         card.Owner.Character is Pippi && card.Pile?.Type == PileType.Play ? card : null;
 
     private static bool Suppress(Player player) =>
-        RepeatedCard is { } card && card.Owner.Creature.Side == player.Creature.Side;
+        RepeatedCard is { } card && ReferenceEquals(card.Owner, player);
     private static bool SuppressPower(PowerModel power, Creature target, decimal amount, CardModel? source) =>
-        RepeatedCard is { } card && source == card && target.Side == card.Owner.Creature.Side &&
+        RepeatedCard is { } card && source == card && ReferenceEquals(card.Owner, target.Player ?? target.PetOwner) &&
         power.Type != PowerType.Debuff && amount > 0;
 
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.OnPlayWrapper))]

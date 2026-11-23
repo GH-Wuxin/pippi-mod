@@ -3,6 +3,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Models;
 using HarmonyLib;
 using Pippi.PippiCode.Powers;
 
@@ -27,6 +28,8 @@ internal static class PippiCombatStart
             await BlueZenithPower.Sync(context, player);
             if (player.Character is not Pippi)
                 continue;
+            if (!creature.HasPower<RhythmPower>())
+                ModelDb.Power<RhythmPower>().ToMutable().ApplyInternal(creature, 1, silent: true);
             if (!creature.HasPower<BpmPower>())
                 await PowerCmd.Apply<BpmPower>(context, creature,
                     creature.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : BpmPower.StartingBpm, creature, null);

@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Powers;
 using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode;
@@ -27,8 +28,6 @@ public static class PippiBalance
         internal readonly HashSet<(CardModel Card, string Reward)> OriginalClaims = [];
         internal readonly Dictionary<CardModel, NextPlayCost> Costs = [];
         internal bool OpeningGuardGranted;
-        internal bool ReorganizeUsed;
-        internal bool ReorganizePending;
     }
 
     internal sealed class NextPlayCost(int expiresAfterTurn)
@@ -52,7 +51,10 @@ public static class PippiBalance
     {
         if (For(player) is not { } data)
             return;
+        int oldTier = Character.PippiBalanceRules.GrowthTier(data.PeakBpm);
         data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, 450));
+        if (Character.PippiBalanceRules.GrowthTier(data.PeakBpm) != oldTier)
+            player.Creature.GetPower<RhythmPower>()?.RefreshDisplay();
     }
 
     public static bool FirstResolution(CardPlay play) => play.IsFirstInSeries && !play.Card.IsDupe;

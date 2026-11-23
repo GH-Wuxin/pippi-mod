@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Difficulty;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -19,10 +20,15 @@ public sealed class AutoMod() : PippiModCard(4, CardType.Skill, TargetType.Self)
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        // Unlike the other queues, Auto moves its whole snapshot to Play in advance.
+        // Never take more candidates out of Draw than HD can permit.
+        int limit = Math.Min(DynamicVars["Cards"].IntValue, HiddenCombat.Remaining(Owner));
+        if (limit <= 0)
+            return;
         var draw = PileType.Draw.GetPile(Owner);
         var snapshot = draw.Cards.DistinctBy(PippiBalance.OriginalCard)
-            .Take(DynamicVars["Cards"].IntValue).ToArray();
-        using var queue = RareAutoQueue.Start(cardPlay, snapshot, DynamicVars["Cards"].IntValue);
+            .Take(limit).ToArray();
+        using var queue = RareAutoQueue.Start(cardPlay, snapshot, limit);
         if (queue is null)
             return;
         // Reserve the chosen cards before resolving any of them, as the native draw-pile autoplay does.
@@ -33,7 +39,7 @@ public sealed class AutoMod() : PippiModCard(4, CardType.Skill, TargetType.Self)
         int played = 0;
         foreach (var card in snapshot)
         {
-            if (played >= DynamicVars["Cards"].IntValue || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
+            if (played >= limit || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
                 break;
             // Recheck native legality inside AutoPlay at execution time; Combo gates can change earlier in the queue.
             // Native AutoPlay also moves newly blocked/unplayable cards out of Play instead of stranding them there.

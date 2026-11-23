@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Difficulty;
 
 namespace Pippi.PippiCode.Character;
 
@@ -78,9 +79,9 @@ internal static class PippiRerolledXCost
     [HarmonyPatch(typeof(NCard), "UpdateEnergyCostVisuals")]
     private static class DisplayRerolledPrice
     {
-        private static void Postfix(NCard __instance, MegaLabel ____energyLabel)
+        private static void Postfix(NCard __instance, PileType pileType, MegaLabel ____energyLabel)
         {
-            if (__instance.Visibility != ModelVisibility.Visible ||
+            if (FlashlightHandCosts.Mask(__instance, pileType) || __instance.Visibility != ModelVisibility.Visible ||
                 __instance.Model is not { IsMutable: true } card || !card.EnergyCost.CostsX ||
                 card.Owner?.Character is not Pippi || !PippiBalance.TryGetNextPlayCost(card, out _))
                 return;

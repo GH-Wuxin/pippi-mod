@@ -1,4 +1,5 @@
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Difficulty;
 
 int checks = 0;
 void Equal<T>(T actual, T expected, string scenario) where T : IEquatable<T>
@@ -53,5 +54,17 @@ foreach (var (bpm, reduction, floor, protect, expected) in new (int, int, int, b
     (250, 0, 222, false, 222), (222, 0, 222, false, 222),
     (450, 0, 120, true, 450), (299, 0, 120, true, 299)
 }) Equal(PippiBalanceRules.BpmAfterNaturalDecay(bpm, reduction, floor, protect), expected, $"Natural decay at {bpm}");
+
+// Compare actual active rounds rather than only testing positive examples.
+var roundRange = Enumerable.Range(-2, 15).ToArray();
+Equal(string.Join(",", roundRange.Where(PippiChallengeSchedule.DoubleTime)), "2,5,8,11", "DT rounds through 12");
+Equal(string.Join(",", roundRange.Where(PippiChallengeSchedule.Nightcore)), "1,4,7,10", "NC rounds through 12");
+Equal(string.Join(",", roundRange.Where(PippiChallengeSchedule.Hidden)), "1,3,5,7,9,11", "HD rounds through 12");
+
+// The formula never stops after a short opening window, nor overflows at high round numbers.
+Equal(PippiChallengeSchedule.DoubleTime(int.MaxValue - 2), true, "DT long-run schedule");
+Equal(PippiChallengeSchedule.Nightcore(int.MaxValue), true, "NC long-run schedule");
+Equal(PippiChallengeSchedule.Hidden(int.MaxValue), true, "HD long-run schedule");
+Equal(PippiChallengeSchedule.Hidden(int.MaxValue - 1), false, "HD long-run off-round");
 
 Console.WriteLine($"PASS: {checks} balance-rule checks. These tests do not execute the game engine.");

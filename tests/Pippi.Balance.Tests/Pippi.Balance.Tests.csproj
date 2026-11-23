@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../PippiCode/Character/PippiBalanceRules.cs" Link="PippiBalanceRules.cs" />
+    <Compile Include="../../PippiCode/Difficulty/PippiChallengeSchedule.cs" Link="PippiChallengeSchedule.cs" />
   </ItemGroup>
 </Project>

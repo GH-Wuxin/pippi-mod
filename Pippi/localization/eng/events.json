@@ -1,4 +1,13 @@
 {
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.title": "Find Another Foothold",
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.description": "Pay {GoldCost} Gold to reroll the card that will be removed.",
+  "PIPPI_CHALLENGE_EVENT.BRIDGE.result": "You steady yourself and look for another foothold.",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.title": "Back Away",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.description": "Leave without a reward or changing your deck. Draw 2 fewer cards at the start of your next combat.",
+  "PIPPI_CHALLENGE_EVENT.ESCAPE.result": "You leave empty-handed and take a moment to catch your breath.",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.title": "Leave",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.description": "Leave without a reward.",
+  "PIPPI_CHALLENGE_EVENT.LEAVE.result": "You keep moving.",
   "PIPPI_CHEESE_PP.title": "Prop the Door Open",
   "PIPPI_CHEESE_PP.description": "Spend {PpCost} pp to search safely and gain Chosen Cheese without losing HP.",
   "PIPPI_CHEESE_PP.result": "Fresh air washes away the overpowering smell and you find Chosen Cheese behind an enormous block of cheddar.",

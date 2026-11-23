@@ -34,5 +34,6 @@ public partial class MainFile : Node
         harmony.PatchAll(assembly);
         PippiModCompatibility.Install(harmony);
         Difficulty.HardRockLobby.Install(harmony);
+        PippiChallengeEvents.Initialize();
     }
 }

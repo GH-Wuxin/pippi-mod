@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Difficulty;
 
 namespace Pippi.PippiCode.Powers;
 
@@ -40,7 +41,7 @@ internal sealed class RareAutoQueue : IDisposable
 
     internal async Task<bool> Play(CardModel card, Func<Task> play)
     {
-        if (_remaining <= 0 || !_snapshot.Contains(card) ||
+        if (_remaining <= 0 || HiddenCombat.Remaining(_player) == 0 || !_snapshot.Contains(card) ||
             !_played.Add(PippiBalance.OriginalCard(card)))
             return false;
         _remaining--;
