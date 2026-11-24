@@ -66,5 +66,17 @@ Equal(PippiChallengeSchedule.DoubleTime(int.MaxValue - 2), true, "DT long-run sc
 Equal(PippiChallengeSchedule.Nightcore(int.MaxValue), true, "NC long-run schedule");
 Equal(PippiChallengeSchedule.Hidden(int.MaxValue), true, "HD long-run schedule");
 Equal(PippiChallengeSchedule.Hidden(int.MaxValue - 1), false, "HD long-run off-round");
+Equal(PippiChallengeSchedule.HiddenShield(0, true), false, "no phase-3 setup shield");
+Equal(PippiChallengeSchedule.HiddenShield(2, true), true, "phase-3 even shield");
+Equal(PippiChallengeSchedule.HiddenShield(3, true), false, "phase-3 odd off");
+Equal(PippiChallengeSchedule.HiddenLayer(12), 1, "minimum first layer");
+Equal(PippiChallengeSchedule.HiddenLayer(99), 7, "8 percent floored");
+Equal(PippiChallengeSchedule.HiddenLayer(int.MaxValue), 171798691, "HP percentage without overflow");
+Equal(PippiChallengeSchedule.HiddenAbsorb(7, 30), 7, "one hit can consume only the current layer");
+Equal(PippiChallengeSchedule.HiddenAbsorb(7, 4.9m), 4, "integer layer accounting");
+Equal(PippiChallengeSchedule.HiddenAbsorb(7, -2), 0, "native block consumed the hit");
+Equal(PippiChallengeSchedule.HiddenNextLayer(7), 3, "new layer only after completion");
+Equal(PippiChallengeSchedule.HiddenNextLayer(3), 1, "last layer");
+Equal(PippiChallengeSchedule.HiddenNextLayer(1), 0, "end after one breaks");
 
 Console.WriteLine($"PASS: {checks} balance-rule checks. These tests do not execute the game engine.");

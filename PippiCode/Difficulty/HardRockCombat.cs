@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Monsters;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Runs;
 using Pippi.PippiCode.Powers;
 
@@ -17,6 +18,7 @@ internal static class HardRockCombat
 {
     private sealed record SpawnHealth(int Original, int Adjusted);
     private static readonly ConditionalWeakTable<Creature, SpawnHealth> SpawnRolls = new();
+    private static readonly ConditionalWeakTable<PowerModel, object> AdjustedCaps = new();
     private static readonly decimal[] GrowthPerFloor = [1.02m, 1.05m, 1.08m];
     private const int MaxHealth = 999_999_999;
 
@@ -90,6 +92,19 @@ internal static class HardRockCombat
     private static async Task GiveHardRockAfterEntry(Task entry, Creature enemy)
     {
         await entry;
+        PowerModel? cap = enemy.Monster switch
+        {
+            SkulkingColony => enemy.GetPower<HardenedShellPower>(),
+            Exoskeleton => enemy.GetPower<HardToKillPower>(),
+            _ => null
+        };
+        if (cap != null && SpawnRolls.TryGetValue(enemy, out var health) && health.Original > 0 &&
+            !AdjustedCaps.TryGetValue(cap, out _))
+        {
+            AdjustedCaps.Add(cap, new object());
+            cap.SetAmount((int)Math.Min(MaxHealth, Math.Ceiling((decimal)cap.Amount * health.Adjusted / health.Original)),
+                silent: true);
+        }
         if (enemy.IsAlive && !enemy.HasPower<HardRockPower>())
             await PowerCmd.Apply<HardRockPower>(new ThrowingPlayerChoiceContext(), enemy, 1, enemy, null, silent: true);
     }

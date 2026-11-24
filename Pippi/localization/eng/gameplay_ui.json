@@ -30,7 +30,7 @@
   "PIPPI_CHALLENGE.choose": "Choose modifiers for this run",
   "PIPPI_CHALLENGE.host": "Only the host can change mods",
   "PIPPI_CHALLENGE.HR.tip": "Enemy HP scales by floor. Strength scales by Act.",
-  "PIPPI_CHALLENGE.HD.tip": "Enemies gain 1 Intangible on odd rounds. You can play at most 6 cards per turn.",
+  "PIPPI_CHALLENGE.HD.tip": "Monsters gain Block on certain turns.",
   "PIPPI_CHALLENGE.DT.tip": "Enemies act one extra time on rounds 2, 5, 8…",
   "PIPPI_CHALLENGE.NC.tip": "Enemies act one extra time on rounds 1, 4, 7…",
   "PIPPI_CHALLENGE.FL.tip": "Hide costs on cards in hand.",

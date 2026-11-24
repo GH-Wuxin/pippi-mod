@@ -49,6 +49,7 @@ public sealed class HiddenChallengePower : PippiChallengeIndicatorPower { }
 
 public sealed class HiddenEnemyChallengePower : PippiChallengeIndicatorPower { }
 
+// Kept registered for compatibility; new encounters use one marker for every form.
 public sealed class HiddenTestSubjectChallengePower : PippiChallengeIndicatorPower { }
 
 public sealed class DoubleTimeChallengePower : PippiChallengeIndicatorPower

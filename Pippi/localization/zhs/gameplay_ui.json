@@ -30,7 +30,7 @@
   "PIPPI_CHALLENGE.choose": "选择本局的挑战 Mod",
   "PIPPI_CHALLENGE.host": "仅房主可修改 Mod",
   "PIPPI_CHALLENGE.HR.tip": "随着层数增长敌人血量，随幕数增长敌人力量。",
-  "PIPPI_CHALLENGE.HD.tip": "敌人奇数回合获得一层无实体。一个回合最多只能打出6张牌。",
+  "PIPPI_CHALLENGE.HD.tip": "怪物会在某些回合获得格挡",
   "PIPPI_CHALLENGE.DT.tip": "在2,5,8...回合，敌人会多行动一次",
   "PIPPI_CHALLENGE.NC.tip": "在1,4,7...回合，敌人会多行动一次",
   "PIPPI_CHALLENGE.FL.tip": "隐藏手牌费用。",

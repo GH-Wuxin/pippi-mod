@@ -32,17 +32,9 @@ internal static class PippiChallengeIndicators
         if (!creature.IsEnemy || !creature.IsAlive || creature.CombatState is not { } combat)
             return;
 
-        if (PippiChallengeModes.Hidden(combat.RunState))
+        if (PippiChallengeModes.Hidden(combat.RunState) && !HiddenCombat.IsExempt(creature))
         {
-            if (HiddenCombat.IsThirdForm(creature))
-            {
-                creature.GetPower<HiddenEnemyChallengePower>()?.RemoveInternal();
-                Add<HiddenTestSubjectChallengePower>(creature);
-            }
-            else
-            {
-                Add<HiddenEnemyChallengePower>(creature);
-            }
+            Add<HiddenEnemyChallengePower>(creature);
         }
 
         // Display the chosen run rule; actual bonus actions still use the audited pool.
@@ -92,6 +84,8 @@ internal static class PippiChallengeIndicators
     [HarmonyPatch(typeof(TestSubject), "RespawnMove")]
     private static class AfterTestSubjectRespawn
     {
+        private static void Prefix(TestSubject __instance) => HiddenCombat.InvalidateLayer(__instance.Creature);
+
         private static void Postfix(TestSubject __instance, ref Task __result) =>
             __result = RefreshRestoredEnemy(__result, __instance);
 
@@ -99,7 +93,7 @@ internal static class PippiChallengeIndicators
         {
             await native;
             // The indicator powers opt out of death cleanup. Recheck after the
-            // two complete revives, and replace only the HD text on the third form.
+            // two complete revives without switching or stacking its persistent marker.
             AddEnemyIndicator(monster.Creature);
         }
     }
