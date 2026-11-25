@@ -23,8 +23,6 @@ public sealed class ComboBreak() : PippiCard(1, CardType.Power, CardRarity.Uncom
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         var guard = (ComboBreakPower)ModelDb.Power<ComboBreakPower>().ToMutable();
         guard.RewardPp = PippiEconomyClaims.TryClaim(this, "ComboBreak") ? DynamicVars["Pp"].IntValue : 0;
         guard.RebuildCombo = DynamicVars["Combo"].IntValue;

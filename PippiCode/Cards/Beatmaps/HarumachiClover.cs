@@ -9,9 +9,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class HarumachiClover() : BeatmapCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) =>
-        PippiBalance.FirstResolution(play)
-            ? PowerCmd.Apply<HarumachiCloverPower>(context, Owner.Creature, 4, Owner.Creature, this)
-            : Task.CompletedTask;
+        PowerCmd.Apply<HarumachiCloverPower>(context, Owner.Creature, 4, Owner.Creature, this);
 
     protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
 }

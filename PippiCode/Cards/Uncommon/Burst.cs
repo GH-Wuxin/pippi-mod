@@ -26,8 +26,7 @@ public sealed class Burst() : PippiCard(1, CardType.Power, CardRarity.Uncommon, 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<BurstHitPower>(choiceContext, Owner.Creature, DynamicVars["Hits"].IntValue, Owner.Creature, this);
+        await PowerCmd.Apply<BurstHitPower>(choiceContext, Owner.Creature, DynamicVars["Hits"].IntValue, Owner.Creature, this);
     }
 
     protected override void OnUpgrade()

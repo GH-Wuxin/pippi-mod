@@ -18,7 +18,7 @@ public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.R
 
     public override Task AfterDamageGiven(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? cardSource) =>
-        cardSource == this && !IsDupe && CurrentPlayIndex == 0 && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
+        cardSource == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
         result.TotalDamage > 0 && dealer.GetPower<ComboPower>() is { } combo
             ? combo.GainCombo(choiceContext, 5, this) : Task.CompletedTask;
 

@@ -10,8 +10,6 @@ public sealed class NightcoreMod() : PippiModCard(2, CardType.Power, TargetType.
 {
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await GainBpm(choiceContext, CurrentBpm / 2);
         await PowerCmd.Apply<NightcoreModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }

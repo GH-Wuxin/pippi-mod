@@ -13,8 +13,6 @@ public sealed class PpRework() : PippiCard(3, CardType.Power, CardRarity.Rare, T
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         var power = await PowerCmd.Apply<PpReworkPower>(choiceContext, Owner.Creature, DynamicVars.Energy.IntValue, Owner.Creature, this);
         if (power is null)
             return;

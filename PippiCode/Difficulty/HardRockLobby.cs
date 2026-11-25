@@ -58,6 +58,7 @@ internal static class HardRockLobby
         harmony.Patch(AccessTools.Method(typeof(StartRunLobby), nameof(StartRunLobby.GeneratePlayers)), postfix: Own(nameof(TagPlayers)));
         harmony.Patch(AccessTools.Method(typeof(RunState), nameof(RunState.CreateForNewRun)), postfix: Own(nameof(Start)));
         HardRockCombat.Install(harmony);
+        HiddenCombat.Install(harmony);
     }
 
     private static HarmonyMethod Own(string name) => new(typeof(HardRockLobby), name);

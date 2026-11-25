@@ -23,8 +23,6 @@ public sealed class FingerSwitch() : PippiCard(2, CardType.Attack, CardRarity.Un
     {
         await PippiCardAttacks.Create(this, cardPlay, 4).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
             .WithHitCount(2).OnlyPlayAnimOnce().Execute(choiceContext);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
             !Owner.PlayerCombatState!.Hand.Cards.Any(CanReroll))
             return;

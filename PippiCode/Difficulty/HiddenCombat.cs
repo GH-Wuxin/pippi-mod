@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
@@ -66,53 +65,49 @@ internal static class HiddenCombat
             Refresh(creature);
     }
 
-    [HarmonyPatch]
-    private static class ShieldDamage
+    internal static void Install(Harmony harmony)
     {
-        private static MethodInfo DamageMethod() => AccessTools.GetDeclaredMethods(typeof(CreatureCmd)).Single(m =>
-            m.Name == nameof(CreatureCmd.Damage) && m.GetCustomAttribute<AsyncStateMachineAttribute>() != null &&
-            m.GetParameters().Length == 8 && m.GetParameters()[1].ParameterType == typeof(IEnumerable<DamageTargetData>));
-
-        private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(DamageMethod());
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        const BindingFlags instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        const string name = nameof(Creature.DamageBlockInternal);
+        var target = typeof(Creature).GetMethod(name, instance, [typeof(decimal), typeof(ValueProp), typeof(bool)]);
+        var postfix = nameof(AfterDamageBlock);
+        if (target is null)
         {
-            var native = AccessTools.Method(typeof(Creature), nameof(Creature.DamageBlockInternal));
-            var wrapper = AccessTools.Method(typeof(ShieldDamage), nameof(Absorb));
-            var code = instructions.ToList();
-            var found = code.Where(op => op.Calls(native)).ToArray();
-            if (found.Length != 1)
-            {
-                damageBound = false;
-                MainFile.Logger.Warn("HD: expected exactly one damage-to-block call; shield disabled.");
-                return code;
-            }
-
-            found[0].opcode = OpCodes.Call;
-            found[0].operand = wrapper;
-            damageBound = true;
-            return code;
+            // v0.113 resolves and applies a hit in one call.
+            target = typeof(Creature).GetMethod(name, instance, [typeof(decimal), typeof(ValueProp)]);
+            postfix = nameof(AfterLegacyDamageBlock);
+        }
+        if (target?.ReturnType != typeof(decimal))
+        {
+            MainFile.Logger.Warn("HD: could not find the game's block damage method; shield disabled.");
+            return;
         }
 
-        internal static MethodInfo OriginalCommand() => DamageMethod();
+        damageBound = harmony.Patch(target, postfix: new HarmonyMethod(typeof(HiddenCombat), postfix)) != null;
+    }
 
-        private static decimal Absorb(Creature target, decimal incoming, ValueProp props)
+    private static void AfterLegacyDamageBlock(Creature __instance, decimal amount, ValueProp props, ref decimal __result) =>
+        AfterDamageBlock(__instance, amount, props, dryRun: false, ref __result);
+
+    // v0.114 calls once to calculate total blocked damage and again to apply it.
+    // A preview can also run during a real hit, so dryRun always takes precedence.
+    private static void AfterDamageBlock(Creature __instance, decimal amount, ValueProp props, bool dryRun, ref decimal __result)
+    {
+        if (!Layers.TryGetValue(__instance, out var layer) || layer.Remaining <= 0 ||
+            props.HasFlag(ValueProp.Unblockable) || __instance.CombatState?.RoundNumber != layer.Round ||
+            layer.ThirdForm != IsThirdForm(__instance))
+            return;
+
+        var spent = PippiChallengeSchedule.HiddenAbsorb(layer.Remaining, amount - __result);
+        if (spent == 0) return;
+        if (!dryRun)
         {
-            var native = target.DamageBlockInternal(incoming, props);
-            if (CurrentHit.Value is not { } hit || props.HasFlag(ValueProp.Unblockable) ||
-                !Layers.TryGetValue(target, out var layer) || layer.Remaining <= 0 ||
-                target.CombatState?.RoundNumber != layer.Round || layer.ThirdForm != IsThirdForm(target))
-                return native;
-
-            var spent = PippiChallengeSchedule.HiddenAbsorb(layer.Remaining, incoming - native);
-            if (spent == 0)
-                return native;
+            if (CurrentHit.Value is not { } hit) return;
             layer.Remaining -= spent;
-            if (layer.Remaining == 0)
-                hit.Broken[target] = layer;
-            Refresh(target);
-            return native + spent;
+            if (layer.Remaining == 0) hit.Broken[__instance] = layer;
+            Refresh(__instance);
         }
+        __result += spent;
     }
 
     // The original async call captures its own execution context. Nested commands receive
@@ -120,7 +115,9 @@ internal static class HiddenCombat
     [HarmonyPatch]
     private static class FinishShieldHit
     {
-        private static MethodBase TargetMethod() => ShieldDamage.OriginalCommand();
+        private static MethodBase TargetMethod() => AccessTools.GetDeclaredMethods(typeof(CreatureCmd)).Single(m =>
+            m.Name == nameof(CreatureCmd.Damage) && m.GetCustomAttribute<AsyncStateMachineAttribute>() != null &&
+            m.GetParameters().Length == 8 && m.GetParameters()[1].ParameterType == typeof(IEnumerable<DamageTargetData>));
 
         private static void Prefix(out HitScope? __state)
         {

@@ -54,7 +54,6 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 
 public sealed class AiNoSukimaPower : RareBuff
 {
-    public override PowerStackType StackType => PowerStackType.Single;
     private static readonly SpireField<CardPlay, int> GainAtPlay = new(() => 0);
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Remaining", 12)];
 
@@ -71,7 +70,7 @@ public sealed class AiNoSukimaPower : RareBuff
     public override Task BeforeCardPlayed(CardPlay play)
     {
         if (play.Player == Owner.Player && PippiBalance.IsManual(play))
-            GainAtPlay[play] = 5;
+            GainAtPlay[play] = Amount;
         return Task.CompletedTask;
     }
 

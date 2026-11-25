@@ -1,8 +1,8 @@
 extends Node2D
 
 const Motions = preload("res://Pippi/scenes/creature_visuals/pippi_battle_motions.gd")
+const Stylus = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_motions.gd")
 const Wounded = preload("res://Pippi/scenes/creature_visuals/pippi_wounded_motions.gd")
-const FLOOR_IN_ART := Vector2(497.5, 1522)
 const DEFEAT_FLOOR := Vector2(575, 1244)
 const ART_SCALE := 0.178
 const DEFAULT_PORTRAIT := Rect2(291, 12, 423, 388)
@@ -13,40 +13,13 @@ const TEAR := Color("#a9dff8")
 
 # Every drawing is registered to its shoe baseline and the same apparent head width.
 const DRAWINGS := {
-	&"low_health": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/low_health.png"), Vector2(488, 1516), 0.174, Rect2(330, 12, 430, 400)],
 	&"ready": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/ready.png"), Vector2(497, 1521), ART_SCALE, DEFAULT_PORTRAIT],
-	&"ready_blink": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/ready_blink.png"), Vector2(497.5, 1523), ART_SCALE, DEFAULT_PORTRAIT],
 	&"hit": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/hit.png"), Vector2(495.5, 1521), ART_SCALE, Rect2(292, 12, 411, 392)],
-	&"brace_mid": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/brace_mid.png"), Vector2(502, 1511), 0.172, Rect2(285, 18, 449, 398)],
-	&"guard": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/guard.png"), Vector2(502, 1513), 0.172, Rect2(291, 24, 438, 396)],
-	&"strike_wind": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/strike_wind.png"), Vector2(494, 1516), ART_SCALE, Rect2(299, 12, 421, 394)],
-	&"strike_mid": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/strike_mid.png"), Vector2(520, 1502), ART_SCALE, Rect2(319, 8, 423, 393)],
-	&"strike_touch": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/strike_touch.png"), Vector2(522.5, 1502), ART_SCALE, Rect2(310, 8, 434, 393)],
-	&"cast_ready": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/cast_ready.png"), Vector2(497, 1523), ART_SCALE, DEFAULT_PORTRAIT],
-	&"cast_open": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/cast_open.png"), Vector2(497.5, 1521), ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_load": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_load.png"), Vector2(484, 1513), ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_mid": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_mid.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_high": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_high.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_bridge": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_bridge.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
-	&"power": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_soften": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_soften.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
-	&"power_down": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/power_down.png"), FLOOR_IN_ART, ART_SCALE, DEFAULT_PORTRAIT],
 	&"head_contact": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/head_contact.png"), Vector2(489, 1500), 0.169, Rect2(266, 10, 532, 478)],
 	&"crouch": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch.png"), Vector2(488, 1483), 0.154, Rect2(303, 177, 487, 448)],
 	&"crouch_low": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch_low.png"), Vector2(438, 1461), 0.124, Rect2(253, 219, 598, 544)],
 	&"defeat": [preload("res://Pippi/images/creature_visuals/pippi/pippi_defeat.png"), DEFEAT_FLOOR, 0.12, Rect2(348, 34, 638, 569)],
 }
-const HANDS_IN_ART := {
-	&"strike_touch": Vector2(899, 471),
-	&"cast_ready": Vector2(485, 547),
-	&"cast_open": Vector2(264, 410),
-}
-const FACE_EDITS := {
-	&"strike_wind": [preload("res://Pippi/images/creature_visuals/pippi/expressions/strike_wind.png"), Vector4(437, 188, 674, 371)],
-	&"strike_mid": [preload("res://Pippi/images/creature_visuals/pippi/expressions/strike_mid.png"), Vector4(461, 184, 704, 377)],
-	&"strike_touch": [preload("res://Pippi/images/creature_visuals/pippi/expressions/strike_touch.png"), Vector4(461, 183, 706, 377)],
-}
-
 var drawn_pose: StringName = &"ready"
 var motion_time := 0.0
 var drawing_offset := Vector2.ZERO
@@ -55,9 +28,12 @@ var drawing_tilt := 0.0
 var active_motion: StringName = &"idle"
 
 var _painted_pose := Polygon2D.new()
+var _stylus := Stylus.new()
+var _cosmetic_rng := RandomNumberGenerator.new()
+var _attack_variant := -1
+var _summit_landed := false
 var _effects := Node2D.new()
 var _animator := AnimationPlayer.new()
-var _face_material := ShaderMaterial.new()
 var _displayed_pose: StringName = &""
 var _drawing_origin := Vector2.ZERO
 var _drawing_scale := 1.0
@@ -68,9 +44,11 @@ var _note_origin := Vector2.ZERO
 
 
 func _ready() -> void:
-	_face_material.shader = preload("res://Pippi/scenes/creature_visuals/pippi_battle_face.gdshader")
+	_cosmetic_rng.randomize()
 	_painted_pose.name = "PaintedPose"
 	add_child(_painted_pose)
+	_stylus.name = "Stylus"
+	add_child(_stylus)
 	_effects.name = "Effects"
 	_effects.z_index = 8
 	_effects.draw.connect(_draw_effects)
@@ -80,6 +58,7 @@ func _ready() -> void:
 	add_child(_animator)
 	_build_animations()
 	_animator.mixer_applied.connect(_apply_drawing)
+	_animator.animation_started.connect(_on_animation_started)
 	_animator.animation_finished.connect(_on_animation_finished)
 	play_motion(&"idle")
 
@@ -94,13 +73,27 @@ func play_motion(motion: StringName) -> void:
 
 # The Architect supplies the time between winding up and landing each hit.
 func wind_up_summit_attack() -> void:
+	if _summit_landed and _animator.current_animation == &"attack":
+		_animator.stop()
 	_animator.play(&"attack", -1.0, 0.5)
 	_animator.seek(6.0 / Motions.FPS, true)
 
 
 func land_summit_attack() -> void:
 	_animator.play(&"attack", -1.0, 4.5)
-	_animator.seek(18.0 / Motions.FPS, true)
+	_animator.seek(float(Stylus.CONTACT_FRAME) / Motions.FPS, true)
+	_summit_landed = true
+
+
+func _on_animation_started(motion: StringName) -> void:
+	if motion == &"attack":
+		var count := Stylus.VARIANTS.size()
+		if _attack_variant < 0:
+			_attack_variant = _cosmetic_rng.randi_range(0, count - 1)
+		else:
+			_attack_variant = (_attack_variant + _cosmetic_rng.randi_range(1, count - 1)) % count
+		_note_released = false
+		_summit_landed = false
 
 
 func _on_animation_finished(motion: StringName) -> void:
@@ -117,18 +110,33 @@ func set_low_health(enabled: bool) -> void:
 
 
 func _apply_drawing() -> void:
-	var pose := Wounded.pose_for(active_motion, floori(motion_time * Motions.FPS + 0.001)) if _low_health else drawn_pose
+	var frame := motion_time * Motions.FPS
+	var pose := Wounded.pose_for(active_motion, floori(frame + 0.001)) if _low_health and active_motion == &"die" else drawn_pose
+	var attacking := active_motion == &"attack"
+	var holding_pen := active_motion != &"die" or pose in [&"ready", &"low_health"]
+	_stylus.visible = holding_pen
+	_painted_pose.visible = not holding_pen
+	if holding_pen:
+		var variant := maxi(0, _attack_variant)
+		var clip: StringName = Stylus.VARIANTS[variant] if attacking else active_motion
+		if active_motion == &"die":
+			clip = &"idle"
+			frame = 0.0
+		_stylus.display(frame, clip, _low_health)
+		if attacking and frame + 0.001 >= Stylus.CONTACT_FRAME:
+			if not _note_released:
+				_note_origin = Stylus.contact_point(variant, _low_health)
+				_note_released = true
+		else:
+			_note_released = false
+		_effects.queue_redraw()
+		return
+	_note_released = false
 	if pose != _displayed_pose:
 		_displayed_pose = pose
 		_sob_time = 0.0
 		_load_pose_drawing(_drawing_for(pose))
 		_painted_pose.scale = Vector2.ONE
-		_painted_pose.material = null
-		if FACE_EDITS.has(pose):
-			var expression: Array = FACE_EDITS[pose]
-			_face_material.set_shader_parameter("expression_art", expression[0])
-			_face_material.set_shader_parameter("expression_window", expression[1])
-			_painted_pose.material = _face_material
 
 	_painted_pose.position = drawing_offset
 	_painted_pose.rotation_degrees = drawing_tilt
@@ -136,12 +144,6 @@ func _apply_drawing() -> void:
 	var sway := 0.0
 	var upper_body_bottom := 0.0
 	match pose:
-		&"low_health":
-			var breath := TAU * motion_time / 3.0
-			var shiver := pow(maxf(0.0, sin(breath * 2.0)), 2.0)
-			drop = 1.6 * (1.0 - cos(breath))
-			sway = 1.7 * sin(breath * 12.0) * shiver
-			upper_body_bottom = 725.0
 		&"head_contact":
 			drop = 22.0 * smoothstep(0.25, 0.56, motion_time)
 			upper_body_bottom = 856.0
@@ -152,11 +154,6 @@ func _apply_drawing() -> void:
 			drop = -27.0 * (1.0 - smoothstep(0.80, 1.05, motion_time))
 			upper_body_bottom = 970.0
 	_shape_pose_drawing(drop, upper_body_bottom, sway)
-	if active_motion != &"attack" or motion_time < 0.28:
-		_note_released = false
-	elif not _note_released:
-		_note_origin = _hand_point(&"strike_touch")
-		_note_released = true
 
 
 func _process(delta: float) -> void:
@@ -207,6 +204,8 @@ func _shape_pose_drawing(drop: float, upper_body_bottom := 0.0, sway := 0.0) -> 
 
 
 func portrait_frame() -> Array:
+	if _stylus.visible:
+		return _stylus.portrait_frame()
 	var drawing: Array = _drawing_for(_displayed_pose if _displayed_pose != &"" else drawn_pose)
 	return [drawing[0], drawing[3]]
 
@@ -216,103 +215,154 @@ func _drawing_for(pose: StringName) -> Array:
 
 
 func portrait_material() -> Material:
-	return _painted_pose.material
-
-
-func _hand_point(cel: StringName) -> Vector2:
-	var drawing: Array
-	var tip: Vector2
-	if _low_health:
-		match cel:
-			&"strike_touch":
-				drawing = Wounded.DRAWINGS[&"wounded_attack_2"]
-				tip = Vector2(421, 219)
-			&"cast_ready":
-				drawing = Wounded.DRAWINGS[&"wounded_cast_2"]
-				tip = Vector2(285, 235)
-			_:
-				drawing = Wounded.DRAWINGS[&"wounded_cast_3"]
-				tip = Vector2(320, 264)
-	else:
-		drawing = DRAWINGS[cel]
-		tip = HANDS_IN_ART[cel]
-	return _painted_pose.transform * _pose_point(tip, drawing[1], drawing[2])
+	return null if _stylus.visible else _painted_pose.material
 
 
 func _build_animations() -> void:
 	var library := AnimationLibrary.new()
 	for motion in Motions.CLIPS:
 		var clip: Dictionary = Motions.CLIPS[motion]
+		var frame_rate := Motions.FPS * float(clip.get("speed", 1.0))
 		var animation := Animation.new()
-		animation.length = float(clip["end"]) / Motions.FPS
+		animation.length = float(clip["end"]) / frame_rate
 		animation.loop_mode = Animation.LOOP_LINEAR if motion == &"idle" else Animation.LOOP_NONE
-		_add_keys(animation, &"active_motion", [[0, motion]], Animation.UPDATE_DISCRETE)
-		_add_keys(animation, &"motion_time", [[0, 0.0], [clip["end"], animation.length]])
-		_add_keys(animation, &"drawn_pose", clip["cels"], Animation.UPDATE_DISCRETE)
-		_add_keys(animation, &"drawing_offset", clip.get("shift", [[0, Vector2.ZERO]]))
-		_add_keys(animation, &"upper_body_offset", clip.get("upper", [[0, Vector2.ZERO]]))
-		_add_keys(animation, &"drawing_tilt", clip.get("tilt", [[0, 0.0]]))
+		_add_keys(animation, &"active_motion", [[0, motion]], frame_rate, Animation.UPDATE_DISCRETE)
+		# Drawings and effects read motion_time in seconds on the authored 60 Hz timeline.
+		var authored_duration := float(clip["end"]) / Motions.FPS
+		_add_keys(animation, &"motion_time", [[0, 0.0], [clip["end"], authored_duration]], frame_rate)
+		_add_keys(animation, &"drawn_pose", clip["cels"], frame_rate, Animation.UPDATE_DISCRETE)
+		_add_keys(animation, &"drawing_offset", clip.get("shift", [[0, Vector2.ZERO]]), frame_rate)
+		_add_keys(animation, &"upper_body_offset", clip.get("upper", [[0, Vector2.ZERO]]), frame_rate)
+		_add_keys(animation, &"drawing_tilt", clip.get("tilt", [[0, 0.0]]), frame_rate)
 		library.add_animation(motion, animation)
 	library.add_animation(&"powerup", library.get_animation(&"power"))
 	library.add_animation(&"revive", library.get_animation(&"idle"))
 	_animator.add_animation_library(&"", library)
 
 
-func _add_keys(animation: Animation, property: StringName, keys: Array, mode := Animation.UPDATE_CONTINUOUS) -> void:
+func _add_keys(animation: Animation, property: StringName, keys: Array, frame_rate: float, mode := Animation.UPDATE_CONTINUOUS) -> void:
 	var track := animation.add_track(Animation.TYPE_VALUE)
 	animation.track_set_path(track, NodePath(".:%s" % property))
 	animation.value_track_set_update_mode(track, mode)
 	for key in keys:
-		animation.track_insert_key(track, float(key[0]) / Motions.FPS, key[1])
+		animation.track_insert_key(track, float(key[0]) / frame_rate, key[1])
 
 
 func _draw_effects() -> void:
 	match active_motion:
 		&"hurt":
-			var age := (motion_time - 0.045) / 0.54
-			if age > 0.0 and age < 1.0:
-				for i in range(3):
-					var star := Vector2(34, -195) + Vector2(10.0 + 34.0 * age, -20.0 + 21.0 * i).rotated(i * 0.12)
-					_draw_star(star, (9.0 - 1.3 * i) * (1.0 - age * 0.65), GOLD * Color(1, 1, 1, 1.0 - age), age + i * 0.4)
+			_draw_recoil()
 		&"block":
-			var age := (motion_time - 0.13) / 0.70
-			if age > 0.0 and age < 1.0:
-				var shield := _painted_pose.transform * (Vector2(52, -172) + upper_body_offset)
-				var opacity := smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.63, 1.0, age))
-				_effects.draw_circle(shield, 40.0, Color(LILAC, opacity * 0.17), true, -1.0, true)
-				_effects.draw_arc(shield, 40.0, -1.99, 1.9, 42, Color(LILAC, opacity * 0.9), 3.0, true)
-				_effects.draw_arc(shield, 45.0 + 18.0 * age, -1.1, 1.1, 30, Color(ROSE, opacity * 0.72), 2.5, true)
-				_draw_star(shield + Vector2(38, -28), 8.0 * opacity, Color(GOLD, opacity), 0.22)
+			_draw_pen_guard()
 		&"attack":
-			var age := (motion_time - 0.28) / 0.51
-			if _note_released and age > 0.0 and age < 1.0:
-				var note := _note_origin + Vector2(4.0 + 118.0 * age, 10.0 * age)
-				var opacity := (1.0 - age) * smoothstep(0.0, 0.13, age)
-				_effects.draw_line(note - Vector2(37, 4), note - Vector2(13, 0), Color(ROSE, opacity * 0.7), 4.0, true)
-				_effects.draw_arc(note, 13 + 17 * age, -2.8, 2.8, 35, Color(ROSE, opacity), 3.0, true)
-				_draw_star(note, 8.5, Color(GOLD, opacity), age * 2.0)
+			_draw_stylus_impact()
 		&"cast":
-			var age := (motion_time - 0.19) / 0.84
-			if age > 0.0 and age < 1.0:
-				var raise := smoothstep(0.19, 0.35, motion_time) * (1.0 - smoothstep(0.82, 0.98, motion_time))
-				var hand := _hand_point(&"cast_ready").lerp(_hand_point(&"cast_open"), raise)
-				var arc := hand + Vector2(5, 11)
-				var opacity := (1.0 - age) * smoothstep(0.0, 0.17, age)
-				_effects.draw_arc(arc, 31.0 + 20.0 * age, -2.1, -2.1 + age * 5.15, 38, Color(LILAC, opacity), 3.0, true)
-				for i in range(3):
-					var star := arc + Vector2.from_angle(-2.1 + age * 5.15 - 0.34 * i) * (32.0 + 20.0 * age)
-					_effects.draw_circle(star, 4.4 - 1.0 * i, Color(ROSE, opacity * (1.0 - 0.19 * i)), true, -1.0, true)
-				_draw_star(hand, 5.4, Color(GOLD, opacity), age * 2.7)
+			_draw_slider()
 		&"power":
-			var age := (motion_time - 0.41) / 1.03
-			if age > 0.0 and age < 1.0:
-				var opacity := (1.0 - age) * smoothstep(0.0, 0.17, age)
-				for i in range(7):
-					var angle := float(i) / 7.0 * TAU + age * 0.90
-					var star := drawing_offset + Vector2(cos(angle) * (48 + age * 88), -191 - 64 * age + 38 * sin(angle))
-					_draw_star(star, 8.0 - age * 4.0, Color(GOLD.lerp(ROSE, 0.17 * (i % 4)), opacity), i * 0.4 + age)
+			_draw_power_burst()
 		&"die":
 			_draw_defeat()
+
+
+func _draw_recoil() -> void:
+	var age := (motion_time * Motions.FPS - 3.0) / 24.0
+	if age < 0.0 or age >= 1.0:
+		return
+	var origin: Vector2 = _stylus.head_center + Vector2(25, -5)
+	for i in range(3):
+		var ray := Vector2.from_angle(-1.16 + 0.63 * i)
+		var at := origin + ray * (7.0 + 21.0 * age)
+		_draw_star(at, (5.0 - i * 0.7) * (1.0 - age), Color(GOLD, 1.0 - age), 0.2 + i)
+
+
+func _draw_pen_guard() -> void:
+	var frame := motion_time * Motions.FPS
+	if frame < 10.0 or frame >= 53.0:
+		return
+	var opacity := smoothstep(10.0, 17.0, frame) * (1.0 - smoothstep(35.0, 53.0, frame))
+	var center: Vector2 = _stylus.barrel_cap.lerp(_stylus.nib, 0.81)
+	var pulse := 1.0 - smoothstep(23.0, 34.0, frame) if frame >= 23.0 else 0.0
+	var edge := PackedVector2Array()
+	for i in range(35):
+		var angle := lerpf(-1.58, 1.58, i / 34.0)
+		edge.append(center + Vector2(cos(angle) * (18.0 + 4.0 * pulse), sin(angle) * 39.0))
+	var surface := edge.duplicate()
+	surface.append(center - Vector2(4, 0))
+	_effects.draw_colored_polygon(surface, Color(LILAC, 0.13 * opacity))
+	_effects.draw_polyline(edge, Color(LILAC, 0.90 * opacity), 2.6, true)
+	_draw_star(center + Vector2(21,-3), 8.0 * pulse, Color(GOLD, opacity * pulse), 0.12)
+
+
+func _draw_slider() -> void:
+	var frame := motion_time * Motions.FPS
+	if frame < Stylus.SLIDER_START or frame >= 67.0:
+		return
+	var last := minf(frame, float(Stylus.SLIDER_END))
+	var opacity := 1.0 - smoothstep(50.0, 67.0, frame)
+	var path := PackedVector2Array()
+	for f in range(Stylus.SLIDER_START, ceili(last), 2):
+		path.append(Stylus.nib_at(&"cast", f, _low_health))
+	var point := Stylus.nib_at(&"cast", last, _low_health)
+	path.append(point)
+	if path.size() > 1:
+		_draw_round_stroke(path, Color(LILAC, 0.85 * opacity), 7.0)
+		_draw_round_stroke(path, Color(ROSE.darkened(0.30), opacity), 4.0)
+	_effects.draw_arc(path[0], 7.5, 0, TAU, 28, Color(LILAC, opacity), 1.7, true)
+	_effects.draw_circle(point, 4.0, Color(GOLD, opacity), true, -1.0, true)
+
+
+func _draw_round_stroke(path: PackedVector2Array, tint: Color, width: float) -> void:
+	# A slider can reverse direction at its tip. Round joins keep that corner inside the stroke.
+	for i in range(path.size() - 1):
+		if not path[i].is_equal_approx(path[i + 1]):
+			_effects.draw_line(path[i], path[i + 1], tint, width, true)
+		_effects.draw_circle(path[i], width * 0.5, tint, true, -1.0, true)
+	_effects.draw_circle(path[-1], width * 0.5, tint, true, -1.0, true)
+
+
+func _draw_power_burst() -> void:
+	var age := (motion_time * Motions.FPS - Stylus.POWER_PEAK) / 42.0
+	if age < -0.0001 or age >= 1.0:
+		return
+	age = maxf(age, 0.0)
+	var from := Stylus.nib_at(&"power", Stylus.POWER_PEAK, _low_health)
+	var alpha := 1.0 - smoothstep(0.17, 1.0, age)
+	var spread := ease(age, 0.52)
+	_effects.draw_arc(from, 6.0 + 23.0 * spread, 0, TAU, 42, Color(ROSE, alpha * (1.0 - age)), 2.2, true)
+	for i in range(6):
+		var ray := Vector2.from_angle(-PI * 0.94 + i * PI * 0.22)
+		var star := from + ray * (6.0 + (31.0 + (i % 3) * 6.0) * spread)
+		star.y += 17.0 * age * age
+		_draw_star(star, (5.5 + (i % 2) * 1.5) * (1.0 - age), Color(GOLD.lerp(ROSE, i % 2 * 0.46), alpha), i * 0.4 + age)
+
+
+func _draw_stylus_impact() -> void:
+	var age := (motion_time - float(Stylus.CONTACT_FRAME) / Motions.FPS) / 0.44
+	if not _note_released or age < -0.0001 or age >= 1.0:
+		return
+	age = maxf(age, 0.0)
+	var opacity := 1.0 - smoothstep(0.02, 1.0, age)
+	var radius := 6.0 + 20.0 * ease(age, 0.55)
+	var center := _note_origin
+	match _attack_variant:
+		0:
+			center += Vector2(78, 1) * age
+			_effects.draw_line(center - Vector2(27 * age, 0), center, Color(ROSE, opacity * 0.7), 2.0, true)
+		1:
+			var trail := PackedVector2Array()
+			for i in range(12):
+				var t := age * float(i) / 11.0
+				trail.append(center + Vector2(43 * t, -38 * t + 13 * t * t))
+			if age > 0.001:
+				_effects.draw_polyline(trail, Color(LILAC, opacity * 0.78), 2.5, true)
+			center = trail[-1]
+		2:
+			center += Vector2(15, 12) * age
+			for side in [-1, 1]:
+				var ray := Vector2(0.86 * side, -0.5)
+				_effects.draw_line(center + ray * (radius + 2), center + ray * (radius + 9), Color(GOLD, opacity), 1.7, true)
+	_effects.draw_arc(center, radius, 0, TAU, 38, Color(LILAC if _attack_variant == 1 else ROSE, opacity * 0.92), 2.4, true)
+	_draw_star(center, 8.0 * (1.0 - age), Color(GOLD, opacity), 0.15 + age)
 
 
 func _draw_defeat() -> void:

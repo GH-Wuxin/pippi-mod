@@ -23,8 +23,6 @@ public sealed class SlashAlt() : PippiCard(1, CardType.Power, CardRarity.Uncommo
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await PowerCmd.Apply<SlashAltPower>(choiceContext, Owner.Creature, DynamicVars["Cap"].IntValue, Owner.Creature, this);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
     }

@@ -3,13 +3,19 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Difficulty;
 
-// Only the two NHealthBar render methods see the combined amount. The model getter,
-// damage pipeline, block loss/gain hooks and native Block pool are never patched here.
+// Use the same total for the health bar and the native hit's block-break checks.
+// Reads of Creature.Block elsewhere still refer to ordinary Block.
 internal static class HiddenBlockHud
 {
     private static readonly ConditionalWeakTable<Creature, WeakReference<NHealthBar>> Bars = new();
@@ -50,6 +56,12 @@ internal static class HiddenBlockHud
         {
             yield return AccessTools.Method(typeof(NHealthBar), "RefreshBlockUi");
             yield return AccessTools.Method(typeof(NHealthBar), "RefreshText");
+            // v0.114 computes both preview and committed damage from this method.
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
+            if (typeof(CreatureCmd).GetMethod("GetDamageResults", flags,
+                [typeof(IRunState), typeof(ICombatState), typeof(Creature), typeof(decimal),
+                 typeof(ValueProp), typeof(Creature), typeof(CardModel), typeof(CardPlay)]) is { } calculate)
+                yield return calculate;
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

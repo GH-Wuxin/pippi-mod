@@ -24,7 +24,7 @@
   "PIPPI_GROWTH.title": "节奏成长",
   "PIPPI_GROWTH.description": "卡面已计入当前成长。每幕通关 +6；本战峰值自150起每30 BPM +3（最多+30）。同一原牌和复制品每回合只加一次首段格挡，照常算敏捷和脆弱；初始防御只拿一半。",
   "PIPPI_CRITICAL_EXHAUST.title": "关键消耗",
-  "PIPPI_CRITICAL_EXHAUST.description": "不能靠升级或附魔移除消耗。重放只重复伤害、原生格挡与减益。",
+  "PIPPI_CRITICAL_EXHAUST.description": "无法通过升级或附魔移除消耗。",
   "PIPPI_CHALLENGE.close": "关闭 Mod 面板",
   "PIPPI_CHALLENGE.none": "未选择 Mod",
   "PIPPI_CHALLENGE.choose": "选择本局的挑战 Mod",

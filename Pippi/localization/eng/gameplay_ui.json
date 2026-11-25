@@ -24,7 +24,7 @@
   "PIPPI_GROWTH.title": "Rhythm Growth",
   "PIPPI_GROWTH.description": "q increases by 1 per 30 combat-peak BPM above 150, up to 10. Losing BPM does not reduce it. Block growth G=6 per completed Act +3q.\nRelevant values already include current growth. An original card and its copies share one first-segment G grant per own turn, before normal Dexterity and Frail. Replays do not repeat G. Starter Defend gains half G.",
   "PIPPI_CRITICAL_EXHAUST.title": "Protected Exhaust",
-  "PIPPI_CRITICAL_EXHAUST.description": "This Exhaust limits resource loops and cannot be removed by an enchantment or upgrade. Additional replays repeat damage, native Block and debuffs; other resource effects resolve only once.",
+  "PIPPI_CRITICAL_EXHAUST.description": "This Exhaust cannot be removed by an enchantment or upgrade.",
   "PIPPI_CHALLENGE.close": "Close mods",
   "PIPPI_CHALLENGE.none": "No mods selected",
   "PIPPI_CHALLENGE.choose": "Choose modifiers for this run",

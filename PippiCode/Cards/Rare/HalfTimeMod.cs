@@ -16,8 +16,7 @@ public sealed class HalfTimeMod() : PippiModCard(2, CardType.Power, TargetType.S
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<HalfTimeModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        await PowerCmd.Apply<HalfTimeModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
     protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);

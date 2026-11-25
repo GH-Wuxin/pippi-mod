@@ -34,25 +34,22 @@ public sealed class PeakDamageVar(decimal damage, int coefficient, int divisor =
     public override void UpdateCardPreview(CardModel card, CardPreviewMode previewMode,
         Creature? target, bool runGlobalHooks)
     {
-        base.UpdateCardPreview(card, previewMode, target, false);
-        if (card.IsCanonical || card.Owner is null)
+        bool owned = !card.IsCanonical && card.Owner is not null;
+        bool useHooks = owned && runGlobalHooks && card.CombatState is not null;
+        decimal damage = owned ? WithPeak(card) : BaseValue;
+        if (damage == BaseValue)
+        {
+            base.UpdateCardPreview(card, previewMode, target, useHooks);
             return;
-        decimal value = WithPeak(card);
-        if (runGlobalHooks && card.CombatState is not null)
-        {
-            PreviewValue = Hook.ModifyDamage(card.Owner.RunState, card.CombatState, target,
-                card.Owner.Creature, value, Props, card, null, ModifyDamageHookType.All,
-                previewMode, out _);
         }
-        else
-        {
-            if (card.Enchantment is { } enchantment)
-            {
-                value += enchantment.EnchantDamageAdditive(value, Props);
-                value *= enchantment.EnchantDamageMultiplicative(value, Props);
-            }
-            PreviewValue = value;
-        }
+
+        // Keep the card's printed and enchanted base intact while the native preview
+        // applies target-specific block, redirection and HP-loss limits to the scaled hit.
+        if (card.Enchantment is not null)
+            base.UpdateCardPreview(card, previewMode, target, false);
+        var scaledHit = new DamageVar(damage, Props);
+        scaledHit.UpdateCardPreview(card, previewMode, target, useHooks);
+        PreviewValue = scaledHit.PreviewValue;
     }
 }
 

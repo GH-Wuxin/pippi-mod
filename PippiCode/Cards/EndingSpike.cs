@@ -19,8 +19,7 @@ public sealed class EndingSpike() : PippiCard(0, CardType.Attack, CardRarity.Com
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<EndingSpikePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        await PowerCmd.Apply<EndingSpikePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);
     }
 

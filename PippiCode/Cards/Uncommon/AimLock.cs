@@ -22,8 +22,6 @@ public sealed class AimLock() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await PowerCmd.Remove<FrailPower>(Owner.Creature);
         await PowerCmd.Apply<ArtifactPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }

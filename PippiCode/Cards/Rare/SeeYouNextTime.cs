@@ -13,8 +13,6 @@ public sealed class SeeYouNextTime() : PippiCard(1, CardType.Power, CardRarity.R
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         var state = RareCombatState.For(Owner);
         state.RecoveryTier = Math.Max(state.RecoveryTier, IsUpgraded ? 2 : 1);
         int tier = state.RecoveryTier;

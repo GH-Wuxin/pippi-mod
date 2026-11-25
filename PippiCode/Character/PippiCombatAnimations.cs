@@ -108,7 +108,8 @@ internal static class PippiCombatAnimations
             if (__instance.Block <= __state || __instance.Player?.Character is not Pippi)
                 return;
             var animation = __instance.GetCreatureNode()?.Body.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
-            if (animation?.CurrentAnimation.ToString() is "attack" or "cast" or "power" or "powerup")
+            // Passive block can arrive during a hit. Card plays and fully blocked hits have their own triggers.
+            if (animation?.CurrentAnimation.ToString() is "attack" or "cast" or "power" or "powerup" or "hurt")
                 return;
             Play(__instance, "block");
         }

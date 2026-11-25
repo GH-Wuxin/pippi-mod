@@ -21,8 +21,7 @@ public sealed class AiNoSukima() : BeatmapCard(2, CardType.Power, CardRarity.Unc
     protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<AiNoSukimaPower>(choiceContext, Owner.Creature, 5, Owner.Creature, this);
+        await PowerCmd.Apply<AiNoSukimaPower>(choiceContext, Owner.Creature, 5, Owner.Creature, this);
     }
 
     protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);

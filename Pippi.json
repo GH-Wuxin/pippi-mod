@@ -3,7 +3,7 @@
   "name": "Pippi",
   "author": "Wuxin",
   "description": "osu! Standard模式吉祥物pippi\nBPM与Combo成长、章节防御。普通恐惧模式强调爽感，Hard Rock保留高压敌人数值并要求构筑。\n适用于Beta分支；0.4首轮平衡版本。",
-  "version": "0.4.6-Beta",
+  "version": "0.4.7-Beta",
   "min_game_version": "0.113.0",
   "has_pck": true,
   "has_dll": true,

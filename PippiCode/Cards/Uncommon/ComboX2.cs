@@ -24,11 +24,9 @@ public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await GainBpm(choiceContext, 20 - CurrentBpm % 20);
+        await GainBpm(choiceContext, 20 - CurrentBpm % 20);
         await PippiCardAttacks.Create(this, cardPlay, 6).TargetingAllOpponents(CombatState!).Execute(choiceContext);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 
     protected override void OnUpgrade()

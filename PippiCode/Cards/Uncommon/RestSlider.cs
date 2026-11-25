@@ -20,7 +20,6 @@ public sealed class RestSlider() : PippiCard(1, CardType.Power, CardRarity.Uncom
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<RestSliderPower>(choiceContext, Owner.Creature, IsUpgraded ? 20 : 14, Owner.Creature, this);
+        await PowerCmd.Apply<RestSliderPower>(choiceContext, Owner.Creature, IsUpgraded ? 20 : 14, Owner.Creature, this);
     }
 }

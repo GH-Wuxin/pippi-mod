@@ -13,8 +13,6 @@ public sealed class SuddenDeathMod() : PippiModCard(1, CardType.Power, TargetTyp
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         await PowerCmd.Apply<SuddenDeathModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }

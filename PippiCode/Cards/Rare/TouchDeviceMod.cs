@@ -26,7 +26,7 @@ public sealed class TouchDeviceMod() : PippiModCard(2, CardType.Attack, TargetTy
                     : await TouchTargetChoice.Pick(choiceContext, Owner, previous, tap + 1, DynamicVars["Taps"].IntValue);
             if (target?.IsHittable != true)
                 break;
-            if (PippiBalance.FirstResolution(cardPlay) && previous is not null && target != previous)
+            if (previous is not null && target != previous)
                 await GainCombo(choiceContext, cardPlay, 30);
             await CreateAttack(cardPlay).Targeting(target).Execute(choiceContext);
             previous = target;

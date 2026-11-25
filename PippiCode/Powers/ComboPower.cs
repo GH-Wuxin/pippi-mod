@@ -40,7 +40,8 @@ public sealed class ComboPower : PippiPower
             ? PippiBalanceRules.ComboMultiplier(fight.Combo) : 1m;
 
     internal Task GainFromCard(PlayerChoiceContext choiceContext, CardPlay cardPlay, int amount) =>
-        cardPlay.Player == Owner.Player && PippiBalance.FirstResolution(cardPlay)
+        cardPlay.Player == Owner.Player &&
+        (cardPlay.Card.Type is CardType.Attack or CardType.Power || PippiBalance.FirstResolution(cardPlay))
             ? GainCombo(choiceContext, amount, cardPlay.Card) : Task.CompletedTask;
 
     internal async Task GainCombo(PlayerChoiceContext choiceContext, int amount, CardModel? cardSource = null)

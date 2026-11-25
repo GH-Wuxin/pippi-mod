@@ -26,8 +26,6 @@ public sealed class BurningHeart() : PippiCard(1, CardType.Power, CardRarity.Unc
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         if (await PowerCmd.Apply<BurningHeartPower>(choiceContext, Owner.Creature, DynamicVars["Bpm"].IntValue, Owner.Creature, this) is { } power)
             power.ComboPerExhaust = DynamicVars["Combo"].IntValue;
     }

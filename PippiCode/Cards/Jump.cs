@@ -23,8 +23,7 @@ public sealed class Jump() : PippiCard(1, CardType.Attack, CardRarity.Common, Ta
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 
     protected override void OnUpgrade()

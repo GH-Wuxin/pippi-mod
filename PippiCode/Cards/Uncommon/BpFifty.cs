@@ -20,8 +20,6 @@ public sealed class BpFifty() : PippiCard(0, CardType.Power, CardRarity.Uncommon
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         if (PippiEconomyClaims.TryClaim(this, "BpFifty"))
             await PowerCmd.Apply<BpFiftyPower>(choiceContext, Owner.Creature, DynamicVars["Pp"].IntValue, Owner.Creature, this);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);

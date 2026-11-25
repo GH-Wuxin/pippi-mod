@@ -11,8 +11,6 @@ public sealed class PerfectMod() : PippiModCard(2, CardType.Power, TargetType.Se
 {
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         PippiFight.For(Owner.Creature)?.EnablePerfectReward();
         await PowerCmd.Apply<BufferPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
         await PowerCmd.Apply<PerfectModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);

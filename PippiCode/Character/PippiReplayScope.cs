@@ -17,7 +17,7 @@ namespace Pippi.PippiCode.Character;
 
 /// <summary>
 /// Carries the native play through awaits and nested plays. Besides the explicit Pippi-card guards,
-/// this covers native cards obtained from other pools: replaying one cannot duplicate its resources.
+/// this also covers cards obtained from other pools. Attack buffs and Power applications resolve per play.
 /// A nested first play gets its own scope. Enemy reactions and generated Status/Curse cards remain real.
 /// </summary>
 internal static class PippiReplayScope
@@ -37,8 +37,11 @@ internal static class PippiReplayScope
 
     private static bool Suppress(Player player) =>
         RepeatedCard is { } card && ReferenceEquals(card.Owner, player);
+    private static bool SuppressCombatResources(Player player) =>
+        RepeatedCard is { Type: not (CardType.Power or CardType.Attack) } card && ReferenceEquals(card.Owner, player);
+
     private static bool SuppressPower(PowerModel power, Creature target, decimal amount, CardModel? source) =>
-        RepeatedCard is { } card && source == card && ReferenceEquals(card.Owner, target.Player ?? target.PetOwner) &&
+        RepeatedCard is { Type: not (CardType.Power or CardType.Attack) } card && source == card && ReferenceEquals(card.Owner, target.Player ?? target.PetOwner) &&
         power.Type != PowerType.Debuff && amount > 0;
 
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.OnPlayWrapper))]
@@ -111,7 +114,7 @@ internal static class PippiReplayScope
         [HarmonyPriority(Priority.First)]
         private static bool Prefix(Player player, ref Task<IEnumerable<CardModel>> __result)
         {
-            if (!Suppress(player)) return true;
+            if (!SuppressCombatResources(player)) return true;
             __result = Task.FromResult(Enumerable.Empty<CardModel>());
             return false;
         }
@@ -125,7 +128,7 @@ internal static class PippiReplayScope
              AccessTools.Method(typeof(PlayerCmd), nameof(PlayerCmd.GainStars))];
         private static bool Prefix(Player player, ref Task __result)
         {
-            if (!Suppress(player)) return true;
+            if (!SuppressCombatResources(player)) return true;
             __result = Task.CompletedTask;
             return false;
         }
@@ -159,7 +162,7 @@ internal static class PippiReplayScope
         private static bool Prefix(Creature creature, ref Task __result)
         {
             var player = creature.Player ?? creature.PetOwner;
-            if (DuringDeathRecovery.Value || player is null || !Suppress(player)) return true;
+            if (DuringDeathRecovery.Value || player is null || !SuppressCombatResources(player)) return true;
             __result = Task.CompletedTask;
             return false;
         }
@@ -171,7 +174,7 @@ internal static class PippiReplayScope
     {
         private static bool Prefix(Player player, ref Task __result)
         {
-            if (!Suppress(player)) return true;
+            if (!SuppressCombatResources(player)) return true;
             __result = Task.CompletedTask;
             return false;
         }
@@ -182,7 +185,7 @@ internal static class PippiReplayScope
     {
         private static bool Prefix(Player player, ref Task __result)
         {
-            if (!Suppress(player)) return true;
+            if (!SuppressCombatResources(player)) return true;
             __result = Task.CompletedTask;
             return false;
         }
@@ -193,7 +196,7 @@ internal static class PippiReplayScope
     {
         private static bool Prefix(Player summoner, ref Task<SummonResult> __result)
         {
-            if (!Suppress(summoner)) return true;
+            if (!SuppressCombatResources(summoner)) return true;
             __result = Task.FromResult(new SummonResult(summoner.Osty, 0));
             return false;
         }
@@ -204,7 +207,7 @@ internal static class PippiReplayScope
     {
         private static bool Prefix(Player player, ref Task<IEnumerable<SovereignBlade>> __result)
         {
-            if (!Suppress(player)) return true;
+            if (!SuppressCombatResources(player)) return true;
             __result = Task.FromResult(Enumerable.Empty<SovereignBlade>());
             return false;
         }
@@ -303,7 +306,7 @@ internal static class PippiReplayScope
         {
             if (RepeatedCard is null) return true;
             var original = cards.ToArray();
-            var allowed = original.Where(card => !Suppress(card.Owner) || card.Type is CardType.Status or CardType.Curse).ToArray();
+            var allowed = original.Where(card => !SuppressCombatResources(card.Owner) || card.Type is CardType.Status or CardType.Curse).ToArray();
             if (allowed.Length == original.Length) return true;
             __result = GenerateAllowed(original, allowed, newPileType, creator, position);
             return false;
@@ -324,10 +327,14 @@ internal static class PippiReplayScope
         [typeof(IEnumerable<CardModel>), typeof(CardPile), typeof(CardPilePosition), typeof(AbstractModel), typeof(bool), typeof(bool)])]
     private static class GenerateAndRetrieveOnce
     {
-        private static bool ShouldSuppress(CardModel card, CardPile pile) => Suppress(card.Owner) &&
-            card.Type is not (CardType.Status or CardType.Curse) &&
-            (pile.Type is PileType.Hand or PileType.Deck ||
-             (card.Pile is null && pile.Type is PileType.Draw or PileType.Discard));
+        private static bool ShouldSuppress(CardModel card, CardPile pile) =>
+            card.Type is not (CardType.Status or CardType.Curse) && pile.Type switch
+            {
+                PileType.Deck => Suppress(card.Owner),
+                PileType.Hand => SuppressCombatResources(card.Owner),
+                PileType.Draw or PileType.Discard when card.Pile is null => SuppressCombatResources(card.Owner),
+                _ => false
+            };
 
         private static bool Prefix(IEnumerable<CardModel> cards, CardPile newPile, CardPilePosition position,
             AbstractModel? clonedBy, bool skipVisuals, bool isChangingOwners,

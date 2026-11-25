@@ -15,8 +15,6 @@ public sealed class HiddenMod() : PippiModCard(2, CardType.Power, TargetType.Sel
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         if (Character.PippiFight.For(Owner.Creature) is { } fight)
             fight.SilverGrade = true;
         var state = RareCombatState.For(Owner);

@@ -42,8 +42,7 @@ public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Unco
             !second.Results.SelectMany(hit => hit).Any(hit => hit.Receiver == right))
             return;
 
-        if (PippiBalance.FirstResolution(cardPlay))
-            await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         await PowerCmd.Apply<VulnerablePower>(choiceContext, new[] { left, right }.Where(enemy => enemy.IsAlive),
             1, Owner.Creature, this);
     }

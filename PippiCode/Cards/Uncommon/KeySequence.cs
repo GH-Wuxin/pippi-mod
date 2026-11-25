@@ -23,8 +23,6 @@ public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Unco
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await PowerCmd.Apply<KeySequencePower>(choiceContext, Owner.Creature, DynamicVars["Combo"].IntValue, Owner.Creature, this);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
     }

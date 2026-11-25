@@ -14,8 +14,6 @@ public sealed class NumberOne() : PippiCard(1, CardType.Power, CardRarity.Rare, 
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await GainCombo(choiceContext, cardPlay, DynamicVars["InitialCombo"].IntValue);
         await PowerCmd.Apply<NumberOnePower>(choiceContext, Owner.Creature, DynamicVars["Combo"].BaseValue, Owner.Creature, this);
     }

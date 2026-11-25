@@ -32,8 +32,6 @@ public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.R
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(play))
-            return;
         await PowerCmd.Apply<FreedomDivePower>(context, Owner.Creature, 1, Owner.Creature, this);
         int current = Owner.Creature.GetPower<BpmPower>()?.Amount ?? BpmPower.StartingBpm;
         if (current < FreedomDivePower.Floor)

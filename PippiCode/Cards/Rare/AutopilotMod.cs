@@ -12,9 +12,7 @@ public sealed class AutopilotMod() : PippiModCard(1, CardType.Power, TargetType.
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bonus", 8)];
 
     protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
-        PippiBalance.FirstResolution(cardPlay)
-            ? PowerCmd.Apply<AutopilotModPower>(choiceContext, Owner.Creature, DynamicVars["Bonus"].IntValue, Owner.Creature, this)
-            : Task.CompletedTask;
+        PowerCmd.Apply<AutopilotModPower>(choiceContext, Owner.Creature, DynamicVars["Bonus"].IntValue, Owner.Creature, this);
 
     protected override void OnUpgrade() => DynamicVars["Bonus"].UpgradeValueBy(4);
 }

@@ -24,8 +24,7 @@ public sealed class Vibro() : PippiCard(1, CardType.Power, CardRarity.Ancient, T
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (PippiBalance.FirstResolution(cardPlay))
-            await PowerCmd.Apply<VibroPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        await PowerCmd.Apply<VibroPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
     protected override void OnUpgrade() => AddKeyword(CardKeyword.Innate);

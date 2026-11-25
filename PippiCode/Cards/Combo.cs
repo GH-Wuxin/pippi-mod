@@ -26,8 +26,7 @@ public sealed class Combo() : PippiCard(1, CardType.Attack, CardRarity.Basic, Ta
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 3);
-        if (PippiBalance.FirstResolution(cardPlay))
-            await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 
     protected override void OnUpgrade()
