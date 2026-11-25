@@ -40,7 +40,7 @@ internal static class PippiChallengeHud
         row.AddThemeConstantOverride("separation", Gap);
         foreach (var code in enabled)
         {
-            var tex = code == "HR" ? DreadModPanel.LoadHardRockIcon() : icons.GetValueOrDefault(code);
+            var tex = code == "HR" ? DreadModPanel.LoadHardRockIcon() : code == "WC" ? DreadModPanel.LoadWhitecarIcon() : icons.GetValueOrDefault(code);
             row.AddChild(Badge(code, tex));
         }
         __instance.AddChild(row);
@@ -107,6 +107,7 @@ internal static class PippiChallengeHud
         if (PippiChallengeModes.Flashlight(run)) result.Add("FL");
         if (PippiChallengeModes.Perfect(run)) result.Add("PF");
         else if (PippiChallengeModes.OneHp(run)) result.Add("SD");
+        if (PippiChallengeModes.Whitecar(run)) result.Add("WC");
         return result;
     }
 

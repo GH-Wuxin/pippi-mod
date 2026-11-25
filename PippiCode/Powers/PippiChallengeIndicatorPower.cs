@@ -14,6 +14,9 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
     // Stable files, the game's stock unknown-power graphic is an explicit fallback.
     private const string MissingArt = "res://images/powers/missing_power.png";
     internal virtual string? StableIconCode => null;
+    protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
+        && this is (HiddenEnemyChallengePower or DoubleTimeChallengePower or NightcoreChallengePower)
+        ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
     internal void Signal() => Flash();
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;

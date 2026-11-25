@@ -33,10 +33,17 @@
   "PIPPI_CHALLENGE.HD.tip": "怪物会在某些回合获得格挡",
   "PIPPI_CHALLENGE.DT.tip": "在2,5,8...回合，敌人会多行动一次",
   "PIPPI_CHALLENGE.NC.tip": "在1,4,7...回合，敌人会多行动一次",
-  "PIPPI_CHALLENGE.FL.tip": "隐藏手牌费用。",
+  "PIPPI_CHALLENGE.FL.tip": "隐藏敌人的行动意图。",
   "PIPPI_CHALLENGE.SD.tip": "最大生命为1。",
   "PIPPI_CHALLENGE.PF.tip": "最大生命为1。移除增加最大生命的奖励。",
   "PIPPI_CHALLENGE.title": "恐惧模式 · Mod",
   "PIPPI_CHALLENGE.on": "已启用",
-  "PIPPI_CHALLENGE.off": "关闭"
+  "PIPPI_CHALLENGE.off": "关闭",
+  "PIPPI_CHALLENGE.Whitecar.tip": "每幕多 3 层，并强化部分已开启的 Mod。",
+  "PIPPI_CHALLENGE.whitecar.HR.tip": "敌人血量随层数大幅增长，力量随幕数大幅增长。",
+  "PIPPI_CHALLENGE.whitecar.HD.tip": "敌人每回合获得格挡。你每回合最多打出 6 张牌。",
+  "PIPPI_CHALLENGE.whitecar.DT.tip": "敌人在第 2、3、5、6、8、9……回合行动两次。",
+  "PIPPI_CHALLENGE.whitecar.NC.tip": "敌人在第 1、2、4、5、7、8……回合行动两次。",
+  "PIPPI_CHALLENGE.whitecar.FL.tip": "敌人的血量、格挡、行动意图和 Buff 均显示为「?」。",
+  "PIPPI_CHALLENGE.masked_stats": "生命 ?   格挡 ?   Buff ?"
 }

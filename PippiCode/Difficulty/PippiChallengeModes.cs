@@ -21,6 +21,7 @@ internal enum ChallengeMode
     Flashlight = 8,
     SuddenDeath = 16,
     Perfect = 32,
+    Whitecar = 64,
 }
 
 internal static class PippiChallengeModes
@@ -34,6 +35,7 @@ internal static class PippiChallengeModes
     internal static bool IsOneHp => OneHp(Current);
     internal static bool IsPerfect => Perfect(Current);
 
+    internal static bool Whitecar(IRunState? run) => Has(run, ChallengeMode.Whitecar);
     internal static bool Hidden(IRunState? run) => Has(run, ChallengeMode.Hidden);
     internal static bool Flashlight(IRunState? run) => Has(run, ChallengeMode.Flashlight);
     internal static bool OneHp(IRunState? run) => Has(run, OneLife);
@@ -43,8 +45,8 @@ internal static class PippiChallengeModes
     internal static bool DoubleTime(IRunState? run) => Has(run, ChallengeMode.DoubleTime);
 
     internal static bool ExtraIntent(IRunState? run, int round) =>
-        Nightcore(run) ? PippiChallengeSchedule.Nightcore(round)
-        : DoubleTime(run) && PippiChallengeSchedule.DoubleTime(round);
+        Nightcore(run) ? PippiChallengeSchedule.Nightcore(round, Whitecar(run))
+        : DoubleTime(run) && PippiChallengeSchedule.DoubleTime(round, Whitecar(run));
 
     private static bool Has(IRunState? run, ChallengeMode modes) =>
         run != null && saved != null && (((ChallengeMode)saved[run]) & modes) != 0;

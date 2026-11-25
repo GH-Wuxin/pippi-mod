@@ -79,4 +79,18 @@ Equal(PippiChallengeSchedule.HiddenNextLayer(7), 3, "new layer only after comple
 Equal(PippiChallengeSchedule.HiddenNextLayer(3), 1, "last layer");
 Equal(PippiChallengeSchedule.HiddenNextLayer(1), 0, "end after one breaks");
 
+Equal(string.Join(",", roundRange.Where(r => PippiChallengeSchedule.DoubleTime(r, true))), "2,3,5,6,8,9,11,12", "Whitecar DT");
+Equal(string.Join(",", roundRange.Where(r => PippiChallengeSchedule.Nightcore(r, true))), "1,2,4,5,7,8,10,11", "Whitecar NC");
+foreach (var (act, expected) in new [] {(0, "0,2,0,2,0,2,0,0,0"), (1, "1,0,0,3,0,5,0,0,0"), (2, "3,0,5,0,7,0,9,0,11")})
+    Equal(string.Join(",", Enumerable.Range(1,9).Select(r => PippiChallengeSchedule.WhitecarStrength(act, r))), expected, $"Whitecar STR act {act+1}");
+Equal(string.Join(",", Enumerable.Range(0,9).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(100,i))), "20,16,12,8,4,2,1,0,0", "Whitecar layers");
+Equal(string.Join(",", Enumerable.Range(0,8).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(7,i))), "1,1,1,1,1,1,1,0", "tiny enemy exhaustion");
+Equal(PippiChallengeSchedule.WhitecarShieldLayer(12000,0), 2400, "large third-act boss opening");
+Equal(PippiChallengeSchedule.WhitecarShieldLayer(int.MaxValue,0), 429496729, "no integer overflow");
+foreach (var (act,normal,wc) in new[] {(0,1.02m,1.03m),(1,1.05m,1.07m),(2,1.08m,1.10m)})
+{
+    Equal(PippiChallengeSchedule.GrowthPerFloor(act,false),normal,"ordinary HR is unchanged");
+    Equal(PippiChallengeSchedule.GrowthPerFloor(act,true),wc,"Whitecar HR");
+}
+
 Console.WriteLine($"PASS: {checks} balance-rule checks. These tests do not execute the game engine.");

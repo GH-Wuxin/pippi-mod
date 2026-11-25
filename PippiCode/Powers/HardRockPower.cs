@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Difficulty;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -25,6 +26,9 @@ public sealed class HardRockPower : PippiPower
         [new DynamicVar("FirstRound", 0), new DynamicVar("FirstStrength", 0),
          new DynamicVar("SecondRound", 0), new DynamicVar("SecondStrength", 0)];
 
+    protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
+        ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
+
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
         var (firstRound, firstStrength, secondRound, secondStrength) = Owner.CombatState!.RunState.CurrentActIndex switch
@@ -48,7 +52,12 @@ public sealed class HardRockPower : PippiPower
         if (side != CombatSide.Player || round <= _lastGrantRound || !Owner.IsAlive) return;
 
         int strength;
-        if (round == DynamicVars["FirstRound"].IntValue) strength = DynamicVars["FirstStrength"].IntValue;
+        if (PippiChallengeModes.Whitecar(combatState.RunState))
+        {
+            strength = PippiChallengeSchedule.WhitecarStrength(combatState.RunState.CurrentActIndex, round);
+            if (strength == 0) return;
+        }
+        else if (round == DynamicVars["FirstRound"].IntValue) strength = DynamicVars["FirstStrength"].IntValue;
         else if (round == DynamicVars["SecondRound"].IntValue) strength = DynamicVars["SecondStrength"].IntValue;
         else return;
 

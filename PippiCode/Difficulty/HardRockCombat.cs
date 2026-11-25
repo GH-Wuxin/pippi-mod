@@ -19,7 +19,6 @@ internal static class HardRockCombat
     private sealed record SpawnHealth(int Original, int Adjusted);
     private static readonly ConditionalWeakTable<Creature, SpawnHealth> SpawnRolls = new();
     private static readonly ConditionalWeakTable<PowerModel, object> AdjustedCaps = new();
-    private static readonly decimal[] GrowthPerFloor = [1.02m, 1.05m, 1.08m];
     private const int MaxHealth = 999_999_999;
 
     internal static void Install(Harmony harmony)
@@ -52,12 +51,14 @@ internal static class HardRockCombat
     {
         // This is the same history the game uses for TotalFloor, including the current map point.
         var history = run.MapPointHistory;
+        var whitecar = PippiChallengeModes.Whitecar(run);
         decimal factor = 1m;
-        for (int act = 0; act < Math.Min(history.Count, GrowthPerFloor.Length); act++)
+        for (int act = 0; act < Math.Min(history.Count, 3); act++)
         {
+            var growth = PippiChallengeSchedule.GrowthPerFloor(act, whitecar);
             for (int floor = 0; floor < history[act].Count; floor++)
             {
-                factor *= GrowthPerFloor[act];
+                factor *= growth;
                 if (factor >= MaxHealth) return MaxHealth;
             }
         }

@@ -19,7 +19,7 @@ internal sealed class DreadModPanel
     private const int TileHeight = 198;
     private const int TileGap = 12;
     private const int Inset = 26;
-    private const int PanelWidth = 5 * TileWidth + 4 * TileGap + 2 * Inset;
+    private const int PanelWidth = 6 * TileWidth + 5 * TileGap + 2 * Inset;
     private const int PanelHeight = 303;
 
     private static readonly Color Cream = new(1f, .965f, .886f);
@@ -130,6 +130,7 @@ internal sealed class DreadModPanel
             new(_surface, 2, ChallengeMode.DoubleTime, bold, body, tileTexture, null, new Color(.78f, .70f, 1f), onSelect, IsInteractive),
             new(_surface, 3, ChallengeMode.Flashlight, bold, body, tileTexture, null, new Color(.88f, .91f, 1f), onSelect, IsInteractive),
             new(_surface, 4, ChallengeMode.SuddenDeath, bold, body, tileTexture, null, new Color(1f, .73f, .53f), onSelect, IsInteractive),
+            new(_surface, 5, ChallengeMode.Whitecar, bold, body, tileTexture, LoadWhitecarIcon(), Colors.White, onSelect, IsInteractive),
         ];
         for (int i = 0; i < _tiles.Length; i++)
         {
@@ -213,6 +214,7 @@ internal sealed class DreadModPanel
         {
             var (code, enabled) = tile.BaseMode switch
             {
+                ChallengeMode.Whitecar => ("Whitecar", modes.HasFlag(ChallengeMode.Whitecar)),
                 ChallengeMode.None => ("HR", hr),
                 ChallengeMode.Hidden => ("HD", modes.HasFlag(ChallengeMode.Hidden)),
                 ChallengeMode.DoubleTime when modes.HasFlag(ChallengeMode.Nightcore) => ("NC", true),
@@ -223,7 +225,7 @@ internal sealed class DreadModPanel
             };
             if (enabled)
                 active.Add(code);
-            tile.Paint(code, _stableIcons.GetValueOrDefault(code), enabled, canEdit, animate && _expanded);
+            tile.Paint(code, _stableIcons.GetValueOrDefault(code), enabled, canEdit, animate && _expanded, modes.HasFlag(ChallengeMode.Whitecar));
         }
         _activeCount = active.Count;
         var status = active.Count == 0 ? Local("none") : string.Join("  ·  ", active);
@@ -281,7 +283,14 @@ internal sealed class DreadModPanel
             _icon = Texture(icon, TextureRect.StretchModeEnum.KeepAspectCentered);
             _icon.Visible = icon != null;
             _face.AddChild(_icon);
-            Place(_icon, 33, 6, 84, 84);
+            if (mode == ChallengeMode.Whitecar)
+            {
+                Place(_icon, 33, 0, 84, 76);
+                var name = Label("Whitecar", bold, 18, 15, Colors.White);
+                _face.AddChild(name);
+                Place(name, 4, 73, TileWidth - 8, 23);
+            }
+            else Place(_icon, 33, 6, 84, 84);
             _badge = Label("", bold, 39, 34, Cream);
             _face.AddChild(_badge);
             Place(_badge, 8, 9, TileWidth - 16, 80);
@@ -307,7 +316,7 @@ internal sealed class DreadModPanel
             Button.FocusExited += RetargetHover;
         }
 
-        internal void Paint(string code, Texture2D? stableIcon, bool selected, bool canEdit, bool animate)
+        internal void Paint(string code, Texture2D? stableIcon, bool selected, bool canEdit, bool animate, bool whitecar)
         {
             var changed = _selected != selected || _code != code;
             var changedVariant = _selected && selected && _code != code;
@@ -320,10 +329,10 @@ internal sealed class DreadModPanel
             _icon.Visible = _icon.Texture != null;
             _badge.Visible = _icon.Texture == null;
             _badge.SetTextAutoSize(code);
-            var description = Local(code + ".tip");
+            var description = Local((whitecar && code is ("HR" or "HD" or "DT" or "NC" or "FL") ? "whitecar." : "") + code + ".tip");
             _description.SetTextAutoSize(description);
             Button.AccessibilityName = code;
-            Button.AccessibilityDescription = description;
+            Button.AccessibilityDescription = Button.TooltipText = description;
             var transition = canEdit && selected ? code switch
             {
                 "DT" => "DT → NC", "SD" => "SD → PF",
@@ -350,7 +359,9 @@ internal sealed class DreadModPanel
         private float RestY => _selected ? (_hovered ? -10f : -8f) : _hovered ? -3f : 0f;
         private float RestScale => _selected ? 1.025f : 1f;
         private Color FrameColor => _selected ? _accent : _hovered ? DimFrame.Lerp(_accent, .42f) : DimFrame;
-        private Color IconColor => _selected || _hovered ? Colors.White : DimIcon;
+        private Color IconColor => BaseMode == ChallengeMode.Whitecar
+            ? (_selected ? new Color(1.24f, 1.24f, 1.24f) : new Color(.51f, .51f, .54f))
+            : _selected || _hovered ? Colors.White : DimIcon;
         private Color TextColor => _selected || _hovered ? Colors.White : Muted;
         private Color StatusColor => _selected ? _accent : Muted;
 
@@ -399,6 +410,49 @@ internal sealed class DreadModPanel
     {
         Color = color, MouseFilter = Control.MouseFilterEnum.Ignore
     };
+
+    internal static Texture2D? LoadWhitecarIcon() => WhitecarIcon.Value;
+    private static readonly Lazy<Texture2D?> WhitecarIcon = new(() =>
+    {
+        // Self-contained vector art: the off/on tint is applied by the tile. No private skin required.
+        const string svg = """
+        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+          <title id="title">Whitecar</title>
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <!-- Two short, cool-grey speed marks behind the hatch. -->
+            <path d="M2.8 30.5 6 31.8M4.6 24.7l5.7 2.4" fill="none" stroke="#9daec0" stroke-width="1.8"/>
+        
+            <!-- Tires share an axle direction; the far wheel only peeks below the bumper. -->
+            <path d="M53.6 36.8c3.5.2 5.5 3.2 4.4 7.1-1 3.5-3.4 5.2-6.7 4.8l-1.5-3.6z" fill="#222d42" stroke="#111827" stroke-width="2"/>
+            <path d="M8.1 36.4c1.1-4 4.4-5.1 7.5-3.4 3.3 1.9 4.2 6 2.7 9.5-1.4 3.3-4.4 4.6-7.4 3.2-3.2-1.5-4.1-5.5-2.8-9.3zm19 8.4c1.5-4.1 5-5.3 8.2-3.4 3.4 2 4.4 6 2.8 9.8-1.5 3.6-4.8 5.2-7.9 3.7-3.5-1.6-4.6-6.1-3.1-10.1z" fill="#222d42" stroke="#111827" stroke-width="2"/>
+        
+            <!-- Three-quarter front, with flared wheel arches and a steep, compact hatch roof. -->
+            <path d="M7.4 25.8 13 23l5.5-6.2 11.7-4 11.6 4.5 7.9 10.3 7.6 5.7c2.6 1.9 3.8 4.7 3.5 7.5l-.4 3.2L42 51.7l-6-2.5c.5-3.4-.7-6.1-3.3-6.9-2.4-.8-4.8 1-5.7 4.5l-8.9-3.7c.4-3.3-.7-5.8-3-6.7-2.5-.9-4.8.7-5.8 3.6l-3.9-1.8-1.2-6.7z" fill="#fff" stroke="#111827" stroke-width="2.5"/>
+            <path d="M6.1 31.7 34.4 43.5l6.6 2.8.5 4-4.3-1.8c.3-3.5-1-6.3-4.1-7.2-2.9-.8-5.4 1-6.7 4.1l-7.1-3c.2-3.3-1-5.9-3.8-6.9-2.7-1-5.1.4-6.7 3.1l-2.4-1.1z" fill="#c8d6e5"/>
+            <path d="m38.4 38.9 17.4-6.8 2.1 1.7-17.7 7.4z" fill="#d8e2eb"/>
+        
+            <!-- Large windows set inside the white pillars. -->
+            <path d="m13.2 25 6.2-6.3 9.5 3.7 4.8 9.7z" fill="#344763" stroke="#111827" stroke-width="1.45"/>
+            <path d="m31.1 22.2 10.5-3.9 6.5 9-12.9 5.2z" fill="#3f5676" stroke="#111827" stroke-width="1.45"/>
+            <path d="m34.1 23.1 6.9-2.5 1.3 1.8-7.5 2.9z" fill="#7792af"/>
+            <path d="m14.8 25 4.8-4.8 3.4 1.4-3.7 5.1z" fill="#58708e"/>
+            <path d="m23.5 21.1 2.9 8.1" fill="none" stroke="#111827" stroke-width="1.4"/>
+        
+            <!-- A small rally livery slash, echoing the red tow loop. -->
+            <path d="m19.4 35.1 6.7 2.8-1.6 1.7-6.7-2.8z" fill="#e47270"/>
+        
+            <!-- Low rally hood vent, broad dark grille, and squared lamps. -->
+            <path d="m37.5 35.5 8.6-3.4 2 1.4-8.6 3.5z" fill="#647990"/>
+            <path d="m39 42.6 4 1.9 15.8-6.6-.3 4.9-16 6.8-3.9-1.8z" fill="#233146"/>
+            <path d="m39.7 41 3.8 1.5 2.4-1-1.3 3.3-2.2.9-2.8-1.3zm14.2-3.2 4.5-1.9.6 1.7-.2 1.1-5.8 2.4z" fill="#ecfaff"/>
+            <path d="m49.5 44.8 2.9-1.2" fill="none" stroke="#f07876" stroke-width="1.45"/>
+            <path d="M12.1 40.5c.4-1.3 1.5-1.7 2.5-1.1 1 .6 1.4 1.9.9 3-.4 1.1-1.5 1.5-2.5 1s-1.3-1.8-.9-2.9zm19 7.8c.5-1.4 1.6-1.8 2.6-1.2s1.4 1.9.9 3.1c-.5 1.2-1.6 1.7-2.6 1.1s-1.4-1.9-.9-3z" fill="#aebdd0"/>
+          </g>
+        </svg>
+        """;
+        using var image = new Image();
+        return image.LoadSvgFromString(svg, 1.5f) == Error.Ok ? ImageTexture.CreateFromImage(image) : null;
+    });
 
     internal static Texture2D? LoadHardRockIcon() => Load<Texture2D>(MainFile.ResPath + "/images/ui/hard_rock.png");
 

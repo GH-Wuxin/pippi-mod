@@ -39,6 +39,8 @@ internal static class PippiTempoCombat
         perform = AccessTools.Field(typeof(MoveState), "_onPerform");
         setPerforming = AccessTools.PropertySetter(typeof(MonsterModel), nameof(MonsterModel.IsPerformingMove));
         var preview = AccessTools.Method(typeof(NCreature), "UpdateIntent");
+        if (preview != null)
+            harmony.Patch(preview, transpiler: Own(nameof(ShowBothIntents)));
         var move = AccessTools.Method(typeof(MonsterModel), nameof(MonsterModel.PerformMove));
         var trigger = AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.TriggerAnim),
             [typeof(Creature), typeof(string), typeof(float)]);
@@ -64,7 +66,6 @@ internal static class PippiTempoCombat
                     ? new AdaptedMove(candidate.Intents, targets => PippiTempoVantom.RunBonus(() => action(targets)))
                     : null);
         harmony.Patch(trigger, prefix: Own(nameof(OneBonusAnimation)));
-        harmony.Patch(preview, transpiler: Own(nameof(ShowBothIntents)));
         if (!previewVerified)
         {
             MainFile.Logger.Warn("DT/NC disabled: no native intent display callsite was found.");
@@ -232,8 +233,13 @@ internal static class PippiTempoCombat
         }
     }
 
-    private static IReadOnlyList<AbstractIntent> Preview(MoveState move, NCreature node) =>
-        Pick(node.Entity, move) is { } extra ? move.Intents.Concat(extra.Adaptation.Intents).ToArray() : move.Intents;
+    private static IReadOnlyList<AbstractIntent> Preview(MoveState move, NCreature node)
+    {
+        var extra = Pick(node.Entity, move);
+        if (FlashlightDisplay.MaskIntent(node.Entity))
+            return FlashlightDisplay.UnknownActions(extra.HasValue);
+        return extra is { } bonus ? move.Intents.Concat(bonus.Adaptation.Intents).ToArray() : move.Intents;
+    }
 
     private static IEnumerable<CodeInstruction> ShowBothIntents(IEnumerable<CodeInstruction> body)
     {

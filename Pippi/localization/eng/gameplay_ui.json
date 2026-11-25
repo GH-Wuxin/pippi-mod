@@ -33,10 +33,17 @@
   "PIPPI_CHALLENGE.HD.tip": "Monsters gain Block on certain turns.",
   "PIPPI_CHALLENGE.DT.tip": "Enemies act one extra time on rounds 2, 5, 8…",
   "PIPPI_CHALLENGE.NC.tip": "Enemies act one extra time on rounds 1, 4, 7…",
-  "PIPPI_CHALLENGE.FL.tip": "Hide costs on cards in hand.",
+  "PIPPI_CHALLENGE.FL.tip": "Enemy intents are hidden.",
   "PIPPI_CHALLENGE.SD.tip": "Maximum HP is 1.",
   "PIPPI_CHALLENGE.PF.tip": "1 max HP. No max-HP rewards.",
   "PIPPI_CHALLENGE.title": "Dread Mods",
   "PIPPI_CHALLENGE.on": "Enabled",
-  "PIPPI_CHALLENGE.off": "Off"
+  "PIPPI_CHALLENGE.off": "Off",
+  "PIPPI_CHALLENGE.Whitecar.tip": "Each Act gains 3 floors. Enhances some enabled mods.",
+  "PIPPI_CHALLENGE.whitecar.HR.tip": "Enemy HP grows much faster by floor. Strength grows much faster by Act.",
+  "PIPPI_CHALLENGE.whitecar.HD.tip": "Enemies gain Block every round. You can play up to 6 cards per turn.",
+  "PIPPI_CHALLENGE.whitecar.DT.tip": "Enemies act twice on rounds 2, 3, 5, 6, 8, 9…",
+  "PIPPI_CHALLENGE.whitecar.NC.tip": "Enemies act twice on rounds 1, 2, 4, 5, 7, 8…",
+  "PIPPI_CHALLENGE.whitecar.FL.tip": "Enemy HP, Block, intents, and buffs appear as question marks.",
+  "PIPPI_CHALLENGE.masked_stats": "HP ?   Block ?   Buff ?"
 }

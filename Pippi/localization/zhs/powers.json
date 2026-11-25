@@ -144,5 +144,9 @@
   "PIPPI-FULL_COMBO_POWER.lazerDescription": "本战伤害额外×3。首次达成：得30格挡，检索1张攻击和1张格挡技能，本回合各免费打1次。",
   "PIPPI-ENDING_SPIKE_POWER.title": "尾杀",
   "PIPPI-ENDING_SPIKE_POWER.description": "本回合不能再打出攻击牌。",
-  "PIPPI-ENDING_SPIKE_POWER.smartDescription": "本回合不能再打出攻击牌。"
+  "PIPPI-ENDING_SPIKE_POWER.smartDescription": "本回合不能再打出攻击牌。",
+  "PIPPI-HARD_ROCK_POWER.whitecar": "第一幕：第 2、4、6 回合各加 2 力量。第二幕：第 1、4、6 回合分别加 1、3、5 力量。第三幕：奇数回合加「回合数 + 2」力量。",
+  "PIPPI-HIDDEN_ENEMY_CHALLENGE_POWER.whitecar": "每回合获得格挡。",
+  "PIPPI-DOUBLE_TIME_CHALLENGE_POWER.whitecar": "敌人在第 2、3、5、6、8、9……回合行动两次。",
+  "PIPPI-NIGHTCORE_CHALLENGE_POWER.whitecar": "敌人在第 1、2、4、5、7、8……回合行动两次。"
 }

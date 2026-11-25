@@ -42,6 +42,8 @@ internal static class HiddenCombat
         internal int Remaining;
         internal int Round;
         internal bool ThirdForm;
+        internal bool Whitecar;
+        internal int LayerIndex;
     }
 
     private sealed class HitScope
@@ -53,7 +55,8 @@ internal static class HiddenCombat
     private static readonly AsyncLocal<HitScope?> CurrentHit = new();
     private static bool damageBound;
 
-    internal static bool IsExempt(Creature creature) => creature.Monster is SkulkingColony or Exoskeleton;
+    internal static bool IsExempt(Creature creature) => creature.Monster is (SkulkingColony or Exoskeleton) &&
+        !PippiChallengeModes.Whitecar(creature.CombatState?.RunState);
     internal static int VisibleLayer(Creature creature) =>
         Layers.TryGetValue(creature, out var layer) ? layer.Remaining : 0;
 
@@ -154,7 +157,9 @@ internal static class HiddenCombat
                     InvalidateLayer(target);
                     continue;
                 }
-                old.Size = PippiChallengeSchedule.HiddenNextLayer(old.Size);
+                old.Size = old.Whitecar
+                    ? PippiChallengeSchedule.WhitecarShieldLayer(target.MaxHp, ++old.LayerIndex)
+                    : PippiChallengeSchedule.HiddenNextLayer(old.Size);
                 old.Remaining = old.Size;
                 Refresh(target);
             }
@@ -272,11 +277,12 @@ internal static class HiddenCombat
                         if (!enemy.IsAlive || IsExempt(enemy))
                             continue;
                         var third = IsThirdForm(enemy);
-                        if (!PippiChallengeSchedule.HiddenShield(combat.RoundNumber, third))
+                        bool whitecar = PippiChallengeModes.Whitecar(combat.RunState);
+                        if (!whitecar && !PippiChallengeSchedule.HiddenShield(combat.RoundNumber, third))
                             continue;
-                        var size = PippiChallengeSchedule.HiddenLayer(enemy.MaxHp);
+                        var size = whitecar ? PippiChallengeSchedule.WhitecarShieldLayer(enemy.MaxHp, 0) : PippiChallengeSchedule.HiddenLayer(enemy.MaxHp);
                         Layers.Add(enemy, new Layer { Round = combat.RoundNumber, ThirdForm = third,
-                            Size = size, Remaining = size });
+                            Whitecar = whitecar, Size = size, Remaining = size });
                         Refresh(enemy);
                     }
                 }

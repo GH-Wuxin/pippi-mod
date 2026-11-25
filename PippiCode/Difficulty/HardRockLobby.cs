@@ -19,6 +19,7 @@ public sealed class DoubleTimeSelection : ModifierModel { }
 public sealed class NightcoreSelection : ModifierModel { }
 public sealed class FlashlightSelection : ModifierModel { }
 public sealed class SuddenDeathSelection : ModifierModel { }
+public sealed class WhitecarSelection : ModifierModel { }
 public sealed class PerfectSelection : ModifierModel { }
 
 internal static class HardRockLobby
@@ -127,6 +128,7 @@ internal static class HardRockLobby
 
     private static ChallengeMode TokenMode(ModifierModel modifier) => modifier switch
     {
+        WhitecarSelection => ChallengeMode.Whitecar,
         HiddenSelection => ChallengeMode.Hidden,
         DoubleTimeSelection => ChallengeMode.DoubleTime,
         NightcoreSelection => ChallengeMode.Nightcore,
@@ -154,6 +156,7 @@ internal static class HardRockLobby
 
     private static ModifierModel? Token(ChallengeMode mode) => mode switch
     {
+        ChallengeMode.Whitecar => ModelDb.Modifier<WhitecarSelection>(),
         ChallengeMode.Hidden => ModelDb.Modifier<HiddenSelection>(),
         ChallengeMode.DoubleTime => ModelDb.Modifier<DoubleTimeSelection>(),
         ChallengeMode.Nightcore => ModelDb.Modifier<NightcoreSelection>(),
