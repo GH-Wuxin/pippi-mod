@@ -17,12 +17,13 @@ public sealed class FingerSwitch() : PippiCard(1, CardType.Attack, CardRarity.Un
 {
     private static bool CanReroll(CardModel card) => card.EnergyCost.Canonical >= 0 && !card.Keywords.Contains(CardKeyword.Unplayable);
 
-    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(8, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(8, ValueProp.Move), new DynamicVar("Hits", 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreateAttack(cardPlay).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
-            .WithHitCount(3).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
+            .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
         if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
             !Owner.PlayerCombatState!.Hand.Cards.Any(CanReroll))
             return;

@@ -182,10 +182,12 @@ internal sealed class PippiFight
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatVictory))]
     private static class AwardPp
     {
-        private static void Prefix(ICombatState combatState, CombatRoom room,
+        private static void Prefix(ICombatState? combatState, CombatRoom room,
             out List<(Player Player, List<CardModel> Sources)> __state)
         {
             __state = [];
+            if (combatState is null)
+                return;
             var fights = Fights[combatState]!;
             foreach (var player in combatState.Players)
             {

@@ -42,7 +42,7 @@ internal static class PippiCombatAnimations
     private static void PlayCardMotion(CardPlay cardPlay)
     {
         PippiSkillDisplay.BeforeChild(cardPlay);
-        if (cardPlay.Card.Type == CardType.Skill && PippiSkillDisplay.Supports(cardPlay) || PippiPowerDisplay.Supports(cardPlay))
+        if (PippiSkillDisplay.Supports(cardPlay) || PippiPowerDisplay.Supports(cardPlay))
             return;
         var motion = cardPlay.Card.Type switch
         {

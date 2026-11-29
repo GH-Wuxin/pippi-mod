@@ -25,7 +25,9 @@ public static class PippiProtectedExhaust
     ];
 
     public static bool IsProtected(CardModel card) =>
-        card is PippiCard && !card.IsDupe && ProtectedTypes.Contains(card.GetType().Name);
+        card is PippiCard && !card.IsDupe
+        && card is not NoFailMod { Light: true, GeneratedByModForm: false }
+        && ProtectedTypes.Contains(card.GetType().Name);
 
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.RemoveKeyword))]
     private static class KeepCriticalKeyword

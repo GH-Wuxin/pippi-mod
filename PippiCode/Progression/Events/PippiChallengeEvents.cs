@@ -166,8 +166,11 @@ internal static class PippiChallengeEvents
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatVictory))]
     private static class ConsumePenalty
     {
-        private static void Prefix(ICombatState combatState)
+        private static void Prefix(ICombatState? combatState)
         {
+            if (combatState is null)
+                return;
+
             foreach (var player in combatState.Players)
                 if (PendingDrawLoss[player] > 0)
                     PendingDrawLoss[player] = 0;

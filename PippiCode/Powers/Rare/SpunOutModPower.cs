@@ -10,8 +10,8 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class SpunOutModPower : InstancedPippiPower
 {
-    private int SpinBlock => LightMode.For(Owner.Player) ? (Amount >= 2 ? 4 : 3) : (Amount >= 2 ? 10 : 8);
-    private int SpinDamage => LightMode.For(Owner.Player) ? (Amount >= 2 ? 5 : 4) : (Amount >= 2 ? 16 : 12);
+    private int SpinBlock => LightMode.For(Owner.Player) ? (Amount >= 2 ? 9 : 7) : (Amount >= 2 ? 10 : 8);
+    private int SpinDamage => LightMode.For(Owner.Player) ? (Amount >= 2 ? 6 : 4) : (Amount >= 2 ? 16 : 12);
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new DynamicVar("SpinBlock", 8), new DynamicVar("SpinDamage", 12)];
     protected override string SmartDescriptionLocKey

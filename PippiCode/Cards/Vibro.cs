@@ -23,7 +23,7 @@ public sealed class Vibro() : PippiCard(1, CardType.Power, CardRarity.Ancient, T
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
-        GainBpm(choiceContext, Light ? 100 : 300);
+        GainBpm(choiceContext, Light ? 150 : 300);
 
     protected override void UpgradeStandard() => AddKeyword(CardKeyword.Innate);
 }

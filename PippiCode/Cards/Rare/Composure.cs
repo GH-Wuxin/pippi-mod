@@ -19,6 +19,8 @@ public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, 
             PippiFight.For(Owner.Creature)?.AddPowerPp(PowerStyle.Composure, DynamicVars["Pp"].IntValue);
         PippiPowerDisplay.Claim(Owner.Creature, PowerStyle.Composure);
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
+        if (Light)
+            await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
     }
 

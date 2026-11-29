@@ -493,9 +493,10 @@ internal sealed class PippiPowerDisplay
     [HarmonyPatch(typeof(NPower), nameof(NPower._Ready))]
     private static class WatchIcon
     {
-        private static void Postfix(NPower __instance)
+        private static void Postfix(NPower __instance, PowerModel? ____model)
         {
-            if (__instance.Model is { } model)
+            // Standalone power icons can enter the tree before a model is assigned.
+            if (____model is { } model)
             {
                 Icons.Remove(model);
                 Icons.Add(model, __instance);
@@ -544,8 +545,12 @@ internal sealed class PippiPowerDisplay
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageReceived))]
     private static class DamageResolved
     {
-        private static void Postfix(ICombatState combatState)
+        private static void Postfix(ICombatState? combatState)
         {
+            // The damage hook also runs for out-of-combat costs.
+            if (combatState is null)
+                return;
+
             foreach (var player in combatState.Players)
                 Refresh(player.Creature);
         }
