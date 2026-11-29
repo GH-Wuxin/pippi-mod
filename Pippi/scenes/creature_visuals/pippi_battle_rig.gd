@@ -2,7 +2,15 @@ extends Node2D
 
 const Motions = preload("res://Pippi/scenes/creature_visuals/pippi_battle_motions.gd")
 const Stylus = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_motions.gd")
+const Signature = preload("res://Pippi/scenes/creature_visuals/pippi_signature_poses.gd")
+const SkillPoses = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd")
+const PowerPoses = preload("res://Pippi/scenes/creature_visuals/pippi_power_poses.gd")
 const Wounded = preload("res://Pippi/scenes/creature_visuals/pippi_wounded_motions.gd")
+const SEATED := preload("res://Pippi/images/creature_visuals/pippi/pippi_rest_site.png")
+const WOUNDED_SEATED := preload("res://Pippi/images/creature_visuals/pippi/wounded/seat.png")
+const SEATED_FACE := Rect2(340, 141, 483, 457)
+const SEATED_FLOOR := Vector2(654, 1458)
+const SEATED_SCALE := 0.180
 const DEFEAT_FLOOR := Vector2(575, 1244)
 const ART_SCALE := 0.178
 const DEFAULT_PORTRAIT := Rect2(291, 12, 423, 388)
@@ -15,15 +23,14 @@ const TEAR := Color("#a9dff8")
 const DRAWINGS := {
 	&"ready": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/ready.png"), Vector2(497, 1521), ART_SCALE, DEFAULT_PORTRAIT],
 	&"hit": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/hit.png"), Vector2(495.5, 1521), ART_SCALE, Rect2(292, 12, 411, 392)],
-	&"head_contact": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/head_contact.png"), Vector2(489, 1500), 0.169, Rect2(266, 10, 532, 478)],
-	&"crouch": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch.png"), Vector2(488, 1483), 0.154, Rect2(303, 177, 487, 448)],
-	&"crouch_low": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch_low.png"), Vector2(438, 1461), 0.124, Rect2(253, 219, 598, 544)],
-	&"defeat": [preload("res://Pippi/images/creature_visuals/pippi/pippi_defeat.png"), DEFEAT_FLOOR, 0.12, Rect2(348, 34, 638, 569)],
+	&"head_contact": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/head_contact.png"), Vector2(489, 1500), 0.180, Rect2(266, 10, 532, 478)],
+	&"crouch": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch.png"), Vector2(488, 1483), 0.194, Rect2(303, 177, 487, 448)],
+	&"crouch_low": [preload("res://Pippi/images/creature_visuals/pippi/key_poses/crouch_low.png"), Vector2(438, 1461), 0.161, Rect2(253, 219, 598, 544)],
+	&"defeat": [preload("res://Pippi/images/creature_visuals/pippi/pippi_defeat.png"), DEFEAT_FLOOR, 0.155, Rect2(348, 34, 638, 569)],
 }
 var drawn_pose: StringName = &"ready"
 var motion_time := 0.0
 var drawing_offset := Vector2.ZERO
-var upper_body_offset := Vector2.ZERO
 var drawing_tilt := 0.0
 var active_motion: StringName = &"idle"
 
@@ -41,14 +48,33 @@ var _sob_time := 0.0
 var _low_health := false
 var _note_released := false
 var _note_origin := Vector2.ZERO
+var _signature := Signature.new()
+var _signature_id := 0
+var _heavy_recoil := false
+var _skill := SkillPoses.new()
+var _power_card := PowerPoses.new()
+var _has_hidden := false
+var _hidden_phase := 0.0
+var _skill_id := 0
+var _skill_seat := Sprite2D.new()
+var _auto_return := 0.0
 
 
 func _ready() -> void:
 	_cosmetic_rng.randomize()
 	_painted_pose.name = "PaintedPose"
+	_painted_pose.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_painted_pose)
 	_stylus.name = "Stylus"
 	add_child(_stylus)
+	_skill_seat.name = "SkillSeat"
+	_skill_seat.texture = SEATED
+	_skill_seat.centered = false
+	_skill_seat.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_skill_seat.offset = -SEATED_FLOOR
+	_skill_seat.scale = Vector2.ONE * SEATED_SCALE
+	_skill_seat.hide()
+	add_child(_skill_seat)
 	_effects.name = "Effects"
 	_effects.z_index = 8
 	_effects.draw.connect(_draw_effects)
@@ -86,14 +112,27 @@ func land_summit_attack() -> void:
 
 
 func _on_animation_started(motion: StringName) -> void:
+	_signature.kind = 0
+	_skill.kind = 0
+	_power_card.kind = 0
+	_skill_seat.hide()
+	if motion in [&"hurt", &"die"]:
+		_auto_return = 0.0
+	if motion != &"hurt":
+		_heavy_recoil = false
 	if motion == &"attack":
-		var count := Stylus.VARIANTS.size()
-		if _attack_variant < 0:
-			_attack_variant = _cosmetic_rng.randi_range(0, count - 1)
-		else:
-			_attack_variant = (_attack_variant + _cosmetic_rng.randi_range(1, count - 1)) % count
+		_pick_attack_variant()
 		_note_released = false
 		_summit_landed = false
+
+
+func _pick_attack_variant() -> int:
+	var count := Stylus.VARIANTS.size()
+	if _attack_variant < 0:
+		_attack_variant = _cosmetic_rng.randi_range(0, count - 1)
+	else:
+		_attack_variant = (_attack_variant + _cosmetic_rng.randi_range(1, count - 1)) % count
+	return _attack_variant
 
 
 func _on_animation_finished(motion: StringName) -> void:
@@ -109,19 +148,183 @@ func set_low_health(enabled: bool) -> void:
 		_apply_drawing()
 
 
+func begin_signature(kind: int, phase: int) -> int:
+	_animator.stop(true)
+	_skill.kind = 0
+	_power_card.kind = 0
+	_skill_seat.hide()
+	_auto_return = 0.0
+	_signature_id += 1
+	_signature.start(kind, _pick_attack_variant() if kind == Signature.CardMotion.Style.STRIKE else phase)
+	_apply_signature()
+	return _signature_id
+
+
+func signature_variant() -> int:
+	return _signature.variant
+
+
+func strike_signature(id: int, _world_point: Vector2, beat: int) -> void:
+	if _signature.kind == 0 or id != _signature_id:
+		return
+	_signature.strike(beat)
+	_signature.advance(0.0)
+	_apply_signature()
+
+
+func finish_signature(id: int) -> void:
+	if _signature.kind != 0 and id == _signature_id:
+		_signature.finish()
+
+
+func is_signature_casting() -> bool:
+	return _signature.kind != 0 and _signature.released < 0.0
+
+
+func begin_skill(kind: int) -> int:
+	_animator.stop(true)
+	_signature.kind = 0
+	_power_card.kind = 0
+	_auto_return = 0.0
+	_skill_id += 1
+	_skill.start(kind)
+	_apply_skill()
+	return _skill_id
+
+
+func beat_skill(id: int, cue: int) -> void:
+	if _skill.kind != 0 and id == _skill_id:
+		_skill.beat(cue)
+
+
+func finish_skill(id: int) -> void:
+	if _skill.kind != 0 and id == _skill_id:
+		_skill.finish()
+
+
+func finish_auto() -> void:
+	_auto_return = 0.94
+
+
+func is_skill_active() -> bool:
+	return _skill.kind != 0
+
+
+func recover_skill() -> void:
+	finish_skill(begin_skill(SkillPoses.Style.NO_FAIL))
+	_skill.beat(SkillPoses.Cue.RESCUE)
+
+
+func begin_power_card(kind: int) -> void:
+	_play_power(kind, false)
+
+
+func recover_power_card(kind: int) -> void:
+	_play_power(kind, true)
+
+
+func is_power_card_active() -> bool:
+	return _power_card.kind != 0
+
+
+func set_hidden_trace(enabled: bool) -> void:
+	_has_hidden = enabled
+
+
+func power_prop_point(kind: int) -> Vector2:
+	var p: Vector2 = _stylus.head_center + Vector2(51, 77)
+	match kind:
+		PowerPoses.Power.NIGHTCORE:
+			p = _stylus.head_center + Vector2(20, -9)
+		PowerPoses.Power.SEE_YOU_NEXT_TIME:
+			p = _stylus.head_center + Vector2(73, -13)
+		PowerPoses.Power.SUDDEN_DEATH, PowerPoses.Power.FREEDOM_DIVE, PowerPoses.Power.NUMBER_ONE:
+			p = _stylus.nib
+	return _stylus.get_global_transform_with_canvas() * p
+
+
+func _play_power(kind: int, rescue: bool) -> void:
+	_animator.stop(true)
+	_skill.kind = 0
+	_signature.kind = 0
+	_auto_return = 0.0
+	_power_card.acquire(kind, rescue)
+	_apply_pose(_power_card)
+
+
+func _apply_skill() -> void:
+	_apply_pose(_skill)
+
+
+func _apply_pose(motion: SkillPoses) -> void:
+	_painted_pose.hide()
+	var seated: bool = motion.clip == &"seat"
+	_skill_seat.visible = seated
+	_stylus.visible = not seated
+	if seated:
+		_skill_seat.position = motion.shift
+		_skill_seat.rotation_degrees = motion.lean
+		_skill_seat.texture = WOUNDED_SEATED if _low_health else SEATED
+		if _low_health:
+			_skill_seat.position.x += sin(TAU * motion._time * 8.2) * 0.64
+	else:
+		_stylus.position = motion.shift
+		_stylus.rotation_degrees = motion.lean
+		if _low_health and motion == _power_card:
+			_stylus.position.x += sin(TAU * motion._time * 8.2) * 0.78
+		_stylus.display(motion.frame, motion.clip, _low_health, motion.carry_pen)
+
+func accent_recoil() -> void:
+	_heavy_recoil = true
+	if _animator.current_animation != &"hurt":
+		play_motion(&"hurt")
+	else:
+		_apply_drawing()
+
+
+func _apply_signature() -> void:
+	var recover: float = _signature.recovery_blend()
+	var end := Stylus.ATTACK_FRAMES
+	match _signature.clip:
+		&"power":
+			end = Stylus.POWER_FRAMES
+		&"cast":
+			end = Stylus.CAST_FRAMES
+	_stylus.show()
+	_painted_pose.hide()
+	_stylus.rotation_degrees = _signature.lean * (1.0 - recover)
+	_stylus.position = _signature.shift * (1.0 - recover)
+	_stylus.display(lerpf(_signature.frame, float(end), recover), _signature.clip, _low_health)
+
+
 func _apply_drawing() -> void:
+	if _power_card.kind != 0:
+		_apply_pose(_power_card)
+		return
+	if _skill.kind != 0:
+		_apply_skill()
+		return
+	if _signature.kind != 0:
+		_apply_signature()
+		return
+	_stylus.rotation = 0.0
+	_stylus.position = Vector2.ZERO
 	var frame := motion_time * Motions.FPS
 	var pose := Wounded.pose_for(active_motion, floori(frame + 0.001)) if _low_health and active_motion == &"die" else drawn_pose
 	var attacking := active_motion == &"attack"
-	var holding_pen := active_motion != &"die" or pose in [&"ready", &"low_health"]
+	var holding_pen := active_motion != &"die" or pose in [&"ready", &"hit", &"low_health"]
 	_stylus.visible = holding_pen
 	_painted_pose.visible = not holding_pen
 	if holding_pen:
 		var variant := maxi(0, _attack_variant)
 		var clip: StringName = Stylus.VARIANTS[variant] if attacking else active_motion
 		if active_motion == &"die":
-			clip = &"idle"
-			frame = 0.0
+			clip = &"hurt" if pose == &"hit" else &"idle"
+		var recoil := _heavy_recoil and clip == &"hurt"
+		if recoil:
+			var slip := smoothstep(0.0, 12.0, frame) * (1.0 - smoothstep(20.0, 49.0, frame))
+			_stylus.rotation_degrees = -11.0 * slip
+			_stylus.position.x = -79.0 * slip
 		_stylus.display(frame, clip, _low_health)
 		if attacking and frame + 0.001 >= Stylus.CONTACT_FRAME:
 			if not _note_released:
@@ -136,34 +339,48 @@ func _apply_drawing() -> void:
 		_displayed_pose = pose
 		_sob_time = 0.0
 		_load_pose_drawing(_drawing_for(pose))
-		_painted_pose.scale = Vector2.ONE
 
 	_painted_pose.position = drawing_offset
 	_painted_pose.rotation_degrees = drawing_tilt
-	var drop := 0.0
-	var sway := 0.0
-	var upper_body_bottom := 0.0
-	match pose:
-		&"head_contact":
-			drop = 22.0 * smoothstep(0.25, 0.56, motion_time)
-			upper_body_bottom = 856.0
-		&"crouch":
-			drop = 18.0 * smoothstep(0.56, 0.80, motion_time)
-			upper_body_bottom = 820.0
-		&"crouch_low":
-			drop = -27.0 * (1.0 - smoothstep(0.80, 1.05, motion_time))
-			upper_body_bottom = 970.0
-	_shape_pose_drawing(drop, upper_body_bottom, sway)
 
 
 func _process(delta: float) -> void:
-	if drawn_pose == &"defeat":
+	if _power_card.kind != 0:
+		if _power_card.advance(delta):
+			_apply_pose(_power_card)
+		else:
+			_power_card.kind = 0
+			play_motion(&"idle")
+	_hidden_phase += delta
+	_stylus.self_modulate.a = 0.81 + 0.095 * sin(_hidden_phase * 5.4) if _has_hidden else 1.0
+	if _skill.kind != 0:
+		if _skill.advance(delta):
+			_apply_skill()
+		else:
+			_skill.kind = 0
+			_skill_seat.hide()
+			play_motion(&"idle")
+	if _auto_return > 0.0:
+		_auto_return -= delta
+		if _skill.kind == 0 and _power_card.kind == 0 and _signature.kind == 0 and _animator.current_animation == &"idle":
+			_animator.stop(true)
+			_auto_return = 0.0
+			_skill_id += 1
+			_skill.start(SkillPoses.Style.AUTO, true)
+			_apply_skill()
+	if _signature.kind != 0:
+		if _signature.advance(delta):
+			_apply_signature()
+		else:
+			_signature.kind = 0
+			play_motion(&"idle")
+	if drawn_pose == &"defeat" and _painted_pose.visible:
 		_sob_time += delta
 		var beat := fmod(_sob_time, 1.16)
 		var sob := exp(-pow((beat - 0.28) / 0.13, 2.0))
 		sob += 0.60 * exp(-pow((beat - 0.51) / 0.105, 2.0))
-		_painted_pose.scale = Vector2(1.0, 1.0 - 0.032 * sob)
-		_painted_pose.position.x = sin(_sob_time * 19.0) * sob * 1.4
+		_painted_pose.rotation_degrees = drawing_tilt + sin(_sob_time * 18.0) * sob * 0.75
+		_painted_pose.position.x = drawing_offset.x + sin(_sob_time * 19.0) * sob * 1.4
 	_effects.queue_redraw()
 
 
@@ -172,38 +389,18 @@ func _load_pose_drawing(drawing: Array) -> void:
 	_drawing_origin = drawing[1]
 	_drawing_scale = drawing[2]
 	var size := art.get_size()
-	var points := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	var rows: Array[Vector2i] = [Vector2i(0, 1)]
-	for row in range(1, 12):
-		var y := size.y * float(row) / 12.0
-		rows.append(Vector2i(points.size(), points.size() + 1))
-		points.append(Vector2(0, y))
-		points.append(Vector2(size.x, y))
-	rows.append(Vector2i(3, 2))
-	var strips: Array[PackedInt32Array] = []
-	for index in range(rows.size() - 1):
-		strips.append(PackedInt32Array([rows[index].x, rows[index].y, rows[index + 1].y, rows[index + 1].x]))
-	_painted_pose.texture = art
-	_painted_pose.uv = points
-	_painted_pose.polygon = points
-	_painted_pose.internal_vertex_count = points.size() - 4
-	_painted_pose.polygons = strips
-
-func _pose_point(uv: Vector2, origin: Vector2, art_scale: float) -> Vector2:
-	var weight := 1.0 - smoothstep(0.48, 0.92, uv.y / origin.y)
-	return (uv - origin) * art_scale + upper_body_offset * weight
-
-func _shape_pose_drawing(drop: float, upper_body_bottom := 0.0, sway := 0.0) -> void:
+	var uv := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
 	var points := PackedVector2Array()
-	for uv in _painted_pose.uv:
-		var point := _pose_point(uv, _drawing_origin, _drawing_scale)
-		# The entire upper body, including both arms, translates as one drawing.
-		point += Vector2(sway, drop) * (1.0 - smoothstep(upper_body_bottom, _drawing_origin.y - 130.0, uv.y))
-		points.append(point)
+	for corner in uv:
+		points.append((corner - _drawing_origin) * _drawing_scale)
+	_painted_pose.texture = art
+	_painted_pose.uv = uv
 	_painted_pose.polygon = points
 
 
 func portrait_frame() -> Array:
+	if _skill_seat.visible:
+		return [_skill_seat.texture, SEATED_FACE]
 	if _stylus.visible:
 		return _stylus.portrait_frame()
 	var drawing: Array = _drawing_for(_displayed_pose if _displayed_pose != &"" else drawn_pose)
@@ -215,7 +412,7 @@ func _drawing_for(pose: StringName) -> Array:
 
 
 func portrait_material() -> Material:
-	return null if _stylus.visible else _painted_pose.material
+	return null if _stylus.visible or _skill_seat.visible else _painted_pose.material
 
 
 func _build_animations() -> void:
@@ -232,7 +429,6 @@ func _build_animations() -> void:
 		_add_keys(animation, &"motion_time", [[0, 0.0], [clip["end"], authored_duration]], frame_rate)
 		_add_keys(animation, &"drawn_pose", clip["cels"], frame_rate, Animation.UPDATE_DISCRETE)
 		_add_keys(animation, &"drawing_offset", clip.get("shift", [[0, Vector2.ZERO]]), frame_rate)
-		_add_keys(animation, &"upper_body_offset", clip.get("upper", [[0, Vector2.ZERO]]), frame_rate)
 		_add_keys(animation, &"drawing_tilt", clip.get("tilt", [[0, 0.0]]), frame_rate)
 		library.add_animation(motion, animation)
 	library.add_animation(&"powerup", library.get_animation(&"power"))
@@ -249,6 +445,8 @@ func _add_keys(animation: Animation, property: StringName, keys: Array, frame_ra
 
 
 func _draw_effects() -> void:
+	if _signature.kind != 0 or _skill.kind != 0:
+		return
 	match active_motion:
 		&"hurt":
 			_draw_recoil()

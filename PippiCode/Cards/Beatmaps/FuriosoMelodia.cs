@@ -32,6 +32,7 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
         if (queue is null)
             return;
 
+        PippiSkillDisplay.Confirm(this);
         _pendingReplay = chosen;
         try
         {

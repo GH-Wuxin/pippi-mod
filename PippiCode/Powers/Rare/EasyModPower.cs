@@ -17,6 +17,7 @@ public sealed class EasyModPower : RareBuff
         Flash();
         await PowerCmd.Decrement(this);
         await CreatureCmd.Heal(creature, LightMode.For(creature.Player) ? Math.Max(1, creature.MaxHp / 4) : creature.MaxHp);
+        PippiPowerDisplay.Signal(creature, PowerStyle.Easy, PowerBeat.Rescue);
         await CreatureCmd.GainBlock(creature, LightMode.For(creature.Player) ? 8 : 18, ValueProp.Unpowered, null);
     }
 }

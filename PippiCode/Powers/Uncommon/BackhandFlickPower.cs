@@ -7,11 +7,14 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Difficulty;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class BackhandFlickPower : TurnLimitedPippiPower
 {
+    internal int VisualRemaining => TriggersThisTurn == 0 ? 1 : 0;
+
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combat)
     {
@@ -26,6 +29,7 @@ public sealed class BackhandFlickPower : TurnLimitedPippiPower
             TriggersThisTurn > 0 || Owner.Player is not { } player || Owner.CombatState is not { } combat)
             return;
         TriggersThisTurn++;
+        PippiPowerDisplay.Refresh(Owner);
         if (HiddenCombat.Remaining(player) == 0)
             return;
         var attacks = PileType.Discard.GetPile(player).Cards.Where(card => card.Type == CardType.Attack &&
@@ -34,6 +38,7 @@ public sealed class BackhandFlickPower : TurnLimitedPippiPower
             return;
         var attack = attacks[player.RunState.Rng.CombatCardGeneration.NextInt(attacks.Length)];
         Flash();
+        PippiPowerDisplay.Signal(Owner, PowerStyle.BackhandFlick);
         await CardCmd.AutoPlay(context, attack,
             attack.TargetType == TargetType.AnyEnemy && dealer is { IsHittable: true } && dealer.Side != Owner.Side ? dealer : null);
     }

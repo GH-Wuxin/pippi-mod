@@ -27,8 +27,8 @@ public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
         if (CombatState?.HittableEnemies.Any() == true)
         {
             var splash = Light ? DamageCmd.Attack(DynamicVars["Splash"].BaseValue).FromCard(this, cardPlay)
-                .WithHitFx("vfx/vfx_attack_slash") : CreateAttack(cardPlay);
-            await splash.TargetingAllOpponents(CombatState).Execute(choiceContext);
+                .WithPippiHitEffect() : CreateAttack(cardPlay);
+            await splash.TargetingAllOpponents(CombatState).ExecutePresented(choiceContext, this, phase: 1);
         }
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);

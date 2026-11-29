@@ -29,7 +29,10 @@ internal static class BeatmapBuffer
         private static void Prefix(PowerModel __instance, int amount)
         {
             if (__instance is BufferPower buffer && amount < buffer.Amount && Temporary[buffer] > 0)
+            {
                 Temporary[buffer] = Math.Max(0, Temporary[buffer] - (buffer.Amount - amount));
+                PippiSkillDisplay.Accent(SkillStyle.Unforgiving, SkillCue.Guard, buffer.Owner);
+            }
         }
     }
 

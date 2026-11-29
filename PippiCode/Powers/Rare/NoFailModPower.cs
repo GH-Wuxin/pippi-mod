@@ -5,18 +5,43 @@ using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class NoFailModPower : RareBuff
 {
     public override PowerStackType StackType => PowerStackType.Single;
+    private bool _limitedNextHit;
 
     public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => target == Owner ? Math.Min(amount, Math.Max(0, Owner.CurrentHp - 1)) : amount;
+        Creature? dealer, CardModel? cardSource)
+    {
+        if (target != Owner)
+            return amount;
+        decimal limited = Math.Min(amount, Math.Max(0, Owner.CurrentHp - 1));
+        _limitedNextHit = limited < amount;
+        return limited;
+    }
+
+    public override Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target == Owner)
+        {
+            if (_limitedNextHit && Owner.CurrentHp == 1)
+                PippiSkillDisplay.Accent(SkillStyle.NoFail, SkillCue.Rescue, Owner);
+            _limitedNextHit = false;
+        }
+        return Task.CompletedTask;
+    }
 
     public override bool ShouldDie(Creature creature) => creature != Owner;
-    public override Task AfterPreventingDeath(Creature creature) => CreatureCmd.Heal(creature, 1);
+    public override Task AfterPreventingDeath(Creature creature)
+    {
+        PippiSkillDisplay.Accent(SkillStyle.NoFail, SkillCue.Rescue, creature);
+        return CreatureCmd.Heal(creature, 1);
+    }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>

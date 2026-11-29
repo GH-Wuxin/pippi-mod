@@ -13,8 +13,6 @@ const POWER_FRAMES := 96
 const SLIDER_START := 17
 const SLIDER_END := 49
 const POWER_PEAK := 40
-const GRID_X := 16
-const GRID_Y := 22
 enum { HEAD, BELT, BACK_FOOT, FRONT_FOOT, NIB, CAP }
 
 # Frame, painted cel, movement of the whole figure in game units.
@@ -53,58 +51,37 @@ const TRACKS := {
 
 class Cel:
     var texture: Texture2D
+    var region: Rect2
+    var drawing: Rect2
     var portrait: Rect2
     var marks := PackedVector2Array()
-    var points := PackedVector2Array()
-    var uvs := PackedVector2Array()
-    var body_weights := PackedVector4Array()
-    var pen_weights := PackedFloat32Array()
 
     func _init(sheet: Array, index: int) -> void:
         texture = sheet[0]
-        var scale_factor: float = sheet[1]
+        var scale_factor: float = sheet[1][index]
         var record: Array = sheet[2][index]
-        var region := Rect2(record[0])
+        region = Rect2(record[0])
         var origin: Vector2 = record[1]
+        drawing = Rect2(-origin * scale_factor, region.size * scale_factor)
         var landmarks: Array = record[2]
         for pixel: Vector2 in landmarks:
             marks.append((pixel - origin) * scale_factor)
         var portrait_size := Vector2(94.0, 90.0) / scale_factor
         var face_center: Vector2 = region.position + landmarks[HEAD] + Vector2(-6, 1) / scale_factor
         portrait = Rect2(face_center - portrait_size * 0.5, portrait_size).intersection(region)
-        for y in range(GRID_Y + 1):
-            for x in range(GRID_X + 1):
-                var pixel := region.size * Vector2(float(x) / GRID_X, float(y) / GRID_Y)
-                var point := (pixel - origin) * scale_factor
-                points.append(point)
-                uvs.append((region.position + pixel) / texture.get_size())
-                var weights := Vector4(influence(point, marks[HEAD], 53), influence(point, marks[BELT], 44),
-                    influence(point, marks[BACK_FOOT], 35), influence(point, marks[FRONT_FOOT], 35))
-                var closest := Geometry2D.get_closest_point_to_segment(point, marks[CAP], marks[NIB])
-                var pen := 3.8 * exp(-point.distance_squared_to(closest) / 145.0)
-                var total := weights.x + weights.y + weights.z + weights.w + pen
-                body_weights.append(weights / total)
-                pen_weights.append(pen / total)
-
-    static func influence(point: Vector2, joint: Vector2, radius: float) -> float:
-        return 1.0 / pow(1.0 + point.distance_squared_to(joint) / (radius * radius), 2.4)
 
 static var _cache := {}
-var _indices := PackedInt32Array()
-var _vertices := PackedVector2Array()
 var _source: Cel
+var _draw_rect := Rect2()
 var _power := PowerFlipbook.new()
 var _playing_power := false
+var _carry_pen := true
 var nib := Vector2.ZERO
 var barrel_cap := Vector2.ZERO
 var head_center := Vector2.ZERO
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-    for y in range(GRID_Y):
-        for x in range(GRID_X):
-            var i := y * (GRID_X + 1) + x
-            _indices.append_array(PackedInt32Array([i, i+1, i+GRID_X+2, i, i+GRID_X+2, i+GRID_X+1]))
 
 static func _cel(code: int, clip: StringName, wounded: bool) -> Cel:
     var name: StringName = &"idle"
@@ -129,10 +106,7 @@ static func _offset(key: Vector4, wounded: bool) -> Vector2:
     return Vector2(key.z, key.w) * (Vector2(0.72, 0.67) if wounded else Vector2.ONE)
 
 static func contact_point(variant: int, wounded: bool) -> Vector2:
-    for key: Vector4 in ATTACKS[variant]:
-        if int(key.x) == CONTACT_FRAME:
-            return _cel(int(key.y), VARIANTS[variant], wounded).marks[NIB] + _offset(key, wounded)
-    return Vector2.ZERO
+    return nib_at(VARIANTS[variant], float(CONTACT_FRAME), wounded)
 
 static func _segment(track: Array, frame: float) -> int:
     var index := 0
@@ -144,26 +118,30 @@ static func _fraction(a: Vector4, b: Vector4, frame: float, resting: bool) -> fl
     var t := clampf((frame-a.x)/(b.x-a.x), 0.0, 1.0)
     return lerpf(t, smoothstep(0.0, 1.0, t), 0.72 if resting else 0.35)
 
-static func _wrist_curve(clip: StringName, frame: float, wounded: bool) -> Vector2:
-    if clip != &"cast" or frame <= SLIDER_START or frame >= SLIDER_END:
-        return Vector2.ZERO
-    var phase := TAU * (frame - SLIDER_START) / (SLIDER_END - SLIDER_START)
-    return Vector2(12.0 if wounded else 15.0, 0.0) * sin(phase)
+static func _sample(clip: StringName, frame: float, wounded: bool) -> Array:
+    var track: Array = TRACKS[clip]
+    var index := _segment(track, frame)
+    var a: Vector4 = track[index]
+    var b: Vector4 = track[index + 1]
+    var t := _fraction(a, b, frame, clip == &"idle")
+    var offset := _offset(a, wounded).lerp(_offset(b, wounded), t)
+    if clip == &"idle":
+        var breath := sin(TAU * frame / (IDLE_FRAMES * 0.5))
+        offset.x += 0.6 * breath
+        if wounded:
+            offset.x += 0.85 * sin(TAU * frame / 9.0) * pow(maxf(0.0, breath), 2.0)
+    return [_cel(int(a.y if t < 0.5 else b.y), clip, wounded), offset]
 
 # Effects sample this exact painted path even after the hand has begun to retract.
 static func nib_at(clip: StringName, frame: float, wounded: bool) -> Vector2:
     if clip == &"power":
         return PowerFlipbook.tip_at(frame, wounded)
-    var track: Array = TRACKS[clip]
-    var index := _segment(track, frame)
-    var a: Vector4 = track[index]
-    var b: Vector4 = track[index+1]
-    var from := _cel(int(a.y), clip, wounded).marks[NIB] + _offset(a, wounded)
-    var to := _cel(int(b.y), clip, wounded).marks[NIB] + _offset(b, wounded)
-    return from.lerp(to, _fraction(a, b, frame, false)) + _wrist_curve(clip, frame, wounded)
+    var sample := _sample(clip, frame, wounded)
+    return sample[0].marks[NIB] + sample[1]
 
-func display(frame: float, clip: StringName, wounded: bool) -> void:
+func display(frame: float, clip: StringName, wounded: bool, carry_pen := true) -> void:
     _playing_power = clip == &"power"
+    _carry_pen = carry_pen
     if _playing_power:
         _power.seek(frame, wounded)
         nib = _power.nib
@@ -171,47 +149,13 @@ func display(frame: float, clip: StringName, wounded: bool) -> void:
         head_center = _power.head
         queue_redraw()
         return
-    var resting := clip == &"idle"
-    var track: Array = TRACKS[clip]
-    var index := _segment(track, frame)
-    var a: Vector4 = track[index]
-    var b: Vector4 = track[index+1]
-    var t := _fraction(a, b, frame, resting)
-    var left := _cel(int(a.y), clip, wounded)
-    var right := _cel(int(b.y), clip, wounded)
-    _source = left if t < 0.5 else right
-    var offset := _offset(a, wounded).lerp(_offset(b, wounded), t)
-    var head := left.marks[HEAD].lerp(right.marks[HEAD], t) + offset
-    var belt := left.marks[BELT].lerp(right.marks[BELT], t) + offset
-    var rear := left.marks[BACK_FOOT].lerp(right.marks[BACK_FOOT], t) + offset
-    var front := left.marks[FRONT_FOOT].lerp(right.marks[FRONT_FOOT], t) + offset
-    nib = left.marks[NIB].lerp(right.marks[NIB], t) + offset + _wrist_curve(clip, frame, wounded)
-    if resting:
-        var breath := sin(TAU * frame / (IDLE_FRAMES * 0.5))
-        var tremble := 0.0
-        if wounded:
-            tremble = 0.95 * sin(TAU * frame / 9.0) * pow(maxf(0.0, breath), 2.0)
-        head += Vector2(1.3 * breath + tremble, 1.5 * breath)
-        belt += Vector2(-0.55 * breath, 0.45 * breath)
-        nib += Vector2(0.8 * breath + tremble, 1.2 * breath)
-    var head_delta := head - _source.marks[HEAD]
-    var belt_delta := belt - _source.marks[BELT]
-    var rear_delta := rear - _source.marks[BACK_FOOT]
-    var front_delta := front - _source.marks[FRONT_FOOT]
-    # Carry the nib and the gripping hands along a rotation, keeping the pen straight.
-    var angle_a := (left.marks[NIB] - left.marks[CAP]).angle()
-    var angle_b := (right.marks[NIB] - right.marks[CAP]).angle()
-    var pen_angle := lerp_angle(angle_a, angle_b, t) - (angle_a if _source == left else angle_b)
-    var rotation_basis := Transform2D(pen_angle, Vector2.ZERO)
-    var pen_translation := nib - rotation_basis * _source.marks[NIB]
-    barrel_cap = rotation_basis * _source.marks[CAP] + pen_translation
-    head_center = head
-    _vertices.resize(_source.points.size())
-    for i in range(_vertices.size()):
-        var p := _source.points[i]
-        var weights := _source.body_weights[i]
-        var pen_delta := rotation_basis * p + pen_translation - p
-        _vertices[i] = p + weights.x*head_delta + weights.y*belt_delta + weights.z*rear_delta + weights.w*front_delta + _source.pen_weights[i]*pen_delta
+    var sample := _sample(clip, frame, wounded)
+    _source = sample[0]
+    var offset: Vector2 = sample[1]
+    _draw_rect = Rect2(_source.drawing.position + offset, _source.drawing.size)
+    head_center = _source.marks[HEAD] + offset
+    barrel_cap = _source.marks[CAP] + offset
+    nib = _source.marks[NIB] + offset
     queue_redraw()
 
 func portrait_frame() -> Array:
@@ -221,8 +165,7 @@ func portrait_frame() -> Array:
 
 func _draw() -> void:
     if _playing_power:
-        _power.draw_on(self)
-    elif _source != null and not _indices.is_empty():
-        RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _indices, _vertices,
-            PackedColorArray([Color.WHITE]), _source.uvs, PackedInt32Array(), PackedFloat32Array(), _source.texture.get_rid())
+        _power.draw_on(self, _carry_pen)
+    elif _source != null:
+        draw_texture_rect_region(_source.texture, _draw_rect, _source.region)
 

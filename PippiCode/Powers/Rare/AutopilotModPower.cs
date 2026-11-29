@@ -22,6 +22,8 @@ public sealed class AutopilotModPower : RareBuff
 
     internal static Creature? Leftmost(ICombatState combat) => PippiFight.EnemiesFromLeft(combat).FirstOrDefault();
 
+    internal static Creature? LowestEnemy(Creature owner) => owner.CombatState?.HittableEnemies.MinBy(enemy => enemy.CurrentHp);
+
     internal static bool IsAimedAttack(CardModel card) =>
         card.Type == CardType.Attack && card.TargetType is TargetType.AnyEnemy or TargetType.RandomEnemy;
 
@@ -49,7 +51,7 @@ public sealed class AutopilotModPower : RareBuff
         if (!card.IsMutable || card.CombatState is not { } combat || !IsAimedAttack(card))
             return null;
         if (card.Owner.Creature.HasPower<AutopilotModPower>())
-            return combat.HittableEnemies.MinBy(enemy => enemy.CurrentHp);
+            return LowestEnemy(card.Owner.Creature);
         if (DirectedPlays[card] is { } play)
             return play.ContinueFromLeft && !play.Target.IsHittable ? Leftmost(combat) : play.Target;
         return null;
@@ -158,7 +160,10 @@ public sealed class AutopilotModPower : RareBuff
         {
             if ((__instance.IsSingleTargeted || __instance.IsRandomlyTargeted) && __instance.ModelSource is CardModel card &&
                 ForcedTarget(card) is { } target)
+            {
                 __result = [target];
+                PippiPowerDisplay.Refresh(card.Owner.Creature);
+            }
         }
     }
 }

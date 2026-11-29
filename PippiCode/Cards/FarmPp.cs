@@ -22,9 +22,15 @@ public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         // Reserve the finite reward before a potential killing blow.
+        PippiFight? ticket = null;
         if (PippiBalance.FirstResolution(cardPlay) && PippiEconomyClaims.TryClaim(this, "FarmPp"))
-            PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
+        {
+            ticket = PippiFight.For(Owner.Creature);
+            ticket?.AddFarmPp(DynamicVars["Pp"].IntValue);
+        }
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
+        if (ticket is not null)
+            PippiAttackAccents.Show(Owner.Creature, AttackAccent.FarmTicket);
     }
 
     protected override void UpgradeStandard()

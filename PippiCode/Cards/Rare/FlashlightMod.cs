@@ -34,7 +34,9 @@ public sealed class FlashlightMod() : PippiModCard(3, CardType.Attack, TargetTyp
             fight.SilverGrade = true;
 
         var combat = CombatState!;
-        await CreateAttack(play).TargetingAllOpponents(combat).WithHitCount(DynamicVars["Hits"].IntValue)
+        const string hit = "vfx/pippi_flash_hit";
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Flashlight, hit, combat.HittableEnemies);
+        await CreateAttack(play, hit).TargetingAllOpponents(combat).WithHitCount(DynamicVars["Hits"].IntValue)
             .OnlyPlayAnimOnce().Execute(context);
         foreach (var enemy in combat.HittableEnemies.Where(e => stunAll || e == play.Target).ToArray())
             await CreatureCmd.Stun(enemy);

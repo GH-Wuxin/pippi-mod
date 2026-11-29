@@ -19,4 +19,13 @@ public sealed class BookmarkPower : PippiPower
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? source, CardPlay? play) => target == Owner && (!LightMode.Active(Owner.CombatState?.RunState) || props.IsPoweredAttack()) ? 1 + Amount / 100m : 1;
+
+    public override Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target == Owner && result.TotalDamage > 0 &&
+            (!LightMode.Active(Owner.CombatState?.RunState) || props.IsPoweredAttack()))
+            PippiSkillDisplay.Accent(SkillStyle.Bookmark, SkillCue.Effect, Owner);
+        return Task.CompletedTask;
+    }
 }

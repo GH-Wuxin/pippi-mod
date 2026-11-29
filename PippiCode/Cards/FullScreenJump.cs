@@ -23,7 +23,7 @@ public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.Create(this, cardPlay, 5).TargetingAllOpponents(CombatState!)
-            .WithHitCount(CurrentCombo >= 200 && CurrentBpm >= 200 ? 2 : 1).OnlyPlayAnimOnce().Execute(choiceContext);
+            .WithHitCount(CurrentCombo >= 200 && CurrentBpm >= 200 ? 2 : 1).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
     }
 
     protected override void UpgradeStandard()

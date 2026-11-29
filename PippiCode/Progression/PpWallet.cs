@@ -33,7 +33,11 @@ internal static class PpWallet
     public static int Balance(Player player) => SavedBalance[player];
     internal static int BlueZenithCount(Player player) => ZenithContracts[player];
 
-    internal static void ActivateBlueZenith(Player player) => ZenithContracts[player]++;
+    internal static void ActivateBlueZenith(Player player)
+    {
+        ZenithContracts[player]++;
+        Changed?.Invoke(player);
+    }
 
     internal static (int Normal, int Elite, int Boss) ZenithPayout(Player player)
     {

@@ -23,6 +23,7 @@ public sealed class SlashAltPower : TurnLimitedPippiPower
     public override Task AfterModifyingPowerAmountReceived(PowerModel power)
     {
         Flash();
+        PippiPowerDisplay.Signal(Owner, PowerStyle.SlashAlt);
         return Task.CompletedTask;
     }
 }

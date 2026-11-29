@@ -18,8 +18,9 @@ public sealed class BpFiftyPower : RareBuff
             int award = LightMode.For(Owner.Player) ? Math.Clamp(Amount * 9 - _awarded, 0, Amount) : Amount;
             if (award == 0) return Task.CompletedTask;
             _awarded += award;
-            fight.AddCardPp(award);
+            fight.AddPowerPp(PowerStyle.BpFifty, award);
             Flash();
+            PippiPowerDisplay.Signal(Owner, PowerStyle.BpFifty, value: award);
         }
         return Task.CompletedTask;
     }

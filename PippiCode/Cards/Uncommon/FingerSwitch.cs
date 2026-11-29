@@ -22,14 +22,17 @@ public sealed class FingerSwitch() : PippiCard(1, CardType.Attack, CardRarity.Un
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreateAttack(cardPlay).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
-            .WithHitCount(3).OnlyPlayAnimOnce().Execute(choiceContext);
+            .WithHitCount(3).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
         if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
             !Owner.PlayerCombatState!.Hand.Cards.Any(CanReroll))
             return;
         var selection = await CardSelectCmd.FromHand(choiceContext, Owner,
             new CardSelectorPrefs(SelectionScreenPrompt, 1), CanReroll, this);
         if (selection.FirstOrDefault() is { } chosen)
+        {
             PippiBalance.GrantNextPlayCost(chosen, Owner.RunState.Rng.CombatEnergyCosts.NextInt(4));
+            PippiAttackAccents.ShowCostTurn(chosen);
+        }
     }
 
     protected override void UpgradeStandard()

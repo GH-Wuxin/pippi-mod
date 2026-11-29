@@ -21,7 +21,7 @@ public sealed class RepeatSlider() : PippiCard(1, CardType.Attack, CardRarity.Co
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.Create(this, cardPlay, 1, 2).TargetingAllOpponents(CombatState!)
-            .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().Execute(choiceContext);
+            .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
     }
 
     protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(1);

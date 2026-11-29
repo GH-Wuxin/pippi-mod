@@ -52,13 +52,31 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
     public override decimal ModifyHandDraw(Player player, decimal count) =>
         player == Owner.Player ? count + Amount : count;
 
-    public override Task AfterEnergyReset(Player player) =>
-        player == Owner.Player ? PlayerCmd.GainEnergy(Amount, player) : Task.CompletedTask;
+    private int _drawnThisTurn;
+
+    public override async Task AfterEnergyReset(Player player)
+    {
+        if (player != Owner.Player)
+            return;
+        _drawnThisTurn = 0;
+        int before = player.PlayerCombatState!.Energy;
+        await PlayerCmd.GainEnergy(Amount, player);
+        if (player.PlayerCombatState.Energy > before)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.GalaxyCollapse, PowerBeat.Energy);
+    }
+
+    public override Task AfterCardDrawn(PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw)
+    {
+        if (fromHandDraw && card.Owner == Owner.Player && _drawnThisTurn++ < Amount)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.GalaxyCollapse, PowerBeat.Draw);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class AiNoSukimaPower : TurnLimitedPippiPower
 {
     private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
+    internal int VisualRemaining => Math.Max(0, Amount - TriggersThisTurn);
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 5)];
 
     internal int Gain
@@ -77,12 +95,17 @@ public sealed class AiNoSukimaPower : TurnLimitedPippiPower
         return Task.CompletedTask;
     }
 
-    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
         if (!_pending.Remove(play))
-            return Task.CompletedTask;
+            return;
+        int before = Owner.GetPowerAmount<BpmPower>();
         int gain = Gain + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
-        return PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
+        await PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
+        if (Owner.GetPowerAmount<BpmPower>() > before)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.AiNoSukima);
+        else
+            PippiPowerDisplay.Refresh(Owner);
     }
 }
 
@@ -118,11 +141,12 @@ public sealed class HarumachiCloverPower : InstancedPippiPower
     {
         if (!participants.Contains(Owner) || Owner.IsDead || Owner.Player?.PlayerCombatState?.TurnNumber == _playedOn)
             return;
+        var owner = Owner;
+        PippiPowerDisplay.Signal(owner, PowerStyle.Harumachi, PowerBeat.Spent, value: Amount);
         if (Amount > 1)
             await PowerCmd.Decrement(this);
         else
         {
-            var owner = Owner;
             await PowerCmd.Remove(this);
             await CreatureCmd.Kill(owner);
         }

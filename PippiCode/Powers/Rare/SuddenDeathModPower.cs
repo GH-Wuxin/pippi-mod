@@ -10,6 +10,8 @@ public sealed class SuddenDeathModPower : RareBuff
 {
     private CardModel? _manualAttack;
     private int _lastLightTurn = -1;
+    private readonly HashSet<CardModel> _queued = new(ReferenceEqualityComparer.Instance);
+    internal bool VisualReady => !LightMode.For(Owner.Player) || _lastLightTurn != Owner.Player?.PlayerCombatState?.TurnNumber;
 
     public override CardLocation ModifyCardPlayResultLocation(CardModel card, bool isAutoPlay, ResourceInfo resources, CardLocation cardLocation)
     {
@@ -24,10 +26,24 @@ public sealed class SuddenDeathModPower : RareBuff
 
     public override Task AfterModifyingCardPlayCount(CardModel card)
     {
+        if (card == _manualAttack)
+            _queued.Add(card);
         if (card == _manualAttack && LightMode.For(Owner.Player))
         {
             _lastLightTurn = Owner.Player!.PlayerCombatState!.TurnNumber;
             _manualAttack = null;
+        }
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        if (_queued.Contains(play.Card))
+        {
+            if (!play.IsFirstInSeries && play.PlayIndex <= Amount)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.SuddenDeath, hit: play.Target);
+            if (play.IsLastInSeries)
+                _queued.Remove(play.Card);
         }
         return Task.CompletedTask;
     }

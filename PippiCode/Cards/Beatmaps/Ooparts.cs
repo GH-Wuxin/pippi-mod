@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -18,11 +19,15 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         var combat = CombatState!;
-        await CreateAttack(play).TargetingAllOpponents(combat).Execute(context);
+        await CreateAttack(play).TargetingAllOpponents(combat).ExecutePresented(context, this);
         foreach (var enemy in combat.HittableEnemies.ToArray())
         {
+            int strength = enemy.GetPowerAmount<StrengthPower>();
+            int dexterity = enemy.GetPowerAmount<DexterityPower>();
             await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
             await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this);
+            if (enemy.GetPowerAmount<StrengthPower>() < strength || enemy.GetPowerAmount<DexterityPower>() < dexterity)
+                PippiAttackAccents.Show(enemy, AttackAccent.MetalFlecks);
             for (int i = 0; i < DynamicVars["Times"].IntValue && enemy.IsAlive; i++)
             {
                 await PowerCmd.Apply<VulnerablePower>(context, enemy, 1, Owner.Creature, this);

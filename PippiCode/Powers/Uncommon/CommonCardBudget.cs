@@ -31,6 +31,15 @@ internal static class CommonCardBudget
         return counters;
     }
 
+    internal static int TurnUses(Creature owner, string key)
+    {
+        if (PippiFight.For(owner) is not { } fight || owner.CombatState is not { } combat ||
+            !States.TryGetValue(fight, out var counters))
+            return 0;
+        int turn = owner.Player?.PlayerCombatState?.TurnNumber ?? combat.RoundNumber;
+        return counters.TurnNumber == turn ? counters.Turn.GetValueOrDefault(key) : 0;
+    }
+
     internal static bool TryUseTurn(Creature owner, string key, int limit) =>
         For(owner) is { } counters && Take(counters.Turn, key, limit);
 

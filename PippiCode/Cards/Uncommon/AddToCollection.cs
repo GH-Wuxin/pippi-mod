@@ -33,6 +33,7 @@ public sealed class AddToCollection() : PippiCard(1, CardType.Skill, CardRarity.
             return;
         foreach (var card in selected)
             card.GiveSingleTurnRetain();
+        PippiSkillDisplay.Confirm(this, selected.Length);
         if (await PowerCmd.Apply<CollectionPower>(choiceContext, Owner.Creature,
             DynamicVars["Bpm"].IntValue, Owner.Creature, this) is { } collection)
             collection.Cards = selected;

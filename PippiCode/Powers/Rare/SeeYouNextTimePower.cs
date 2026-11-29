@@ -12,6 +12,17 @@ public sealed class SeeYouNextTimePower : RareBuff
 {
     private int HealPerTurn => LightMode.For(Owner.Player) ? 2 : Amount >= 2 ? 4 : 3;
     private int TotalHealing => LightMode.For(Owner.Player) ? (Amount >= 2 ? 11 : 9) : (Amount >= 2 ? 33 : 24);
+    internal int VisualRemaining
+    {
+        get
+        {
+            if (Owner.Player is not { } player)
+                return -1;
+            var state = RareCombatState.For(player);
+            return state.RecoverySpent < TotalHealing && state.RecoveryTurnsLeft > 0 ? state.RecoveryTurnsLeft : -1;
+        }
+    }
+
     public override PowerStackType StackType => PowerStackType.Single;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new DynamicVar("Recovery", 3), new DynamicVar("Turns", 6), new DynamicVar("Remaining", 18)];
@@ -47,7 +58,11 @@ public sealed class SeeYouNextTimePower : RareBuff
         if (amount > 0)
         {
             state.RecoverySpent += amount;
+            int hp = Owner.CurrentHp;
             await CreatureCmd.Heal(Owner, amount);
+            if (Owner.CurrentHp > hp)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.SeeYouNextTime);
         }
+        PippiPowerDisplay.Refresh(Owner);
     }
 }

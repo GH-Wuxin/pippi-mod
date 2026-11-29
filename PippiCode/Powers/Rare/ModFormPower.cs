@@ -36,9 +36,15 @@ public sealed class ModFormPower : InstancedPippiPower
                 CardCmd.Upgrade(card);
             card.ApplyModFormKeywords();
         }
+        PippiPowerDisplay.Claim(Owner, PowerStyle.ModForm);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, value: choices.Count);
         var picked = (await CardSelectCmd.FromSimpleGrid(choiceContext, choices, player,
             new CardSelectorPrefs(new LocString("cards", "PIPPI-MOD_FORM.selectionScreenPrompt"), 1))).FirstOrDefault();
         if (picked is not null)
+        {
             await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, player);
+            if (picked.Pile?.Type == PileType.Hand)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, PowerBeat.Select);
+        }
     }
 }

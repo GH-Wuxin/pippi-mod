@@ -1,9 +1,10 @@
 extends RefCounted
 
 # Each cel stores its atlas rectangle, shoe origin, and registration points in local pixels.
+# Each sheet lists one uniform drawing scale per cel, measured against the idle head size.
 # Registration points are the head, belt, back shoe, front shoe, stylus nib and barrel end.
 const SHEETS := {
-    &"arc": [preload("res://Pippi/images/creature_visuals/pippi/stylus/arc.png"), 0.632701, [
+    &"arc": [preload("res://Pippi/images/creature_visuals/pippi/stylus/arc.png"), [0.630793, 0.622441, 0.626584, 0.610342, 0.622441, 0.602548, 0.618349, 0.628684], [
         [Rect2i(2, 2, 189, 431), Vector2(87.1, 427), [Vector2(92.5, 78.8), Vector2(94, 234), Vector2(41, 427), Vector2(123.5, 425), Vector2(185, 119), Vector2(10.2, 265.3)]],
         [Rect2i(195, 2, 214, 389), Vector2(96.1, 385), [Vector2(131.5, 87.1), Vector2(75, 200), Vector2(38, 385), Vector2(132.5, 382), Vector2(210, 207), Vector2(-17.2, 225.1)]],
         [Rect2i(413, 2, 247, 349), Vector2(116.6, 345), [Vector2(174.5, 86.6), Vector2(95, 185), Vector2(26.5, 345), Vector2(153, 345), Vector2(243, 240), Vector2(16.4, 215.6)]],
@@ -13,7 +14,7 @@ const SHEETS := {
         [Rect2i(559, 437, 218, 423), Vector2(117.6, 419), [Vector2(110.5, 76.6), Vector2(90, 227), Vector2(30.5, 419), Vector2(154, 419), Vector2(214, 102), Vector2(32, 239.1)]],
         [Rect2i(781, 437, 194, 425), Vector2(97.6, 421), [Vector2(95.5, 77.9), Vector2(88, 229), Vector2(35.5, 421), Vector2(134, 421), Vector2(190, 116), Vector2(16.2, 263.4)]],
     ]],
-    &"hop": [preload("res://Pippi/images/creature_visuals/pippi/stylus/hop.png"), 0.631953, [
+    &"hop": [preload("res://Pippi/images/creature_visuals/pippi/stylus/hop.png"), [0.630703, 0.624415, 0.559840, 0.606329, 0.598651, 0.558203, 0.604389, 0.622349], [
         [Rect2i(2, 2, 192, 428), Vector2(84.1, 424), [Vector2(92, 80.5), Vector2(95, 236), Vector2(41, 424), Vector2(120.5, 421), Vector2(188, 120), Vector2(14.6, 268.2)]],
         [Rect2i(198, 2, 214, 386), Vector2(81.6, 382), [Vector2(122.5, 84.8), Vector2(89, 227), Vector2(47.5, 382), Vector2(118, 380), Vector2(210, 108), Vector2(35.8, 255.4)]],
         [Rect2i(416, 2, 235, 400), Vector2(70.1, 396), [Vector2(115.5, 81.1), Vector2(113, 221), Vector2(44.5, 360), Vector2(106.5, 396), Vector2(231, 75), Vector2(80.5, 246.4)]],
@@ -23,7 +24,7 @@ const SHEETS := {
         [Rect2i(465, 434, 196, 427), Vector2(84.6, 423), [Vector2(103.5, 83.9), Vector2(90, 233), Vector2(30.5, 423), Vector2(121, 421), Vector2(192, 125), Vector2(3.7, 253.8)]],
         [Rect2i(665, 434, 194, 429), Vector2(87.1, 425), [Vector2(95, 80.5), Vector2(95, 235), Vector2(43, 425), Vector2(123.5, 423), Vector2(190, 122), Vector2(21, 275.3)]],
     ]],
-    &"idle": [preload("res://Pippi/images/creature_visuals/pippi/stylus/idle.png"), 0.548818, [
+    &"idle": [preload("res://Pippi/images/creature_visuals/pippi/stylus/idle.png"), [0.550159, 0.553521, 0.548818, 0.548818, 0.553521, 0.548818], [
         [Rect2i(2, 2, 209, 494), Vector2(87.2, 490), [Vector2(99, 85.6), Vector2(102, 261), Vector2(44.5, 490), Vector2(130, 486), Vector2(205, 131), Vector2(4.7, 301)]],
         [Rect2i(215, 2, 212, 488), Vector2(90.5, 484), [Vector2(100, 87.6), Vector2(106, 260), Vector2(46.5, 484), Vector2(134.5, 480), Vector2(208, 131), Vector2(7.9, 301.2)]],
         [Rect2i(431, 2, 218, 483), Vector2(97.8, 479), [Vector2(107.5, 88.2), Vector2(111, 260), Vector2(54, 479), Vector2(141.5, 475), Vector2(214, 133), Vector2(11.6, 300.5)]],
@@ -31,7 +32,7 @@ const SHEETS := {
         [Rect2i(222, 500, 215, 495), Vector2(92.2, 491), [Vector2(98, 85.6), Vector2(108, 260), Vector2(48.5, 491), Vector2(136, 489), Vector2(211, 131), Vector2(12.5, 303)]],
         [Rect2i(441, 500, 218, 491), Vector2(92, 487), [Vector2(100, 85.6), Vector2(109, 263), Vector2(48, 487), Vector2(136, 484), Vector2(214, 135), Vector2(12.7, 303.8)]],
     ]],
-    &"tap": [preload("res://Pippi/images/creature_visuals/pippi/stylus/tap.png"), 0.628235, [
+    &"tap": [preload("res://Pippi/images/creature_visuals/pippi/stylus/tap.png"), [0.628235, 0.628235, 0.628235, 0.626054, 0.628235, 0.628235, 0.628235, 0.628235], [
         [Rect2i(2, 2, 193, 429), Vector2(77.1, 425), [Vector2(93, 77), Vector2(95, 233), Vector2(40.5, 425), Vector2(124, 424), Vector2(189, 121), Vector2(13.1, 268.4)]],
         [Rect2i(199, 2, 215, 419), Vector2(95.1, 415), [Vector2(132.5, 79.6), Vector2(92, 231), Vector2(58.5, 415), Vector2(153.5, 415), Vector2(211, 149), Vector2(-1.6, 235.5)]],
         [Rect2i(418, 2, 271, 414), Vector2(65.6, 410), [Vector2(145, 76.8), Vector2(104, 232), Vector2(29, 410), Vector2(163, 410), Vector2(267, 163), Vector2(39.4, 192.3)]],
@@ -41,7 +42,7 @@ const SHEETS := {
         [Rect2i(628, 435, 228, 429), Vector2(66.6, 425), [Vector2(121, 78), Vector2(95, 234), Vector2(30, 424), Vector2(143.5, 425), Vector2(224, 141), Vector2(12.8, 230.7)]],
         [Rect2i(860, 435, 195, 433), Vector2(70.1, 429), [Vector2(96, 77), Vector2(92, 234), Vector2(33.5, 429), Vector2(125, 428), Vector2(191, 126), Vector2(15, 273.3)]],
     ]],
-    &"wounded_arc": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_arc.png"), 0.605634, [
+    &"wounded_arc": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_arc.png"), [0.603244, 0.603244, 0.588162, 0.577364, 0.591853, 0.566982, 0.586331, 0.591853], [
         [Rect2i(2, 2, 191, 436), Vector2(88, 432), [Vector2(99.5, 85.8), Vector2(95, 238), Vector2(42.5, 432), Vector2(126, 429), Vector2(187, 123), Vector2(11.7, 271.9)]],
         [Rect2i(197, 2, 219, 394), Vector2(98.5, 390), [Vector2(140, 91.7), Vector2(77, 203), Vector2(42, 390), Vector2(136.5, 387), Vector2(215, 209), Vector2(-14.7, 222.1)]],
         [Rect2i(420, 2, 252, 350), Vector2(117.5, 346), [Vector2(178, 91.5), Vector2(98, 187), Vector2(28, 346), Vector2(155.5, 345), Vector2(248, 239), Vector2(20.1, 207.7)]],
@@ -51,7 +52,7 @@ const SHEETS := {
         [Rect2i(563, 442, 224, 429), Vector2(117, 425), [Vector2(114.5, 82.9), Vector2(94, 231), Vector2(31.5, 425), Vector2(155, 423), Vector2(220, 104), Vector2(32.7, 237.6)]],
         [Rect2i(791, 442, 198, 428), Vector2(99.5, 424), [Vector2(104, 81.2), Vector2(92, 232), Vector2(39.5, 424), Vector2(137.5, 422), Vector2(194, 119), Vector2(15.7, 264.4)]],
     ]],
-    &"wounded_hop": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_hop.png"), 0.609209, [
+    &"wounded_hop": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_hop.png"), [0.577771, 0.567380, 0.520884, 0.570797, 0.550923, 0.535454, 0.554132, 0.576009], [
         [Rect2i(2, 2, 200, 430), Vector2(93.2, 426), [Vector2(102.5, 85.3), Vector2(102, 239), Vector2(47, 425), Vector2(131, 423), Vector2(196, 121), Vector2(24, 271.7)]],
         [Rect2i(206, 2, 216, 388), Vector2(82.7, 384), [Vector2(126.5, 91.3), Vector2(93, 231), Vector2(48.5, 384), Vector2(120.5, 383), Vector2(212, 117), Vector2(36.9, 264.1)]],
         [Rect2i(426, 2, 229, 401), Vector2(62.7, 397), [Vector2(121, 85.7), Vector2(105, 225), Vector2(35.5, 362), Vector2(100.5, 397), Vector2(225, 84), Vector2(70.5, 252.6)]],
@@ -61,7 +62,7 @@ const SHEETS := {
         [Rect2i(480, 436, 206, 427), Vector2(92.2, 423), [Vector2(110.5, 88.3), Vector2(97, 235), Vector2(39, 423), Vector2(130, 421), Vector2(202, 128), Vector2(14, 258.3)]],
         [Rect2i(690, 436, 198, 429), Vector2(92.2, 425), [Vector2(102.5, 84.1), Vector2(101, 236), Vector2(47.5, 425), Vector2(130, 422), Vector2(194, 122), Vector2(26, 277.2)]],
     ]],
-    &"wounded_idle": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_idle.png"), 0.520686, [
+    &"wounded_idle": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_idle.png"), [0.530629, 0.540147, 0.536932, 0.540147, 0.556852, 0.530629], [
         [Rect2i(2, 2, 238, 500), Vector2(98, 496), [Vector2(129.5, 88.4), Vector2(98, 268), Vector2(45.5, 496), Vector2(150.5, 494), Vector2(234, 124), Vector2(27.5, 294.1)]],
         [Rect2i(244, 2, 236, 500), Vector2(101.5, 496), [Vector2(130.5, 88.4), Vector2(97, 266), Vector2(49, 496), Vector2(154, 492), Vector2(232, 127), Vector2(27.4, 299.5)]],
         [Rect2i(484, 2, 248, 486), Vector2(102, 482), [Vector2(142, 101), Vector2(97, 256), Vector2(50, 482), Vector2(154, 478), Vector2(244, 151), Vector2(39.5, 323.6)]],
@@ -69,7 +70,7 @@ const SHEETS := {
         [Rect2i(246, 506, 238, 507), Vector2(105.2, 503), [Vector2(125.5, 87.4), Vector2(95, 266), Vector2(52, 503), Vector2(158.5, 500), Vector2(234, 107), Vector2(26.7, 276.2)]],
         [Rect2i(488, 506, 239, 503), Vector2(99, 499), [Vector2(129.5, 89.6), Vector2(99, 266), Vector2(45.5, 499), Vector2(152.5, 496), Vector2(235, 123), Vector2(28, 292.6)]],
     ]],
-    &"wounded_tap": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_tap.png"), 0.602804, [
+    &"wounded_tap": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_tap.png"), [0.602804, 0.566663, 0.573532, 0.563292, 0.564969, 0.573532, 0.578809, 0.587831], [
         [Rect2i(2, 2, 194, 435), Vector2(80.2, 431), [Vector2(100.5, 86.1), Vector2(95, 241), Vector2(42, 431), Vector2(126.5, 430), Vector2(190, 122), Vector2(11, 268.2)]],
         [Rect2i(200, 2, 230, 429), Vector2(99.7, 425), [Vector2(145, 91.9), Vector2(96, 243), Vector2(61.5, 425), Vector2(160.5, 424), Vector2(226, 156), Vector2(15.1, 250.4)]],
         [Rect2i(434, 2, 281, 422), Vector2(69.2, 418), [Vector2(158.5, 87.8), Vector2(106, 242), Vector2(31, 418), Vector2(168.5, 417), Vector2(277, 173), Vector2(49.9, 216.1)]],
@@ -79,16 +80,16 @@ const SHEETS := {
         [Rect2i(658, 441, 227, 427), Vector2(70.7, 423), [Vector2(127.5, 87.1), Vector2(101, 238), Vector2(32.5, 423), Vector2(144, 423), Vector2(223, 138), Vector2(3.5, 210.4)]],
         [Rect2i(889, 441, 198, 433), Vector2(75.2, 429), [Vector2(105, 88.7), Vector2(99, 237), Vector2(37, 428), Vector2(128, 428), Vector2(194, 123), Vector2(15.9, 270.3)]],
     ]],
-    &"grip": [preload("res://Pippi/images/creature_visuals/pippi/stylus/grip.png"), 0.548818, [
+    &"grip": [preload("res://Pippi/images/creature_visuals/pippi/stylus/grip.png"), [0.548818, 0.548818], [
         [Rect2i(2, 2, 211, 497), Vector2(88, 493), [Vector2(104.5, 87.9), Vector2(103, 266), Vector2(41, 493), Vector2(135, 490), Vector2(207, 132), Vector2(23.3, 319.8)]],
         [Rect2i(217, 2, 221, 496), Vector2(105, 492), [Vector2(104, 87.6), Vector2(113, 265), Vector2(55, 492), Vector2(155, 488), Vector2(217, 115), Vector2(33, 302.5)]],
     ]],
-    &"wounded_grip": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_grip.png"), 0.520686, [
+    &"wounded_grip": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_grip.png"), [0.536932, 0.536932], [
         [Rect2i(2, 2, 196, 494), Vector2(93.5, 490), [Vector2(110.5, 91.2), Vector2(93, 268), Vector2(44, 490), Vector2(143, 487), Vector2(192, 146), Vector2(-0.3, 332)]],
         [Rect2i(202, 2, 208, 498), Vector2(100, 494), [Vector2(103.5, 91.4), Vector2(95, 263), Vector2(49, 494), Vector2(151, 491), Vector2(204, 114), Vector2(19.5, 307.8)]],
     ]],
     # Reactions, skills and powers
-    &"block": [preload("res://Pippi/images/creature_visuals/pippi/stylus/block.png"), 0.623104, [
+    &"block": [preload("res://Pippi/images/creature_visuals/pippi/stylus/block.png"), [0.601447, 0.590168, 0.581115, 0.572348, 0.555634, 0.572348, 0.597639, 0.590168], [
         [Rect2i(2, 2, 214, 433), Vector2(67.5, 428), [Vector2(106, 84.9), Vector2(110, 232), Vector2(29, 428), Vector2(144, 426), Vector2(208, 124), Vector2(17, 266)]],
         [Rect2i(301, 2, 267, 426), Vector2(65.5, 421), [Vector2(150, 88.5), Vector2(133, 238), Vector2(27, 421), Vector2(217, 417), Vector2(261, 128), Vector2(33.5, 259.5)]],
         [Rect2i(590, 2, 282, 388), Vector2(66.5, 383), [Vector2(157, 89.6), Vector2(128, 223), Vector2(28, 383), Vector2(221, 378), Vector2(276.5, 132), Vector2(29, 221.5)]],
@@ -98,7 +99,7 @@ const SHEETS := {
         [Rect2i(590, 439, 264, 428), Vector2(70.5, 423), [Vector2(140, 87.8), Vector2(120, 235), Vector2(32, 423), Vector2(213, 419), Vector2(258, 141), Vector2(23, 248)]],
         [Rect2i(876, 439, 215, 434), Vector2(68.5, 429), [Vector2(106, 86.6), Vector2(110, 233), Vector2(30, 429), Vector2(145.5, 425), Vector2(209, 126), Vector2(17, 266)]],
     ]],
-    &"cast": [preload("res://Pippi/images/creature_visuals/pippi/stylus/cast.png"), 0.630460, [
+    &"cast": [preload("res://Pippi/images/creature_visuals/pippi/stylus/cast.png"), [0.630460, 0.630460, 0.620126, 0.614056, 0.630460, 0.630460, 0.630460, 0.630460], [
         [Rect2i(2, 2, 178, 430), Vector2(84, 424), [Vector2(87, 82.2), Vector2(91, 214), Vector2(39, 424), Vector2(129, 419), Vector2(172, 113), Vector2(5, 246)]],
         [Rect2i(258, 2, 194, 428), Vector2(88.2, 423), [Vector2(93, 81.2), Vector2(93, 219), Vector2(43.5, 423), Vector2(133, 418), Vector2(178, 136.5), Vector2(5, 245)]],
         [Rect2i(506, 2, 257, 426), Vector2(104, 420), [Vector2(123, 87.2), Vector2(65, 231), Vector2(59, 420), Vector2(149, 415), Vector2(251, 224.5), Vector2(4, 208.5)]],
@@ -108,7 +109,7 @@ const SHEETS := {
         [Rect2i(506, 436, 182, 428), Vector2(81.8, 423), [Vector2(86, 82.9), Vector2(89, 218), Vector2(36.5, 423), Vector2(127, 418), Vector2(177, 115), Vector2(5, 249)]],
         [Rect2i(767, 436, 179, 428), Vector2(86, 423), [Vector2(90, 82.2), Vector2(94, 214), Vector2(41, 423), Vector2(131, 418), Vector2(173.5, 116), Vector2(5.5, 249)]],
     ]],
-    &"hurt": [preload("res://Pippi/images/creature_visuals/pippi/stylus/hurt.png"), 0.624561, [
+    &"hurt": [preload("res://Pippi/images/creature_visuals/pippi/stylus/hurt.png"), [0.594041, 0.569081, 0.565694, 0.565694, 0.565694, 0.559051, 0.555790, 0.579497], [
         [Rect2i(2, 2, 202, 432), Vector2(75.4, 427), [Vector2(96, 87.4), Vector2(104, 235), Vector2(37, 427), Vector2(134, 421), Vector2(196, 125), Vector2(11.5, 272)]],
         [Rect2i(245, 2, 206, 426), Vector2(102.4, 420), [Vector2(110, 89.6), Vector2(119, 228), Vector2(64, 420), Vector2(155, 415), Vector2(200, 111), Vector2(38, 262)]],
         [Rect2i(456, 2, 240, 429), Vector2(142.4, 424), [Vector2(98, 91.4), Vector2(148, 221), Vector2(104, 424), Vector2(195, 416), Vector2(201, 99), Vector2(79, 253)]],
@@ -118,7 +119,7 @@ const SHEETS := {
         [Rect2i(456, 438, 215, 433), Vector2(111.4, 428), [Vector2(104, 93.7), Vector2(130, 234), Vector2(73, 428), Vector2(170, 423.9), Vector2(210, 130), Vector2(38, 268)]],
         [Rect2i(700, 438, 215, 433), Vector2(94.4, 428), [Vector2(99, 92.7), Vector2(113, 238), Vector2(56, 428), Vector2(154, 423.8), Vector2(209, 130), Vector2(21, 270.5)]],
     ]],
-    &"wounded_block": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_block.png"), 0.598608, [
+    &"wounded_block": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_block.png"), [0.562820, 0.556212, 0.559492, 0.537340, 0.529877, 0.526951, 0.566190, 0.557847], [
         [Rect2i(2, 2, 218, 434), Vector2(70.1, 429), [Vector2(107, 90.6), Vector2(114, 233), Vector2(30, 429), Vector2(147, 426), Vector2(213, 124), Vector2(18, 268)]],
         [Rect2i(307, 2, 268, 430), Vector2(71.1, 425), [Vector2(153, 94.3), Vector2(136, 243), Vector2(31, 425), Vector2(218, 420), Vector2(263, 131), Vector2(32, 265)]],
         [Rect2i(597, 2, 284, 390), Vector2(70.1, 385), [Vector2(159, 94.4), Vector2(129, 224), Vector2(30, 385), Vector2(222, 379), Vector2(278, 134), Vector2(27, 221)]],
@@ -128,7 +129,7 @@ const SHEETS := {
         [Rect2i(597, 440, 268, 428), Vector2(74.1, 424), [Vector2(144, 90.6), Vector2(124, 236), Vector2(34, 424), Vector2(218, 419), Vector2(262.5, 140), Vector2(23, 249)]],
         [Rect2i(885, 440, 218, 437), Vector2(71.1, 433), [Vector2(110, 89.9), Vector2(112, 236), Vector2(31, 433), Vector2(149, 428), Vector2(213, 127), Vector2(16, 269)]],
     ]],
-    &"wounded_cast": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_cast.png"), 0.604924, [
+    &"wounded_cast": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_cast.png"), [0.603157, 0.604924, 0.604924, 0.582623, 0.604924, 0.588078, 0.604924, 0.595519], [
         [Rect2i(2, 2, 183, 432), Vector2(87.5, 426), [Vector2(91, 84.9), Vector2(93, 216), Vector2(43, 426), Vector2(132, 421), Vector2(178, 114), Vector2(7, 247)]],
         [Rect2i(261, 2, 198, 432), Vector2(90.5, 426), [Vector2(95, 85.9), Vector2(95, 221), Vector2(46, 426), Vector2(135, 421), Vector2(179, 138), Vector2(6, 247)]],
         [Rect2i(507, 2, 255, 428), Vector2(105.5, 422), [Vector2(126, 88.9), Vector2(73, 233), Vector2(61, 422), Vector2(150, 417), Vector2(250, 227), Vector2(4, 210)]],
@@ -138,7 +139,7 @@ const SHEETS := {
         [Rect2i(507, 438, 181, 432), Vector2(82, 427), [Vector2(89, 87.6), Vector2(91, 220), Vector2(38, 427), Vector2(126, 422), Vector2(175.5, 115.5), Vector2(6, 250)]],
         [Rect2i(766, 438, 184, 432), Vector2(88, 427), [Vector2(93, 86.9), Vector2(97, 217), Vector2(44, 427), Vector2(132, 422), Vector2(179, 117), Vector2(7, 251)]],
     ]],
-    &"wounded_hurt": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_hurt.png"), 0.597956, [
+    &"wounded_hurt": [preload("res://Pippi/images/creature_visuals/pippi/stylus/wounded_hurt.png"), [0.572977, 0.548108, 0.535760, 0.549695, 0.552897, 0.540321, 0.534258, 0.549695], [
         [Rect2i(2, 2, 214, 437), Vector2(94.1, 431.9), [Vector2(103, 95.8), Vector2(119, 240), Vector2(54, 431.9), Vector2(151, 429), Vector2(209, 127), Vector2(25, 280)]],
         [Rect2i(246, 2, 214, 430), Vector2(111.1, 425), [Vector2(115, 94.2), Vector2(127, 231), Vector2(71, 425), Vector2(163, 421), Vector2(209, 118), Vector2(39.5, 268.5)]],
         [Rect2i(464, 2, 246, 434), Vector2(151.1, 428), [Vector2(102, 96.2), Vector2(154, 224), Vector2(111, 428), Vector2(199, 421), Vector2(204.5, 100.5), Vector2(73, 271.5)]],

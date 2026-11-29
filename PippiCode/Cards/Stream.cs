@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -17,7 +18,7 @@ public sealed class Stream() : PippiCard(1, CardType.Attack, CardRarity.Common, 
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         CreateAttack(play).Targeting(play.Target!).WithHitCount(DynamicVars["Hits"].IntValue)
-            .OnlyPlayAnimOnce().Execute(context);
+            .OnlyPlayAnimOnce().ExecutePresented(context, this);
 
     public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? source) =>

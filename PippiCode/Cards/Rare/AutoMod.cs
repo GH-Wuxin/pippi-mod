@@ -21,6 +21,7 @@ public sealed class AutoMod() : PippiModCard(5, CardType.Skill, TargetType.Self)
         using var queue = RareAutoQueue.Start(play, cards, cards.Length);
         if (queue is null)
             return;
+        await PippiSkillDisplay.PrimeAuto(play);
         foreach (var card in cards)
         {
             if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)

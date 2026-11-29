@@ -24,6 +24,7 @@ public sealed class PenDefensePower : PippiPower
             !CommonCardBudget.TryUseTurn(Owner, "PenDefense", LightMode.For(Owner.Player) ? 1 : 3))
             return Task.CompletedTask;
 
+        PippiSkillDisplay.Accent(SkillStyle.PenDefense, SkillCue.Guard, Owner);
         return Owner.GetPower<ComboPower>()?.GainCombo(choiceContext, Amount, cardSource) ?? Task.CompletedTask;
     }
 

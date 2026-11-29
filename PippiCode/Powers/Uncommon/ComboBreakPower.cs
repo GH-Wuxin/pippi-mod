@@ -63,9 +63,12 @@ public sealed class ComboBreakPower : InstancedPippiPower
         int energy = Energy;
         Flash();
         await PowerCmd.Remove(this);
-        await CardPileCmd.Draw(context, cards, player);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.ComboBreak);
+        if ((await CardPileCmd.Draw(context, cards, player)).Any())
+            PippiPowerDisplay.Signal(Owner, PowerStyle.ComboBreak, PowerBeat.Draw);
         if (player.Creature.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(context, comboAmount);
         await PlayerCmd.GainEnergy(energy, player);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.ComboBreak, PowerBeat.Energy);
     }
 }

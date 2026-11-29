@@ -22,7 +22,10 @@ public sealed class AimLock() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
+        int before = Owner.Creature.GetPowerAmount<ArtifactPower>();
         await PowerCmd.Apply<ArtifactPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        if (Owner.Creature.GetPowerAmount<ArtifactPower>() > before)
+            PippiAttackAccents.Show(Owner.Creature, AttackAccent.ArtifactClasp);
     }
 
     protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);

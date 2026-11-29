@@ -15,6 +15,7 @@ internal sealed class RareAutoQueue : IDisposable
     private static readonly SpireField<ICombatState, Dictionary<Player, HashSet<CardModel>>> Active = new(() => []);
     private readonly ICombatState _combat;
     private readonly Player _player;
+    private readonly CardPlay _root;
     private readonly HashSet<CardModel> _snapshot;
     private readonly HashSet<CardModel> _played;
     private readonly bool _isRoot;
@@ -23,6 +24,7 @@ internal sealed class RareAutoQueue : IDisposable
     private RareAutoQueue(CardPlay root, ICombatState combat, IEnumerable<CardModel> snapshot, int limit)
     {
         _combat = combat;
+        _root = root;
         _player = root.Player;
         _snapshot = new HashSet<CardModel>(snapshot, ReferenceEqualityComparer.Instance);
         _remaining = limit;
@@ -48,6 +50,7 @@ internal sealed class RareAutoQueue : IDisposable
             return false;
         _played.Add(card);
         _remaining--;
+        using var presentation = PippiSkillDisplay.TrackQueue(_root, card);
         await play();
         return true;
     }

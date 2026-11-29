@@ -22,8 +22,10 @@ public sealed class BurningHeartPower : TurnLimitedPippiPower
             !CommonCardBudget.TryUseTurn(Owner, "BurningHeart", LightMode.For(Owner.Player) ? 1 : 2))
             return;
         Flash();
+        int bpm = Owner.GetPowerAmount<BpmPower>();
         await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, card);
         if (Owner.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(choiceContext, ComboPerExhaust, card);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.BurningHeart, value: Owner.GetPowerAmount<BpmPower>() > bpm ? 2 : 1);
     }
 }

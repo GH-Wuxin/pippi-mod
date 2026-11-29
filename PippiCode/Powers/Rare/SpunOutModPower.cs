@@ -34,6 +34,7 @@ public sealed class SpunOutModPower : InstancedPippiPower
         int spins = 1 + player.PlayerCombatState!.Energy;
         for (int i = 0; i < spins && !CombatManager.Instance.IsOverOrEnding && Owner.IsAlive; i++)
         {
+            PippiPowerDisplay.Signal(Owner, PowerStyle.SpunOut, value: i + 1);
             await CreatureCmd.GainBlock(Owner, SpinBlock, ValueProp.Unpowered, null);
             await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, SpinDamage,
                 ValueProp.Unpowered, Owner, null, null);

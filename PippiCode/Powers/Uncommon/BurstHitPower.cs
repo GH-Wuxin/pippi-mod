@@ -9,6 +9,8 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class BurstHitPower : TurnLimitedPippiPower
 {
+    internal int VisualRemaining => Math.Max(0, Amount - TriggersThisTurn);
+
     public override async Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? cardSource)
     {
@@ -19,5 +21,6 @@ public sealed class BurstHitPower : TurnLimitedPippiPower
         TriggersThisTurn++;
         Flash();
         await combo.GainCombo(context, LightMode.For(Owner.Player) ? 8 : 10, cardSource);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.Burst, hit: target);
     }
 }

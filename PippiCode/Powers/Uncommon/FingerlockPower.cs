@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
@@ -19,6 +20,8 @@ public sealed class FingerlockPower : InstancedPippiPower
         int before = Owner.GetPowerAmount<StrengthPower>();
         await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Owner, -Amount, applier, cardSource, silent: true);
         _strengthLost = Math.Max(0, before - Owner.GetPowerAmount<StrengthPower>());
+        if (_strengthLost > 0)
+            PippiAttackAccents.Show(Owner, AttackAccent.StrengthDust);
     }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,

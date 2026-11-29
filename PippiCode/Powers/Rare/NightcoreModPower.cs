@@ -11,6 +11,7 @@ namespace Pippi.PippiCode.Powers;
 public sealed class NightcoreModPower : InstancedPippiPower
 {
     private int _plays;
+    internal int VisualProgress => _plays;
     private CardModel? _source;
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
@@ -29,11 +30,18 @@ public sealed class NightcoreModPower : InstancedPippiPower
             return;
         }
         if (++_plays < 4)
+        {
+            PippiPowerDisplay.Refresh(Owner);
             return;
+        }
         _plays = 0;
         Flash();
+        PippiPowerDisplay.Signal(Owner, PowerStyle.Nightcore);
         if (Owner.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(choiceContext, LightMode.For(Owner.Player) ? 12 : 40);
-        await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, LightMode.For(Owner.Player) ? 5 : 16, ValueProp.Unpowered, Owner, null, null);
+        var targets = CombatState!.HittableEnemies.ToArray();
+        await CreatureCmd.Damage(choiceContext, targets, LightMode.For(Owner.Player) ? 5 : 16, ValueProp.Unpowered, Owner, null, null);
+        foreach (var target in targets)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.Nightcore, hit: target);
     }
 }

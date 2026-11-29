@@ -29,8 +29,14 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         await CreatureCmd.LoseBlock(context, target, amount, Owner.Creature);
         int removed = before - target.Block;
         if (removed > 0 && target.IsHittable)
+        {
+            if (target.Block > 0)
+                PippiAttackAccents.Show(target, AttackAccent.ShieldChip, Math.Clamp(removed / 18f, 0.7f, 1.5f));
+            else
+                VfxCmd.PlayOnCreatureCenter(target, "vfx/vfx_block_broken");
             await DamageCmd.Attack(removed).FromCard(this, play).Targeting(target)
-                .WithHitFx("vfx/vfx_attack_slash").Execute(context);
+                .WithPippiHitEffect().ExecutePresented(context, this);
+        }
     }
 
     protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(20);

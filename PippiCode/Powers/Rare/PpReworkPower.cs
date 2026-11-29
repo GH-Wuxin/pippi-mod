@@ -21,6 +21,8 @@ public sealed class PpReworkPower : RareBuff
     private readonly HashSet<CardModel> _fixed = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<CardModel, int> _rolledXCosts = new(ReferenceEqualityComparer.Instance);
 
+    internal bool IsFixedCost(CardModel card) => _fixed.Contains(card);
+
     internal bool TryGetXCost(CardModel card, out int cost) => _rolledXCosts.TryGetValue(card, out cost);
 
     internal async Task ChooseFixedCosts(PlayerChoiceContext context)
@@ -29,7 +31,11 @@ public sealed class PpReworkPower : RareBuff
         var prefs = new CardSelectorPrefs(new LocString("cards", "PIPPI-PP_REWORK.selectionScreenPrompt"), 0, 3)
             { Cancelable = true };
         var cards = await CardSelectCmd.FromHand(context, player, prefs, card => CanReroll(card) && !_fixed.Contains(card), this);
-        _fixed.UnionWith(cards);
+        foreach (var card in cards)
+        {
+            _fixed.Add(card);
+            card.InvokeEnergyCostChanged();
+        }
     }
 
     private static bool CanReroll(CardModel card) =>
@@ -45,7 +51,10 @@ public sealed class PpReworkPower : RareBuff
             var prefs = new CardSelectorPrefs(new LocString("cards","PIPPI-PP_REWORK.lightPrompt"), 0, Math.Max(2, LightPicks)) { Cancelable = true };
             var selected = await CardSelectCmd.FromHand(context, play.Player, prefs, c => c != play.Card && CanReroll(c), play.Card);
             foreach (var card in selected)
+            {
                 PippiBalance.GrantNextPlayCost(card, play.Player.RunState.Rng.CombatEnergyCosts.NextInt(3));
+                PippiPowerDisplay.CostRework(card);
+            }
             return;
         }
         if (!play.IsLastInSeries) return;
@@ -62,6 +71,7 @@ public sealed class PpReworkPower : RareBuff
             }
             else
                 card.EnergyCost.SetThisCombat(cost, reduceOnly: false);
+            PippiPowerDisplay.CostRework(card);
         }
     }
 }

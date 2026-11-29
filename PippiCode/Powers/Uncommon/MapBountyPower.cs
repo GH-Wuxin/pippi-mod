@@ -23,6 +23,7 @@ public sealed class MapBountyPower : InstancedPippiPower
         if (creature != Owner || wasRemovalPrevented || creature.IsAlive || Applier is null)
             return;
         PippiFight.For(Applier)?.AddCardPp(RewardPp);
+        PippiAttackAccents.Show(Owner, AttackAccent.BountyPaid);
         await PowerCmd.Remove(this);
     }
 

@@ -53,14 +53,15 @@ public abstract partial class PippiCard(int cost, CardType type, CardRarity rari
     protected Task GainCombo(PlayerChoiceContext choiceContext, CardPlay cardPlay, int amount) =>
         Owner.Creature.GetPower<ComboPower>()?.GainFromCard(choiceContext, cardPlay, amount) ?? Task.CompletedTask;
 
-    protected AttackCommand CreateAttack(CardPlay cardPlay) =>
-        DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this, cardPlay).WithHitFx("vfx/vfx_attack_slash");
+    protected AttackCommand CreateAttack(CardPlay cardPlay, string hitEffect = PippiCardAttacks.EnemyHitEffect) =>
+        DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this, cardPlay).WithPippiHitEffect(hitEffect);
 
-    protected Task AttackTarget(PlayerChoiceContext choiceContext, CardPlay cardPlay, int hitCount = 1)
+    protected Task AttackTarget(PlayerChoiceContext choiceContext, CardPlay cardPlay,
+        int hitCount = 1, string hitEffect = PippiCardAttacks.EnemyHitEffect)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        return CreateAttack(cardPlay).Targeting(cardPlay.Target).WithHitCount(hitCount)
-            .Execute(choiceContext);
+        return CreateAttack(cardPlay, hitEffect).Targeting(cardPlay.Target).WithHitCount(hitCount)
+            .ExecutePresented(choiceContext, this, target: cardPlay.Target);
     }
 
     protected async Task<int> ExhaustFromHand(PlayerChoiceContext choiceContext, CardSelectorPrefs prefs)

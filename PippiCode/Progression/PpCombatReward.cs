@@ -6,15 +6,19 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Saves.Runs;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Progression;
 
-internal sealed class PpCombatReward(Player player, PpResult result) : CustomReward(player)
+internal sealed class PpCombatReward(Player player, PpResult result, bool hasFarmTicket = false,
+    bool hasGradeBonus = false, bool hasScoreBonus = false, PowerStyle[]? powerStamps = null) : CustomReward(player)
 {
     [CustomEnum] public static RewardType PerformancePoints = default;
     // These indexes are part of the reward's save and multiplayer formats.
     private static readonly string[] GradeCodes = ["SS", "S", "A", "B", "C", "D", "SSH", "SH", "Blue Zenith"];
     private bool _claimed;
+    private bool _ticketAnimated;
+    private bool _scoreAnimated;
 
     protected override RewardType RewardType => PerformancePoints;
     public override int RewardsSetIndex => 2;
@@ -42,7 +46,58 @@ internal sealed class PpCombatReward(Player player, PpResult result) : CustomRew
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        if (hasFarmTicket)
+            icon.Ready += () => Callable.From(() => AnimateTicket(icon)).CallDeferred();
+        if (hasGradeBonus || hasScoreBonus)
+            icon.Ready += () => Callable.From(() => AnimateScore(icon)).CallDeferred();
+        if (powerStamps is { Length: > 0 })
+            icon.Ready += () => Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(icon) || !icon.IsInsideTree())
+                    return;
+                for (int i = 0; i < powerStamps.Length; i++)
+                    PippiPowerDisplay.Reward(icon, powerStamps[i], i);
+            }).CallDeferred();
         return icon;
+    }
+
+    private void AnimateScore(TextureRect icon)
+    {
+        if (_scoreAnimated || !GodotObject.IsInstanceValid(icon) || !icon.IsInsideTree())
+            return;
+        _scoreAnimated = true;
+        var center = icon.GetGlobalRect().GetCenter();
+        if (hasGradeBonus)
+            PippiSkillDisplay.UiAccent(icon, center + new Vector2(-18, 0), SkillStyle.BonusPp);
+        if (hasScoreBonus)
+            PippiSkillDisplay.UiAccent(icon, center + new Vector2(17, 8), SkillStyle.ScoreV2);
+    }
+
+    private void AnimateTicket(TextureRect icon)
+    {
+        if (_ticketAnimated || !GodotObject.IsInstanceValid(icon) || !icon.IsInsideTree())
+            return;
+        _ticketAnimated = true;
+        var ticket = new TextureRect
+        {
+            Name = "PippiFarmTicket",
+            Texture = icon.Texture,
+            Size = new Vector2(34, 34),
+            Position = new Vector2(40, -24),
+            PivotOffset = new Vector2(17, 17),
+            RotationDegrees = -31f,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Modulate = new Color(1f, 0.91f, 0.76f)
+        };
+        icon.AddChild(ticket);
+        var tween = ticket.CreateTween().SetParallel();
+        tween.TweenProperty(ticket, "position", new Vector2(4, 4), 0.32)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenProperty(ticket, "rotation_degrees", 0f, 0.32);
+        tween.Chain().TweenProperty(ticket, "modulate:a", 0f, 0.16);
+        tween.Chain().TweenCallback(Callable.From(ticket.QueueFree));
     }
 
     public override void Populate() { }

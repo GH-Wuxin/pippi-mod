@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Progression;
 
@@ -25,7 +26,10 @@ internal static class BeatmapKills
         var player = source.Owner;
         var candidates = player.Deck.Cards.Where(card => card.IsUpgradable).ToArray();
         if (candidates.Length > 0)
+        {
+            PippiAttackAccents.Show(creature, AttackAccent.UpgradeEmber);
             CardCmd.Upgrade(candidates[player.RunState.Rng.CombatCardGeneration.NextInt(candidates.Length)],
                 CardPreviewStyle.MessyLayout);
+        }
     }
 }

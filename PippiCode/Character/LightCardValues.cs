@@ -110,7 +110,12 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         foreach (var (name, amount, _) in values)
         {
             if (vars.TryGetValue(name, out var v)) v.BaseValue = amount;
-            else vars.Add(name, name == "Splash" ? new DamageVar(name, amount, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move) : new DynamicVar(name, amount));
+            else vars.Add(name, name switch
+            {
+                "Cards" => new CardsVar((int)amount),
+                "Splash" => new DamageVar(name, amount, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move),
+                _ => new DynamicVar(name, amount)
+            });
         }
         return vars.Values;
     }

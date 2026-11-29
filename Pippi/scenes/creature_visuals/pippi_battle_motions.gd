@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Frames are authored at 60 FPS. Upper-body offsets are fully applied above the hips and fade toward the shoes.
+# Frames are authored at 60 FPS. The drawing origin follows the planted feet.
 const Stylus = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_motions.gd")
 const FPS := 60.0
 const CLIPS := {

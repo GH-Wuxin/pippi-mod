@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
@@ -47,6 +48,7 @@ public sealed class CycleHitPower : InstancedPippiPower
                 if (hits[i].target.Side == dealer.Side || !marks.Any(mark => rng.NextInt(100) < mark.Chance))
                     continue;
                 hits[i] = hits[i] with { target = allies.Length == 0 ? dealer : allies[rng.NextInt(allies.Length)] };
+                PippiSkillDisplay.Accent(SkillStyle.CycleHit, SkillCue.Effect, dealer, hits[i].target);
             }
             targetData = hits;
         }

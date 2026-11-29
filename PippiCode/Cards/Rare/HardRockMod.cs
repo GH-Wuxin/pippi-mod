@@ -20,7 +20,7 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         if (play.Target.IsHittable)
-            await PowerCmd.Apply<VulnerablePower>(context, play.Target, DynamicVars["Vulnerable"].BaseValue, Owner.Creature, this);
+            await PippiAttackAccents.ApplyVulnerable(context, play.Target, DynamicVars["Vulnerable"].BaseValue, Owner.Creature, this);
         await AttackTarget(context, play);
 
         if (Light)

@@ -30,14 +30,15 @@ public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Unco
         var right = enemies[^1];
         if (left == right)
         {
-            await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).WithHitCount(2).OnlyPlayAnimOnce().Execute(choiceContext);
+            await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).WithHitCount(2).OnlyPlayAnimOnce()
+                .ExecutePresented(choiceContext, this);
             return;
         }
 
-        var first = await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).Execute(choiceContext);
+        var first = await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).ExecutePresented(choiceContext, this);
         if (!right.IsHittable)
             return;
-        var second = await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(right).Execute(choiceContext);
+        var second = await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(right).ExecutePresented(choiceContext, this, phase: 1);
         if (!first.Results.SelectMany(hit => hit).Any(hit => hit.Receiver == left) ||
             !second.Results.SelectMany(hit => hit).Any(hit => hit.Receiver == right))
             return;

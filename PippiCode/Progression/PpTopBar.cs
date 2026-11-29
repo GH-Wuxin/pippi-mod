@@ -3,6 +3,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
+using Pippi.PippiCode.Character;
 using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Progression;
@@ -29,6 +30,24 @@ internal static class PpTopBar
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        var zenithSeal = new TextureRect
+        {
+            Name = "BlueZenithSeal",
+            CustomMinimumSize = new Vector2(34, 30),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false
+        };
+        if (ResourceLoader.Exists(MainFile.ResPath + "/images/vfx/power/props.png"))
+        {
+            zenithSeal.Texture = new AtlasTexture
+            {
+                Atlas = GD.Load<Texture2D>(MainFile.ResPath + "/images/vfx/power/props.png"),
+                Region = new Rect2(1090, 86, 358, 346),
+                FilterClip = true
+            };
+        }
         var label = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
         label.AddThemeFontSizeOverride("font_size", 17);
         label.AddThemeColorOverride("font_color", new Color("def9f4"));
@@ -36,6 +55,7 @@ internal static class PpTopBar
         label.AddThemeConstantOverride("outline_size", 4);
         row.AddChild(icon);
         row.AddChild(label);
+        row.AddChild(zenithSeal);
         var silverGrade = new TextureRect
         {
             Name = "SilverGrade",
@@ -53,6 +73,7 @@ internal static class PpTopBar
         var gold = __instance.Gold;
         var parent = gold.GetParent() as Container ?? __instance.LeftContainer;
         parent.AddChild(row);
+        PippiPowerDisplay.AttachWallet(____player, row);
         if (gold.GetParent() == parent)
             parent.MoveChild(row, gold.GetIndex() + 1);
 
@@ -61,6 +82,7 @@ internal static class PpTopBar
             if (player != ____player)
                 return;
 
+            zenithSeal.Visible = zenithSeal.Texture is not null && PpWallet.BlueZenithCount(player) > 0;
             string result = PpWallet.Result(player);
             bool ssh = result.StartsWith("SSH  ", StringComparison.Ordinal);
             bool silver = ssh || result.StartsWith("SH  ", StringComparison.Ordinal);

@@ -50,12 +50,14 @@ func seek(frame: float, wounded: bool) -> void:
     cap = grip - axis * (PEN_LENGTH * GRIP_FRACTION)
     nib = grip + axis * (PEN_LENGTH * (1.0 - GRIP_FRACTION))
 
-func draw_on(canvas: CanvasItem) -> void:
+func draw_on(canvas: CanvasItem, carry_pen := true) -> void:
     var scale_factor: float = _drawing[SCALE]
     var origin: Vector2 = _drawing[ORIGIN]
     var region := Rect2(_drawing[REGION])
     var at := _shift - origin * scale_factor
     canvas.draw_texture_rect_region(_body, Rect2(at, region.size * scale_factor), region)
+    if not carry_pen:
+        return
     canvas.draw_set_transform(grip, _angle, Vector2.ONE)
     canvas.draw_texture_rect(Art.PEN,
         Rect2(-PEN_LENGTH * GRIP_FRACTION, -PEN_HEIGHT * 0.5, PEN_LENGTH, PEN_HEIGHT), false)

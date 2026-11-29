@@ -41,6 +41,9 @@ internal static class PippiCombatAnimations
     [HarmonyPrefix]
     private static void PlayCardMotion(CardPlay cardPlay)
     {
+        PippiSkillDisplay.BeforeChild(cardPlay);
+        if (cardPlay.Card.Type == CardType.Skill && PippiSkillDisplay.Supports(cardPlay) || PippiPowerDisplay.Supports(cardPlay))
+            return;
         var motion = cardPlay.Card.Type switch
         {
             CardType.Power => "power",
@@ -71,6 +74,15 @@ internal static class PippiCombatAnimations
 
         if (creature.IsDead)
             return trigger is CreatureAnimator.deathTrigger or CreatureAnimator.reviveTrigger;
+
+        if (trigger == CreatureAnimator.attackTrigger && PippiSignatureAttack.IsCasting(__instance.Body))
+            return false;
+
+        if ((trigger is CreatureAnimator.castTrigger or "block") && PippiSkillDisplay.Holding(__instance.Body as Node2D))
+            return false;
+        if ((trigger is CreatureAnimator.castTrigger or CreatureAnimator.powerUpTrigger or "block" or "power") &&
+            PippiPowerDisplay.Holding(__instance.Body as Node2D))
+            return false;
 
         var animator = __instance.Body.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
         if (animator is null)
@@ -107,9 +119,11 @@ internal static class PippiCombatAnimations
         {
             if (__instance.Block <= __state || __instance.Player?.Character is not Pippi)
                 return;
-            var animation = __instance.GetCreatureNode()?.Body.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
+            var body = __instance.GetCreatureNode()?.Body;
+            var animation = body?.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
             // Passive block can arrive during a hit. Card plays and fully blocked hits have their own triggers.
-            if (animation?.CurrentAnimation.ToString() is "attack" or "cast" or "power" or "powerup" or "hurt")
+            if (PippiSignatureAttack.IsCasting(body) || PippiSkillDisplay.Holding(body as Node2D) ||
+                PippiPowerDisplay.Holding(body as Node2D) || animation?.CurrentAnimation.ToString() is "attack" or "cast" or "power" or "powerup" or "hurt")
                 return;
             Play(__instance, "block");
         }

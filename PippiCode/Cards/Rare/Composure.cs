@@ -16,7 +16,8 @@ public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         if (PippiEconomyClaims.TryClaim(this, "Composure"))
-            PippiFight.For(Owner.Creature)?.AddCardPp(DynamicVars["Pp"].IntValue);
+            PippiFight.For(Owner.Creature)?.AddPowerPp(PowerStyle.Composure, DynamicVars["Pp"].IntValue);
+        PippiPowerDisplay.Claim(Owner.Creature, PowerStyle.Composure);
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
     }

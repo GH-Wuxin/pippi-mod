@@ -27,18 +27,20 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
         description.Add("StreamHits", hits);
     }
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var (damage, hits) = GetStreamValues();
         if (hits == 0 || CombatState is not { } combat)
-            return Task.CompletedTask;
+            return;
 
-        return DamageCmd.Attack(damage)
+        const string hit = "vfx/pippi_stream_hit";
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Stream, hit, combat.HittableEnemies);
+        await DamageCmd.Attack(damage)
             .FromCard(this, cardPlay)
             .TargetingRandomOpponents(combat, allowDuplicates: true)
             .WithHitCount(hits)
             .OnlyPlayAnimOnce()
-            .WithHitFx("vfx/vfx_attack_slash")
+            .WithPippiHitEffect(hit)
             .Execute(choiceContext);
     }
 

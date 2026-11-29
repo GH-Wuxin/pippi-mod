@@ -10,6 +10,7 @@ namespace Pippi.PippiCode.Powers;
 public sealed class KeySequencePower : TurnLimitedPippiPower
 {
     private int _step;
+    internal int VisualProgress => LightMode.For(Owner.Player) && TriggersThisTurn > 0 ? 0 : _step;
     private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
@@ -35,6 +36,7 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
             CardType.Skill when _step == 1 => 2,
             _ => 0
         };
+        PippiPowerDisplay.Refresh(Owner);
         return Task.CompletedTask;
     }
 
@@ -43,7 +45,12 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
         if (!_pending.Remove(play) || LightMode.For(play.Player) && TriggersThisTurn++ > 0)
             return;
         Flash();
+        PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence);
+        int energy = play.Player.PlayerCombatState!.Energy;
         await PlayerCmd.GainEnergy(LightMode.For(play.Player) ? 2 : 1, play.Player);
-        await CardPileCmd.Draw(context, Amount, play.Player);
+        if (play.Player.PlayerCombatState.Energy > energy)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Energy);
+        if ((await CardPileCmd.Draw(context, Amount, play.Player)).Any())
+            PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Draw);
     }
 }

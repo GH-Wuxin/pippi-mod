@@ -22,7 +22,11 @@ public sealed class DoubletapPower : InstancedPippiPower
         (!Character.LightMode.For(Owner.Player) || card == _manual)
             ? playCount + 1 : playCount;
 
-    public override Task AfterModifyingCardPlayCount(CardModel card) => PowerCmd.Remove(this);
+    public override Task AfterModifyingCardPlayCount(CardModel card)
+    {
+        PippiSkillDisplay.Accent(SkillStyle.Doubletap, SkillCue.Queue, Owner);
+        return PowerCmd.Remove(this);
+    }
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants) =>
         participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;

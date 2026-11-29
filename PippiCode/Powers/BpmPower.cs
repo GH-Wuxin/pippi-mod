@@ -148,7 +148,12 @@ public sealed class BpmPower : PippiPower
         int cost = Math.Min(Amount, PendingBpmCost[play]);
         PendingBpmCost[play] = 0;
         if (cost > 0)
+        {
+            bool hitsFloor = Amount - cost < FreedomDivePower.Floor && Owner.HasPower<FreedomDivePower>();
             await PowerCmd.ModifyAmount(context, this, -cost, Owner, play.Card, silent: true);
+            if (hitsFloor)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.FreedomDive);
+        }
     }
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)

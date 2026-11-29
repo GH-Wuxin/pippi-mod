@@ -103,7 +103,10 @@ public sealed class ComboPower : PippiPower
             return;
 
         bool light = LightMode.For(cardPlay.Player);
-        await GainCombo(choiceContext, (light ? 10 : AttackCombo) + Owner.GetPowerAmount<NumberOnePower>(), cardPlay.Card);
+        int numberOne = Owner.GetPowerAmount<NumberOnePower>();
+        await GainCombo(choiceContext, (light ? 10 : AttackCombo) + numberOne, cardPlay.Card);
+        if (numberOne > 0)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.NumberOne);
         if (light)
         {
             int draw = LightDraw[cardPlay];

@@ -26,7 +26,10 @@ public sealed class SeeYouNextTime() : PippiCard(1, CardType.Power, CardRarity.R
         state.RecoveryStartedOn = Owner.PlayerCombatState!.TurnNumber;
         state.RecoveryTurnsLeft = Light ? 3 : 6;
         state.RecoverySpent = DynamicVars.Heal.IntValue;
+        int hp = Owner.Creature.CurrentHp;
         await CreatureCmd.Heal(Owner.Creature, DynamicVars.Heal.BaseValue);
+        if (Owner.Creature.CurrentHp > hp)
+            PippiPowerDisplay.Signal(Owner.Creature, PowerStyle.SeeYouNextTime);
     }
 
     protected override void UpgradeStandard()

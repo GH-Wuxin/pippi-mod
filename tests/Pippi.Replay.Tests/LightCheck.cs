@@ -76,6 +76,8 @@ public static partial class ReplayCheck
                 {
                     if(i==1) CardCmd.Upgrade(card);
                     string desc=card.GetDescriptionForPile(PileType.Deck,Enemy);
+                    if (card is AutoMod)
+                        Check("Light Auto reads its draw pile limit", card.DynamicVars.Cards.IntValue, i == 0 ? 4 : 5);
                     if(string.IsNullOrWhiteSpace(desc) || desc.Contains('{') || desc.Contains(".lightDescription"))
                         throw new InvalidOperationException(card.Id+" unresolved: "+desc);
                     forms.Add(new { id=card.GetType().Name, level=i,cost=card.EnergyCost.GetWithModifiers(CostModifiers.Local),

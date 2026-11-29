@@ -26,8 +26,8 @@ public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, 
             entry.CardPlay.Card.Type == CardType.Attack && entry.HappenedThisTurn(combat));
 
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 3);
-        if (firstAttack)
-            await CardPileCmd.Draw(choiceContext, 1, Owner);
+        if (firstAttack && (await CardPileCmd.Draw(choiceContext, 1, Owner)).Any())
+            PippiAttackAccents.Show(Owner.Creature, AttackAccent.CardDraw);
     }
 
     protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(3);
