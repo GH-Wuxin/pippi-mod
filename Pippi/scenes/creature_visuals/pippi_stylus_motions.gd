@@ -2,6 +2,7 @@ extends Node2D
 
 const Art = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_art.gd")
 const PowerFlipbook = preload("res://Pippi/scenes/creature_visuals/pippi_power_flipbook.gd")
+const PoseMesh = preload("res://Pippi/scenes/creature_visuals/pippi_pose_mesh.gd")
 const VARIANTS := [&"tap", &"arc", &"hop"]
 const IDLE_FRAMES := 336
 const ATTACK_FRAMES := 58
@@ -55,6 +56,9 @@ class Cel:
     var drawing: Rect2
     var portrait: Rect2
     var marks := PackedVector2Array()
+    var grip: Vector2
+    var shaft: Vector2
+    var mesh: PoseMesh
 
     func _init(sheet: Array, index: int) -> void:
         texture = sheet[0]
@@ -66,13 +70,21 @@ class Cel:
         var landmarks: Array = record[2]
         for pixel: Vector2 in landmarks:
             marks.append((pixel - origin) * scale_factor)
+        shaft = marks[NIB] - marks[CAP]
+        grip = marks[CAP] + shaft * 0.56
         var portrait_size := Vector2(94.0, 90.0) / scale_factor
         var face_center: Vector2 = region.position + landmarks[HEAD] + Vector2(-6, 1) / scale_factor
         portrait = Rect2(face_center - portrait_size * 0.5, portrait_size).intersection(region)
 
+    func surface() -> PoseMesh:
+        if mesh == null:
+            mesh = PoseMesh.new(texture, region, drawing, marks, marks[CAP], marks[NIB], 18.0)
+        return mesh
+
 static var _cache := {}
 var _source: Cel
-var _draw_rect := Rect2()
+var _targets := PackedVector2Array()
+var _grip_transform := Transform2D.IDENTITY
 var _power := PowerFlipbook.new()
 var _playing_power := false
 var _carry_pen := true
@@ -123,27 +135,61 @@ static func _sample(clip: StringName, frame: float, wounded: bool) -> Array:
     var index := _segment(track, frame)
     var a: Vector4 = track[index]
     var b: Vector4 = track[index + 1]
-    var t := _fraction(a, b, frame, clip == &"idle")
+    var resting := clip == &"idle"
+    var t := _fraction(a, b, frame, resting)
+    var left := _cel(int(a.y), clip, wounded)
+    var right := _cel(int(b.y), clip, wounded)
+    var source := left if t < 0.5 else right
     var offset := _offset(a, wounded).lerp(_offset(b, wounded), t)
-    if clip == &"idle":
+    var head := left.marks[HEAD].lerp(right.marks[HEAD], t) + offset
+    var waist := left.marks[BELT].lerp(right.marks[BELT], t) + offset
+    var grip := left.grip.lerp(right.grip, t) + offset
+    var angle := lerp_angle(left.shaft.angle(), right.shaft.angle(), t)
+    if resting:
         var breath := sin(TAU * frame / (IDLE_FRAMES * 0.5))
-        offset.x += 0.6 * breath
-        if wounded:
-            offset.x += 0.85 * sin(TAU * frame / 9.0) * pow(maxf(0.0, breath), 2.0)
-    return [_cel(int(a.y if t < 0.5 else b.y), clip, wounded), offset]
+        var tremble := 0.85 * sin(TAU * frame / 9.0) * pow(maxf(0.0, breath), 2.0) if wounded else 0.0
+        head += Vector2(1.1 * breath + tremble, -1.8 * breath)
+        waist += Vector2(-0.38 * breath, -0.55 * breath)
+        grip += Vector2(0.95 * breath + tremble, -1.35 * breath)
+        angle += 0.021 * breath
+    var targets := PackedVector2Array([head, waist,
+        left.marks[BACK_FOOT].lerp(right.marks[BACK_FOOT], t) + offset,
+        left.marks[FRONT_FOOT].lerp(right.marks[FRONT_FOOT], t) + offset])
+    return [source, targets, grip, angle]
 
 # Effects sample this exact painted path even after the hand has begun to retract.
 static func nib_at(clip: StringName, frame: float, wounded: bool) -> Vector2:
     if clip == &"power":
         return PowerFlipbook.tip_at(frame, wounded)
     var sample := _sample(clip, frame, wounded)
-    return sample[0].marks[NIB] + sample[1]
+    var source: Cel = sample[0]
+    return PoseMesh.grip_transform(source.grip, source.shaft, sample[2], sample[3]) * source.marks[NIB]
 
-func display(frame: float, clip: StringName, wounded: bool, carry_pen := true) -> void:
+static func _bridge(transition: Array, wounded: bool) -> Array:
+    if transition.is_empty():
+        return []
+    var pose: Array
+    if transition[0] == &"power":
+        pose = PowerFlipbook.pose_targets(transition[1], wounded)
+    else:
+        pose = _sample(transition[0], transition[1], wounded).slice(1)
+    pose.append(transition[2])
+    return pose
+
+func display(frame: float, clip: StringName, wounded: bool, carry_pen := true, transition: Array = []) -> void:
+    if clip == &"power" and frame > 86.0 and transition.is_empty():
+        var rest := smoothstep(86.0, POWER_FRAMES, frame)
+        if rest < 0.5:
+            transition = [&"idle", 0.0, rest]
+        else:
+            transition = [&"power", frame, 1.0 - rest]
+            clip = &"idle"
+            frame = 0.0
     _playing_power = clip == &"power"
     _carry_pen = carry_pen
+    var bridge := _bridge(transition, wounded)
     if _playing_power:
-        _power.seek(frame, wounded)
+        _power.seek(frame, wounded, bridge)
         nib = _power.nib
         barrel_cap = _power.cap
         head_center = _power.head
@@ -151,11 +197,17 @@ func display(frame: float, clip: StringName, wounded: bool, carry_pen := true) -
         return
     var sample := _sample(clip, frame, wounded)
     _source = sample[0]
-    var offset: Vector2 = sample[1]
-    _draw_rect = Rect2(_source.drawing.position + offset, _source.drawing.size)
-    head_center = _source.marks[HEAD] + offset
-    barrel_cap = _source.marks[CAP] + offset
-    nib = _source.marks[NIB] + offset
+    _targets = sample[1]
+    var grip: Vector2 = sample[2]
+    var angle: float = sample[3]
+    if not bridge.is_empty():
+        _targets = PoseMesh.blend_landmarks(_targets, bridge[0], bridge[3])
+        grip = grip.lerp(bridge[1], bridge[3])
+        angle = lerp_angle(angle, bridge[2], bridge[3])
+    _grip_transform = PoseMesh.grip_transform(_source.grip, _source.shaft, grip, angle)
+    head_center = _targets[HEAD]
+    barrel_cap = _grip_transform * _source.marks[CAP]
+    nib = _grip_transform * _source.marks[NIB]
     queue_redraw()
 
 func portrait_frame() -> Array:
@@ -167,5 +219,5 @@ func _draw() -> void:
     if _playing_power:
         _power.draw_on(self, _carry_pen)
     elif _source != null:
-        draw_texture_rect_region(_source.texture, _draw_rect, _source.region)
+        _source.surface().draw_on(self, _targets, _grip_transform)
 

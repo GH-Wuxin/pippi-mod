@@ -6,7 +6,7 @@ Pippi 是一名偶然路过尖塔、想让大家试试 osu! 的音游少女。
 
 在游戏的 Beta 分支中启用 Pippi 和 BaseLib。可以直接从 Steam 创意工坊订阅。[Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)
 
-本地版 **0.5.0 Beta** 新开局默认使用 Light。可以在模组设置里切换，联机由房主选择，新局会把规则写进存档，升级前开的局沿用普通规则。
+本地版 **0.5.1 Beta** 新开局默认使用 Light。可以在模组设置里切换，联机由房主选择，新局会把规则写进存档，升级前开的局沿用普通规则。
 
 - Light 每场战斗首次达到或超过 200 BPM，立即获得 1 点能量。
 - Light 的 **miss** 可以消耗另一张手牌换 1 点能量，**Z X Z** 每回合首次手动按攻击、技能、攻击的顺序出牌获得 2 点能量，**Galaxy Collapse** 从下一回合开始增加 1 点能量和 1 张抽牌。

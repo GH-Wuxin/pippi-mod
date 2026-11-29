@@ -6,6 +6,7 @@ const Signature = preload("res://Pippi/scenes/creature_visuals/pippi_signature_p
 const SkillPoses = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd")
 const PowerPoses = preload("res://Pippi/scenes/creature_visuals/pippi_power_poses.gd")
 const Wounded = preload("res://Pippi/scenes/creature_visuals/pippi_wounded_motions.gd")
+const PoseMesh = preload("res://Pippi/scenes/creature_visuals/pippi_pose_mesh.gd")
 const SEATED := preload("res://Pippi/images/creature_visuals/pippi/pippi_rest_site.png")
 const WOUNDED_SEATED := preload("res://Pippi/images/creature_visuals/pippi/wounded/seat.png")
 const SEATED_FACE := Rect2(340, 141, 483, 457)
@@ -34,7 +35,11 @@ var drawing_offset := Vector2.ZERO
 var drawing_tilt := 0.0
 var active_motion: StringName = &"idle"
 
-var _painted_pose := Polygon2D.new()
+static var _defeat_meshes: Dictionary[StringName, PoseMesh] = {}
+var _painted_pose := Node2D.new()
+var _defeat_mesh: PoseMesh
+var _defeat_targets := PackedVector2Array()
+var _sob_shift := Vector2.ZERO
 var _stylus := Stylus.new()
 var _cosmetic_rng := RandomNumberGenerator.new()
 var _attack_variant := -1
@@ -64,6 +69,7 @@ func _ready() -> void:
 	_cosmetic_rng.randomize()
 	_painted_pose.name = "PaintedPose"
 	_painted_pose.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_painted_pose.draw.connect(_draw_defeat_pose)
 	add_child(_painted_pose)
 	_stylus.name = "Stylus"
 	add_child(_stylus)
@@ -272,7 +278,7 @@ func _apply_pose(motion: SkillPoses) -> void:
 		_stylus.rotation_degrees = motion.lean
 		if _low_health and motion == _power_card:
 			_stylus.position.x += sin(TAU * motion._time * 8.2) * 0.78
-		_stylus.display(motion.frame, motion.clip, _low_health, motion.carry_pen)
+		_stylus.display(motion.frame, motion.clip, _low_health, motion.carry_pen, motion.transition)
 
 func accent_recoil() -> void:
 	_heavy_recoil = true
@@ -284,8 +290,9 @@ func accent_recoil() -> void:
 
 func _apply_signature() -> void:
 	var recover: float = _signature.recovery_blend()
+	var clip: StringName = _signature.clip
 	var end := Stylus.ATTACK_FRAMES
-	match _signature.clip:
+	match clip:
 		&"power":
 			end = Stylus.POWER_FRAMES
 		&"cast":
@@ -294,7 +301,17 @@ func _apply_signature() -> void:
 	_painted_pose.hide()
 	_stylus.rotation_degrees = _signature.lean * (1.0 - recover)
 	_stylus.position = _signature.shift * (1.0 - recover)
-	_stylus.display(lerpf(_signature.frame, float(end), recover), _signature.clip, _low_health)
+	var frame := lerpf(_signature.frame, float(end), recover)
+	var transition: Array = _signature.transition
+	if recover > 0.64 and clip != &"idle":
+		var rest := smoothstep(0.64, 1.0, recover)
+		if rest < 0.5:
+			transition = [&"idle", 0.0, rest]
+		else:
+			transition = [clip, frame, 1.0 - rest]
+			clip = &"idle"
+			frame = 0.0
+	_stylus.display(frame, clip, _low_health, true, transition)
 
 
 func _apply_drawing() -> void:
@@ -335,13 +352,7 @@ func _apply_drawing() -> void:
 		_effects.queue_redraw()
 		return
 	_note_released = false
-	if pose != _displayed_pose:
-		_displayed_pose = pose
-		_sob_time = 0.0
-		_load_pose_drawing(_drawing_for(pose))
-
-	_painted_pose.position = drawing_offset
-	_painted_pose.rotation_degrees = drawing_tilt
+	_apply_defeat_pose(pose, frame)
 
 
 func _process(delta: float) -> void:
@@ -379,23 +390,63 @@ func _process(delta: float) -> void:
 		var beat := fmod(_sob_time, 1.16)
 		var sob := exp(-pow((beat - 0.28) / 0.13, 2.0))
 		sob += 0.60 * exp(-pow((beat - 0.51) / 0.105, 2.0))
+		_sob_shift = Vector2(sin(_sob_time * 19.0) * sob * 0.8, -sob * 1.8)
 		_painted_pose.rotation_degrees = drawing_tilt + sin(_sob_time * 18.0) * sob * 0.75
 		_painted_pose.position.x = drawing_offset.x + sin(_sob_time * 19.0) * sob * 1.4
+		_painted_pose.queue_redraw()
 	_effects.queue_redraw()
 
 
-func _load_pose_drawing(drawing: Array) -> void:
-	var art: Texture2D = drawing[0]
-	_drawing_origin = drawing[1]
-	_drawing_scale = drawing[2]
-	var size := art.get_size()
-	var uv := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	var points := PackedVector2Array()
-	for corner in uv:
-		points.append((corner - _drawing_origin) * _drawing_scale)
-	_painted_pose.texture = art
-	_painted_pose.uv = uv
-	_painted_pose.polygon = points
+func _apply_defeat_pose(pose: StringName, frame: float) -> void:
+	var keys: Array = Wounded.KEYS[&"die"] if _low_health else Motions.CLIPS[&"die"]["cels"]
+	var next: Array = []
+	var start := 0.0
+	for key in keys:
+		if frame < float(key[0]):
+			next = key
+			break
+		start = float(key[0])
+	var first := _defeat_surface(pose)
+	var last := first if next.is_empty() else _defeat_surface(next[1])
+	var blend := 0.0 if next.is_empty() else smoothstep(start, float(next[0]), frame)
+	var displayed: StringName = pose if blend < 0.5 else next[1]
+	if displayed != _displayed_pose:
+		_displayed_pose = displayed
+		_sob_time = 0.0
+		_sob_shift = Vector2.ZERO
+		var drawing := _drawing_for(displayed)
+		_drawing_origin = drawing[1]
+		_drawing_scale = drawing[2]
+	_defeat_mesh = first if blend < 0.5 else last
+	_defeat_targets = PoseMesh.blend_landmarks(first.marks, last.marks, blend)
+	_painted_pose.position = drawing_offset
+	_painted_pose.rotation_degrees = drawing_tilt
+	_painted_pose.queue_redraw()
+
+
+func _defeat_surface(pose: StringName) -> PoseMesh:
+	if not _defeat_meshes.has(pose):
+		var drawing := _drawing_for(pose)
+		var art: Texture2D = drawing[0]
+		var at: Vector2 = drawing[1]
+		var factor: float = drawing[2]
+		var portrait: Rect2 = drawing[3]
+		var head := (portrait.get_center() - at) * factor
+		var waist := Vector2(head.x * 0.6, head.y * 0.47)
+		var points := PackedVector2Array([head, waist, Vector2(-21, 0), Vector2(21, 0)])
+		var size := art.get_size()
+		_defeat_meshes[pose] = PoseMesh.new(art, Rect2(Vector2.ZERO, size),
+			Rect2(-at * factor, size * factor), points, Vector2.ZERO, Vector2.ZERO, 0.0)
+	return _defeat_meshes[pose]
+
+
+func _draw_defeat_pose() -> void:
+	if _defeat_mesh == null:
+		return
+	var targets := PackedVector2Array(_defeat_targets)
+	targets[PoseMesh.HEAD] += _sob_shift
+	targets[PoseMesh.WAIST] += _sob_shift * 0.38
+	_defeat_mesh.draw_on(_painted_pose, targets, Transform2D.IDENTITY)
 
 
 func portrait_frame() -> Array:
@@ -575,8 +626,10 @@ func _draw_defeat() -> void:
 	var eye_points := [Vector2(653, 502), Vector2(865, 481)]
 	if _displayed_pose == &"wounded_die_3":
 		eye_points = [Vector2(196, 214), Vector2(269, 210)]
+	var head_shift := _defeat_targets[PoseMesh.HEAD] - _defeat_mesh.marks[PoseMesh.HEAD] + _sob_shift
 	for eye in range(eye_points.size()):
-		var origin := to_local(_painted_pose.to_global((eye_points[eye] - _drawing_origin) * _drawing_scale))
+		var at_eye: Vector2 = (eye_points[eye] - _drawing_origin) * _drawing_scale + head_shift
+		var origin := to_local(_painted_pose.to_global(at_eye))
 		var age := fmod(_sob_time * 0.98 + eye * 0.28, 1.0)
 		var outward := -1.0 if eye == 0 else 1.0
 		var at := origin + Vector2(outward * (3.0 + age * 24.0), -12.0 * age + age * age * 32.0)

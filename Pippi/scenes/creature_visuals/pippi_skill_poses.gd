@@ -60,6 +60,7 @@ var frame := 0.0
 var shift := Vector2.ZERO
 var lean := 0.0
 var carry_pen := true
+var transition: Array = []
 var _time := 0.0
 var _settle_at := -1.0
 var _duration := 0.0
@@ -101,13 +102,33 @@ func advance(delta: float) -> bool:
 	var back := 0.0 if _settle_at < 0.0 else smoothstep(_settle_at, _settle_at + SETTLE, _time)
 	var recovery: float = {&"block": 65.0, &"cast": 77.0, &"power": 95.0, &"tap": 57.0,
 		&"arc": 57.0, &"hop": 57.0, &"hurt": 51.0}.get(after[0], 0.0)
-	clip = after[0] if fraction > 0.20 else before[0]
-	frame = lerpf(float(before[1]), float(after[1]), mix) if before[0] == after[0] else float(after[1] if fraction > 0.20 else before[1])
+	transition = []
+	if before[0] == after[0]:
+		clip = after[0]
+		frame = lerpf(float(before[1]), float(after[1]), mix)
+	else:
+		var includes_seat: bool = before[0] == &"seat" or after[0] == &"seat"
+		var handoff := smoothstep(0.0, 0.72, fraction)
+		var next := fraction > 0.20 if includes_seat else handoff >= 0.5
+		var current: Array = after if next else before
+		clip = current[0]
+		frame = float(current[1])
+		if not includes_seat and handoff > 0.0 and handoff < 1.0:
+			var adjacent: Array = before if next else after
+			transition = [adjacent[0], adjacent[1], 1.0 - handoff if next else handoff]
 	if clip != &"seat":
 		frame = lerpf(frame, recovery, back)
 	elif back > 0.58:
 		clip = &"block"
 		frame = lerpf(53.0, 66.0, (back - 0.58) / 0.42)
+	if back > 0.67 and clip != &"idle":
+		var neutral := smoothstep(0.67, 1.0, back)
+		if neutral < 0.5:
+			transition = [&"idle", 0.0, neutral]
+		else:
+			transition = [clip, frame, 1.0 - neutral]
+			clip = &"idle"
+			frame = 0.0
 	shift = Vector2(lerpf(float(before[2]), float(after[2]), mix), lerpf(float(before[3]), float(after[3]), mix))
 	lean = lerpf(float(before[4]), float(after[4]), mix)
 	if _held and _time > _duration and _settle_at < 0.0:
