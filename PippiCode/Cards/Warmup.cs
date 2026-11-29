@@ -16,17 +16,15 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Warmup() : PippiCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 30), new CardsVar(1)];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 30), new CardsVar(1)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Bpm"].UpgradeValueBy(10);
+    protected override void UpgradeStandard() => DynamicVars["Bpm"].UpgradeValueBy(10);
 }

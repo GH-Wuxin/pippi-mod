@@ -9,6 +9,9 @@ namespace Pippi.PippiCode.Settings;
 
 internal sealed class PippiAudioSettings : SimpleModConfig
 {
+    [ConfigHoverTip(true)]
+    public static bool LightMode { get; set; } = true;
+
     private static int _beatmapVolume = 72;
     internal static event Action<int>? BeatmapVolumeChanged;
 

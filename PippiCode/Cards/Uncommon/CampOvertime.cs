@@ -15,20 +15,18 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class CampOvertime() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new CardsVar(3), new DynamicVar("Discount", 40)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         PippiFight.For(Owner.Creature)?.BankRestDiscount(DynamicVars["Discount"].IntValue);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars["Discount"].UpgradeValueBy(20);
         DynamicVars.Cards.UpgradeValueBy(1);

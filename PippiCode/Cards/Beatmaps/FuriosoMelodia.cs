@@ -16,17 +16,15 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
 {
     private CardModel? _pendingReplay;
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new CardsVar(6), new DynamicVar("Plays", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(6), new DynamicVar("Plays", 3)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(play))
-            return;
         await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
         if (!PippiBalance.IsManual(play) || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
             return;
         var cards = await CardSelectCmd.FromHand(context, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
-            card => card != this && !card.Keywords.Contains(CardKeyword.Unplayable) &&
+            card => card != this && (!Light || card.Type is CardType.Attack or CardType.Skill) && !card.Keywords.Contains(CardKeyword.Unplayable) &&
                 Hook.ShouldPlay(CombatState!, card, out _, AutoPlayType.Default), this);
         if (cards.FirstOrDefault() is not { } chosen || chosen.Pile?.Type != PileType.Hand)
             return;
@@ -62,5 +60,5 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
         _pendingReplay = null;
     }
 
-    protected override void OnUpgrade() => DynamicVars["Plays"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() => DynamicVars["Plays"].UpgradeValueBy(1);
 }

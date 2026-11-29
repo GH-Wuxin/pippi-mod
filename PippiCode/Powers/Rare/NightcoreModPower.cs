@@ -33,7 +33,7 @@ public sealed class NightcoreModPower : InstancedPippiPower
         _plays = 0;
         Flash();
         if (Owner.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(choiceContext, 40);
-        await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, 16, ValueProp.Unpowered, Owner, null, null);
+            await combo.GainCombo(choiceContext, LightMode.For(Owner.Player) ? 12 : 40);
+        await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, LightMode.For(Owner.Player) ? 5 : 16, ValueProp.Unpowered, Owner, null, null);
     }
 }

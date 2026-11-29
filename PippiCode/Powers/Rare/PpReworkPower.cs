@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Entities.Powers;
 using BaseLib.Hooks;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
@@ -12,66 +13,55 @@ using Pippi.PippiCode.Cards;
 
 namespace Pippi.PippiCode.Powers;
 
-public sealed class PpReworkPower : InstancedPippiPower, IMaxHandSizeModifier
+public sealed class PpReworkPower : RareBuff
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("MaxHand", 20), new DynamicVar("ChoicesRemaining", 2), new DynamicVar("DrawsRemaining", 6)];
+    public override PowerStackType StackType => PowerStackType.Single;
+    internal int LightPicks { get; set; }
+    private int _lastLightTurn = -1;
+    private readonly HashSet<CardModel> _fixed = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<CardModel, int> _rolledXCosts = new(ReferenceEqualityComparer.Instance);
 
-    protected override string SmartDescriptionLocKey
-    {
-        get
-        {
-            if (IsMutable && Owner?.Player is { PlayerCombatState: not null } player && Owner.CombatState is not null)
-            {
-                bool upgraded = Owner.GetPowerInstances(Id).Any(power => power.Amount >= 4);
-                var state = RareCombatState.For(player);
-                DynamicVars["MaxHand"].BaseValue = upgraded ? 25 : 20;
-                DynamicVars["ChoicesRemaining"].BaseValue = state.Remaining(player, "PpReworkCosts", upgraded ? 3 : 2);
-                DynamicVars["DrawsRemaining"].BaseValue = state.Remaining(player, "PpReworkDraw", 6);
-            }
-            return base.SmartDescriptionLocKey;
-        }
-    }
+    internal bool TryGetXCost(CardModel card, out int cost) => _rolledXCosts.TryGetValue(card, out cost);
 
-    public int ModifyMaxHandSize(Player player, int currentMaxHandSize) =>
-        player == Owner.Player ? Math.Max(currentMaxHandSize, Amount >= 4 ? 25 : 20) : currentMaxHandSize;
-
-    internal async Task ChooseNextCosts(PlayerChoiceContext choiceContext)
+    internal async Task ChooseFixedCosts(PlayerChoiceContext context)
     {
         var player = Owner.Player!;
-        if (Owner.IsDead)
-            return;
-        int limit = Owner.GetPowerInstances(Id).Any(power => power.Amount >= 4) ? 3 : 2;
-        var state = RareCombatState.For(player);
-        int count = state.Remaining(player, "PpReworkCosts", limit);
-        if (count <= 0 || !player.PlayerCombatState!.Hand.Cards.Any(CanChoose))
-            return;
-        var prefs = new CardSelectorPrefs(new LocString("cards", "PIPPI-PP_REWORK.selectionScreenPrompt"), 0, count)
+        var prefs = new CardSelectorPrefs(new LocString("cards", "PIPPI-PP_REWORK.selectionScreenPrompt"), 0, 3)
             { Cancelable = true };
-        var cards = await CardSelectCmd.FromHand(choiceContext, player, prefs, CanChoose, this);
-        foreach (var card in cards)
+        var cards = await CardSelectCmd.FromHand(context, player, prefs, card => CanReroll(card) && !_fixed.Contains(card), this);
+        _fixed.UnionWith(cards);
+    }
+
+    private static bool CanReroll(CardModel card) =>
+        !card.Keywords.Contains(CardKeyword.Unplayable);
+
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Player != Owner.Player || play.Player.PlayerCombatState is not { } combat) return;
+        if (LightMode.For(play.Player))
         {
-            if (!state.SpendTurn(player, "PpReworkCosts", limit))
-                break;
-            PippiBalance.GrantNextPlayCost(card, player.RunState.Rng.CombatEnergyCosts.NextInt(3));
+            if (!PippiBalance.IsManual(play) || _lastLightTurn == combat.TurnNumber) return;
+            _lastLightTurn = combat.TurnNumber;
+            var prefs = new CardSelectorPrefs(new LocString("cards","PIPPI-PP_REWORK.lightPrompt"), 0, Math.Max(2, LightPicks)) { Cancelable = true };
+            var selected = await CardSelectCmd.FromHand(context, play.Player, prefs, c => c != play.Card && CanReroll(c), play.Card);
+            foreach (var card in selected)
+                PippiBalance.GrantNextPlayCost(card, play.Player.RunState.Rng.CombatEnergyCosts.NextInt(3));
+            return;
+        }
+        if (!play.IsLastInSeries) return;
+        var rng = play.Player.RunState.Rng.CombatEnergyCosts;
+        foreach (var card in combat.Hand.Cards.ToArray())
+        {
+            if (!CanReroll(card) || _fixed.Contains(card))
+                continue;
+            int cost = rng.NextInt(3);
+            if (card.EnergyCost.CostsX)
+            {
+                _rolledXCosts[card] = cost;
+                card.InvokeEnergyCostChanged();
+            }
+            else
+                card.EnergyCost.SetThisCombat(cost, reduceOnly: false);
         }
     }
-
-    private static bool CanChoose(CardModel card) =>
-        card.EnergyCost.Canonical >= 0 && !card.Keywords.Contains(CardKeyword.Unplayable);
-
-    public override Task AfterPlayerTurnStart(PlayerChoiceContext choiceContext, Player player) =>
-        player == Owner.Player ? ChooseNextCosts(choiceContext) : Task.CompletedTask;
-
-    public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay) || cardPlay.Card is PpRework)
-            return;
-        if (!RareCombatState.For(cardPlay.Player).SpendTurn(cardPlay.Player, "PpReworkDraw", 6, cardPlay))
-            return;
-        await CardPileCmd.Draw(choiceContext, 1m, cardPlay.Player);
-    }
-
-    public override Task AfterEnergyReset(Player player) =>
-        player == Owner.Player ? PlayerCmd.GainEnergy(Amount, player) : Task.CompletedTask;
 }

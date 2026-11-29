@@ -10,7 +10,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Bpm", 40), new DynamicVar("Pp", 100), new BlockVar(12, ValueProp.Move)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -21,7 +21,7 @@ public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, 
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars["Bpm"].UpgradeValueBy(20);
         DynamicVars["Pp"].UpgradeValueBy(50);

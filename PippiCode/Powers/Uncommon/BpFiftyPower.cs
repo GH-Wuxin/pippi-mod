@@ -6,21 +6,21 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Powers;
 
-public sealed class BpFiftyPower : InstancedPippiPower
+public sealed class BpFiftyPower : RareBuff
 {
-    private int _remaining = 5;
-    public override int DisplayAmount => _remaining;
-
-    public override async Task AfterCardExhausted(PlayerChoiceContext choiceContext, CardModel card, bool causedByEthereal)
+    public override MegaCrit.Sts2.Core.Entities.Powers.PowerInstanceType InstanceType =>
+        LightMode.Current ? MegaCrit.Sts2.Core.Entities.Powers.PowerInstanceType.Instanced : base.InstanceType;
+    private int _awarded;
+    public override Task AfterCardExhausted(PlayerChoiceContext context, CardModel card, bool causedByEthereal)
     {
-        if (card.IsDupe || (PippiReplayScope.RepeatedCard is { } repeated && card != repeated) ||
-            card.Owner.Creature.Side != Owner.Side || _remaining <= 0)
-            return;
-        _remaining--;
-        PippiFight.For(Owner)?.AddCardPp(Amount);
-        Flash();
-        InvokeDisplayAmountChanged();
-        if (_remaining == 0)
-            await PowerCmd.Remove(this);
+        if (card.Owner.Creature.Side == Owner.Side && PippiFight.For(Owner) is { } fight)
+        {
+            int award = LightMode.For(Owner.Player) ? Math.Clamp(Amount * 9 - _awarded, 0, Amount) : Amount;
+            if (award == 0) return Task.CompletedTask;
+            _awarded += award;
+            fight.AddCardPp(award);
+            Flash();
+        }
+        return Task.CompletedTask;
     }
 }

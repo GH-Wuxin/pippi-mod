@@ -20,21 +20,20 @@ public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, Tar
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 30), new CardsVar(2)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 30), new CardsVar(2)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 1);
         if (await ExhaustFromHand(choiceContext, prefs) == 0)
             return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+        if (Light) await PlayerCmd.GainEnergy(1, Owner);
+        else await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars["Bpm"].UpgradeValueBy(10);
         DynamicVars.Cards.UpgradeValueBy(1);

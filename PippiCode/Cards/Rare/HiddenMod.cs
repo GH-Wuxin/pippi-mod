@@ -10,26 +10,19 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class HiddenMod() : PippiModCard(2, CardType.Power, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<IntangiblePower>()];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Ethereal];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        [HoverTipFactory.FromPower<IntangiblePower>(), HoverTipFactory.FromPower<NemesisPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (Character.PippiFight.For(Owner.Creature) is { } fight)
+        if (PippiFight.For(Owner.Creature) is { } fight)
             fight.SilverGrade = true;
-        var state = RareCombatState.For(Owner);
-        bool first = state.HiddenStartedOn is null;
-        if (first)
-            state.HiddenStartedOn = Owner.PlayerCombatState!.TurnNumber;
-        await PowerCmd.Apply<HiddenModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-        if (first)
-        {
-            state.HiddenLastGrant = Owner.PlayerCombatState!.TurnNumber;
-            await PowerCmd.Apply<IntangiblePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-        }
+        await PowerCmd.Apply<IntangiblePower>(context, Owner.Creature, 1, Owner.Creature, this);
+        await PowerCmd.Apply<NemesisPower>(context, Owner.Creature, 1, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         if (!GeneratedByModForm)
             RemoveKeyword(CardKeyword.Ethereal);

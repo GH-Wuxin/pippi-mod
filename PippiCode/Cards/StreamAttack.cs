@@ -1,3 +1,6 @@
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.ValueProps;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -11,8 +14,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.Ancient, TargetType.RandomEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("DamageBonus", 0), new DynamicVar("HitBonus", 0)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DynamicVar("Divisor", 15)];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
@@ -39,17 +42,20 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
             .Execute(choiceContext);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars["DamageBonus"].UpgradeValueBy(3);
-        DynamicVars["HitBonus"].UpgradeValueBy(1);
-    }
+    public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
+        ValueProp props, Creature target, CardModel? source) =>
+        !Light && source == this && dealer == Owner.Creature && target.Side != dealer.Side && props.IsPoweredAttack() &&
+        dealer.GetPower<ComboPower>() is { } combo
+            ? combo.GainCombo(context, 10, this) : Task.CompletedTask;
+
+    protected override void UpgradeStandard() => DynamicVars["Divisor"].UpgradeValueBy(-5);
 
     private (int Damage, int Hits) GetStreamValues()
     {
         var creature = Owner.Creature;
         int bpm = creature.GetPowerAmount<BpmPower>();
         int combo = PippiFight.For(creature)?.Combo ?? 0;
-        return (bpm / 30 + DynamicVars["DamageBonus"].IntValue, combo / 30 + DynamicVars["HitBonus"].IntValue);
+        int divisor = DynamicVars["Divisor"].IntValue;
+        return (Light ? DynamicVars["HitDamage"].IntValue : bpm / divisor, combo / divisor);
     }
 }

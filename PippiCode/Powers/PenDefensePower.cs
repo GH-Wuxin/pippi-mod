@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -20,7 +21,7 @@ public sealed class PenDefensePower : PippiPower
     {
         if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
             !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
-            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", 3))
+            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", LightMode.For(Owner.Player) ? 1 : 3))
             return Task.CompletedTask;
 
         return Owner.GetPower<ComboPower>()?.GainCombo(choiceContext, Amount, cardSource) ?? Task.CompletedTask;

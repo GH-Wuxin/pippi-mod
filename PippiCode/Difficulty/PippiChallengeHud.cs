@@ -29,7 +29,7 @@ internal static class PippiChallengeHud
         if (enabled.Count == 0)
             return;
 
-        var icons = DreadModPanel.ReadLocalStableIcons();
+        var icons = DreadModPanel.ReadStableIcons();
         var row = new HBoxContainer
         {
             Name = HudName, MouseFilter = Control.MouseFilterEnum.Ignore, FocusMode = Control.FocusModeEnum.None,

@@ -46,14 +46,12 @@ Equal((int)Math.Floor((18 + g + 6) * .75m), 49, "Low AR+ under Frail");
 Equal((int)Math.Floor((3 + g + 6) * .75m) + 3 * (int)Math.Floor((3 + 6) * .75m), 56, "Stack+ grants G only on first native segment");
 Equal(20 * (int)Math.Floor((1 + 6) * .75m), 100, "My Love+ keeps Dexterity per segment, without G");
 
-foreach (var (bpm, reduction, floor, protect, expected) in new (int, int, int, bool, int)[]
+foreach (var (bpm, reduction, waived, expected) in new (int, int, bool, int)[]
 {
-    (450, 0, 120, false, 390), (300, 0, 120, false, 240), (299, 0, 120, false, 269),
-    (150, 0, 120, false, 120), (120, 0, 120, false, 120), (100, 0, 120, false, 100),
-    (450, 5, 120, false, 395), (450, 10, 120, false, 400), (450, 15, 120, false, 405),
-    (250, 0, 222, false, 222), (222, 0, 222, false, 222),
-    (450, 0, 120, true, 450), (299, 0, 120, true, 299)
-}) Equal(PippiBalanceRules.BpmAfterNaturalDecay(bpm, reduction, floor, protect), expected, $"Natural decay at {bpm}");
+    (120, 0, false, 0), (199, 0, false, 0), (200, 0, false, 15), (299, 0, false, 15),
+    (300, 0, false, 35), (600, 0, false, 35), (200, 5, false, 10), (300, 10, false, 25),
+    (200, 15, false, 0), (299, 40, false, 0), (200, 0, true, 0), (600, 0, true, 0)
+}) Equal(PippiBalanceRules.BpmPlayCost(bpm, reduction, waived), expected, $"Card BPM cost at {bpm}");
 
 // Compare actual active rounds rather than only testing positive examples.
 var roundRange = Enumerable.Range(-2, 15).ToArray();

@@ -18,11 +18,8 @@
   "PIPPI_PP_SHOP.mixed_amount": "{Gold} 金币 + {Pp} pp",
   "PIPPI_PP_SHOP.supporter_rate": "2 pp 抵 1 金币 · 下次返半，最多 {Cap} pp",
   "PIPPI_PP_SHOP.paid_refund": "刚才支付了 {Payment}，返还 {Refund} pp",
-  "PIPPI_FC.attack": "Full Combo：可检索1张攻击牌，本回合下一次手动使用免费。",
-  "PIPPI_FC.block": "Full Combo：可检索1张直接格挡技能，本回合下一次手动使用免费。",
-  "PIPPI_FC.make_room": "手牌已满：可将1张手牌放至抽牌堆底，为奖励腾出位置。",
   "PIPPI_GROWTH.title": "节奏成长",
-  "PIPPI_GROWTH.description": "卡面已计入当前成长。每幕通关 +6；本战峰值自150起每30 BPM +3（最多+30）。同一原牌和复制品每回合只加一次首段格挡，照常算敏捷和脆弱；初始防御只拿一半。",
+  "PIPPI_GROWTH.description": "每幕通关+6，每30 BPM+3（最高30）。",
   "PIPPI_CRITICAL_EXHAUST.title": "关键消耗",
   "PIPPI_CRITICAL_EXHAUST.description": "无法通过升级或附魔移除消耗。",
   "PIPPI_CHALLENGE.close": "关闭 Mod 面板",
@@ -45,5 +42,9 @@
   "PIPPI_CHALLENGE.whitecar.DT.tip": "敌人在第 2、3、5、6、8、9……回合行动两次。",
   "PIPPI_CHALLENGE.whitecar.NC.tip": "敌人在第 1、2、4、5、7、8……回合行动两次。",
   "PIPPI_CHALLENGE.whitecar.FL.tip": "敌人的血量、格挡、行动意图和 Buff 均显示为「?」。",
-  "PIPPI_CHALLENGE.masked_stats": "生命 ?   格挡 ?   Buff ?"
+  "PIPPI_CHALLENGE.masked_stats": "生命 ?   格挡 ?   Buff ?",
+  "PIPPI_PP.tip.light": "战斗评级奖励。可用于火堆追加行动、部分事件，以及商店代付（3 pp 抵 1 金币）。",
+  "PIPPI_PP_SHOP.substitute_tip.light": "开启后，商店每 3 pp 可抵 1 金币。",
+  "PIPPI_PP_SHOP.rate.light": "3 pp 抵 1 金币",
+  "PIPPI_PP_SHOP.supporter_rate.light": "3 pp 抵 1 金币 · 下次返半，最多 {Cap} pp"
 }

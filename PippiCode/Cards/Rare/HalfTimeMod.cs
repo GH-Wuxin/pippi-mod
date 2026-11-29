@@ -10,14 +10,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class HalfTimeMod() : PippiModCard(2, CardType.Power, TargetType.Self)
 {
-    public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(30, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Reduction", 8)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
-        await PowerCmd.Apply<HalfTimeModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-    }
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<HalfTimeModPower>(context, Owner.Creature, DynamicVars["Reduction"].BaseValue, Owner.Creature, this);
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => DynamicVars["Reduction"].UpgradeValueBy(4);
 }

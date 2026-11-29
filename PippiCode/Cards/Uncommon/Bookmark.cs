@@ -14,36 +14,20 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Bookmark() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Bookmark() : PippiCard(3, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     public override bool GainsBlock => true;
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new BlockVar(28, ValueProp.Move), new CardsVar(3), new DynamicVar("Percent", 50)];
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
-
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new CardsVar(2), new GrowthBlockVar(12), new DynamicVar("ComboCap", 200)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
-        var fight = PippiFight.For(Owner.Creature);
-        if (await PowerCmd.Apply<BookmarkPower>(choiceContext, Owner.Creature, CurrentBpm, Owner.Creature, this) is { } bookmark)
-        {
-            bookmark.RecordedCombo = CurrentCombo;
-            bookmark.ComboCap = DynamicVars["ComboCap"].IntValue;
-            bookmark.SpentAtRecording = fight?.ComboSpent ?? 0;
-        }
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
+        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);
+        await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
+        if (play.Target is { IsHittable: true } target)
+            await PowerCmd.Apply<BookmarkPower>(context, target, DynamicVars["Percent"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars.Cards.UpgradeValueBy(1);
-        DynamicVars.Block.UpgradeValueBy(4);
-        DynamicVars["ComboCap"].UpgradeValueBy(100);
-    }
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

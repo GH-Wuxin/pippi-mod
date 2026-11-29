@@ -10,9 +10,9 @@ public sealed class NightcoreMod() : PippiModCard(2, CardType.Power, TargetType.
 {
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await GainBpm(choiceContext, CurrentBpm / 2);
+        await GainBpm(choiceContext, Light ? 35 : CurrentBpm / 2);
         await PowerCmd.Apply<NightcoreModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

@@ -16,15 +16,15 @@ namespace Pippi.PippiCode.Cards;
 public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new GrowthBlockVar(24)];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
+    protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(24)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(8);
         AddKeyword(CardKeyword.Innate);

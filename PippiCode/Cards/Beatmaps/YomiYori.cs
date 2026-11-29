@@ -7,7 +7,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class YomiYori() : BeatmapCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(200, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(200, ValueProp.Move)];
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) => AttackTarget(context, play);
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(100);
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(100);
 }

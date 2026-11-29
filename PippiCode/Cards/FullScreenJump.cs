@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(20, 5)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(20, 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
 
@@ -26,7 +26,7 @@ public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.
             .WithHitCount(CurrentCombo >= 200 && CurrentBpm >= 200 ? 2 : 1).OnlyPlayAnimOnce().Execute(choiceContext);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(8);
     }

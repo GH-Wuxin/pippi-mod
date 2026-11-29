@@ -1,27 +1,29 @@
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization;
-using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
 public sealed class Stream() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(3, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(4, ValueProp.Move), new DynamicVar("Hits", 5), new DynamicVar("Combo", 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
-    protected override void AddExtraArgsToDescription(LocString description) =>
-        description.Add("Hits", CurrentCombo / 15);
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        CreateAttack(play).Targeting(play.Target!).WithHitCount(DynamicVars["Hits"].IntValue)
+            .OnlyPlayAnimOnce().Execute(context);
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        int hits = CurrentCombo / 15;
-        return hits == 0 ? Task.CompletedTask : CreateAttack(cardPlay).Targeting(cardPlay.Target!)
-            .WithHitCount(hits).OnlyPlayAnimOnce().Execute(choiceContext);
-    }
+    public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
+        ValueProp props, Creature target, CardModel? source) =>
+        source == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
+        result.TotalDamage > 0 && dealer.GetPower<ComboPower>() is { } combo
+            ? combo.GainCombo(context, DynamicVars["Combo"].IntValue, this) : Task.CompletedTask;
 
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(1);
+    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(1);
 }

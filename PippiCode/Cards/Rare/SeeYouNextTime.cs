@@ -9,7 +9,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SeeYouNextTime() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new HealVar(6), new DynamicVar("Recovery", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new HealVar(6), new DynamicVar("Recovery", 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -24,12 +24,12 @@ public sealed class SeeYouNextTime() : PippiCard(1, CardType.Power, CardRarity.R
             return;
         state.RecoveryStarted = true;
         state.RecoveryStartedOn = Owner.PlayerCombatState!.TurnNumber;
-        state.RecoveryTurnsLeft = 6;
+        state.RecoveryTurnsLeft = Light ? 3 : 6;
         state.RecoverySpent = DynamicVars.Heal.IntValue;
         await CreatureCmd.Heal(Owner.Creature, DynamicVars.Heal.BaseValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Heal.UpgradeValueBy(3);
         DynamicVars["Recovery"].UpgradeValueBy(1);

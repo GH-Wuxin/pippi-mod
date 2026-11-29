@@ -10,7 +10,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(6, ValueProp.Move), new DynamicVar("Hits", 15)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(6, ValueProp.Move), new DynamicVar("Hits", 15)];
 
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) =>
         CreateAttack(play).TargetingAllOpponents(CombatState!).WithHitCount(DynamicVars["Hits"].IntValue)
@@ -20,7 +20,7 @@ public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.R
         ValueProp props, Creature target, CardModel? cardSource) =>
         cardSource == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
         result.TotalDamage > 0 && dealer.GetPower<ComboPower>() is { } combo
-            ? combo.GainCombo(choiceContext, 5, this) : Task.CompletedTask;
+            ? combo.GainCombo(choiceContext, Light ? 3 : 5, this) : Task.CompletedTask;
 
-    protected override void OnUpgrade() => DynamicVars["Hits"].UpgradeValueBy(5);
+    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(5);
 }

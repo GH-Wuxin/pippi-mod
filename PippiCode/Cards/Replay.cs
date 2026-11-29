@@ -16,15 +16,13 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 15)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 15)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         var skills = PileType.Discard.GetPile(Owner).Cards.Where(card => card.Type == CardType.Skill && card != this).ToArray();
         if (skills.Length == 0)
@@ -34,9 +32,9 @@ public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, T
         if (selected is null)
             return;
         var moved = await CardPileCmd.Add(selected, PileType.Hand);
-        if (IsUpgraded && moved.success)
+        if (!Light && IsUpgraded && moved.success)
             PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Bpm"].UpgradeValueBy(10);
+    protected override void UpgradeStandard() => DynamicVars["Bpm"].UpgradeValueBy(10);
 }

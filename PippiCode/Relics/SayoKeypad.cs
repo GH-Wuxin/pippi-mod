@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -42,7 +43,7 @@ public sealed class SayoKeypad : PippiRelic
         }
         _streak++;
         InvokeDisplayAmountChanged();
-        if (_streak < 3)
+        if (_streak < 3 || LightMode.For(Owner) && _streak is not (3 or 5))
             return;
 
         Flash();

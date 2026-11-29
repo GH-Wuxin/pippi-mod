@@ -22,7 +22,11 @@ public class Pippi : PlaceholderCharacterModel
     
     public static readonly Color Color = new("ffffff");
 
+    private static readonly Color OsuPink = new("ff66aa");
+
     public override Color NameColor => Color;
+    public override Color MapDrawingColor => OsuPink;
+    public override Color RemoteTargetingLineColor => OsuPink;
     public override CharacterGender Gender => CharacterGender.Neutral;
     public override int StartingHp => 70;
     internal const float AttackContactTime = 0.30f;

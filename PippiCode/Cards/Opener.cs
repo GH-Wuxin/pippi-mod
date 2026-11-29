@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(7, 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -30,5 +30,5 @@ public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, 
             await CardPileCmd.Draw(choiceContext, 1, Owner);
     }
 
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(3);
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(3);
 }

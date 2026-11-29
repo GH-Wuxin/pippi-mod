@@ -15,8 +15,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(20, 6), new DynamicVar("Pp", 10)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -27,7 +27,7 @@ public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, 
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(8);
     }

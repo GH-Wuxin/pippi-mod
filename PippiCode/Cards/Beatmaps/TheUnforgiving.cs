@@ -15,11 +15,10 @@ public sealed class TheUnforgiving() : BeatmapCard(2, CardType.Skill, CardRarity
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(play))
-            return;
         await BeatmapBuffer.Grant(context, this);
-        PlayerCmd.EndTurn(Owner, canBackOut: false);
+        if (play.IsFirstInSeries)
+            PlayerCmd.EndTurn(Owner, canBackOut: false);
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

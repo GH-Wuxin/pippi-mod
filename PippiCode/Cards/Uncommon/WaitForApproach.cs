@@ -16,10 +16,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<WeakPower>()];
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(40, 10), new DynamicVar("Turns", 2), new DynamicVar("Charge", 40)];
 
     private int _heldEnds;
@@ -74,7 +74,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(20 + 20 * _heldEnds);
         DynamicVars["Charge"].UpgradeValueBy(20);

@@ -15,14 +15,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class BackhandFlick() : PippiCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new GrowthBlockVar(16)];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<BackhandFlickPower>(context, Owner.Creature, 1, Owner.Creature, this);
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        await PowerCmd.Apply<BackhandFlickPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-    }
-
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

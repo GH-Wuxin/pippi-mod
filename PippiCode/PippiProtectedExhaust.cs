@@ -18,10 +18,10 @@ public static class PippiProtectedExhaust
     private static readonly HashSet<string> ProtectedTypes =
     [
         "SaveMe", "Replay", "SongSelect", "Warmup", "EzPower", "SkipIntro",
-        "Doubletap", "CycleHit", "AutoMod", "GalaxyCollapse", "FuriosoMelodia",
+        "Doubletap", "CycleHit", "AutoMod", "FuriosoMelodia",
         "RelaxMod", "NoFailMod", "FlashlightMod", "TheUnforgiving", "DiscoPrince",
         // Exhausting cards with repeatable permanent/run-economic benefits.
-        "FarmPp", "CampOvertime", "MapBounty", "Supporter", "ScoreV2Mod"
+        "FarmPp", "CampOvertime", "MapBounty", "ScoreV2Mod"
     ];
 
     public static bool IsProtected(CardModel card) =>

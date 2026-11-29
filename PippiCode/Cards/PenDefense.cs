@@ -17,21 +17,19 @@ namespace Pippi.PippiCode.Cards;
 public sealed class PenDefense() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new DynamicVar("Combo", 20)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         int increase = Math.Max(0, DynamicVars["Combo"].IntValue - Owner.Creature.GetPowerAmount<PenDefensePower>());
         if (increase > 0)
             await PowerCmd.Apply<PenDefensePower>(choiceContext, Owner.Creature, increase, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Combo"].UpgradeValueBy(10);

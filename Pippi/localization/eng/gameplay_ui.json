@@ -18,11 +18,8 @@
   "PIPPI_PP_SHOP.mixed_amount": "{Gold} gold + {Pp} pp",
   "PIPPI_PP_SHOP.supporter_rate": "2 pp = 1 gold · half your pp back, up to {Cap}",
   "PIPPI_PP_SHOP.paid_refund": "Paid {Payment}, refunded {Refund} pp",
-  "PIPPI_FC.attack": "Full Combo: retrieve up to 1 Attack. Its next manual play is free this turn.",
-  "PIPPI_FC.block": "Full Combo: retrieve up to 1 directly blocking Skill. Its next manual play is free this turn.",
-  "PIPPI_FC.make_room": "Hand full: you may put 1 card on the bottom of your draw pile to make room.",
   "PIPPI_GROWTH.title": "Rhythm Growth",
-  "PIPPI_GROWTH.description": "q increases by 1 per 30 combat-peak BPM above 150, up to 10. Losing BPM does not reduce it. Block growth G=6 per completed Act +3q.\nRelevant values already include current growth. An original card and its copies share one first-segment G grant per own turn, before normal Dexterity and Frail. Replays do not repeat G. Starter Defend gains half G.",
+  "PIPPI_GROWTH.description": "+6 per completed Act. +3 per 30 BPM, up to +30.",
   "PIPPI_CRITICAL_EXHAUST.title": "Protected Exhaust",
   "PIPPI_CRITICAL_EXHAUST.description": "This Exhaust cannot be removed by an enchantment or upgrade.",
   "PIPPI_CHALLENGE.close": "Close mods",
@@ -45,5 +42,9 @@
   "PIPPI_CHALLENGE.whitecar.DT.tip": "Enemies act twice on rounds 2, 3, 5, 6, 8, 9…",
   "PIPPI_CHALLENGE.whitecar.NC.tip": "Enemies act twice on rounds 1, 2, 4, 5, 7, 8…",
   "PIPPI_CHALLENGE.whitecar.FL.tip": "Enemy HP, Block, intents, and buffs appear as question marks.",
-  "PIPPI_CHALLENGE.masked_stats": "HP ?   Block ?   Buff ?"
+  "PIPPI_CHALLENGE.masked_stats": "HP ?   Block ?   Buff ?",
+  "PIPPI_PP.tip.light": "Earn pp from combat grades. Spend it on extra rest site actions, selected events, or shop purchases at 3 pp per gold.",
+  "PIPPI_PP_SHOP.substitute_tip.light": "Let 3 pp pay for each 1 gold of a shop purchase.",
+  "PIPPI_PP_SHOP.rate.light": "3 pp = 1 gold",
+  "PIPPI_PP_SHOP.supporter_rate.light": "3 pp = 1 gold · half your pp back, up to {Cap}"
 }

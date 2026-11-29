@@ -1,0 +1,126 @@
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using Pippi.PippiCode.Cards;
+
+namespace Pippi.PippiCode.Character;
+
+internal sealed class LightCardValues(int cost, int upgradedCost, params (string Name, decimal Base, decimal Upgraded)[] values)
+{
+    internal int Cost => cost;
+    internal static readonly IReadOnlyDictionary<Type, LightCardValues> All = new Dictionary<Type, LightCardValues>
+    {
+        [typeof(StrikePippi)] = new(1, 1, ("Damage", 6, 9)),
+        [typeof(DefendPippi)] = new(1, 1, ("Block", 5, 8)),
+        [typeof(Combo)] = new(0, 0, ("Damage", 9, 12), ("Combo", 50, 70)),
+        [typeof(HandSpeed)] = new(1, 1, ("Bpm", 35, 45), ("Block", 7, 10)),
+        [typeof(Jump)] = new(1, 1, ("Damage", 10, 14), ("Combo", 15, 15)),
+        [typeof(Warmup)] = new(0, 0, ("Bpm", 15, 25), ("Cards", 1, 1)),
+        [typeof(RepeatSlider)] = new(1, 1, ("Damage", 2, 2), ("Hits", 3, 4)),
+        [typeof(SpeedChange)] = new(2, 2, ("Bpm", 45, 60), ("Block", 12, 15)),
+        [typeof(Replay)] = new(1, 1, ("Bpm", 15, 25)),
+        [typeof(Miss)] = new(0, 0, ("Bpm", 15, 25), ("Energy", 1, 1)),
+        [typeof(HighAr)] = new(2, 2, ("Damage", 15, 20), ("Vulnerable", 1, 2)),
+        [typeof(Stack)] = new(1, 1, ("Block", 2, 2), ("Times", 3, 4)),
+        [typeof(BoxSelect)] = new(1, 1, ("Block", 8, 11), ("Combo", 15, 20), ("ExhaustCount", 1, 2)),
+        [typeof(global::Pippi.PippiCode.Cards.Stream)] = new(1, 1, ("Damage", 3, 3), ("Hits", 3, 4), ("Combo", 5, 5)),
+        [typeof(Opener)] = new(0, 0, ("Damage", 4, 6)),
+        [typeof(PenDefense)] = new(1, 1, ("Block", 8, 11), ("Combo", 20, 20)),
+        [typeof(Flow)] = new(1, 1, ("Block", 5, 8), ("Cards", 2, 2)),
+        [typeof(FullScreenJump)] = new(2, 2, ("Damage", 12, 16)),
+        [typeof(BonusPp)] = new(1, 1, ("Block", 6, 8), ("Cards", 1, 1), ("Pp", 12, 18)),
+        [typeof(EndingSpike)] = new(0, 0, ("Damage", 10, 14)),
+        [typeof(LowAr)] = new(1, 1, ("Block", 7, 10), ("Weak", 1, 1)),
+        [typeof(BreakSection)] = new(2, 2, ("Block", 15, 20)),
+        [typeof(FarmPp)] = new(1, 1, ("Damage", 12, 16), ("Pp", 7, 10)),
+        [typeof(DeleteBeatmap)] = new(1, 1, ("Block", 5, 7), ("ExhaustCount", 1, 2), ("Cards", 1, 2)),
+        [typeof(BurningHeart)] = new(1, 1, ("Block", 6, 9), ("Bpm", 15, 15), ("Combo", 20, 20)),
+        [typeof(Bookmark)] = new(2, 2, ("Block", 12, 16), ("Cards", 1, 1), ("Percent", 15, 20)),
+        [typeof(Burst)] = new(1, 1, ("Hits", 5, 7)),
+        [typeof(Doubletap)] = new(1, 1, ("Block", 6, 10)),
+        [typeof(BpFifty)] = new(1, 1, ("Pp", 2, 3), ("Cap", 18, 27)),
+        [typeof(EzPower)] = new(1, 0),
+        [typeof(FingerSwitch)] = new(1, 1, ("Damage", 3, 4)),
+        [typeof(PenPry)] = new(1, 1, ("Percent", 50, 70)),
+        [typeof(ComboX2)] = new(2, 2, ("Damage", 10, 13), ("Splash", 8, 10), ("Combo", 30, 30), ("Bpm", 15, 15)),
+        [typeof(SongSelect)] = new(1, 1, ("Bpm", 15, 25)),
+        [typeof(AddToCollection)] = new(1, 1, ("Block", 8, 11), ("RetainCount", 1, 2), ("Bpm", 20, 20)),
+        [typeof(SlashAlt)] = new(1, 1, ("Block", 7, 7)),
+        [typeof(RestSlider)] = new(2, 2, ("Buffer", 1, 2), ("Bpm", 20, 20)),
+        [typeof(SideToSide)] = new(1, 1, ("Damage", 7, 9), ("Combo", 20, 30)),
+        [typeof(AimLock)] = new(2, 1, ("Damage", 14, 14)),
+        [typeof(Overaim)] = new(2, 2, ("Damage", 14, 19), ("Splash", 5, 7), ("Recoil", 3, 3)),
+        [typeof(SalvageCombo)] = new(1, 1, ("Block", 8, 11), ("Cap", 14, 18)),
+        [typeof(SkipIntro)] = new(1, 0),
+        [typeof(KeySequence)] = new(1, 1, ("Energy", 2, 2), ("Cards", 1, 2)),
+        [typeof(BackhandFlick)] = new(2, 1),
+        [typeof(MapBounty)] = new(1, 1, ("Damage", 15, 20), ("Turns", 3, 4), ("Pp", 20, 30)),
+        [typeof(Fingerlock)] = new(1, 1, ("Damage", 8, 11), ("StrengthLoss", 3, 4)),
+        [typeof(WaitForApproach)] = new(2, 2, ("Damage", 16, 20), ("Charge", 8, 8), ("Turns", 3, 2)),
+        [typeof(Supporter)] = new(1, 1, ("Multiplier", 0.15m, 0.25m), ("Percent", 15, 25)),
+        [typeof(CampOvertime)] = new(1, 1, ("Cards", 2, 3), ("Discount", 20, 30)),
+        [typeof(HitThreeHundred)] = new(1, 1, ("Block", 9, 12), ("Cards", 1, 1), ("Heal", 3, 5)),
+        [typeof(ComboBreak)] = new(1, 1, ("Cards", 2, 3), ("Combo", 60, 80), ("Energy", 1, 1)),
+        [typeof(DaidaiGenome)] = new(1, 1, ("Damage", 12, 16)),
+        [typeof(CycleHit)] = new(2, 2, ("Percent", 35, 50), ("Turns", 2, 2)),
+        [typeof(SaveMe)] = new(0, 0, ("Block", 7, 10), ("Cards", 1, 1)),
+        [typeof(AiNoSukima)] = new(1, 1, ("Plays", 4, 6), ("Bpm", 5, 5)),
+        [typeof(EasyMod)] = new(2, 1),
+        [typeof(NoFailMod)] = new(1, 0, ("Cards", 0, 0)),
+        [typeof(HalfTimeMod)] = new(2, 2, ("Reduction", 2, 3)),
+        [typeof(HardRockMod)] = new(2, 2, ("Vulnerable", 1, 1), ("Damage", 14, 18)),
+        [typeof(HiddenMod)] = new(2, 2),
+        [typeof(FlashlightMod)] = new(3, 3, ("Bpm", 60, 45), ("Damage", 2, 2), ("Hits", 4, 4)),
+        [typeof(DoubleTimeMod)] = new(1, 1, ("Cards", 1, 1)),
+        [typeof(NightcoreMod)] = new(2, 1),
+        [typeof(SuddenDeathMod)] = new(2, 2, ("Combo", 40, 65), ("Frail", 2, 1)),
+        [typeof(PerfectMod)] = new(2, 2),
+        [typeof(RelaxMod)] = new(2, 2, ("Cards", 2, 3)),
+        [typeof(AutopilotMod)] = new(1, 1, ("Bonus", 2, 3)),
+        [typeof(AutoMod)] = new(4, 4, ("Cards", 4, 5)),
+        [typeof(CinemaMod)] = new(3, 2, ("Block", 14, 14)),
+        [typeof(SpunOutMod)] = new(2, 2),
+        [typeof(ScoreV2Mod)] = new(1, 1, ("Cards", 2, 2)),
+        [typeof(TouchDeviceMod)] = new(2, 2, ("Taps", 3, 4), ("Damage", 9, 9)),
+        [typeof(ModForm)] = new(3, 2),
+        [typeof(CommunityRhythmGame)] = new(2, 2, ("Discount", 1, 2)),
+        [typeof(PpRework)] = new(2, 2, ("Picks", 2, 3)),
+        [typeof(Composure)] = new(1, 1, ("Bpm", 25, 35), ("Block", 6, 8), ("Pp", 25, 40)),
+        [typeof(NumberOne)] = new(1, 1, ("InitialCombo", 30, 45), ("Combo", 10, 15)),
+        [typeof(SeeYouNextTime)] = new(1, 1, ("Heal", 3, 5), ("Recovery", 2, 2)),
+        [typeof(TheBigBlack)] = new(3, 3, ("Damage", 3, 3), ("Hits", 7, 9)),
+        [typeof(FreedomDive)] = new(12, 12, ("Discount", 1, 2)),
+        [typeof(BlueZenith)] = new(6, 6, ("Discount", 5, 4)),
+        [typeof(HarumachiClover)] = new(2, 2, ("Energy", 1, 1), ("Cards", 1, 2), ("Strength", 3, 5), ("Dexterity", 3, 5)),
+        [typeof(Tsukinami)] = new(1, 1),
+        [typeof(TheUnforgiving)] = new(2, 1),
+        [typeof(YomiYori)] = new(2, 2, ("Damage", 52, 75)),
+        [typeof(GalaxyCollapse)] = new(3, 2),
+        [typeof(Ooparts)] = new(2, 2, ("Damage", 9, 13), ("StrengthLoss", 1, 2), ("DexterityLoss", 1, 2), ("Times", 2, 3)),
+        [typeof(DiscoPrince)] = new(0, 0, ("Heal", 5, 8)),
+        [typeof(SidetrackedDay)] = new(1, 1, ("Block", 6, 8), ("Artifact", 1, 1)),
+        [typeof(MyLove)] = new(1, 1, ("Block", 1, 1), ("Times", 6, 8)),
+        [typeof(FuriosoMelodia)] = new(3, 3, ("Cards", 3, 4), ("Plays", 2, 2)),
+        [typeof(StreamAttack)] = new(1, 1, ("Divisor", 20, 20), ("HitDamage", 10, 13)),
+        [typeof(Vibro)] = new(1, 1),
+    };
+
+    internal IEnumerable<DynamicVar> Create(IEnumerable<DynamicVar> normal)
+    {
+        var vars = normal.ToDictionary(v => v.Name);
+        foreach (var (name, amount, _) in values)
+        {
+            if (vars.TryGetValue(name, out var v)) v.BaseValue = amount;
+            else vars.Add(name, name == "Splash" ? new DamageVar(name, amount, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move) : new DynamicVar(name, amount));
+        }
+        return vars.Values;
+    }
+
+    internal void Upgrade(PippiCard card)
+    {
+        if (upgradedCost != cost) card.EnergyCost.UpgradeBy(upgradedCost - cost);
+        foreach (var (name, amount, upgraded) in values)
+            if (upgraded != amount) card.DynamicVars[name].UpgradeValueBy(upgraded - amount);
+        if (card is BreakSection or DoubleTimeMod or Tsukinami or Vibro) card.AddKeyword(CardKeyword.Innate);
+        if (card is HiddenMod { GeneratedByModForm: false }) card.RemoveKeyword(CardKeyword.Ethereal);
+    }
+}

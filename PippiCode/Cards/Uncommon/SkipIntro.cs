@@ -18,12 +18,10 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         bool free = CurrentCombo >= 100;
         var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card.Type == CardType.Attack).ToArray();
         if (candidates.Length == 0)
@@ -34,8 +32,11 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
             return;
         var moved = await CardPileCmd.Add(selected, PileType.Hand);
         if (free && moved.success)
-            PippiBalance.GrantNextPlayFree(moved.cardAdded);
+        {
+            if (Light) PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
+            else PippiBalance.GrantNextPlayFree(moved.cardAdded);
+        }
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

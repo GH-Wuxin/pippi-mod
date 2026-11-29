@@ -19,7 +19,7 @@ public sealed class Combo() : PippiCard(1, CardType.Attack, CardRarity.Basic, Ta
 {
     CardModel ITranscendenceCard.GetTranscendenceTransformedCard() => ModelDb.Card<StreamAttack>();
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(10, 3), new DynamicVar("Combo", 60)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
@@ -29,7 +29,7 @@ public sealed class Combo() : PippiCard(1, CardType.Attack, CardRarity.Basic, Ta
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(4);
         DynamicVars["Combo"].UpgradeValueBy(30);

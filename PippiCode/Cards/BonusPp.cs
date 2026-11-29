@@ -16,19 +16,17 @@ namespace Pippi.PippiCode.Cards;
 public sealed class BonusPp() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(12), new CardsVar(1), new DynamicVar("Pp", 12)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         PippiFight.For(Owner.Creature)?.RecordBonusPp(DynamicVars["Pp"].IntValue);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Pp"].UpgradeValueBy(6);

@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -9,31 +10,26 @@ namespace Pippi.PippiCode.Powers;
 public sealed class KeySequencePower : TurnLimitedPippiPower
 {
     private int _step;
-    private CardPlay? _pending;
+    private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
 
-    public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
-        IReadOnlyList<Creature> participants, ICombatState combatState)
+    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+        IReadOnlyList<Creature> participants, ICombatState combat)
     {
         if (participants.Contains(Owner))
         {
             _step = 0;
-            _pending = null;
+            TriggersThisTurn = 0;
         }
-        return base.BeforeSideTurnStart(choiceContext, side, participants, combatState);
+        return Task.CompletedTask;
     }
 
-    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    public override Task BeforeCardPlayed(CardPlay play)
     {
-        if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay) ||
-            !PippiBalance.FirstResolution(cardPlay) || TriggersThisTurn > 0 || !CommonCardBudget.IsBest(this))
+        if (play.Player != Owner.Player || !play.IsFirstInSeries || LightMode.For(play.Player) && !PippiBalance.IsManual(play))
             return Task.CompletedTask;
-        if (_step == 2 && cardPlay.Card.Type == CardType.Attack)
-        {
-            TriggersThisTurn++;
-            if (CommonCardBudget.TryUseTurn(Owner, "KeySequence", 1))
-                _pending = cardPlay;
-        }
-        _step = cardPlay.Card.Type switch
+        if (_step == 2 && play.Card.Type == CardType.Attack)
+            _pending.Add(play);
+        _step = play.Card.Type switch
         {
             CardType.Attack => 1,
             CardType.Skill when _step == 1 => 2,
@@ -42,14 +38,12 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
         return Task.CompletedTask;
     }
 
-    public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        if (!ReferenceEquals(_pending, cardPlay))
+        if (!_pending.Remove(play) || LightMode.For(play.Player) && TriggersThisTurn++ > 0)
             return;
-        _pending = null;
         Flash();
-        if (Owner.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(choiceContext, Amount, cardPlay.Card);
-        await CardPileCmd.Draw(choiceContext, 1, cardPlay.Player);
+        await PlayerCmd.GainEnergy(LightMode.For(play.Player) ? 2 : 1, play.Player);
+        await CardPileCmd.Draw(context, Amount, play.Player);
     }
 }

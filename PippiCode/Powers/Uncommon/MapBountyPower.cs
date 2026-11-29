@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -9,12 +10,19 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class MapBountyPower : InstancedPippiPower
 {
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Pp", 80)];
+    internal int RewardPp
+    {
+        get => DynamicVars["Pp"].IntValue;
+        set => DynamicVars["Pp"].BaseValue = value;
+    }
+
     public override async Task AfterDeath(PlayerChoiceContext choiceContext, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength)
     {
         if (creature != Owner || wasRemovalPrevented || creature.IsAlive || Applier is null)
             return;
-        PippiFight.For(Applier)?.AddCardPp(60);
+        PippiFight.For(Applier)?.AddCardPp(RewardPp);
         await PowerCmd.Remove(this);
     }
 

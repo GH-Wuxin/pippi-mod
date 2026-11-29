@@ -9,7 +9,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class MyLove() : BeatmapCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(1, ValueProp.Move), new DynamicVar("Times", 15)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new BlockVar(1, ValueProp.Move), new DynamicVar("Times", 15)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
@@ -17,5 +17,5 @@ public sealed class MyLove() : BeatmapCard(1, CardType.Skill, CardRarity.Rare, T
             await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play, fast: i != 0);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Times"].UpgradeValueBy(5);
+    protected override void UpgradeStandard() => DynamicVars["Times"].UpgradeValueBy(5);
 }

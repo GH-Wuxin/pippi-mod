@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using BaseLib.Utils;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
@@ -16,7 +17,7 @@ internal static class BeatmapBuffer
     {
         var creature = card.Owner.Creature;
         int before = creature.GetPowerAmount<BufferPower>();
-        await PowerCmd.Apply<BufferPower>(context, creature, 9999, creature, card);
+        await PowerCmd.Apply<BufferPower>(context, creature, LightMode.For(card.Owner) ? 3 : 9999, creature, card);
         if (creature.GetPower<BufferPower>() is { } buffer)
             Temporary[buffer] += Math.Max(0, buffer.Amount - before);
     }

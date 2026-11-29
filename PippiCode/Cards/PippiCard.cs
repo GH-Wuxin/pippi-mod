@@ -1,4 +1,4 @@
-﻿using BaseLib.Abstracts;
+using BaseLib.Abstracts;
 using BaseLib.Extensions;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Commands;
@@ -20,7 +20,7 @@ namespace Pippi.PippiCode.Cards;
 /// You can also just create the class manually; just make sure to inherit from this class.
 /// </summary>
 [Pool(typeof(PippiCardPool))]
-public abstract class PippiCard(int cost, CardType type, CardRarity rarity, TargetType target) :
+public abstract partial class PippiCard(int cost, CardType type, CardRarity rarity, TargetType target) :
     CustomCardModel(cost, type, rarity, target)
 {
     public override CardPoolModel Pool => ModelDb.CardPool<PippiCardPool>();
@@ -36,7 +36,7 @@ public abstract class PippiCard(int cost, CardType type, CardRarity rarity, Targ
     
     //Uses card_portraits/card_name.png as image path. These should be smaller images.
     public override string PortraitPath => $"{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".CardImagePath();
-    public override string BetaPortraitPath => $"beta/{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".CardImagePath();
+    public override string BetaPortraitPath => PortraitPath;
 
     protected int CurrentBpm => CombatState is null ? 0 : Owner.Creature.GetPowerAmount<BpmPower>();
 

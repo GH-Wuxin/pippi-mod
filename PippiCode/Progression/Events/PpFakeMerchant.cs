@@ -23,7 +23,7 @@ internal static class PpFakeMerchant
         {
             var room = ____event;
             if (room.StartedFight || room.Owner is not { Character: PippiCharacter } player) return;
-            const int price = 180;
+            int price = PpWallet.EventPrice(player, 180);
             var button = GD.Load<PackedScene>("res://scenes/ui/abandon_run_no_button.tscn").Instantiate<NPopupYesNoButton>();
             button.Name = "PippiExposeMerchant";
             __instance.AddChild(button);
@@ -36,7 +36,7 @@ internal static class PpFakeMerchant
             if (button.GetNodeOrNull<Control>("%HotkeyIcon") is { } icon) icon.Hide();
             var title = PpEventPage.Text(room, "EXPOSE", "title", price);
             var tip = PpEventPage.Text(room, "EXPOSE", "description", price);
-            button.SetText($"{title.GetFormattedText()}  ·  180 pp");
+            button.SetText($"{title.GetFormattedText()}  ·  {price} pp");
             button.TooltipText = tip.GetFormattedText();
             bool pending = false;
             void Update()

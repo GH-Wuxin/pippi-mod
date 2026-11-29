@@ -12,7 +12,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(10, ValueProp.Move),
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(10, ValueProp.Move),
         new DynamicVar("StrengthLoss", 4), new DynamicVar("DexterityLoss", 5), new DynamicVar("Times", 5)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
@@ -41,7 +41,7 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
         return Task.CompletedTask;
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(10);
         DynamicVars["StrengthLoss"].UpgradeValueBy(2);

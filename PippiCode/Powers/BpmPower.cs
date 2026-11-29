@@ -11,7 +11,6 @@ using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Relics;
 
@@ -20,13 +19,15 @@ namespace Pippi.PippiCode.Powers;
 public sealed class BpmPower : PippiPower
 {
     public const int StartingBpm = 120;
-    internal const int MaximumBpm = 450;
-    private const int MilestoneInterval = 30;
-    private const int DiscountThreshold = 200;
-    private const int FreeCardThreshold = 300;
+    internal const int MaximumBpm = 600;
+    private const int MilestoneInterval = 25;
+    private enum NextCardDiscount { None, Reduced, DoubleReduction, Free }
+    private static readonly SpireField<CardPlay, bool> BonusDraw = new(() => false);
+    private static int Cap(Creature? owner) => LightMode.For(owner?.Player) ? 400 : MaximumBpm;
+
     private static readonly SpireField<ICombatState, Dictionary<Creature, int>> AwardedMilestones = new(() => []);
-    private static readonly SpireField<ICombatState, Dictionary<CardModel, bool>> PaymentReceipts = new(() => []);
-    private static int _suppressBenefits;
+    private static readonly SpireField<PlayerCombatState, NextCardDiscount> PendingDiscount = new(() => NextCardDiscount.None);
+    private static readonly SpireField<CardPlay, int> PendingBpmCost = new(() => 0);
 
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
@@ -34,31 +35,29 @@ public sealed class BpmPower : PippiPower
     public override string CustomBigIconPath => CustomPackedIconPath;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Step", MilestoneInterval), new DynamicVar("Drain200", 30), new DynamicVar("Drain300", 60),
-         new DynamicVar("Peak", 150), new DynamicVar("GrowthTier", 0), new DynamicVar("Discounts", 8),
-         new DynamicVar("BlockPlays", 6), new DynamicVar("Draws", 3)];
+        [new DynamicVar("Step", MilestoneInterval), new DynamicVar("Drain200", PippiBalanceRules.BpmCost200),
+         new DynamicVar("Drain300", PippiBalanceRules.BpmCost300)];
 
     protected override string SmartDescriptionLocKey
     {
         get
         {
-            if (IsMutable && Owner?.Player?.PlayerCombatState is { } combat)
+            if (IsMutable && Owner?.Player is { } player)
             {
-                var turn = PippiTurnBonuses.For(combat);
-                DynamicVars["Peak"].BaseValue = PippiBalance.PeakBpm(Owner.Player);
-                DynamicVars["GrowthTier"].BaseValue = PippiBalance.PeakTier(Owner.Player);
-                DynamicVars["Discounts"].BaseValue = turn.BpmDiscountsRemaining;
-                DynamicVars["BlockPlays"].BaseValue = turn.BpmBlocksRemaining;
-                DynamicVars["Draws"].BaseValue = turn.ExtraDrawsRemaining;
                 DynamicVars["Step"].BaseValue = Step;
-                DynamicVars["Drain200"].BaseValue = Peppy.Active(Owner.Player) ? 0 : Math.Max(0, 30 - DrainReduction);
-                DynamicVars["Drain300"].BaseValue = Peppy.Active(Owner.Player) ? 0 : Math.Max(0, 60 - DrainReduction);
+                DynamicVars["Drain200"].BaseValue = PippiBalanceRules.BpmPlayCost(
+                    PippiBalanceRules.BpmDiscountThreshold, DrainReduction, Peppy.Active(player));
+                DynamicVars["Drain300"].BaseValue = LightMode.For(player)
+                    ? Peppy.Active(player) ? 0 : Math.Max(0, 30 - DrainReduction)
+                    : PippiBalanceRules.BpmPlayCost(PippiBalanceRules.BpmFreeThreshold, DrainReduction, Peppy.Active(player));
             }
             return base.SmartDescriptionLocKey;
         }
     }
 
-    private int Step => Owner.Player?.GetRelic<TabletStylus>() is { IsMelted: false } ? TabletStylus.MilestoneInterval : MilestoneInterval;
+    private int Step => LightMode.For(Owner.Player)
+        ? Owner.Player?.GetRelic<TabletStylus>() is { IsMelted: false } ? 50 : 60
+        : MilestoneInterval;
     private int DrainReduction =>
         (Owner.Player?.GetRelic<DrawingTablet>() is { IsMelted: false } tablet ? tablet.BpmCostReduction : 0) +
         (Owner.Player?.GetRelic<Headphones>() is { IsMelted: false } ? Headphones.DrainReduction : 0);
@@ -72,10 +71,18 @@ public sealed class BpmPower : PippiPower
 
     internal decimal ApplyEnergyBenefit(decimal cost)
     {
-        if (_suppressBenefits > 0 || cost <= 0 || Owner.Player?.PlayerCombatState is not { } combat ||
-            PippiTurnBonuses.For(combat).BpmDiscountsRemaining <= 0)
+        if (cost <= 0 || Owner.Player?.PlayerCombatState is not { } combat)
             return cost;
-        return Amount >= FreeCardThreshold ? 0 : Amount >= DiscountThreshold ? Math.Max(0, cost - 1) : cost;
+        var pending = PendingDiscount[combat];
+        if (LightMode.For(Owner.Player) && !PippiTurnBonuses.For(combat).LightBpmTriggered)
+            return cost;
+        return pending switch
+        {
+            NextCardDiscount.Free => 0,
+            NextCardDiscount.DoubleReduction => Math.Max(0, cost - 2),
+            NextCardDiscount.Reduced => Math.Max(0, cost - 1),
+            _ => cost
+        };
     }
 
     public override bool TryModifyEnergyCostInCombatLate(CardModel card, decimal originalCost, out decimal modifiedCost)
@@ -84,51 +91,86 @@ public sealed class BpmPower : PippiPower
         return modifiedCost != originalCost;
     }
 
-    public override async Task BeforeCardPlayed(CardPlay cardPlay)
+    public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
-        if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay) ||
-            Owner.Player?.PlayerCombatState is not { } combat)
-            return;
-        var turn = PippiTurnBonuses.For(combat);
-        if (Owner.CombatState is { } state && PaymentReceipts[state]!.Remove(cardPlay.Card, out bool saved) && saved)
+        if (cardPlay.Player != Owner.Player || !PippiBalance.FirstResolution(cardPlay) ||
+            cardPlay.Player.PlayerCombatState is not { } combat)
+            return Task.CompletedTask;
+        // The game has paid the card's Energy before this hook. The next card always consumes the discount.
+        int bpm = Amount;
+        if (LightMode.For(cardPlay.Player))
         {
-            turn.BpmDiscountsRemaining = Math.Max(0, turn.BpmDiscountsRemaining - 1);
+            if (!PippiBalance.IsManual(cardPlay)) return Task.CompletedTask;
+            var turn = PippiTurnBonuses.For(combat);
+            var pending = turn.LightBpmTriggered ? PendingDiscount[combat] : NextCardDiscount.None;
+            if (pending != NextCardDiscount.None)
+            {
+                int cost = pending == NextCardDiscount.DoubleReduction ? 30 : 15;
+                PendingBpmCost[cardPlay] = Peppy.Active(cardPlay.Player) ? 0 : Math.Max(0, cost - DrainReduction);
+                PendingDiscount[combat] = NextCardDiscount.None;
+            }
+            else if (!turn.LightBpmTriggered && bpm >= 200)
+            {
+                turn.LightBpmTriggered = true;
+                PendingDiscount[combat] = bpm >= 300 ? NextCardDiscount.DoubleReduction : NextCardDiscount.Reduced;
+                BonusDraw[cardPlay] = bpm >= 300;
+            }
+            else return Task.CompletedTask;
             PippiFight.RefreshHandCosts(cardPlay.Player);
+            return Task.CompletedTask;
         }
-        if (Amount >= FreeCardThreshold && turn.BpmBlocksRemaining > 0)
+        var previous = PendingDiscount[combat];
+        var next = previous != NextCardDiscount.None ? NextCardDiscount.None : bpm switch
         {
-            turn.BpmBlocksRemaining--;
-            await CreatureCmd.GainBlock(Owner, 8, ValueProp.Unpowered, cardPlay, fast: true);
-        }
+            >= PippiBalanceRules.BpmFreeThreshold => NextCardDiscount.Free,
+            >= PippiBalanceRules.BpmDiscountThreshold => NextCardDiscount.Reduced,
+            _ => NextCardDiscount.None
+        };
+        PendingDiscount[combat] = next;
+        PendingBpmCost[cardPlay] = PippiBalanceRules.BpmPlayCost(bpm, DrainReduction, Peppy.Active(cardPlay.Player));
+        if (next != previous)
+            PippiFight.RefreshHandCosts(cardPlay.Player);
+        return Task.CompletedTask;
     }
 
-    public override async Task AfterSideTurnEndLate(PlayerChoiceContext choiceContext, CombatSide side,
-        IEnumerable<Creature> participants)
+    public override async Task AfterCardPlayedLate(PlayerChoiceContext context, CardPlay play)
     {
-        if (side != CombatSide.Player || !participants.Contains(Owner) || Owner.Player?.PlayerCombatState is not { } combat)
+        if (play.Player != Owner.Player) return;
+        if (BonusDraw[play])
+        {
+            BonusDraw[play] = false;
+            if (!CombatManager.Instance.IsOverOrEnding && Owner.IsAlive)
+                await CardPileCmd.Draw(context, 1, play.Player);
+        }
+        if (PendingBpmCost[play] <= 0)
             return;
-        var turn = PippiTurnBonuses.For(combat);
-        if (turn.NaturalDecayApplied)
-            return;
-        turn.NaturalDecayApplied = true;
-        if (Peppy.Active(Owner.Player) || (Amount < FreeCardThreshold && Owner.HasPower<VibroPower>()))
-            return;
-        int before = Amount;
-        int floor = Owner.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : StartingBpm;
-        int after = PippiBalanceRules.BpmAfterNaturalDecay(before, DrainReduction, floor, false);
-        if (after >= before)
-            return;
-        await PowerCmd.ModifyAmount(choiceContext, this, after - before, Owner, null, silent: true);
-        if (Amount >= before)
-            return;
-        foreach (var slider in Owner.GetPowerInstances<RestSliderPower>().ToArray())
-            await slider.OnNaturalDecay(choiceContext, before, Amount);
+        // Lock the tier at play time and let the card resolve before charging its BPM cost.
+        int cost = Math.Min(Amount, PendingBpmCost[play]);
+        PendingBpmCost[play] = 0;
+        if (cost > 0)
+            await PowerCmd.ModifyAmount(context, this, -cost, Owner, play.Card, silent: true);
+    }
+
+    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side == CombatSide.Player && Owner.Player is { PlayerCombatState: { } state } player &&
+            LightMode.For(player) && PendingDiscount[state] != NextCardDiscount.None)
+        {
+            PendingDiscount[state] = NextCardDiscount.None;
+            PippiFight.RefreshHandCosts(player);
+        }
+        return Task.CompletedTask;
     }
 
     private async Task UpdateBpm(PlayerChoiceContext choiceContext, CardModel? cardSource)
     {
         if (Owner.Player is { } player)
         {
+            if (LightMode.For(player) && Amount >= 200 && PippiBalance.For(player) is { FirstBpmEnergyGranted: false } data)
+            {
+                data.FirstBpmEnergyGranted = true;
+                await PlayerCmd.GainEnergy(1, player);
+            }
             PippiBalance.NoteBpmPeak(player, Amount);
             PippiFight.RefreshHandCosts(player);
         }
@@ -150,25 +192,6 @@ public sealed class BpmPower : PippiPower
         }
     }
 
-    // SpendResources computes the payable amount before calling SpendEnergy. Compare prices here,
-    // while the temporary permission is still present. Do not spend a budget merely for a preview,
-    // a naturally free card, or an autoplay. BeforeCardPlayed consumes this receipt only for a manual play.
-    [HarmonyPatch(typeof(CardModel), "SpendEnergy")]
-    private static class RecordPayment
-    {
-        private static void Prefix(CardModel __instance)
-        {
-            if (__instance.Owner.Character is not Character.Pippi || __instance.CombatState is not { } combat)
-                return;
-            int withBpm = __instance.EnergyCost.GetAmountToSpend();
-            int withoutBpm;
-            _suppressBenefits++;
-            try { withoutBpm = __instance.EnergyCost.GetAmountToSpend(); }
-            finally { _suppressBenefits--; }
-            PaymentReceipts[combat]![__instance] = withBpm < withoutBpm;
-        }
-    }
-
     [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyPowerAmountReceived))]
     private static class LimitGain
     {
@@ -179,7 +202,7 @@ public sealed class BpmPower : PippiPower
                 return;
             int current = target.GetPowerAmount<BpmPower>();
             if (__result > 0)
-                __result = Math.Min(__result, Math.Max(0, MaximumBpm - current));
+                __result = Math.Min(__result, Math.Max(0, Cap(target) - current));
             else if (__result < 0 && target.HasPower<FreedomDivePower>())
                 __result = Math.Max(__result, Math.Min(current, FreedomDivePower.Floor) - current);
         }
@@ -192,7 +215,7 @@ public sealed class BpmPower : PippiPower
         {
             if (__instance is not BpmPower bpm)
                 return;
-            amount = Math.Min(amount, MaximumBpm);
+            amount = Math.Min(amount, Cap(bpm.Owner));
             if (amount < bpm.Amount && bpm.Owner.HasPower<FreedomDivePower>())
                 amount = Math.Max(amount, Math.Min(bpm.Amount, FreedomDivePower.Floor));
         }
@@ -216,39 +239,10 @@ public sealed class BpmPower : PippiPower
         new[] { typeof(PlayerChoiceContext), typeof(decimal), typeof(Player), typeof(bool) })]
     private static class ExtraDraw
     {
-        private readonly record struct Reservation(PippiTurnBonuses Turn, decimal BaseCount, int Bonus);
-
-        private static void Prefix(Player player, ref decimal count, out Reservation? __state)
+        private static void Prefix(Player player, ref decimal count)
         {
-            __state = null;
-            if (count <= 0 || player.PlayerCombatState is not { } combat)
-                return;
-            int bpm = player.Creature.GetPower<BpmPower>()?.Amount ?? 0;
-            if (bpm < DiscountThreshold)
-                return;
-
-            var turn = PippiTurnBonuses.For(combat);
-            int bonus = Math.Min(turn.ExtraDrawsRemaining, bpm >= FreeCardThreshold ? 2 : 1);
-            if (bonus == 0)
-                return;
-            // On-draw hooks can start another draw before the original draw has finished.
-            turn.ExtraDrawsRemaining -= bonus;
-            __state = new Reservation(turn, decimal.Ceiling(count), bonus);
-            count += bonus;
-        }
-
-        private static void Postfix(ref Task<IEnumerable<CardModel>> __result, Reservation? __state)
-        {
-            if (__state is { } reserved)
-                __result = Settle(__result, reserved);
-        }
-
-        private static async Task<IEnumerable<CardModel>> Settle(Task<IEnumerable<CardModel>> draw, Reservation reserved)
-        {
-            var drawn = await draw;
-            int used = (int)Math.Clamp(drawn.Count() - reserved.BaseCount, 0m, reserved.Bonus);
-            reserved.Turn.ExtraDrawsRemaining += reserved.Bonus - used;
-            return drawn;
+            if (!LightMode.For(player) && count > 0 && player.Creature.GetPowerAmount<BpmPower>() >= PippiBalanceRules.BpmFreeThreshold)
+                count++;
         }
     }
 }

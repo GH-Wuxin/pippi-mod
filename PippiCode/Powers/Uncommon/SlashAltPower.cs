@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
 
@@ -9,18 +10,18 @@ public sealed class SlashAltPower : TurnLimitedPippiPower
         decimal amount, Creature? applier, out decimal modifiedAmount)
     {
         modifiedAmount = amount;
-        decimal actualGain = Math.Min(amount, BpmPower.MaximumBpm - target.GetPowerAmount<BpmPower>());
-        if (target != Owner || canonicalPower is not BpmPower || actualGain < 20 ||
-            !CommonCardBudget.IsBest(this) || !CommonCardBudget.TryUseTurn(Owner, "SlashAlt", 1))
+        if (target != Owner || canonicalPower is not BpmPower || amount <= 0 ||
+            !CommonCardBudget.IsBest(this))
             return false;
-        // Spend the shared trigger before adding BPM; the added portion cannot recurse.
-        modifiedAmount += Math.Min(actualGain, Amount);
+        decimal actualGain = Math.Min(amount, (LightMode.For(Owner.Player) ? 400 : BpmPower.MaximumBpm) - Owner.GetPowerAmount<BpmPower>());
+        if (actualGain <= 0 || !CommonCardBudget.TryUseTurn(Owner, "SlashAlt", 1))
+            return false;
+        modifiedAmount += LightMode.For(Owner.Player) ? Math.Min(20, actualGain) : actualGain;
         return true;
     }
 
     public override Task AfterModifyingPowerAmountReceived(PowerModel power)
     {
-        TriggersThisTurn++;
         Flash();
         return Task.CompletedTask;
     }

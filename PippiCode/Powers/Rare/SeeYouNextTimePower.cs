@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -9,6 +10,8 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class SeeYouNextTimePower : RareBuff
 {
+    private int HealPerTurn => LightMode.For(Owner.Player) ? 2 : Amount >= 2 ? 4 : 3;
+    private int TotalHealing => LightMode.For(Owner.Player) ? (Amount >= 2 ? 11 : 9) : (Amount >= 2 ? 33 : 24);
     public override PowerStackType StackType => PowerStackType.Single;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         [new DynamicVar("Recovery", 3), new DynamicVar("Turns", 6), new DynamicVar("Remaining", 18)];
@@ -20,10 +23,10 @@ public sealed class SeeYouNextTimePower : RareBuff
             if (IsMutable && Owner?.Player is { PlayerCombatState: not null } player && Owner.CombatState is not null)
             {
                 var state = RareCombatState.For(player);
-                DynamicVars["Recovery"].BaseValue = Amount >= 2 ? 4 : 3;
+                DynamicVars["Recovery"].BaseValue = HealPerTurn;
                 DynamicVars["Turns"].BaseValue = state.RecoveryTurnsLeft;
-                DynamicVars["Remaining"].BaseValue = Math.Min(state.RecoveryTurnsLeft * (Amount >= 2 ? 4 : 3),
-                    Math.Max(0, (Amount >= 2 ? 33 : 24) - state.RecoverySpent));
+                DynamicVars["Remaining"].BaseValue = Math.Min(state.RecoveryTurnsLeft * HealPerTurn,
+                    Math.Max(0, TotalHealing - state.RecoverySpent));
             }
             return base.SmartDescriptionLocKey;
         }
@@ -40,7 +43,7 @@ public sealed class SeeYouNextTimePower : RareBuff
             return;
         state.RecoveryLastTurn = turn;
         state.RecoveryTurnsLeft--;
-        int amount = Math.Min(Amount >= 2 ? 4 : 3, (Amount >= 2 ? 33 : 24) - state.RecoverySpent);
+        int amount = Math.Min(HealPerTurn, TotalHealing - state.RecoverySpent);
         if (amount > 0)
         {
             state.RecoverySpent += amount;

@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -25,7 +26,7 @@ public sealed class OneNote : PippiRelic
         if (creature.IsDead)
             return;
 
-        int bpm = DynamicVars["Bpm"].IntValue;
+        int bpm = LightMode.For(Owner) ? 20 : DynamicVars["Bpm"].IntValue;
         if (creature.GetPower<BpmPower>() is null)
             bpm += BpmPower.StartingBpm;
 
@@ -34,6 +35,6 @@ public sealed class OneNote : PippiRelic
         await PowerCmd.Apply<BpmPower>(context, creature, bpm, creature, null);
         var combo = creature.GetPower<ComboPower>() ?? await PowerCmd.Apply<ComboPower>(context, creature, 1, creature, null);
         if (combo is not null)
-            await combo.GainCombo(context, DynamicVars["Combo"].IntValue);
+            await combo.GainCombo(context, LightMode.For(Owner) ? 20 : DynamicVars["Combo"].IntValue);
     }
 }

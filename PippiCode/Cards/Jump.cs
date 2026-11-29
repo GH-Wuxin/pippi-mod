@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Jump() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(18, 6), new DynamicVar("Combo", 30)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
@@ -26,7 +26,7 @@ public sealed class Jump() : PippiCard(1, CardType.Attack, CardRarity.Common, Ta
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(6);
         DynamicVars["Combo"].UpgradeValueBy(20);

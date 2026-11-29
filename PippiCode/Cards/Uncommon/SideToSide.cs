@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(18, 4), new DynamicVar("Combo", 40)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()];
@@ -47,7 +47,7 @@ public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Unco
             1, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(6);
         DynamicVars["Combo"].UpgradeValueBy(20);

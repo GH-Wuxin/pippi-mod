@@ -18,12 +18,15 @@ internal static class PippiBalanceRules
     internal static int GrowthTier(int peakBpm) => Math.Clamp((peakBpm - 150) / 30, 0, 10);
     internal static int Growth(int completedActs, int peakBpm) => 6 * Math.Clamp(completedActs, 0, 2) + 3 * GrowthTier(peakBpm);
 
-    internal static int BpmAfterNaturalDecay(int bpm, int reduction, int floor, bool protectedFromDecay)
+    internal const int BpmDiscountThreshold = 200;
+    internal const int BpmFreeThreshold = 300;
+    internal const int BpmCost200 = 15;
+    internal const int BpmCost300 = 35;
+
+    internal static int BpmPlayCost(int bpm, int reduction, bool waived) => waived ? 0 : Math.Max(0, (bpm switch
     {
-        if (protectedFromDecay)
-            return bpm;
-        int drain = Math.Max(0, (bpm >= 300 ? 60 : 30) - reduction);
-        // Natural decay cannot increase BPM that was actively spent below the natural floor.
-        return Math.Max(Math.Min(bpm, floor), bpm - drain);
-    }
+        >= BpmFreeThreshold => BpmCost300,
+        >= BpmDiscountThreshold => BpmCost200,
+        _ => 0
+    }) - reduction);
 }

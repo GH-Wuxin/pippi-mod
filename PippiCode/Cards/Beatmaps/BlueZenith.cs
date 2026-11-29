@@ -12,36 +12,26 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class BlueZenith() : BeatmapCard(40, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class BlueZenith() : BeatmapCard(120, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     private static readonly SavedSpireField<CardModel, bool> ContractClaimed = new(() => false, "PippiBlueZenithClaimed");
     internal static void Initialize() => _ = ContractClaimed.Name;
-    internal const int ElitePp = 200;
-    internal const int BossPp = 500;
-    internal const int EliteUpgrade = 50;
-    internal const int BossUpgrade = 100;
+    internal const int NormalPp = 7;
+    internal const int ElitePp = 72;
+    internal const int BossPp = 727;
 
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [BaseLibKeywords.Purge];
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("ElitePp", ElitePp), new DynamicVar("BossPp", BossPp)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DynamicVar("Discount", 5)];
 
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
         modifiedCost = originalCost;
         if (card != this || originalCost <= 0)
             return false;
-        int stats = Math.Max(0, Owner.Creature.GetPowerAmount<StrengthPower>()) +
-                    Math.Max(0, Owner.Creature.GetPowerAmount<DexterityPower>());
-        modifiedCost = Math.Max(0, originalCost - 8m * stats);
+        modifiedCost = Light ? Math.Min(originalCost, Math.Max(1, originalCost - Owner.Deck.Cards.Count / DynamicVars["Discount"].IntValue))
+            : Math.Max(0, originalCost - DynamicVars["Discount"].BaseValue * Owner.Deck.Cards.Count);
         return modifiedCost != originalCost;
-    }
-
-    public override Task AfterPowerAmountChanged(PlayerChoiceContext choiceContext, PowerModel power,
-        decimal amount, Creature? applier, CardModel? cardSource)
-    {
-        if (power is StrengthPower or DexterityPower && power.Owner == Owner.Creature && Pile?.Type == PileType.Hand)
-            InvokeEnergyCostChanged();
-        return Task.CompletedTask;
     }
 
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
@@ -52,13 +42,9 @@ public sealed class BlueZenith() : BeatmapCard(40, CardType.Power, CardRarity.Ra
         if (ContractClaimed[original] || !PippiEconomyClaims.TryClaim(this, "BlueZenithContract"))
             return Task.CompletedTask;
         ContractClaimed[original] = true;
-        PpWallet.ActivateBlueZenith(Owner, IsUpgraded);
+        PpWallet.ActivateBlueZenith(Owner);
         return BlueZenithPower.Sync(context, Owner, this);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars["ElitePp"].UpgradeValueBy(EliteUpgrade);
-        DynamicVars["BossPp"].UpgradeValueBy(BossUpgrade);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Discount"].UpgradeValueBy(1);
 }

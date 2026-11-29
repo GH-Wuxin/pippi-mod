@@ -22,10 +22,8 @@ public sealed class Vibro() : PippiCard(1, CardType.Power, CardRarity.Ancient, T
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await PowerCmd.Apply<VibroPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-    }
+    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
+        GainBpm(choiceContext, Light ? 100 : 300);
 
-    protected override void OnUpgrade() => AddKeyword(CardKeyword.Innate);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Innate);
 }

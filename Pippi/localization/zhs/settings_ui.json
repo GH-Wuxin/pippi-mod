@@ -1,3 +1,5 @@
 {
-  "PIPPI-BEATMAP_VOLUME.title": "谱面音量"
+  "PIPPI-BEATMAP_VOLUME.title": "谱面音量",
+  "PIPPI-LIGHT_MODE.title": "Pippi Light",
+  "PIPPI-LIGHT_MODE.hover.desc": "更平衡的pippi"
 }

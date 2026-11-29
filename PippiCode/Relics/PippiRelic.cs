@@ -1,4 +1,4 @@
-﻿using BaseLib.Abstracts;
+using BaseLib.Abstracts;
 using BaseLib.Extensions;
 using BaseLib.Utils;
 using Pippi.PippiCode.Character;
@@ -18,6 +18,16 @@ namespace Pippi.PippiCode.Relics;
 [Pool(typeof(PippiRelicPool))]
 public abstract class PippiRelic : CustomRelicModel
 {
+    public override Task AfterCardPlayed(MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context, MegaCrit.Sts2.Core.Entities.Cards.CardPlay play)
+    {
+        if (this is not (OsuStable or Peppy) || Owner != play.Player || !LightMode.For(Owner) ||
+            play.Card is not Cards.BeatmapCard || !PippiBalance.IsManual(play) ||
+            !Powers.CommonCardBudget.TryUseTurn(Owner.Creature, "LightOsuBeatmap", 1)) return Task.CompletedTask;
+        Flash();
+        int gain = 20 + (Owner.Creature.HasPower<Powers.BpmPower>() ? 0 : Powers.BpmPower.StartingBpm);
+        return MegaCrit.Sts2.Core.Commands.PowerCmd.Apply<Powers.BpmPower>(context, Owner.Creature, gain, Owner.Creature, play.Card);
+    }
+
     public override string PackedIconPath => $"{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".RelicImagePath();
     protected override string PackedIconOutlinePath => $"{Id.Entry.RemovePrefix().ToLowerInvariant()}_outline.png".RelicImagePath();
     protected override string BigIconPath => $"{Id.Entry.RemovePrefix().ToLowerInvariant()}.png".BigRelicImagePath();

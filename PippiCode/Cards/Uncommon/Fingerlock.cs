@@ -18,7 +18,7 @@ public sealed class Fingerlock() : PippiCard(1, CardType.Attack, CardRarity.Unco
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<StrengthPower>()];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(16, 5), new DynamicVar("StrengthLoss", 5)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -30,7 +30,7 @@ public sealed class Fingerlock() : PippiCard(1, CardType.Attack, CardRarity.Unco
                 DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(6);
         DynamicVars["StrengthLoss"].UpgradeValueBy(3);

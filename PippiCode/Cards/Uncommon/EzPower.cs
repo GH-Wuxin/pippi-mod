@@ -15,37 +15,22 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class EzPower() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Pp", 15)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
-        var candidates = PileType.Exhaust.GetPile(Owner).Cards
-            .Where(card => card is not EzPower && (card.Type == CardType.Attack ||
-                (card.Type == CardType.Skill && card.GainsBlock))).ToArray();
+        var used = Light ? PippiBalance.For(Owner)?.RecoveredFromExhaust : null;
+        var candidates = CardPile.GetCards(Owner, PileType.Draw, PileType.Discard, PileType.Exhaust)
+            .Where(c => c.Pile?.Type != PileType.Exhaust || used?.Contains(c) != true).ToArray();
         if (candidates.Length == 0)
             return;
-        var selected = (await CardSelectCmd.FromSimpleGrid(choiceContext, candidates, Owner,
+        var selected = (await CardSelectCmd.FromSimpleGrid(context, candidates, Owner,
             new CardSelectorPrefs(SelectionScreenPrompt, 1))).FirstOrDefault();
-        if (selected is null)
-            return;
+        if (selected is null) return;
+        bool fromExhaust = selected.Pile?.Type == PileType.Exhaust;
         var moved = await CardPileCmd.Add(selected, PileType.Hand);
-        if (!moved.success)
-            return;
-        if (IsUpgraded)
-            PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
-        // A card exhausted from hand before being played must not accumulate recovery contracts.
-        foreach (var previous in Owner.Creature.Powers.OfType<RecoveredAttackPower>()
-            .Where(power => power.Card == moved.cardAdded).ToArray())
-            await PowerCmd.Remove(previous);
-        if (await PowerCmd.Apply<RecoveredAttackPower>(choiceContext, Owner.Creature,
-            DynamicVars["Pp"].IntValue, Owner.Creature, this) is { } recovery)
-            recovery.Card = moved.cardAdded;
+        if (fromExhaust && moved.success && moved.cardAdded.Pile?.Type == PileType.Hand) used?.Add(selected);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Pp"].UpgradeValueBy(10);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

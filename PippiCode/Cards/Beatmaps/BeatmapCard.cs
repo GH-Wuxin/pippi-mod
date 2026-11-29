@@ -12,7 +12,7 @@ public abstract class BeatmapCard(int cost, CardType type, CardRarity rarity, Ta
     public static CardKeyword Beatmap;
 
     protected virtual IEnumerable<CardKeyword> AdditionalKeywords => [];
-    public sealed override IEnumerable<CardKeyword> CanonicalKeywords => [Beatmap, .. AdditionalKeywords];
+    protected sealed override IEnumerable<CardKeyword> StandardKeywords => [Beatmap, .. AdditionalKeywords];
     public override string BetaPortraitPath => PortraitPath;
 
     protected sealed override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)

@@ -18,20 +18,24 @@ public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new PeakDamageVar(18, 6), new DynamicVar("Combo", 40)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(18, ValueProp.Move), new DynamicVar("Combo", 60), new DynamicVar("Bpm", 20)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
-        await GainBpm(choiceContext, 20 - CurrentBpm % 20);
-        await PippiCardAttacks.Create(this, cardPlay, 6).TargetingAllOpponents(CombatState!).Execute(choiceContext);
+        await AttackTarget(choiceContext, cardPlay);
+        if (CombatState?.HittableEnemies.Any() == true)
+        {
+            var splash = Light ? DamageCmd.Attack(DynamicVars["Splash"].BaseValue).FromCard(this, cardPlay)
+                .WithHitFx("vfx/vfx_attack_slash") : CreateAttack(cardPlay);
+            await splash.TargetingAllOpponents(CombatState).Execute(choiceContext);
+        }
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(6);
-        DynamicVars["Combo"].UpgradeValueBy(20);
     }
 }

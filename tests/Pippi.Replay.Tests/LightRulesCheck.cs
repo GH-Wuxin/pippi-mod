@@ -1,0 +1,134 @@
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
+using MegaCrit.Sts2.Core.Multiplayer.Messages.Lobby;
+using MegaCrit.Sts2.Core.Multiplayer.Serialization;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Unlocks;
+using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
+using System.Reflection;
+using PippiCharacter = Pippi.PippiCode.Character.Pippi;
+
+public class LightLobbyProxy : DispatchProxy
+{
+    internal Func<MethodInfo,object?[]?,object?>? OnCall;
+    protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+        OnCall?.Invoke(method!,args) ?? (method!.ReturnType.IsValueType && method.ReturnType!=typeof(void)
+            ? Activator.CreateInstance(method.ReturnType) : null);
+}
+
+public static partial class ReplayCheck
+{
+    private sealed class PacketCaptured : Exception { }
+    private static void VerifyHostMode()
+    {
+        var pref=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
+        var pippi=ModelDb.Character<PippiCharacter>();
+        var ironclad=ModelDb.Character<Ironclad>();
+        (bool hostChoice, GameMode mode, CharacterModel first, CharacterModel second, bool possible)[] lobbies =
+        [
+            (true,GameMode.Dread,pippi,pippi,true), (false,GameMode.Dread,pippi,pippi,true),
+            (true,GameMode.Standard,ModelDb.Character<RandomCharacter>(),ironclad,true),
+            (true,GameMode.Standard,ironclad,ironclad,false)
+        ];
+        foreach(var (hostChoice,mode,first,second,possible) in lobbies)
+        {
+            var service=DispatchProxy.Create<INetHostGameService,LightLobbyProxy>();
+            var listener=DispatchProxy.Create<IStartRunLobbyListener,LightLobbyProxy>();
+            var net=(LightLobbyProxy)(object)service;
+            NetGameType role=NetGameType.Host;
+            LobbyBeginRunMessage? sent=null;
+            net.OnCall=(m,args)=>{
+                if(m.Name=="get_Type")return role;
+                if(m.Name=="get_NetId")return role==NetGameType.Host?1UL:2UL;
+                if(m.Name=="SendMessage" && args?.FirstOrDefault() is LobbyBeginRunMessage msg){sent=msg;throw new PacketCaptured();}
+                return null;
+            };
+            var host=new StartRunLobby(mode,false,service,listener,4);
+            foreach(var (id,character) in new[]{(1UL,first),(2UL,second)})
+                host.Players.Add(new StartRunLobbyPlayer {id=id,character=character,unlockState=UnlockState.all.ToSerializable()});
+            pref.SetValue(null,hostChoice);
+            try {AccessTools.Method(typeof(StartRunLobby),"BeginRunForAllPlayers").Invoke(host,["PIPPILIGHTNET",new List<ModifierModel>()]);}
+            catch(TargetInvocationException e) when(e.InnerException is PacketCaptured){}
+            var wire=sent ?? throw new InvalidOperationException("Host did not send a begin-run packet");
+            Check("Host advertises Light for "+first.Id.Entry,wire.modifiers.Count(m=>m.Id==ModelDb.Modifier<PippiLightRules>().Id),hostChoice && possible ? 1 : 0);
+            var writer=new PacketWriter();wire.Serialize(writer);
+            var reader=new PacketReader();reader.Reset(writer.Buffer);
+            var incoming=new LobbyBeginRunMessage();incoming.Deserialize(reader);
+            role=NetGameType.Client;pref.SetValue(null,!hostChoice);
+            var clientService=DispatchProxy.Create<INetClientGameService,LightLobbyProxy>();
+            ((LightLobbyProxy)(object)clientService).OnCall=net.OnCall;
+            var client=new StartRunLobby(mode,false,clientService,listener,4);
+            RunState? peer=null;
+            ((LightLobbyProxy)(object)listener).OnCall=(m,args)=>{
+                if(m.Name=="BeginRun" && args!=null){
+                    var players=client.GeneratePlayers((string)args[0]!);
+                    var acts=((IEnumerable<ActModel>)args[1]!).Select(a=>a.IsMutable?a:a.ToMutable()).ToArray();
+                    // The native Dread screen starts with an empty modifier list.
+                    peer=RunState.CreateForNewRun(players,acts,[],mode,false,0,(string)args[0]!);
+                }
+                return null;
+            };
+            AccessTools.Method(typeof(StartRunLobby),"HandleLobbyBeginRunMessage").Invoke(client,[incoming,1UL]);
+            var pippis=peer!.Players.Where(p=>p.Character is PippiCharacter).ToArray();
+            Check("Peer applies host choice to final party",peer.Modifiers.OfType<PippiLightRules>().Count(),hostChoice && pippis.Length>0?1:0);
+            foreach(var p in pippis) Check("Synchronized starter "+p.NetId, p.Deck.Cards.OfType<Combo>().First().DynamicVars["Combo"].IntValue,hostChoice?50:60);
+        }
+        pref.SetValue(null,true);
+    }
+
+    private sealed partial class CombatCheck
+    {
+        internal async Task VerifyLightRules()
+        {
+            var assembly=typeof(PippiCharacter).Assembly;
+            var wallet=assembly.GetType("Pippi.PippiCode.Progression.PpWallet")!;
+            var shop=assembly.GetType("Pippi.PippiCode.Progression.PpMerchant")!;
+            AccessTools.Method(wallet,"Refund").Invoke(null,[player,150]);
+            var quote=AccessTools.Method(shop,"Quote").Invoke(null,[player,10])!;
+            Check("Shop spends 30 pp on ten gold",(int)AccessTools.Property(quote.GetType(),"Pp").GetValue(quote)!,30);
+            Check("Remote purchase validates identical Light rate",(bool)AccessTools.Method(shop,"MatchesPrice").Invoke(null,[player,quote,10])!?1:0,1);
+            Check("Light 50 pp event rounds to 40",(int)AccessTools.Method(wallet,"EventPrice").Invoke(null,[player,50])!,40);
+            var grade=AccessTools.Method(assembly.GetType("Pippi.PippiCode.Progression.PpResult"),"FromVictory");
+            foreach(var (type,value) in new[]{(RoomType.Monster,42),(RoomType.Elite,100),(RoomType.Boss,240)}){
+                var g=grade.Invoke(null,[type,4,0,true])!;
+                Check(type+" Light SS pp",(int)AccessTools.Property(g.GetType(),"Points").GetValue(g)!,value);
+            }
+            foreach(var e in Combat.HittableEnemies.ToArray())await CreatureCmd.GainMaxHp(e,1000);
+            await EmptyHand();
+            int combo=ComboAmount;
+            int enemies=Combat.HittableEnemies.Count();
+            await Play<TheBigBlack>();
+            Check("The Big Black grants three Combo for seven hits per target",ComboAmount-combo,enemies*7*3);
+            int ppBefore=CardPp();
+            await Play<BpFifty>();
+            for(int i=0;i<10;i++)await CardCmd.Exhaust(_context,await Add<StrikePippi>());
+            Check("Base bp50 caps at 18",CardPp()-ppBefore,18);
+            await Play<BpFifty>(upgrade:true);
+            await CardCmd.Exhaust(_context,await Add<StrikePippi>());
+            Check("Fresh bp50 adds independently after older copy is spent",CardPp()-ppBefore,21);
+            await Play<Supporter>();
+            await Play<Composure>();
+            Check("Composure grants its reviewed base pp",CardPp()-ppBefore,46);
+            var room=(CombatRoom)player.RunState.CurrentRoom!;
+            await EmptyHand();
+            await PlayerCmd.GainEnergy(8,player);
+            foreach(var e in Combat.HittableEnemies.ToArray()){await CreatureCmd.LoseBlock(_context,e,e.Block,null);await CreatureCmd.SetCurrentHp(e,1);}
+            var finish=await Add<FullScreenJump>();
+            if(!finish.TryManualPlay(null))throw new InvalidOperationException("Cannot finish");
+            await WaitFor(()=>room.ExtraRewards.ContainsKey(player),"Light pp reward");
+            var reward=room.ExtraRewards[player].Single(x=>x.GetType().Name=="PpCombatReward").ToSerializable();
+            Check("Supporter boosts the base grade only",reward.GoldAmount,(int)(42*1.15m)+46);
+        }
+    }
+}

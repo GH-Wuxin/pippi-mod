@@ -17,9 +17,6 @@ internal sealed class RareCombatState
     private static readonly SpireField<ICombatState, Dictionary<Player, RareCombatState>> States = new(() => []);
     private static readonly SpireField<ICombatState, Dictionary<Creature, int>> TemporaryStrength = new(() => []);
     private readonly Dictionary<string, TurnBudget> _budgets = [];
-    internal bool GalaxyUsed;
-    internal int? HiddenStartedOn;
-    internal int HiddenLastGrant = -1;
     internal bool RecoveryStarted;
     internal int RecoveryStartedOn;
     internal int RecoveryTurnsLeft;

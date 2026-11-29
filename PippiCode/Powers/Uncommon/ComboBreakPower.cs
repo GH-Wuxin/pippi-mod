@@ -12,37 +12,60 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class ComboBreakPower : InstancedPippiPower
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Pp", 25), new DynamicVar("Combo", 80)];
-    internal int RewardPp
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new CardsVar(5), new EnergyVar(2)];
+    internal int Cards
     {
-        get => DynamicVars["Pp"].IntValue;
-        set => DynamicVars["Pp"].BaseValue = value;
+        get => DynamicVars.Cards.IntValue;
+        set => DynamicVars.Cards.BaseValue = value;
     }
-    private bool _triggered;
-    internal int RebuildCombo
+    internal int Energy
     {
-        get => DynamicVars["Combo"].IntValue;
-        set => DynamicVars["Combo"].BaseValue = value;
+        get => DynamicVars.Energy.IntValue;
+        set => DynamicVars.Energy.BaseValue = value;
     }
 
-    public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target, DamageResult result,
-        ValueProp props, Creature? dealer, CardModel? cardSource)
+    private int _damageDepth;
+    private bool _pendingDamage;
+
+    public override Task BeforeDamageReceived(PlayerChoiceContext context, Creature target, decimal amount,
+        ValueProp props, Creature? dealer, CardModel? source)
     {
-        if (_triggered || target != Owner || result.Receiver != Owner || dealer?.Side != CombatSide.Enemy ||
-            !props.IsPoweredAttack() || result.UnblockedDamage <= 0)
+        if (target == Owner)
+            _damageDepth++;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCurrentHpChanged(Creature creature, decimal delta)
+    {
+        if (creature != Owner || delta >= 0)
+            return Task.CompletedTask;
+        if (_damageDepth == 0)
+            return Grant(new BlockingPlayerChoiceContext());
+        _pendingDamage = true;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterDamageReceivedLate(PlayerChoiceContext context, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? source)
+    {
+        if (target != Owner)
+            return Task.CompletedTask;
+        _damageDepth = Math.Max(0, _damageDepth - 1);
+        return _damageDepth == 0 && _pendingDamage ? Grant(context) : Task.CompletedTask;
+    }
+
+    private async Task Grant(PlayerChoiceContext context)
+    {
+        if (Owner.Player is not { } player || Owner.IsDead)
             return;
-        _triggered = true;
+        int comboAmount = Amount;
+        int cards = Cards;
+        int energy = Energy;
         Flash();
-        PippiFight.For(Owner)?.AddCardPp(RewardPp);
-        await CreatureCmd.GainBlock(Owner, Amount, ValueProp.Unpowered, null);
-    }
-
-    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
-    {
-        if (player != Owner.Player || !_triggered)
-            return;
-        if (Owner.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(choiceContext, RebuildCombo, null);
         await PowerCmd.Remove(this);
+        await CardPileCmd.Draw(context, cards, player);
+        if (player.Creature.GetPower<ComboPower>() is { } combo)
+            await combo.GainCombo(context, comboAmount);
+        await PlayerCmd.GainEnergy(energy, player);
     }
 }

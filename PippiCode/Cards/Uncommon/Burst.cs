@@ -16,21 +16,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Burst() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Hits", 8)];
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<BurstHitPower>(context, Owner.Creature, DynamicVars["Hits"].BaseValue, Owner.Creature, this);
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Hits", 8), new GrowthBlockVar(12)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        await PowerCmd.Apply<BurstHitPower>(choiceContext, Owner.Creature, DynamicVars["Hits"].IntValue, Owner.Creature, this);
-    }
-
-    protected override void OnUpgrade()
-    {
-        DynamicVars["Hits"].UpgradeValueBy(4);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(4);
 }

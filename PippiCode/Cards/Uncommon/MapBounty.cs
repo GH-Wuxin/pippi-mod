@@ -15,21 +15,27 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new PeakDamageVar(24, 6)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(30, ValueProp.Move), new DynamicVar("Turns", 3), new DynamicVar("Pp", 80)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        if (PippiBalance.FirstResolution(cardPlay) && PippiEconomyClaims.TryClaim(this, "MapBounty"))
-            await PowerCmd.Apply<MapBountyPower>(choiceContext, cardPlay.Target, 3, Owner.Creature, this);
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
+        ArgumentNullException.ThrowIfNull(play.Target);
+        if (play.Target.IsHittable && PippiEconomyClaims.TryClaim(this, "MapBounty"))
+        {
+            var bounty = (MapBountyPower)ModelDb.Power<MapBountyPower>().ToMutable();
+            bounty.RewardPp = DynamicVars["Pp"].IntValue;
+            await PowerCmd.Apply(context, bounty, play.Target, DynamicVars["Turns"].IntValue, Owner.Creature, this);
+        }
+        await AttackTarget(context, play);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
-        DynamicVars.Damage.UpgradeValueBy(8);
+        DynamicVars.Damage.UpgradeValueBy(20);
+        DynamicVars["Turns"].UpgradeValueBy(2);
+        DynamicVars["Pp"].UpgradeValueBy(20);
     }
 }

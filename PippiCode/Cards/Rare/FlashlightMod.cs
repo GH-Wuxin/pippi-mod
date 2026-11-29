@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.HoverTips;
+using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -10,29 +12,33 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FlashlightMod() : PippiModCard(3, CardType.Attack, TargetType.AllEnemies)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(8, ValueProp.Move), new DynamicVar("Hits", 8), new DynamicVar("Threshold", 300)];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(1, ValueProp.Move), new DynamicVar("Hits", 10), new DynamicVar("Bpm", 100)];
 
-    protected override bool IsPlayable => CurrentCombo >= DynamicVars["Threshold"].IntValue;
+    public override TargetType TargetType => Light ? TargetType.AnyEnemy : base.TargetType;
+    private int BpmCost => DynamicVars["Bpm"].IntValue;
+    private int BpmFloor => Owner.Creature.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : 0;
+    protected override bool IsPlayable => CombatState is null || CurrentBpm - BpmFloor >= BpmCost;
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        var state = CombatState!;
-        if (Character.PippiFight.For(Owner.Creature) is { } fight)
-            fight.SilverGrade = true;
-        await CreateAttack(cardPlay).TargetingAllOpponents(state).WithHitCount(DynamicVars["Hits"].IntValue)
-            .OnlyPlayAnimOnce().Execute(choiceContext);
-        if (!PippiBalance.FirstResolution(cardPlay))
+        if (!IsPlayable || Owner.Creature.GetPower<BpmPower>() is not { } bpm)
             return;
-        foreach (var enemy in state.HittableEnemies.ToArray())
+        bool stunAll = !Light || CurrentBpm >= 300;
+        await PowerCmd.ModifyAmount(context, bpm, -BpmCost, Owner.Creature, this);
+        if (PippiFight.For(Owner.Creature) is { } fight)
+            fight.SilverGrade = true;
+
+        var combat = CombatState!;
+        await CreateAttack(play).TargetingAllOpponents(combat).WithHitCount(DynamicVars["Hits"].IntValue)
+            .OnlyPlayAnimOnce().Execute(context);
+        foreach (var enemy in combat.HittableEnemies.Where(e => stunAll || e == play.Target).ToArray())
             await CreatureCmd.Stun(enemy);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars["Hits"].UpgradeValueBy(2);
-        DynamicVars["Threshold"].UpgradeValueBy(-100);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Bpm"].UpgradeValueBy(-20);
 }

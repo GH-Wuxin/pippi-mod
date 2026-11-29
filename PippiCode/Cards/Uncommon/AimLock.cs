@@ -16,15 +16,14 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class AimLock() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(18, 8)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(18, 8)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ArtifactPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
-        await PowerCmd.Remove<FrailPower>(Owner.Creature);
         await PowerCmd.Apply<ArtifactPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

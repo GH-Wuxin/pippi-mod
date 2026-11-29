@@ -13,17 +13,12 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class BpFifty() : PippiCard(0, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class BpFifty() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Pp", 6), new CardsVar(1)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Pp", 5)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        if (PippiEconomyClaims.TryClaim(this, "BpFifty"))
-            await PowerCmd.Apply<BpFiftyPower>(choiceContext, Owner.Creature, DynamicVars["Pp"].IntValue, Owner.Creature, this);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
-    }
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<BpFiftyPower>(context, Owner.Creature, DynamicVars["Pp"].BaseValue, Owner.Creature, this);
 
-    protected override void OnUpgrade() => DynamicVars["Pp"].UpgradeValueBy(3);
+    protected override void UpgradeStandard() => DynamicVars["Pp"].UpgradeValueBy(3);
 }

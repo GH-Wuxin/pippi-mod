@@ -15,14 +15,20 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class AiNoSukima() : BeatmapCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new GrowthBlockVar(12)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DynamicVar("Plays", 8), new DynamicVar("Bpm", 5)];
 
-    protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        await PowerCmd.Apply<AiNoSukimaPower>(choiceContext, Owner.Creature, 5, Owner.Creature, this);
+        var power = (AiNoSukimaPower)ModelDb.Power<AiNoSukimaPower>().ToMutable();
+        power.Gain = DynamicVars["Bpm"].IntValue;
+        await PowerCmd.Apply(context, power, Owner.Creature, DynamicVars["Plays"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard()
+    {
+        EnergyCost.UpgradeBy(-1);
+        DynamicVars["Plays"].UpgradeValueBy(4);
+        DynamicVars["Bpm"].UpgradeValueBy(3);
+    }
 }

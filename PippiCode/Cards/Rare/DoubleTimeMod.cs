@@ -8,16 +8,14 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DoubleTimeMod() : PippiModCard(1, CardType.Skill, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new CardsVar(2)];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
-        await GainBpm(choiceContext, CurrentBpm / 2);
+        await GainBpm(choiceContext, Light ? Math.Min(60, CurrentBpm / 2) : CurrentBpm / 2);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
-    protected override void OnUpgrade() => AddKeyword(CardKeyword.Innate);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Innate);
 }

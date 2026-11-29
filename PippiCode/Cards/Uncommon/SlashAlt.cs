@@ -16,16 +16,14 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SlashAlt() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
+    public override bool GainsBlock => IsUpgraded;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<DynamicVar> StandardVars => [new BlockVar(12, ValueProp.Move)];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Cap", 40), new CardsVar(1)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await PowerCmd.Apply<SlashAltPower>(choiceContext, Owner.Creature, DynamicVars["Cap"].IntValue, Owner.Creature, this);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
+        if (IsUpgraded)
+            await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);
+        await PowerCmd.Apply<SlashAltPower>(context, Owner.Creature, 1, Owner.Creature, this);
     }
-
-    protected override void OnUpgrade() => DynamicVars["Cap"].UpgradeValueBy(20);
 }

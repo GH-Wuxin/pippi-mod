@@ -28,6 +28,8 @@ public static class PippiBalance
         internal readonly HashSet<(CardModel Card, string Reward)> OriginalClaims = [];
         internal readonly Dictionary<CardModel, NextPlayCost> Costs = [];
         internal bool OpeningGuardGranted;
+        internal bool FirstBpmEnergyGranted;
+        internal readonly HashSet<CardModel> RecoveredFromExhaust = [];
     }
 
     internal sealed class NextPlayCost(int expiresAfterTurn)
@@ -44,15 +46,15 @@ public static class PippiBalance
 
     public static int Chapter(Player player) => Math.Clamp(player.RunState.CurrentActIndex, 0, 2);
     public static int PeakBpm(Player player) => For(player)?.PeakBpm ?? 150;
-    public static int PeakTier(Player player) => Character.PippiBalanceRules.GrowthTier(PeakBpm(player));
-    public static int Growth(Player player) => Character.PippiBalanceRules.Growth(Chapter(player), PeakBpm(player));
+    public static int PeakTier(Player player) => Character.LightMode.For(player) ? 0 : Character.PippiBalanceRules.GrowthTier(PeakBpm(player));
+    public static int Growth(Player player) => Character.LightMode.For(player) ? 0 : Character.PippiBalanceRules.Growth(Chapter(player), PeakBpm(player));
 
     public static void NoteBpmPeak(Player player, int bpm)
     {
         if (For(player) is not { } data)
             return;
         int oldTier = Character.PippiBalanceRules.GrowthTier(data.PeakBpm);
-        data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, 450));
+        data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, BpmPower.MaximumBpm));
         if (Character.PippiBalanceRules.GrowthTier(data.PeakBpm) != oldTier)
             player.Creature.GetPower<RhythmPower>()?.RefreshDisplay();
     }
@@ -164,11 +166,17 @@ public static class PippiBalance
     public static bool TryGetNextPlayCost(CardModel card, out int cost)
     {
         cost = 0;
-        if (GetPermit(card) is not { SetCost: { } value } permit)
+        var permit = GetPermit(card);
+        int? fixedCost = permit?.SetCost ?? RerolledXCost(card);
+        if (fixedCost is not { } value)
             return false;
-        cost = Math.Max(0, value - permit.Discount);
+        cost = Math.Max(0, value - (permit?.Discount ?? 0));
         return true;
     }
+
+    private static int? RerolledXCost(CardModel card) =>
+        card.IsMutable && card.EnergyCost.CostsX && card.Owner?.Creature.GetPower<PpReworkPower>() is { } rework &&
+        rework.TryGetXCost(card, out int cost) ? cost : null;
 
     private static NextPlayCost? GetPermit(CardModel card)
     {
@@ -185,9 +193,11 @@ public static class PippiBalance
         // Unplayable cards stay that way. Explicit rerolls may also raise a zero cost.
         // X is handled through the
         // real amount-to-spend path, with its actual available energy as originalCost.
-        if (originalCost < 0 || GetPermit(card) is not { } permit)
+        if (originalCost < 0)
             return originalCost;
-        return Math.Max(0, (permit.SetCost ?? originalCost) - permit.Discount);
+        var permit = GetPermit(card);
+        decimal cost = permit?.SetCost ?? RerolledXCost(card) ?? originalCost;
+        return Math.Max(0, cost - (permit?.Discount ?? 0));
     }
 
     private static void ConsumeNextPlayCost(CardPlay play)
@@ -253,7 +263,7 @@ public static class PippiBalance
     {
         private static void Prefix(Player player, ref decimal originalCardCount)
         {
-            if (player.Character is PippiCharacter)
+            if (player.Character is PippiCharacter && !Character.LightMode.For(player))
                 originalCardCount += Chapter(player);
         }
     }
@@ -274,7 +284,7 @@ public static class PippiBalance
             if (For(player) is not { OpeningGuardGranted: false } data || player.Creature.IsDead)
                 return;
             data.OpeningGuardGranted = true;
-            await CreatureCmd.GainBlock(player.Creature, 8 * (Chapter(player) + 1),
+            await CreatureCmd.GainBlock(player.Creature, Character.LightMode.For(player) ? 4 : 8 * (Chapter(player) + 1),
                 ValueProp.Unpowered, null, fast: true);
         }
     }

@@ -17,21 +17,18 @@ public sealed class HitThreeHundred() : PippiCard(1, CardType.Skill, CardRarity.
 {
     public override bool GainsBlock => true;
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(16), new CardsVar(2), new DynamicVar("Heal", 4)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
-        if (PippiFight.For(Owner.Creature)?.HealthLost > 0 &&
-            CommonCardBudget.TryUseBattle(Owner.Creature, "300.Heal", 2))
+        if (PippiFight.For(Owner.Creature)?.HealthLost > 0)
             await CreatureCmd.Heal(Owner.Creature, DynamicVars["Heal"].IntValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars.Cards.UpgradeValueBy(1);

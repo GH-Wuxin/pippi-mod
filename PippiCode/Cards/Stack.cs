@@ -16,8 +16,8 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Stack() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new BlockVar(3, ValueProp.Move), new GrowthBlockVar("FirstBlock", 3), new DynamicVar("Times", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new BlockVar(2, ValueProp.Move), new DynamicVar("Times", 4)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -25,5 +25,5 @@ public sealed class Stack() : PippiCard(1, CardType.Skill, CardRarity.Common, Ta
             await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Times"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() => DynamicVars["Times"].UpgradeValueBy(1);
 }

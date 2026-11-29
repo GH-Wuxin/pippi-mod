@@ -20,8 +20,8 @@ public sealed class BurningHeart() : PippiCard(1, CardType.Power, CardRarity.Unc
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Bpm", 30), new DynamicVar("Combo", 20), new GrowthBlockVar(12)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DynamicVar("Bpm", 20), new DynamicVar("Combo", 30), new GrowthBlockVar(12)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -30,7 +30,7 @@ public sealed class BurningHeart() : PippiCard(1, CardType.Power, CardRarity.Unc
             power.ComboPerExhaust = DynamicVars["Combo"].IntValue;
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars["Bpm"].UpgradeValueBy(10);
         DynamicVars["Combo"].UpgradeValueBy(10);

@@ -144,6 +144,7 @@ internal sealed partial class PpEventPage
         PpWaiver waiver = PpWaiver.None, EventOption? origin = null, string resultField = "result",
         (string, object)[]? vars = null, Func<Task<Func<Task>?>>? prepare = null)
     {
+        price = PpWallet.EventPrice(Owner, price);
         vars ??= [];
         bool affordable = PpWallet.Balance(Owner) >= price;
         var result = Text(room, key, resultField, price, vars);

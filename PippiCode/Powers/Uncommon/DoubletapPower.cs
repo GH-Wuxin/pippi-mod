@@ -10,12 +10,20 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class DoubletapPower : InstancedPippiPower
 {
+    private CardModel? _manual;
+    public override CardLocation ModifyCardPlayResultLocation(CardModel card, bool isAutoPlay, ResourceInfo resources, CardLocation cardLocation)
+    {
+        if (card.Owner == Owner.Player) _manual = !isAutoPlay && !card.IsDupe ? card : null;
+        return cardLocation;
+    }
+
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount) =>
-        card.Owner.Creature == Owner && card.Type == CardType.Attack && PippiFight.For(Owner)?.Combo >= 100
+        card.Owner.Creature == Owner && card.Type == CardType.Attack &&
+        (!Character.LightMode.For(Owner.Player) || card == _manual)
             ? playCount + 1 : playCount;
 
     public override Task AfterModifyingCardPlayCount(CardModel card) => PowerCmd.Remove(this);
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants) =>
-        PowerCmd.Remove(this);
+        participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

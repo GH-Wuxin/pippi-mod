@@ -18,6 +18,7 @@ public sealed class ComboPower : PippiPower
     public const int FasterDiscountThreshold = 500;
     public const int FullComboThreshold = 1000;
     private const int AttackCombo = 20;
+    private static readonly BaseLib.Utils.SpireField<CardPlay, int> LightDraw = new(() => 0);
 
     protected override string SmartDescriptionLocKey => IsMutable && Peppy.Active(Owner?.Player) ? Id.Entry + ".peppyDescription" :
         IsMutable && Owner?.Player?.GetRelic<Lazer>() is { IsMelted: false } ? Id.Entry + ".lazerDescription" : base.SmartDescriptionLocKey;
@@ -37,11 +38,11 @@ public sealed class ComboPower : PippiPower
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
         dealer == Owner && (target is null || target.Side != Owner.Side) && PippiFight.For(Owner) is { } fight
-            ? PippiBalanceRules.ComboMultiplier(fight.Combo) : 1m;
+            ? LightMode.For(Owner.Player) ? fight.FullComboUnlocked ? 1.5m : 1m + Math.Min(20, fight.Combo / 25) / 100m
+                : PippiBalanceRules.ComboMultiplier(fight.Combo) : 1m;
 
     internal Task GainFromCard(PlayerChoiceContext choiceContext, CardPlay cardPlay, int amount) =>
-        cardPlay.Player == Owner.Player &&
-        (cardPlay.Card.Type is CardType.Attack or CardType.Power || PippiBalance.FirstResolution(cardPlay))
+        cardPlay.Player == Owner.Player
             ? GainCombo(choiceContext, amount, cardPlay.Card) : Task.CompletedTask;
 
     internal async Task GainCombo(PlayerChoiceContext choiceContext, int amount, CardModel? cardSource = null)
@@ -57,17 +58,39 @@ public sealed class ComboPower : PippiPower
         // An achievement, not a threshold aura: paying or losing Combo never revokes it.
         fight.FullComboUnlocked = true;
         await PowerCmd.Apply<FullComboPower>(choiceContext, Owner, 1, Owner, cardSource);
-        await FullComboPower.ClaimReward(choiceContext, Owner, fight);
+        await CreatureCmd.GainBlock(Owner, LightMode.For(Owner.Player) ? 12 : 30, ValueProp.Unpowered, null, fast: true);
     }
 
     public override async Task BeforeCardPlayed(CardPlay cardPlay)
     {
-        if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay) ||
+        if (LightMode.For(Owner.Player))
+        {
+            if (cardPlay.Player != Owner.Player || !PippiBalance.IsManual(cardPlay) || cardPlay.Card.Type != CardType.Attack ||
+                PippiFight.For(Owner) is not { } fight || cardPlay.Player.PlayerCombatState is not { } state) return;
+            var bonuses = PippiTurnBonuses.For(state);
+            if (fight.Combo >= DiscountThreshold && !bonuses.ComboDrawUsed)
+            {
+                bonuses.ComboDrawUsed = true;
+                LightDraw[cardPlay] = fight.Combo >= FasterDiscountThreshold ? 2 : 1;
+            }
+            if (fight.Combo >= BlockThreshold && !bonuses.ComboEnergyUsed)
+            {
+                bonuses.ComboEnergyUsed = true;
+                await PlayerCmd.GainEnergy(1, cardPlay.Player);
+            }
+            return;
+        }
+        if (cardPlay.Player != Owner.Player || !PippiBalance.FirstResolution(cardPlay) ||
             PippiFight.For(Owner) is not { Combo: >= BlockThreshold } ||
             cardPlay.Player.PlayerCombatState is not { } combat)
             return;
         var turn = PippiTurnBonuses.For(combat);
-        if (turn.ComboBlocksRemaining <= 0)
+        if (!turn.ComboEnergyUsed)
+        {
+            turn.ComboEnergyUsed = true;
+            await PlayerCmd.GainEnergy(1, cardPlay.Player);
+        }
+        if (cardPlay.IsAutoPlay || turn.ComboBlocksRemaining <= 0)
             return;
         turn.ComboBlocksRemaining--;
         await CreatureCmd.GainBlock(Owner, 3, ValueProp.Unpowered, cardPlay, fast: true);
@@ -79,7 +102,15 @@ public sealed class ComboPower : PippiPower
             cardPlay.Card.Type != CardType.Attack || Owner.Player?.PlayerCombatState is not { } combat)
             return;
 
-        await GainCombo(choiceContext, AttackCombo + Owner.GetPowerAmount<NumberOnePower>(), cardPlay.Card);
+        bool light = LightMode.For(cardPlay.Player);
+        await GainCombo(choiceContext, (light ? 10 : AttackCombo) + Owner.GetPowerAmount<NumberOnePower>(), cardPlay.Card);
+        if (light)
+        {
+            int draw = LightDraw[cardPlay];
+            LightDraw[cardPlay] = 0;
+            if (draw > 0) await CardPileCmd.Draw(choiceContext, draw, cardPlay.Player);
+            return;
+        }
         var turn = PippiTurnBonuses.For(combat);
         if (turn.ComboDrawUsed || PippiFight.For(Owner) is not { Combo: >= DiscountThreshold } fight)
             return;

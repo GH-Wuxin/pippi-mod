@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class EndingSpike() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(18, 5)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(18, 5)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -23,7 +23,7 @@ public sealed class EndingSpike() : PippiCard(0, CardType.Attack, CardRarity.Com
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(6);
     }

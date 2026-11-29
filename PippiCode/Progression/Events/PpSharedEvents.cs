@@ -84,7 +84,7 @@ internal static class PpSharedEvents
         async Task<bool> Vote()
         {
             var votes = await Task.WhenAll(players.Select(p => Confirm(p, title, body, "KEY_YES", "KEY_NO")));
-            return votes.All(v => v) && PpWallet.TrySpend(sponsor, 220);
+            return votes.All(v => v) && PpWallet.TrySpend(sponsor, PpWallet.EventPrice(sponsor, 220));
         }
     }
 }
@@ -109,12 +109,13 @@ internal sealed partial class PpEventPage
                 Func<Task> other = NativeMethod(room, cage ? "UnlockChest" : "UnlockCage");
                 if (InParty)
                 {
-                    if (PpWallet.Balance(Owner) >= 600 &&
-                        await PpSharedEvents.Confirm(Owner, Text(room, key, "title", 600), Text(room, key, "description", 600), "CONFIRM", "DONE") &&
-                        PpWallet.TrySpend(Owner, 600))
+                    int price = PpWallet.EventPrice(Owner, 600);
+                    if (PpWallet.Balance(Owner) >= price &&
+                        await PpSharedEvents.Confirm(Owner, Text(room, key, "title", price), Text(room, key, "description", price), "CONFIRM", "DONE") &&
+                        PpWallet.TrySpend(Owner, price))
                     {
                         await other();
-                        Finish(room, Text(room, key, "result", 600));
+                        Finish(room, Text(room, key, "result", price));
                     }
                     else Finish(room, firstResult);
                     return;
@@ -143,16 +144,18 @@ internal sealed partial class PpEventPage
         if (!InParty) { Reward("BUY", 220, GiveKey); return; }
         foreach (var sponsor in Owner.RunState.Players.Where(p => p.Character is PippiCharacter && p.Creature.IsAlive))
         {
+            int price = PpWallet.EventPrice(sponsor, 220);
             var name = PlatformUtil.GetPlayerName(RunManager.Instance.NetService.Platform, sponsor.NetId);
-            var title = Text(room, "BUY", "title", 220);
+            var title = Text(room, "BUY", "title", price);
             var body = Common("KEY_VOTE");
             body.Add("PpName", name);
+            body.Add("PpCost", price);
             async Task Buy()
             {
                 if (await PpSharedEvents.VoteForKey(sponsor, title, body))
                 {
                     await GiveKey();
-                    Finish(room, Text(room, "BUY", "result", 220));
+                    Finish(room, Text(room, "BUY", "result", price));
                 }
                 else
                 {
@@ -161,7 +164,7 @@ internal sealed partial class PpEventPage
                     Show(room, room.InitialDescription, regenerate());
                 }
             }
-            var option = new EventOption(room, PpWallet.Balance(sponsor) >= 220 ? Buy : null, title, body, Prefix(room, "BUY"), []);
+            var option = new EventOption(room, PpWallet.Balance(sponsor) >= price ? Buy : null, title, body, Prefix(room, "BUY"), []);
             offers.Add(new(Owner, option, null, async () => { await Buy(); return true; }));
         }
     }

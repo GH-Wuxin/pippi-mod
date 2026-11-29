@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 96 96">
+  <title>DT</title>
+  <defs><linearGradient id="panel" x2=".35" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#7654b1"/><stop offset="1" stop-color="#433369"/></linearGradient></defs>
+  <path d="M16 6h63q10 0 10 10v55L77 87H16Q6 87 6 77V16Q6 6 16 6Z" fill="#191727" stroke="#171724" stroke-width="5"/>
+  <path d="M16 6h64q8 0 8 9v55L76 84H16q-7 0-7-8V16q0-10 7-10Z" fill="url(#panel)" stroke="#d0b9ff" stroke-width="3"/>
+  <path d="m11 60 75-10v12l-10 20H16q-5 0-5-5z" fill="#22182b" opacity=".42"/>
+  <g stroke="#fff5e8" fill="#fff5e8" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.8"><path d="m27 22 19 17-19 18 1-11 9-7-9-8zM48 22l19 17-19 18 1-11 9-7-9-8z" stroke-width="1.5"/><path fill="none" d="m17 36 8 0m-9 9h5" stroke="#d8c8ff" stroke-width="3"/></g>
+  <g fill="none" stroke="#fff7e8" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(35 68)" d="M0 0v14h4c9 0 9-14 0-14z"/><path transform="translate(51 68)" d="M0 0h12m-6 0v14"/></g>
+</svg>

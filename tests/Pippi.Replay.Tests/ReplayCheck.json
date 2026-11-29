@@ -1,0 +1,16 @@
+{
+  "name": "Pippi replay regression",
+  "id": "ReplayCheck",
+  "author": "Local test",
+  "dependencies": [
+    {
+      "id": "Pippi",
+      "min_version": "0.0.0"
+    }
+  ],
+  "description": "Private combat regression",
+  "affects_gameplay": true,
+  "has_pck": false,
+  "has_dll": true,
+  "version": "1.0.0"
+}

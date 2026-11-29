@@ -15,24 +15,16 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class ComboBreak() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new CardsVar(5), new DynamicVar("Combo", 150), new EnergyVar(2)];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Guard", 20), new DynamicVar("Pp", 25), new DynamicVar("Combo", 80), new GrowthBlockVar(12)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        var guard = (ComboBreakPower)ModelDb.Power<ComboBreakPower>().ToMutable();
-        guard.RewardPp = PippiEconomyClaims.TryClaim(this, "ComboBreak") ? DynamicVars["Pp"].IntValue : 0;
-        guard.RebuildCombo = DynamicVars["Combo"].IntValue;
-        await PowerCmd.Apply(choiceContext, guard, Owner.Creature, DynamicVars["Guard"].IntValue, Owner.Creature, this);
+        var power = (ComboBreakPower)ModelDb.Power<ComboBreakPower>().ToMutable();
+        power.Cards = DynamicVars.Cards.IntValue;
+        power.Energy = DynamicVars.Energy.IntValue;
+        await PowerCmd.Apply(context, power, Owner.Creature, DynamicVars["Combo"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars["Guard"].UpgradeValueBy(8);
-        DynamicVars["Pp"].UpgradeValueBy(10);
-        DynamicVars["Combo"].UpgradeValueBy(40);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Combo"].UpgradeValueBy(50);
 }

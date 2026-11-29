@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(35, 8), new PeakValueVar("Splash", 10, 2), new DynamicVar("Recoil", 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<VulnerablePower>()];
 
@@ -32,7 +32,7 @@ public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
             DynamicVars[right is null ? "Recoil" : "Splash"].IntValue + (right is null ? 0 : 2 * PippiBalance.PeakTier(Owner)), ValueProp.Unpowered, Owner.Creature, this, cardPlay);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(15);
         DynamicVars["Splash"].UpgradeValueBy(5);

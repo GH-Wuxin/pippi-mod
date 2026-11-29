@@ -13,7 +13,7 @@ namespace Pippi.PippiCode.Progression;
 
 internal static class PpMerchant
 {
-    private const int PpPerGold = 2;
+    private static int Rate(Player player) => Character.LightMode.For(player) ? 3 : 2;
     private const int PpDisabled = 1;
     private const int GoldFirst = 2;
 
@@ -68,11 +68,12 @@ internal static class PpMerchant
 
     public static Checkout Quote(Player player, int price)
     {
-        int ppCapacity = UsesPp(player) ? PpWallet.Balance(player) / PpPerGold : 0;
+        int rate = Rate(player);
+        int ppCapacity = UsesPp(player) ? PpWallet.Balance(player) / rate : 0;
         int eligibleForPp = PrefersGold(player) ? Math.Max(0, price - player.Gold) : price;
         int ppCovered = Math.Min(eligibleForPp, ppCapacity);
         int gold = price - ppCovered;
-        return new Checkout(gold, ppCovered * PpPerGold, Math.Max(0, gold - player.Gold));
+        return new Checkout(gold, ppCovered * rate, Math.Max(0, gold - player.Gold));
     }
 
     internal static async Task<bool> PurchaseWithQuote(MerchantInventory inventory, MerchantEntry entry, Checkout quote)
@@ -89,8 +90,8 @@ internal static class PpMerchant
         }
     }
 
-    internal static bool MatchesPrice(Checkout quote, int price) => quote.Gold >= 0 && quote.Pp >= 0
-        && quote.Pp % PpPerGold == 0 && (long)quote.Gold + quote.Pp / PpPerGold == price;
+    internal static bool MatchesPrice(Player player, Checkout quote, int price) => quote.Gold >= 0 && quote.Pp >= 0
+        && quote.Pp % Rate(player) == 0 && (long)quote.Gold + quote.Pp / Rate(player) == price;
 
     private static bool CanPay(Player player, Checkout quote) =>
         quote.Affordable && player.Gold >= quote.Gold && PpWallet.Balance(player) >= quote.Pp;

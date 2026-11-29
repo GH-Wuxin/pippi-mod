@@ -37,17 +37,24 @@ internal sealed class PippiFight
     // Spending Combo is separate from injury: neither Peppy nor the injury floor refunds a payment.
     internal int ComboSpent { get; private set; }
     internal bool FullComboUnlocked { get; set; }
-    internal bool FullComboRewardClaimed { get; set; }
+    private readonly HashSet<CardModel> _perfectOnS = [];
     private int _gradePpBonus;
     private int _cardPp;
-    private int _shopRefund;
     private int _restDiscount;
     private bool _scored;
-    private bool _perfectReward;
+    private readonly List<CardModel> _perfectRewards = [];
+    private decimal _ppMultiplier = 1;
     private int _scoreV2Multiplier;
     internal bool SilverGrade { get; set; }
 
-    internal void EnablePerfectReward() => _perfectReward = true;
+    internal void EnablePerfectReward(CardModel card)
+    {
+        var source = PippiBalance.OriginalCard(card);
+        _perfectRewards.Add(source);
+        if (LightMode.For(card.Owner) && card.IsUpgraded) _perfectOnS.Add(source);
+    }
+    internal void MultiplyPp(decimal multiplier, bool light) => _ppMultiplier = Math.Min(int.MaxValue,
+        light ? _ppMultiplier + multiplier - 1 : _ppMultiplier * multiplier);
     internal void RecordScoreV2(int multiplier) => _scoreV2Multiplier = Math.Max(_scoreV2Multiplier, multiplier);
 
     public void RecordBonusPp(int points) => _gradePpBonus = Math.Max(_gradePpBonus, points);
@@ -79,13 +86,14 @@ internal sealed class PippiFight
         bool protectedByLazer = creature.Player.GetRelic<Lazer>() is { IsMelted: false };
         if (protectedByLazer)
             creature.Player.GetRelic<Lazer>()!.Flash();
-        int next = PippiBalanceRules.ComboAfterInjury(Combo, HighestCombo, protectedByLazer);
+        int loss = Math.Min(60, (int)Math.Ceiling(Combo / 4m));
+        int next = LightMode.For(creature.Player) ? Math.Max(0, Combo - (protectedByLazer ? loss / 2 : loss))
+            : PippiBalanceRules.ComboAfterInjury(Combo, HighestCombo, protectedByLazer);
         int change = next - Combo;
         Combo = next;
         if (change != 0)
             creature.GetPower<ComboPower>()?.NotifyComboChanged(change);
     }
-    public void BankShopRefund(int cap) => _shopRefund = Math.Max(_shopRefund, cap);
     public void BankRestDiscount(int amount) => _restDiscount = Math.Max(_restDiscount, amount);
 
     public static void RefreshHandCosts(Player player)
@@ -143,23 +151,36 @@ internal sealed class PippiFight
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCombatVictory))]
     private static class AwardPp
     {
-        private static void Prefix(ICombatState combatState, CombatRoom room, out List<Player> __state)
+        private static void Prefix(ICombatState combatState, CombatRoom room,
+            out List<(Player Player, List<CardModel> Sources)> __state)
         {
             __state = [];
-            foreach (var (player, fight) in Fights[combatState]!)
+            var fights = Fights[combatState]!;
+            foreach (var player in combatState.Players)
             {
+                int zenith = PpWallet.ZenithVictoryPp(player, room.RoomType);
+                if (!fights.TryGetValue(player, out var fight))
+                {
+                    if (zenith > 0)
+                        room.AddExtraReward(player, new PpCombatReward(player, new PpResult("Blue Zenith", zenith)));
+                    continue;
+                }
                 if (fight._scored)
                     continue;
 
                 fight._scored = true;
-                var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost);
-                int bonus = fight._cardPp + BeatmapKills.TakePp(combatState, player) + (result.Points > 0 ? fight._gradePpBonus : 0);
+                bool light = LightMode.For(player);
+                var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost, light);
+                int bonus = fight._cardPp + zenith + (result.Points > 0 ? fight._gradePpBonus : 0);
                 bonus += (Math.Min(5, fight.HighestCombo / 100) * 14 + (fight.HealthLost == 0 ? 30 : 0)) * fight._scoreV2Multiplier;
-                if (fight._perfectReward && result.Grade == "SS")
-                    __state.Add(player);
-                PpWallet.BankCoupons(player, fight._shopRefund, fight._restDiscount);
                 var grade = fight.SilverGrade && result.Grade is "SS" or "S" ? result.Grade + "H" : result.Grade;
-                var payout = new PpResult(grade, result.Points + bonus);
+                if (grade is "SS" or "SSH" && fight._perfectRewards.Count > 0)
+                    __state.Add((player, fight._perfectRewards));
+                else if (light && grade is ("S" or "SH") && fight._perfectOnS.Count > 0)
+                    __state.Add((player, fight._perfectRewards.Where(fight._perfectOnS.Contains).ToList()));
+                PpWallet.BankCoupons(player, 0, fight._restDiscount);
+                int points = (int)Math.Min(int.MaxValue, Math.Floor(light ? result.Points * fight._ppMultiplier + bonus : (result.Points + (decimal)bonus) * fight._ppMultiplier));
+                var payout = new PpResult(grade, points);
                 if (payout.Points > 0)
                     room.AddExtraReward(player, new PpCombatReward(player, payout));
                 else
@@ -167,21 +188,30 @@ internal sealed class PippiFight
             }
         }
 
-        private static void Postfix(ref Task __result, List<Player> __state)
+        private static void Postfix(ref Task __result, List<(Player Player, List<CardModel> Sources)> __state)
         {
             if (__state.Count > 0)
                 __result = ChooseRemovals(__result, __state);
         }
 
-        private static async Task ChooseRemovals(Task victory, IEnumerable<Player> players)
+        private static async Task ChooseRemovals(Task victory, IEnumerable<(Player Player, List<CardModel> Sources)> winners)
         {
             await victory;
-            foreach (var player in players)
+            foreach (var (player, sources) in winners)
             {
-                var prefs = new CardSelectorPrefs(CardSelectorPrefs.RemoveSelectionPrompt, 0, 1) { Cancelable = true };
-                var cards = (await CardSelectCmd.FromDeckForRemoval(player, prefs)).ToList();
-                if (cards.Count > 0)
-                    await CardPileCmd.RemoveFromDeck(cards);
+                foreach (var source in sources)
+                {
+                    bool CanRemove(CardModel card) => !sources.Contains(card) && card.IsRemovable;
+                    int count = Math.Min(LightMode.For(player) ? 1 : 2, player.Deck.Cards.Count(CanRemove));
+                    if (count > 0)
+                    {
+                        var prefs = new CardSelectorPrefs(CardSelectorPrefs.RemoveSelectionPrompt, count);
+                        var cards = (await CardSelectCmd.FromDeckForRemoval(player, prefs, CanRemove)).ToList();
+                        await CardPileCmd.RemoveFromDeck(cards);
+                    }
+                    if (player.Deck.Cards.Contains(source))
+                        await CardPileCmd.RemoveFromDeck(source);
+                }
             }
         }
     }

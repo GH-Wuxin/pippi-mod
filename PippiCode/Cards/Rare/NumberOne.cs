@@ -9,7 +9,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class NumberOne() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Combo", 20), new DynamicVar("InitialCombo", 50)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -18,7 +18,7 @@ public sealed class NumberOne() : PippiCard(1, CardType.Power, CardRarity.Rare, 
         await PowerCmd.Apply<NumberOnePower>(choiceContext, Owner.Creature, DynamicVars["Combo"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars["Combo"].UpgradeValueBy(10);
         DynamicVars["InitialCombo"].UpgradeValueBy(30);

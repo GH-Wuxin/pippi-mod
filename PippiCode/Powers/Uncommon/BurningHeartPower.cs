@@ -18,9 +18,8 @@ public sealed class BurningHeartPower : TurnLimitedPippiPower
 
     public override async Task AfterCardExhausted(PlayerChoiceContext choiceContext, CardModel card, bool causedByEthereal)
     {
-        if (card.IsDupe || (PippiReplayScope.RepeatedCard is { } repeated && card != repeated) ||
-            card.Owner.Creature.Side != Owner.Side || !CommonCardBudget.IsBest(this) ||
-            !CommonCardBudget.TryUseTurn(Owner, "BurningHeart", 2))
+        if (card.Owner.Creature.Side != Owner.Side || !CommonCardBudget.IsBest(this) ||
+            !CommonCardBudget.TryUseTurn(Owner, "BurningHeart", LightMode.For(Owner.Player) ? 1 : 2))
             return;
         Flash();
         await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, card);

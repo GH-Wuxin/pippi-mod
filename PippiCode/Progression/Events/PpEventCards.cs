@@ -53,7 +53,7 @@ internal sealed partial class PpEventPage
         {
             if (enchant is SoulsPower && Owner.Deck.Cards.Any(PippiProtectedExhaust.IsProtected))
             {
-                var locked = new EventOption(room, null, Text(room, key, "title", price),
+                var locked = new EventOption(room, null, Text(room, key, "title", PpWallet.EventPrice(Owner, price)),
                     Common("PROTECTED_EXHAUST"), Prefix(room, key), []);
                 offers.Add(new Offer(Owner, locked, null, () => Task.FromResult(false)));
             }

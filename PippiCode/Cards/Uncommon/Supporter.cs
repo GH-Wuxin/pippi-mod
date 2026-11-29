@@ -13,25 +13,13 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Supporter() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Supporter() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Multiplier", 1.2m)];
 
-    public override bool GainsBlock => true;
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<SupporterPower>(context, Owner.Creature,
+            Light ? DynamicVars["Percent"].BaseValue : 100 * (DynamicVars["Multiplier"].BaseValue - 1), Owner.Creature, this);
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new GrowthBlockVar(16), new DynamicVar("Cap", 40)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        if (PippiBalance.FirstResolution(cardPlay))
-            PippiFight.For(Owner.Creature)?.BankShopRefund(DynamicVars["Cap"].IntValue);
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-    }
-
-    protected override void OnUpgrade()
-    {
-        DynamicVars.Block.UpgradeValueBy(4);
-        DynamicVars["Cap"].UpgradeValueBy(20);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Multiplier"].UpgradeValueBy(0.1m);
 }

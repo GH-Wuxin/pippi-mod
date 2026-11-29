@@ -10,7 +10,7 @@ public sealed class ModForm() : PippiCard(2, CardType.Power, CardRarity.Rare, Ta
 {
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        var power = await PowerCmd.Apply<ModFormPower>(choiceContext, Owner.Creature, IsUpgraded ? 2 : 1, Owner.Creature, this);
+        var power = await PowerCmd.Apply<ModFormPower>(choiceContext, Owner.Creature, !Light && IsUpgraded ? 2 : 1, Owner.Creature, this);
         if (power is not null)
             await power.ChooseMod(choiceContext);
     }

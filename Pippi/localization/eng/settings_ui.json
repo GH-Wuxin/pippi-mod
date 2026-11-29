@@ -1,3 +1,5 @@
 {
-  "PIPPI-BEATMAP_VOLUME.title": "Beatmap Volume"
+  "PIPPI-BEATMAP_VOLUME.title": "Beatmap Volume",
+  "PIPPI-LIGHT_MODE.title": "Pippi Light",
+  "PIPPI-LIGHT_MODE.hover.desc": "A more balanced pippi"
 }

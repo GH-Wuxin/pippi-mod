@@ -157,7 +157,7 @@ internal static class PpShopNetwork
         if (!previous.IsCompleted)
             await Task.WhenAny(previous);
         var entry = inventory.AllEntries.FirstOrDefault(e => e.Id == id);
-        if (entry == null || !PpMerchant.Supports(entry) || !PpMerchant.MatchesPrice(quote, entry.Cost))
+        if (entry == null || !PpMerchant.Supports(entry) || !PpMerchant.MatchesPrice(entry.Player, quote, entry.Cost))
             throw new InvalidOperationException($"Pippi checkout does not match merchant entry {id}.");
 
         await PpMerchant.PurchaseWithQuote(inventory, entry, quote);

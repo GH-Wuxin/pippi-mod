@@ -15,14 +15,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DaidaiGenome() : BeatmapCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(18, 6)];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(18, ValueProp.Move)];
 
-    protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
-    }
-    protected override void OnUpgrade()
-    {
-        DynamicVars.Damage.UpgradeValueBy(8);
-    }
+    protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) => AttackTarget(context, play);
+
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(8);
 }

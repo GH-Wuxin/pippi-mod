@@ -17,12 +17,12 @@ public sealed class DefendPippi() : PippiCard(1, CardType.Skill, CardRarity.Basi
 {
     public override bool GainsBlock => true;
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Defend];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new GrowthBlockVar(6, halfGrowth: true)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(6, halfGrowth: true)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue, halfGrowth: true);
     }
 
-    protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(3);
+    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(3);
 }

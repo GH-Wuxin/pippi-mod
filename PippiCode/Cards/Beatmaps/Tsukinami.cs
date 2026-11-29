@@ -14,11 +14,9 @@ public sealed class Tsukinami() : BeatmapCard(1, CardType.Skill, CardRarity.Rare
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(play))
-            return;
-        await PowerCmd.Apply<StrengthPower>(context, Owner.Creature, 2, Owner.Creature, this);
-        await PowerCmd.Apply<RitualPower>(context, Owner.Creature, 2, Owner.Creature, this);
+        await PowerCmd.Apply<StrengthPower>(context, Owner.Creature, Light ? 1 : 2, Owner.Creature, this);
+        await PowerCmd.Apply<RitualPower>(context, Owner.Creature, Light ? 1 : 2, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => AddKeyword(CardKeyword.Innate);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Innate);
 }

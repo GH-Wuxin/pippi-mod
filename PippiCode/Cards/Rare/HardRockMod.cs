@@ -13,58 +13,61 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new PeakDamageVar(80, 20), new PowerVar<VulnerablePower>("Vulnerable", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DamageVar(80, ValueProp.Move), new PowerVar<VulnerablePower>("Vulnerable", 3)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        if (cardPlay.Target.IsAlive)
-            await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, DynamicVars["Vulnerable"].IntValue, Owner.Creature, this);
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue + (IsUpgraded ? 25 : 20) * PippiBalance.PeakTier(Owner))
-            .FromCard(this, cardPlay).Targeting(cardPlay.Target).WithHitFx("vfx/vfx_attack_slash").Execute(choiceContext);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
+        ArgumentNullException.ThrowIfNull(play.Target);
+        if (play.Target.IsHittable)
+            await PowerCmd.Apply<VulnerablePower>(context, play.Target, DynamicVars["Vulnerable"].BaseValue, Owner.Creature, this);
+        await AttackTarget(context, play);
 
+        if (Light)
+        {
+            var next = PileType.Draw.GetPile(Owner).Cards.FirstOrDefault(c => c.Type == CardType.Attack);
+            if (next is null || CombatManager.Instance.IsOverOrEnding) return;
+            using var single = RareAutoQueue.Start(play, [next], 1);
+            if (single is not null)
+                await single.Play(next, () => CardCmd.AutoPlay(context, next,
+                    next.TargetType == TargetType.AnyEnemy && play.Target.IsHittable ? play.Target : null));
+            return;
+        }
         var history = CombatManager.Instance.History;
         while (!CombatManager.Instance.IsOverOrEnding && Owner.Creature.IsAlive)
         {
             int start = history.Entries.Count();
-            var drawn = await CardPileCmd.Draw(choiceContext, 1m, Owner);
-            if (!drawn.Any())
-                break;
-            // Curse replacement and BPM can draw additional cards in this same action.
+            var drawn = await CardPileCmd.Draw(context, 1m, Owner);
+            // BPM and curse replacement can draw more cards during the same action.
             var attack = history.Entries.Skip(start).OfType<CardDrawnEntry>().Select(entry => entry.Card)
                 .FirstOrDefault(card => card.Owner == Owner && card.Type == CardType.Attack && card.Pile?.Type == PileType.Hand);
-            if (attack is null)
-                continue;
-            // Automatic cards can draw their written payload, but may not start another play queue.
-            if (!PippiBalance.IsManual(cardPlay))
-                break;
-            using var queue = RareAutoQueue.Start(cardPlay, [attack], 1);
-            if (queue is null)
-                break;
-
-            if (IsUpgraded)
-                attack.BaseReplayCount++;
-            try
+            if (attack is not null)
             {
-                var target = attack.TargetType == TargetType.AnyEnemy && cardPlay.Target.IsHittable ? cardPlay.Target : null;
-                await queue.Play(attack, () => CardCmd.AutoPlay(choiceContext, attack, target));
+                using var queue = RareAutoQueue.Start(play, [attack], 1);
+                if (queue is not null)
+                {
+                    int extra = IsUpgraded ? 1 : 0;
+                    attack.BaseReplayCount += extra;
+                    try
+                    {
+                        var target = attack.TargetType == TargetType.AnyEnemy && play.Target.IsHittable ? play.Target : null;
+                        await queue.Play(attack, () => CardCmd.AutoPlay(context, attack, target));
+                    }
+                    finally
+                    {
+                        attack.BaseReplayCount -= extra;
+                    }
+                }
+                break;
             }
-            finally
-            {
-                if (IsUpgraded)
-                    attack.BaseReplayCount--;
-            }
-            break;
+            if (!drawn.Any())
+                break;
         }
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(40);
-        ((PeakDamageVar)DynamicVars.Damage).UpgradeCoefficientBy(5);
         DynamicVars["Vulnerable"].UpgradeValueBy(4);
     }
 }

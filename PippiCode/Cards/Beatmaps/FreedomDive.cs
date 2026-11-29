@@ -11,7 +11,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Discount", 2)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Discount", 2)];
 
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
@@ -38,5 +38,5 @@ public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.R
             await GainBpm(context, FreedomDivePower.Floor - current);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Discount"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() => DynamicVars["Discount"].UpgradeValueBy(1);
 }

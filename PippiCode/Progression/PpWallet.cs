@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Rooms;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Players;
 using Pippi.PippiCode.Cards;
@@ -26,22 +27,31 @@ internal static class PpWallet
         _ = UpgradedZenithContracts.Name;
     }
 
+    internal static int EventPrice(Player player, int price) => Character.LightMode.For(player)
+        ? (int)Math.Min(int.MaxValue, ((long)price * 3 + 19) / 20 * 5) : price;
+
     public static int Balance(Player player) => SavedBalance[player];
     internal static int BlueZenithCount(Player player) => ZenithContracts[player];
 
-    internal static void ActivateBlueZenith(Player player, bool upgraded)
-    {
-        ZenithContracts[player]++;
-        if (upgraded)
-            UpgradedZenithContracts[player]++;
-    }
+    internal static void ActivateBlueZenith(Player player) => ZenithContracts[player]++;
 
-    internal static (int Elite, int Boss) ZenithPayout(Player player)
+    internal static (int Normal, int Elite, int Boss) ZenithPayout(Player player)
     {
         int total = ZenithContracts[player];
-        int upgraded = UpgradedZenithContracts[player];
-        return (total * BlueZenith.ElitePp + upgraded * BlueZenith.EliteUpgrade,
-                total * BlueZenith.BossPp + upgraded * BlueZenith.BossUpgrade);
+        return Character.LightMode.For(player) ? (total * 7, total * 27, total * 72)
+            : (total * BlueZenith.NormalPp, total * BlueZenith.ElitePp, total * BlueZenith.BossPp);
+    }
+
+    internal static int ZenithVictoryPp(Player player, RoomType room)
+    {
+        var payout = ZenithPayout(player);
+        return room switch
+        {
+            RoomType.Monster => payout.Normal,
+            RoomType.Elite => payout.Elite,
+            RoomType.Boss => payout.Boss,
+            _ => 0
+        };
     }
 
     public static string Result(Player player) => LastResult[player] ?? "";

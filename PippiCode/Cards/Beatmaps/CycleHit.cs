@@ -13,29 +13,20 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class CycleHit() : BeatmapCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class CycleHit() : BeatmapCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Step", 50), new DynamicVar("DexStep", 100), new DynamicVar("SpendCap", 300)];
+    protected override IEnumerable<DynamicVar> StandardVars =>
+        [new DynamicVar("Percent", 50), new DynamicVar("Turns", 3)];
 
-    protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (!PippiBalance.FirstResolution(cardPlay))
+        if (play.Target is not { IsHittable: true } target)
             return;
-        var creature = Owner.Creature;
-        int paid = PippiFight.For(creature) is { } fight
-            ? await fight.LoseCombo(creature, Math.Min(fight.Combo, DynamicVars["SpendCap"].IntValue)) : 0;
-        int strength = paid / DynamicVars["Step"].IntValue;
-        int dexterity = paid / DynamicVars["DexStep"].IntValue;
-        if (strength > 0)
-            await PowerCmd.Apply<StrengthPower>(choiceContext, creature, strength, creature, this);
-        if (dexterity > 0)
-            await PowerCmd.Apply<DexterityPower>(choiceContext, creature, dexterity, creature, this);
+        var mark = (CycleHitPower)ModelDb.Power<CycleHitPower>().ToMutable();
+        mark.Chance = DynamicVars["Percent"].IntValue;
+        await PowerCmd.Apply(context, mark, target, DynamicVars["Turns"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars["Step"].UpgradeValueBy(-10);
-        DynamicVars["DexStep"].UpgradeValueBy(-25);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(25);
 }

@@ -9,10 +9,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class AutopilotMod() : PippiModCard(1, CardType.Power, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bonus", 8)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bonus", 8)];
 
     protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
         PowerCmd.Apply<AutopilotModPower>(choiceContext, Owner.Creature, DynamicVars["Bonus"].IntValue, Owner.Creature, this);
 
-    protected override void OnUpgrade() => DynamicVars["Bonus"].UpgradeValueBy(4);
+    protected override void UpgradeStandard() => DynamicVars["Bonus"].UpgradeValueBy(4);
 }

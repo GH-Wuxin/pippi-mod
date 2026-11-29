@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -9,16 +10,18 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class SpunOutModPower : InstancedPippiPower
 {
+    private int SpinBlock => LightMode.For(Owner.Player) ? (Amount >= 2 ? 4 : 3) : (Amount >= 2 ? 10 : 8);
+    private int SpinDamage => LightMode.For(Owner.Player) ? (Amount >= 2 ? 5 : 4) : (Amount >= 2 ? 16 : 12);
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("SpinBlock", 10), new DynamicVar("SpinDamage", 16)];
+        [new DynamicVar("SpinBlock", 8), new DynamicVar("SpinDamage", 12)];
     protected override string SmartDescriptionLocKey
     {
         get
         {
             if (IsMutable)
             {
-                DynamicVars["SpinBlock"].BaseValue = Amount >= 2 ? 14 : 10;
-                DynamicVars["SpinDamage"].BaseValue = Amount >= 2 ? 22 : 16;
+                DynamicVars["SpinBlock"].BaseValue = SpinBlock;
+                DynamicVars["SpinDamage"].BaseValue = SpinDamage;
             }
             return base.SmartDescriptionLocKey;
         }
@@ -28,11 +31,11 @@ public sealed class SpunOutModPower : InstancedPippiPower
     {
         if (player != Owner.Player)
             return;
-        int spins = 1 + Math.Clamp(player.PlayerCombatState!.Energy, 0, 3);
+        int spins = 1 + player.PlayerCombatState!.Energy;
         for (int i = 0; i < spins && !CombatManager.Instance.IsOverOrEnding && Owner.IsAlive; i++)
         {
-            await CreatureCmd.GainBlock(Owner, Amount >= 2 ? 14 : 10, ValueProp.Unpowered, null);
-            await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, Amount >= 2 ? 22 : 16,
+            await CreatureCmd.GainBlock(Owner, SpinBlock, ValueProp.Unpowered, null);
+            await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, SpinDamage,
                 ValueProp.Unpowered, Owner, null, null);
         }
     }

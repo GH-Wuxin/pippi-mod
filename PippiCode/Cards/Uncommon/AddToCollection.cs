@@ -20,14 +20,12 @@ public sealed class AddToCollection() : PippiCard(1, CardType.Skill, CardRarity.
 
     public override bool GainsBlock => true;
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new DynamicVar("Bpm", 40), new DynamicVar("RetainCount", 1)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
         var selected = (await CardSelectCmd.FromHand(choiceContext, Owner,
             new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["RetainCount"].IntValue),
             card => card != this, this)).ToArray();
@@ -40,7 +38,7 @@ public sealed class AddToCollection() : PippiCard(1, CardType.Skill, CardRarity.
             collection.Cards = selected;
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Bpm"].UpgradeValueBy(20);

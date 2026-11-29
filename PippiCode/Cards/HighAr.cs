@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 1)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
@@ -24,12 +24,13 @@ public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        int vulnerable = DynamicVars["Vulnerable"].IntValue + (CurrentBpm >= 200 ? 1 : 0);
-        await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, vulnerable, Owner.Creature, this);
+        int vulnerable = Light ? (CurrentBpm >= 200 ? DynamicVars["Vulnerable"].IntValue : 0)
+            : DynamicVars["Vulnerable"].IntValue + (CurrentBpm >= 200 ? 1 : 0);
+        if (vulnerable > 0) await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, vulnerable, Owner.Creature, this);
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(10);
         DynamicVars["Vulnerable"].UpgradeValueBy(1);

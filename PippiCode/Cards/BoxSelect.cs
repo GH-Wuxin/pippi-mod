@@ -17,21 +17,19 @@ namespace Pippi.PippiCode.Cards;
 public sealed class BoxSelect() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new DynamicVar("Combo", 40)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.FirstResolution(cardPlay))
-            return;
-        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, 2);
+        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, Light ? DynamicVars["ExhaustCount"].IntValue : 2);
         int exhausted = await ExhaustFromHand(choiceContext, prefs);
         await GainCombo(choiceContext, cardPlay, exhausted * DynamicVars["Combo"].IntValue);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Combo"].UpgradeValueBy(20);

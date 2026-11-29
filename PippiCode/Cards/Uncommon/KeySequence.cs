@@ -16,19 +16,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
+    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2), new EnergyVar(1)];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Combo", 60), new CardsVar(1)];
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        PowerCmd.Apply<KeySequencePower>(context, Owner.Creature, DynamicVars.Cards.BaseValue, Owner.Creature, this);
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        await PowerCmd.Apply<KeySequencePower>(choiceContext, Owner.Creature, DynamicVars["Combo"].IntValue, Owner.Creature, this);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
-    }
-
-    protected override void OnUpgrade()
-    {
-        DynamicVars["Combo"].UpgradeValueBy(30);
-    }
+    protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(1);
 }

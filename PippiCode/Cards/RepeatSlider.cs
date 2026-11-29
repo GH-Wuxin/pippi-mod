@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class RepeatSlider() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(2, 1, 2), new DynamicVar("Hits", 4)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -24,5 +24,5 @@ public sealed class RepeatSlider() : PippiCard(1, CardType.Attack, CardRarity.Co
             .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().Execute(choiceContext);
     }
 
-    protected override void OnUpgrade() => DynamicVars["Hits"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(1);
 }

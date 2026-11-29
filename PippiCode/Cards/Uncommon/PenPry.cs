@@ -16,31 +16,22 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Percent", 50)];
 
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new PeakDamageVar(18, 5), new PeakValueVar("Strip", 20, 3)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool steal = CurrentBpm >= 200;
-        var target = cardPlay.Target;
+        ArgumentNullException.ThrowIfNull(play.Target);
+        var target = play.Target;
         int before = target.Block;
-        int requested = Math.Min(before, DynamicVars["Strip"].IntValue + 3 * PippiBalance.PeakTier(Owner));
-        if (requested > 0)
-        {
-            await CreatureCmd.LoseBlock(choiceContext, target, requested, Owner.Creature);
-            int removed = Math.Clamp(before - target.Block, 0, requested);
-            if (steal && removed > 0)
-                await CreatureCmd.GainBlock(Owner.Creature, removed, ValueProp.Unpowered, cardPlay);
-        }
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);
+        int amount = (int)((long)before * DynamicVars["Percent"].IntValue / 100);
+        if (amount == 0)
+            return;
+        await CreatureCmd.LoseBlock(context, target, amount, Owner.Creature);
+        int removed = before - target.Block;
+        if (removed > 0 && target.IsHittable)
+            await DamageCmd.Attack(removed).FromCard(this, play).Targeting(target)
+                .WithHitFx("vfx/vfx_attack_slash").Execute(context);
     }
 
-    protected override void OnUpgrade()
-    {
-        DynamicVars.Damage.UpgradeValueBy(8);
-        DynamicVars["Strip"].UpgradeValueBy(10);
-    }
+    protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(20);
 }

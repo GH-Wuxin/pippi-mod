@@ -7,14 +7,15 @@ using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class PerfectMod() : PippiModCard(2, CardType.Power, TargetType.Self)
+public sealed class PerfectMod() : PippiModCard(3, CardType.Power, TargetType.Self)
 {
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        PippiFight.For(Owner.Creature)?.EnablePerfectReward();
-        await PowerCmd.Apply<BufferPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
-        await PowerCmd.Apply<PerfectModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        if (!PippiEconomyClaims.TryClaim(this, "Perfect") || PippiFight.For(Owner.Creature) is not { } fight)
+            return;
+        fight.EnablePerfectReward(this);
+        await PowerCmd.Apply<PerfectModPower>(context, Owner.Creature, 1, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

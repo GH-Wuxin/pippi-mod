@@ -14,7 +14,7 @@ internal static class PippiCardHoverTips
         if (__instance is not PippiCard)
             return;
         var added = new List<IHoverTip>();
-        if (__instance.DynamicVars.Values.Any(value => value is PeakDamageVar or PeakValueVar or GrowthBlockVar))
+        if (__instance is PippiCard { Light: false } && __instance.DynamicVars.Values.Any(value => value is PeakDamageVar or PeakValueVar or GrowthBlockVar))
             added.Add(new HoverTip(new LocString("gameplay_ui", "PIPPI_GROWTH.title"),
                 new LocString("gameplay_ui", "PIPPI_GROWTH.description"), null));
         if (PippiProtectedExhaust.IsProtected(__instance))

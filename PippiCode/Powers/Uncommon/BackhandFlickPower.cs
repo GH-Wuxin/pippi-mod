@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -11,18 +12,29 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class BackhandFlickPower : TurnLimitedPippiPower
 {
-    public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target, DamageResult result,
+    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+        IReadOnlyList<Creature> participants, ICombatState combat)
+    {
+        if (!Character.LightMode.For(Owner.Player) || participants.Contains(Owner)) TriggersThisTurn = 0;
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
         ValueProp props, Creature? dealer, CardModel? cardSource)
     {
-        if (target != Owner || Owner.CombatState?.CurrentSide != CombatSide.Enemy || dealer?.Side != CombatSide.Enemy ||
-            !props.IsPoweredAttack() || !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
-            Owner.Player is not { } player || HiddenCombat.Remaining(player) == 0 ||
-            !CommonCardBudget.IsBest(this) || !CommonCardBudget.TryUseTurn(Owner, "BackhandFlick", 1))
+        if (target != Owner || Character.LightMode.For(Owner.Player) && dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() || !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
+            TriggersThisTurn > 0 || Owner.Player is not { } player || Owner.CombatState is not { } combat)
             return;
-        var attack = PileType.Discard.GetPile(player).Cards.FirstOrDefault(card => card.Type == CardType.Attack);
-        if (attack is null || (AutopilotModPower.IsAimedAttack(attack) && !dealer.IsHittable))
+        TriggersThisTurn++;
+        if (HiddenCombat.Remaining(player) == 0)
             return;
+        var attacks = PileType.Discard.GetPile(player).Cards.Where(card => card.Type == CardType.Attack &&
+            !card.Keywords.Contains(CardKeyword.Unplayable) && Hook.ShouldPlay(combat, card, out _, AutoPlayType.Default)).ToArray();
+        if (attacks.Length == 0)
+            return;
+        var attack = attacks[player.RunState.Rng.CombatCardGeneration.NextInt(attacks.Length)];
         Flash();
-        await AutopilotModPower.PlayDirected(choiceContext, attack, dealer, continueFromLeft: false);
+        await CardCmd.AutoPlay(context, attack,
+            attack.TargetType == TargetType.AnyEnemy && dealer is { IsHittable: true } && dealer.Side != Owner.Side ? dealer : null);
     }
 }

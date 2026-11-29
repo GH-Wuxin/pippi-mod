@@ -238,7 +238,7 @@
   "PIPPI_PP.DONE": "Leave",
   "PIPPI_PP.KEY_YES": "Agree to buy the key",
   "PIPPI_PP.KEY_NO": "Back",
-  "PIPPI_PP.KEY_VOTE": "{PpName} pays 220 pp if everyone agrees to take the Lantern Key without fighting.",
+  "PIPPI_PP.KEY_VOTE": "{PpName} pays {PpCost} pp if everyone agrees to take the Lantern Key without fighting.",
   "PIPPI_PP.PROTECTED_EXHAUST": "These cards must Exhaust to preserve their resource limits. Their Exhaust cannot be removed by an enchantment. Choose another eligible card.",
   "PIPPI_PP.PROTECTED_EXHAUST_SELECT": "Choose 1 card to remove Exhaust. Cards with protected Exhaust cannot be selected."
 }

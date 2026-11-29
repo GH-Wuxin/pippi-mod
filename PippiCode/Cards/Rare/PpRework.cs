@@ -9,16 +9,12 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class PpRework() : PippiCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new CardsVar(9), new EnergyVar(3)];
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        var power = await PowerCmd.Apply<PpReworkPower>(choiceContext, Owner.Creature, DynamicVars.Energy.IntValue, Owner.Creature, this);
-        if (power is null)
-            return;
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
-        await power.ChooseNextCosts(choiceContext);
+        var power = Owner.Creature.GetPower<PpReworkPower>() ??
+            await PowerCmd.Apply<PpReworkPower>(context, Owner.Creature, 1, Owner.Creature, this);
+        if (Light && power is not null) power.LightPicks = Math.Max(power.LightPicks, DynamicVars["Picks"].IntValue);
+        else if (IsUpgraded && power is not null)
+            await power.ChooseFixedCosts(context);
     }
-
-    protected override void OnUpgrade() => DynamicVars.Energy.UpgradeValueBy(1);
 }

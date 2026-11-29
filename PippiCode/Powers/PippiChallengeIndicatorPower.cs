@@ -10,9 +10,6 @@ namespace Pippi.PippiCode.Powers;
 // Visual statuses only. Dedicated combat hooks still enforce the challenge rules.
 public abstract class PippiChallengeIndicatorPower : PippiPower
 {
-    // DT/NC never substitute an unrelated Pippi card's artwork. Without the private
-    // Stable files, the game's stock unknown-power graphic is an explicit fallback.
-    private const string MissingArt = "res://images/powers/missing_power.png";
     internal virtual string? StableIconCode => null;
     protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
         && this is (HiddenEnemyChallengePower or DoubleTimeChallengePower or NightcoreChallengePower)
@@ -21,15 +18,13 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
-    public override string CustomPackedIconPath => StableIconCode != null
-        ? MissingArt : $"{MainFile.ResPath}/images/powers/hidden_mod_power.png";
-    public override string CustomBigIconPath => StableIconCode != null
-        ? MissingArt : $"{MainFile.ResPath}/images/powers/big/hidden_mod_power.png";
+    public override string CustomPackedIconPath => StableIconCode is { } code
+        ? DreadModPanel.StableIconPath(code) : $"{MainFile.ResPath}/images/powers/hidden_mod_power.png";
+    public override string CustomBigIconPath => StableIconCode is { } code
+        ? DreadModPanel.StableIconPath(code) : $"{MainFile.ResPath}/images/powers/big/hidden_mod_power.png";
 
-    // The native NPower uses Icon for the status row and BigIcon for its flash.
-    // Use the same ImageTexture as the lobby/top bar without packing any PNGs.
     [HarmonyPatch]
-    private static class StableIconOverride
+    private static class OptionalSkin
     {
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -40,8 +35,7 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
         private static bool Prefix(PowerModel __instance, ref Texture2D __result)
         {
             if (__instance is not PippiChallengeIndicatorPower { StableIconCode: { } code } ||
-                !DreadModPanel.ReadLocalStableIcons().TryGetValue(code, out var texture))
-                return true;
+                DreadModPanel.SkinIcon(code) is not { } texture) return true;
             __result = texture;
             return false;
         }

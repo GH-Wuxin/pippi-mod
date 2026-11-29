@@ -13,16 +13,16 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class FingerSwitch() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.RandomEnemy)
+public sealed class FingerSwitch() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.RandomEnemy)
 {
     private static bool CanReroll(CardModel card) => card.EnergyCost.Canonical >= 0 && !card.Keywords.Contains(CardKeyword.Unplayable);
 
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new PeakDamageVar(14, 4)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(8, ValueProp.Move)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PippiCardAttacks.Create(this, cardPlay, 4).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
-            .WithHitCount(2).OnlyPlayAnimOnce().Execute(choiceContext);
+        await CreateAttack(cardPlay).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
+            .WithHitCount(3).OnlyPlayAnimOnce().Execute(choiceContext);
         if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead ||
             !Owner.PlayerCombatState!.Hand.Cards.Any(CanReroll))
             return;
@@ -32,8 +32,8 @@ public sealed class FingerSwitch() : PippiCard(2, CardType.Attack, CardRarity.Un
             PippiBalance.GrantNextPlayCost(chosen, Owner.RunState.Rng.CombatEnergyCosts.NextInt(4));
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
-        DynamicVars.Damage.UpgradeValueBy(6);
+        DynamicVars.Damage.UpgradeValueBy(4);
     }
 }

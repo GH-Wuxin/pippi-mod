@@ -1,3 +1,4 @@
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -22,6 +23,6 @@ public sealed class Mouse : PippiRelic
         if (combo is null)
             return;
         Flash();
-        await combo.GainCombo(context, 20);
+        await combo.GainCombo(context, LightMode.For(Owner) ? 25 : 20);
     }
 }

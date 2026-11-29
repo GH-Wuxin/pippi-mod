@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class LowAr() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.AnyEnemy)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
+    protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new PowerVar<WeakPower>("Weak", 2)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -26,7 +26,7 @@ public sealed class LowAr() : PippiCard(1, CardType.Skill, CardRarity.Common, Ta
         await PowerCmd.Apply<WeakPower>(choiceContext, cardPlay.Target, DynamicVars["Weak"].IntValue, Owner.Creature, this);
     }
 
-    protected override void OnUpgrade()
+    protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Weak"].UpgradeValueBy(1);
