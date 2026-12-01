@@ -21,6 +21,7 @@ public partial class MainFile : Node
     {
         ModConfigRegistry.Register(ModId, new PippiAudioSettings());
         PpWallet.Initialize();
+        Ancients.TwinDeckMarks.Initialize();
         Cards.BlueZenith.Initialize();
         PpMerchant.Initialize();
         PpRestOption.Initialize();

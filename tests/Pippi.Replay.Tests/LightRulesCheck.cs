@@ -33,15 +33,20 @@ public static partial class ReplayCheck
     private static void VerifyHostMode()
     {
         var pref=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
+        var ancientPref = pref.DeclaringType!.GetProperty("PippiAncientsOnly")!;
+        var ancientMarker = ModelDb.Modifier<Pippi.PippiCode.Ancients.PippiAncientRules>();
+        var ancientConfigLabel = "PIPPI-" + MegaCrit.Sts2.Core.Helpers.StringHelper.Slugify(ancientPref.Name) + ".title";
+        Check("Ancient switch has a localized title",
+            MegaCrit.Sts2.Core.Localization.LocString.GetIfExists("settings_ui", ancientConfigLabel) is not null ? 1 : 0, 1);
         var pippi=ModelDb.Character<PippiCharacter>();
         var ironclad=ModelDb.Character<Ironclad>();
-        (bool hostChoice, GameMode mode, CharacterModel first, CharacterModel second, bool possible)[] lobbies =
+        (bool hostChoice, bool onlyAncients, GameMode mode, CharacterModel first, CharacterModel second, bool possible)[] lobbies =
         [
-            (true,GameMode.Dread,pippi,pippi,true), (false,GameMode.Dread,pippi,pippi,true),
-            (true,GameMode.Standard,ModelDb.Character<RandomCharacter>(),ironclad,true),
-            (true,GameMode.Standard,ironclad,ironclad,false)
+            (true, false, GameMode.Dread,pippi,pippi,true), (false, true, GameMode.Dread,pippi,pippi,true),
+            (true, false, GameMode.Standard,ModelDb.Character<RandomCharacter>(),ironclad,true),
+            (true, true, GameMode.Standard,ironclad,ironclad,false)
         ];
-        foreach(var (hostChoice,mode,first,second,possible) in lobbies)
+        foreach(var (hostChoice,onlyAncients,mode,first,second,possible) in lobbies)
         {
             var service=DispatchProxy.Create<INetHostGameService,LightLobbyProxy>();
             var listener=DispatchProxy.Create<IStartRunLobbyListener,LightLobbyProxy>();
@@ -58,14 +63,17 @@ public static partial class ReplayCheck
             foreach(var (id,character) in new[]{(1UL,first),(2UL,second)})
                 host.Players.Add(new StartRunLobbyPlayer {id=id,character=character,unlockState=UnlockState.all.ToSerializable()});
             pref.SetValue(null,hostChoice);
+            ancientPref.SetValue(null, onlyAncients);
             try {AccessTools.Method(typeof(StartRunLobby),"BeginRunForAllPlayers").Invoke(host,["PIPPILIGHTNET",new List<ModifierModel>()]);}
             catch(TargetInvocationException e) when(e.InnerException is PacketCaptured){}
             var wire=sent ?? throw new InvalidOperationException("Host did not send a begin-run packet");
             Check("Host advertises Light for "+first.Id.Entry,wire.modifiers.Count(m=>m.Id==ModelDb.Modifier<PippiLightRules>().Id),hostChoice && possible ? 1 : 0);
+            Check("Host advertises its ancient setting", wire.modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
             var writer=new PacketWriter();wire.Serialize(writer);
             var reader=new PacketReader();reader.Reset(writer.Buffer);
             var incoming=new LobbyBeginRunMessage();incoming.Deserialize(reader);
             role=NetGameType.Client;pref.SetValue(null,!hostChoice);
+            ancientPref.SetValue(null, !onlyAncients);
             var clientService=DispatchProxy.Create<INetClientGameService,LightLobbyProxy>();
             ((LightLobbyProxy)(object)clientService).OnCall=net.OnCall;
             var client=new StartRunLobby(mode,false,clientService,listener,4);
@@ -82,9 +90,11 @@ public static partial class ReplayCheck
             AccessTools.Method(typeof(StartRunLobby),"HandleLobbyBeginRunMessage").Invoke(client,[incoming,1UL]);
             var pippis=peer!.Players.Where(p=>p.Character is PippiCharacter).ToArray();
             Check("Peer applies host choice to final party",peer.Modifiers.OfType<PippiLightRules>().Count(),hostChoice && pippis.Length>0?1:0);
+            Check("Peer keeps the host's ancient setting", peer.Modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
             foreach(var p in pippis) Check("Synchronized starter "+p.NetId, p.Deck.Cards.OfType<Combo>().First().DynamicVars["Combo"].IntValue,hostChoice?50:60);
         }
         pref.SetValue(null,true);
+        ancientPref.SetValue(null, false);
     }
 
     private sealed partial class CombatCheck

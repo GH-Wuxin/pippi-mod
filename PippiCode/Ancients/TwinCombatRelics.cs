@@ -1,0 +1,192 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.ValueProps;
+
+namespace Pippi.PippiCode.Ancients;
+
+public sealed class MagneticSwitch : TwinRelic
+{
+    private int _boostedTurn;
+    private CardPlay? _boostedPlay;
+
+    public override Task BeforeCombatStart()
+    {
+        _boostedTurn = -1;
+        _boostedPlay = null;
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        if (Light && play.Player == Owner && play.Card.Type == CardType.Attack && _boostedTurn != Turn)
+        {
+            _boostedTurn = Turn;
+            _boostedPlay = play;
+            Flash();
+        }
+        return Task.CompletedTask;
+    }
+
+    public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props,
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
+    {
+        if (!Light || dealer != Owner.Creature || cardSource?.Type != CardType.Attack || target?.Side == dealer.Side)
+            return 0;
+
+        if (_boostedPlay is { } boosted && ReferenceEquals(boosted.Card, cardSource) &&
+            (cardPlay is null || ReferenceEquals(boosted, cardPlay)))
+            return 2;
+
+        return cardPlay is null && _boostedTurn != Turn ? 2 : 0;
+    }
+
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (!ReferenceEquals(_boostedPlay, play))
+            return;
+        _boostedPlay = null;
+        await GainCombo(context, 20, play.Card);
+    }
+
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (Light || player != Owner || Turn != 1 || PileType.Hand.GetPile(player).Cards.Count == 0)
+            return;
+        var picked = (await CardSelectCmd.FromHand(context, player, Choose(1, 1), null, this)).SingleOrDefault();
+        if (picked is not null)
+        {
+            Flash();
+            picked.BaseReplayCount++;
+        }
+    }
+}
+
+public sealed class Stacking : TwinRelic
+{
+    private bool _previousAttack;
+    private int _previousTurn;
+    private int _triggers;
+
+    public override Task BeforeCombatStart()
+    {
+        _previousAttack = false;
+        _previousTurn = -1;
+        _triggers = 0;
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead)
+            return;
+
+        bool attack = play.Card.Type == CardType.Attack;
+        if (Light)
+        {
+            if (_triggers != 0)
+                return;
+            bool consecutive = attack && _previousAttack && _previousTurn == Turn;
+            _previousAttack = attack;
+            _previousTurn = Turn;
+            if (!consecutive)
+                return;
+        }
+        else if (!attack || _triggers >= 3)
+        {
+            return;
+        }
+
+        _triggers++;
+        Flash();
+        await CardPileCmd.Draw(context, 1, Owner);
+        if (Light)
+            await GainCombo(context, 15, play.Card);
+        else
+            await PlayerCmd.GainEnergy(1, Owner);
+    }
+}
+
+public sealed class SevenKey : TwinRelic
+{
+    public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
+    {
+        if (player != Owner || Turn != 1)
+            return Task.CompletedTask;
+        Flash();
+        return GainBpm(context, Light ? 25 : 60);
+    }
+}
+
+public sealed class JudgmentLine : TwinRelic
+{
+    private bool _pending;
+    private bool _usedInCombat;
+
+    public override Task BeforeCombatStart()
+    {
+        _pending = false;
+        _usedInCombat = false;
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterAttack(PlayerChoiceContext context, AttackCommand command)
+    {
+        var creature = Owner.Creature;
+        if (command.Attacker?.Side != CombatSide.Enemy || _pending || creature.IsDead ||
+            (Light ? _usedInCombat : creature.CombatState?.CurrentSide != CombatSide.Enemy))
+            return Task.CompletedTask;
+
+        var hits = command.Results.SelectMany(group => group).Where(hit => hit.OriginalTarget == creature).ToArray();
+        if (hits.Length != 0 && hits.All(hit => hit.WasFullyBlocked && hit.Receiver == creature))
+            _pending = _usedInCombat = true;
+        return Task.CompletedTask;
+    }
+
+    public override decimal ModifyHandDraw(Player player, decimal count) =>
+        player == Owner && Light && _pending ? count + 1 : count;
+
+    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
+    {
+        if (player != Owner || !_pending)
+            return;
+        Flash();
+        if (!Light)
+            await PlayerCmd.GainEnergy(1, Owner);
+        await GainBpm(context, Light ? 15 : 20);
+    }
+
+    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
+    {
+        if (player == Owner)
+            _pending = false;
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class MechanicalKeyboard : TwinRelic
+{
+    public override bool HasUponPickupEffect => true;
+
+    public override Task AfterObtained() => CardPileCmd.Add(
+        Owner.RunState.CreateCard(ModelDb.Card<Injury>(), Owner), PileType.Deck);
+
+    private bool BonusTurn => Light ? Turn == 2 : Turn is 1 or 2;
+
+    public override decimal ModifyHandDraw(Player player, decimal count) =>
+        player == Owner && BonusTurn ? count + (Light ? 1 : 2) : count;
+
+    public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
+    {
+        if (player != Owner || !BonusTurn)
+            return Task.CompletedTask;
+        Flash();
+        return PlayerCmd.GainEnergy(1, Owner);
+    }
+}

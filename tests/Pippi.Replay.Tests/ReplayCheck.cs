@@ -78,6 +78,7 @@ public static partial class ReplayCheck
                 Check("Fresh settings enable Light", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
             bool light = suite.StartsWith("light", StringComparison.Ordinal);
             bool opening = suite.EndsWith("-opening", StringComparison.Ordinal);
+            bool twins = suite.EndsWith("-twins", StringComparison.Ordinal);
             MegaCrit.Sts2.Core.Localization.LocString? menuHint = null;
             if (opening)
             {
@@ -86,6 +87,27 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if (suite.Contains("-yuzu", StringComparison.Ordinal))
+            {
+                await VerifyYuzu(game, suite, light);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.Contains("-mocha", StringComparison.Ordinal))
+            {
+                await VerifyMocha(game, suite, light);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite == "light-twins-mixed")
+            {
+                await VerifyMixedTwins();
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite == "light-network")
             {
                 VerifyHostMode();
@@ -105,7 +127,15 @@ public static partial class ReplayCheck
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
             await game.StartNewSingleplayerRun(player, false,
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
-                opening ? "BZ4T35X5724N" : "REPLAYCHECK", GameMode.Dread, false, 10, null);
+                opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
+                twins && !light ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (twins)
+            {
+                await VerifyTwins(player, light);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (opening)
             {
                 Check("Cached menu tip follows the current run",
@@ -157,6 +187,7 @@ public static partial class ReplayCheck
     private sealed class Choices : ICardSelector
     {
         internal CardModel? Preferred;
+        internal int? Count;
         internal int Requests { get; private set; }
         public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> cards, int min, int max)
         {
@@ -167,7 +198,7 @@ public static partial class ReplayCheck
                 Preferred = null;
                 return Task.FromResult<IEnumerable<CardModel>>([wanted]);
             }
-            return Task.FromResult(available.Take(min));
+            return Task.FromResult(available.Take(Math.Clamp(Count ?? min, min, max)));
         }
 
         public CardRewardSelection GetSelectedCardReward(IReadOnlyList<CardCreationResult> cards,

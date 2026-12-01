@@ -21,8 +21,8 @@ internal static class NeowLightRules
     private static IReadOnlyList<ModifierModel> GiftModifiers(IRunState run)
     {
         var modifiers = run.Modifiers;
-        return modifiers.Any(m => m is PippiLightRules)
-            ? modifiers.Where(m => m is not PippiLightRules).ToArray()
+        return modifiers.Any(LightMode.IsPippiConfig)
+            ? modifiers.Where(m => !LightMode.IsPippiConfig(m)).ToArray()
             : modifiers;
     }
 

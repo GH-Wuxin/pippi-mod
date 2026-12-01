@@ -1,4 +1,7 @@
 {
+  "OPTION_PIPPI_REHEARSAL.name": "彩排",
+  "OPTION_PIPPI_REHEARSAL.description": "失去{Life}点生命值，升级至多{Count}张牌。",
+  "OPTION_PIPPI_REHEARSAL.descriptionDisabled": "需要超过{Life}点生命值，并至少有1张牌可以升级。",
   "PIPPI_PP_ACTION.name": "{Action} · {Price} pp",
   "PIPPI_PP_ACTION.description": "{Action}\n消耗 [aqua]{Price} pp[/aqua]。成功后，本局此项付费行动涨价 [aqua]{Increase} pp[/aqua]。"
 }

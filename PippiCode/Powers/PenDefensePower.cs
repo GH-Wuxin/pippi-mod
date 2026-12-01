@@ -13,8 +13,6 @@ public sealed class PenDefensePower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
-    public override string CustomPackedIconPath => $"{MainFile.ResPath}/images/ui/combo.tres";
-    public override string CustomBigIconPath => CustomPackedIconPath;
 
     public override Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target,
         DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource)

@@ -111,10 +111,10 @@ internal static class PippiChallengeModes
 
     private static Task NeowOpeningHeal(Creature creature, decimal amount, bool playAnim, AncientEventModel ancient)
     {
-        // Neow's setup intentionally sets CurrentHp to 0 before calling this native heal.
+        // Act-one ancients set CurrentHp to 0 before calling this native heal.
         // At 1 max HP, Weary Traveler's 0.8 HP truncates back to 0. Only this callsite
         // gets the minimum, never normal healing, damage or a real combat death.
-        if (ancient is Neow && creature.MaxHp == 1 && creature.CurrentHp == 0 && amount is > 0m and < 1m &&
+        if (ancient is (Neow or Ancients.ManiMari) && creature.MaxHp == 1 && creature.CurrentHp == 0 && amount is > 0m and < 1m &&
             creature.Player is { } player && OneHp(player.RunState))
         {
             amount = 1m;

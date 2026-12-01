@@ -9,8 +9,6 @@ namespace Pippi.PippiCode.Powers;
 public sealed class CinemaLightPower : RareBuff
 {
     public override PowerStackType StackType => PowerStackType.Single;
-    public override string CustomPackedIconPath => MainFile.ResPath + "/images/ui/one_note.tres";
-    public override string CustomBigIconPath => CustomPackedIconPath;
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.ShouldClearBlock))]
     private static class RetainBlock

@@ -1,4 +1,7 @@
 {
+  "OPTION_PIPPI_REHEARSAL.name": "Rehearse",
+  "OPTION_PIPPI_REHEARSAL.description": "Lose {Life} HP. Upgrade up to {Count} cards.",
+  "OPTION_PIPPI_REHEARSAL.descriptionDisabled": "Requires more than {Life} HP and a card you can Upgrade.",
   "PIPPI_PP_ACTION.name": "{Action} · {Price} pp",
   "PIPPI_PP_ACTION.description": "{Action}\nCosts [aqua]{Price} pp[/aqua]. Each successful paid use raises this action's price by [aqua]{Increase} pp[/aqua] for the rest of this run."
 }

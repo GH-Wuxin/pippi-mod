@@ -21,6 +21,10 @@ With a Chinese test profile, `light-opening` and `classic-opening` check the sta
 relic's hover tips, claim one of Neow's three gifts and check the first fight's status
 text after obtaining Headphones. `light-custom-opening` checks Neow's All Star option.
 
+`light-twins` and `classic-twins` enter the twin ancient room, claim one gift, and
+check mode-specific effects and save data. `light-twins-mixed` checks per-player
+options for a Pippi and Ironclad party in the same event synchronizer.
+
 `assets` loads card art, combat powers, relics, multiplayer hands, character scenes and challenge icons.
 Set `PIPPI_ASSET_LIST` to a newline-delimited list of exported resource paths for a full pack check.
 `assets-skin` also checks an isolated profile containing a single valid `selection-mod-doubletime.png`

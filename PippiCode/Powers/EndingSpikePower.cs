@@ -12,8 +12,6 @@ public sealed class EndingSpikePower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
-    public override string CustomPackedIconPath => $"{MainFile.ResPath}/images/ui/combo.tres";
-    public override string CustomBigIconPath => CustomPackedIconPath;
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) =>
         card.Owner != Owner.Player || card.Type != CardType.Attack;

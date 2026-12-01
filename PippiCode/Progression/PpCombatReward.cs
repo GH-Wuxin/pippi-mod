@@ -31,7 +31,7 @@ internal sealed class PpCombatReward(Player player, PpResult result, bool hasFar
         {
             var text = new LocString("gameplay_ui", "PIPPI_PP_REWARD");
             text.Add("Grade", result.Grade);
-            text.Add("Amount", result.Points);
+            text.Add("Amount", PpWallet.EarnedAmount(Player, result.Points));
             return text;
         }
     }

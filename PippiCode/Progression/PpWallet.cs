@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Rooms;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Players;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Ancients;
 
 namespace Pippi.PippiCode.Progression;
 
@@ -89,10 +90,17 @@ internal static class PpWallet
 
     public static void Award(Player player, PpResult result)
     {
-        SavedBalance[player] += result.Points;
-        LastResult[player] = $"{result.Grade}  +{result.Points} pp";
+        int amount = EarnedAmount(player, result.Points);
+        SavedBalance[player] += amount;
+        LastResult[player] = $"{result.Grade}  +{amount} pp";
         Changed?.Invoke(player);
     }
+
+    internal static int EarnedAmount(Player player, int amount) =>
+        Character.LightMode.For(player) && player.GetRelic<TwinSticks>() is not null
+            ? (int)((long)amount * 7 / 10) : amount;
+
+    internal static void Grant(Player player, int amount) => Refund(player, EarnedAmount(player, amount));
 
     public static bool TrySpend(Player player, int amount)
     {

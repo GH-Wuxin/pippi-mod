@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes.Events;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
+using Pippi.PippiCode.Ancients;
 
 namespace Pippi.PippiCode.Character;
 
@@ -19,7 +20,7 @@ internal static class PippiAncientDialogue
     private static void Postfix(AncientEventModel __instance, ref AncientDialogueSet __result)
     {
         if (__instance.Owner?.Character is not Pippi pippi ||
-            __instance is not (Neow or Darv or Orobas or Pael or Tezcatara or Nonupeipe or Tanx or Vakuu) ||
+            __instance is not (Neow or Darv or Orobas or Pael or Tezcatara or Nonupeipe or Tanx or Vakuu or ManiMari or Mocha) ||
             !__result.CharacterDialogues.TryGetValue(pippi.Id.Entry, out var dialogues) ||
             !dialogues.Any(dialogue => dialogue.IsRepeating))
             return;
@@ -48,15 +49,15 @@ internal static class PippiGreetingHistory
     {
         var ancient = ____ancientEvent;
         if (ancient?.Owner?.Character is not Pippi pippi ||
-            ancient is not (Neow or Darv or Orobas or Pael or Tezcatara or Nonupeipe or Tanx or Vakuu) ||
+            ancient is not (Neow or Darv or Orobas or Pael or Tezcatara or Nonupeipe or Tanx or Vakuu or ManiMari or Mocha) ||
             !ancient.DialogueSet.CharacterDialogues.TryGetValue(pippi.Id.Entry, out var dialogues) || dialogues.Count == 0)
             return;
 
         var run = ancient.Owner.RunState;
         var encounter = $"{RunStart(RunManager.Instance)}/{run.Rng.Seed}/{run.CurrentActIndex}/{run.TotalFloor}/{run.CurrentMapCoord}";
         int lastVisit = dialogues.Max(d => d.VisitIndex ?? 0);
-        // Old builds repeated Neow's only greeting and never recorded her in pippi_greetings.
-        int completed = ancient is Neow && SaveManager.Instance.IsProfileInitialized
+        // Continue from the native visit count for ancients previously shipped without greeting history.
+        int completed = ancient is (Neow or ManiMari) && SaveManager.Instance.IsProfileInitialized
             ? SaveManager.Instance.Progress.GetStatsForAncient(ancient.Id)?.GetVisitsAs(pippi.Id) ?? 0 : 0;
         int visit = lastVisit == 0 ? 0 : VisitFor(run, ancient.Id.Entry, encounter, lastVisit, completed);
         var choices = dialogues.Where(d => d.VisitIndex == visit).ToArray();

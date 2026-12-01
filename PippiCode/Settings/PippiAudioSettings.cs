@@ -12,6 +12,9 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     [ConfigHoverTip(true)]
     public static bool LightMode { get; set; } = true;
 
+    [ConfigHoverTip(true)]
+    public static bool PippiAncientsOnly { get; set; }
+
     private static int _beatmapVolume = 72;
     internal static event Action<int>? BeatmapVolumeChanged;
 

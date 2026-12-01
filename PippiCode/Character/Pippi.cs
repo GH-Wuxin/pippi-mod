@@ -107,5 +107,5 @@ public class Pippi : PlaceholderCharacterModel
                 : audio + "pippi_summit_attack_fast.res";
         }
     }
-    public override string CustomMapMarkerPath => "map_marker_char_name.png".CharacterUiPath();
+    public override string CustomMapMarkerPath => CustomIconTexturePath;
 }

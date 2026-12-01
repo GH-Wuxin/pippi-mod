@@ -16,8 +16,6 @@ namespace Pippi.PippiCode.Powers;
 public sealed class CycleHitPower : InstancedPippiPower
 {
     public override PowerType Type => PowerType.Debuff;
-    public override string CustomPackedIconPath => MainFile.ResPath + "/images/ui/combo.tres";
-    public override string CustomBigIconPath => CustomPackedIconPath;
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Chance", 50)];
 
     internal int Chance

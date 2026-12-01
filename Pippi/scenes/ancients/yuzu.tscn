@@ -1,0 +1,147 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Texture2D" path="res://Pippi/images/ancients/yuzu_terrace.png" id="1_room"]
+[ext_resource type="Texture2D" path="res://Pippi/images/ancients/yuzu_room_actor.png" id="2_actor"]
+[ext_resource type="Texture2D" path="res://Pippi/images/ancients/yuzu_platter.png" id="3_platter"]
+[ext_resource type="Texture2D" path="res://Pippi/images/ancients/yuzu_orange.png" id="4_orange"]
+[ext_resource type="AudioStream" path="res://Pippi/audio/ancients/yuzu_breeze.wav" id="5_breeze"]
+
+[sub_resource type="Gradient" id="Gradient_FootShadow"]
+offsets = PackedFloat32Array(0, 0.38, 1)
+colors = PackedColorArray(0.18, 0.15, 0.25, 0.34, 0.18, 0.15, 0.25, 0.22, 0.18, 0.15, 0.25, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_FootShadow"]
+gradient = SubResource("Gradient_FootShadow")
+width = 128
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="Yuzu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StageFrame" type="AspectRatioContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -60.0
+offset_top = -33.75
+offset_right = 60.0
+offset_bottom = 33.75
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+ratio = 1.777778
+stretch_mode = 2
+
+[node name="Stage" type="Control" parent="StageFrame"]
+clip_contents = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Room" type="TextureRect" parent="StageFrame/Stage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("1_room")
+expand_mode = 1
+
+[node name="LeftFootShadow" type="TextureRect" parent="StageFrame/Stage"]
+layout_mode = 1
+anchor_left = 0.093125
+anchor_top = 0.778889
+anchor_right = 0.142500
+anchor_bottom = 0.796667
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_FootShadow")
+expand_mode = 1
+
+[node name="RightFootShadow" type="TextureRect" parent="StageFrame/Stage"]
+layout_mode = 1
+anchor_left = 0.186250
+anchor_top = 0.766667
+anchor_right = 0.247500
+anchor_bottom = 0.786667
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_FootShadow")
+expand_mode = 1
+
+[node name="Actor" type="Control" parent="StageFrame/Stage"]
+layout_mode = 1
+anchor_left = 0.006250
+anchor_top = 0.240000
+anchor_right = 0.249375
+anchor_bottom = 0.792222
+mouse_filter = 2
+
+[node name="YuzuActor" type="TextureRect" parent="StageFrame/Stage/Actor"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_actor")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Catcher" type="Control" parent="StageFrame/Stage"]
+layout_mode = 1
+anchor_left = 0.188750
+anchor_top = 0.362222
+anchor_right = 0.267500
+anchor_bottom = 0.401111
+mouse_filter = 2
+
+[node name="YuzuPlatter" type="TextureRect" parent="StageFrame/Stage/Catcher"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_platter")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Fruit" type="Control" parent="StageFrame/Stage"]
+layout_mode = 1
+anchor_left = 0.218750
+anchor_top = 0.344444
+anchor_right = 0.238750
+anchor_bottom = 0.384444
+mouse_filter = 2
+
+[node name="YuzuOrange" type="TextureRect" parent="StageFrame/Stage/Fruit"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_orange")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="YuzuBreeze" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_breeze")
+autoplay = true
+volume_db = -11.0
+
+[node name="YuzuRoomCue" type="AudioStreamPlayer" parent="."]
+volume_db = -5.0
