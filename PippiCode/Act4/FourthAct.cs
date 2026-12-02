@@ -4,6 +4,7 @@ using BaseLib.Abstracts;
 using BaseLib.Utils;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Models;
@@ -16,6 +17,7 @@ using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using Pippi.PippiCode.Character;
 using PippiCharacter = Pippi.PippiCode.Character.Pippi;
@@ -85,6 +87,25 @@ public sealed class PippiFourthAct() : CustomActModel(4, autoAdd: false)
             return false;
         }
     }
+
+    [HarmonyPatch(typeof(MultiplayerScalingModel), nameof(MultiplayerScalingModel.GetMultiplayerScaling))]
+    private static class FourthActMultiplayerScaling
+    {
+        private static void Prefix(EncounterModel? encounter, ref int actIndex)
+        {
+            // Fourth-act fights and the native Architect dialogue use Act III's scaling.
+            if (actIndex == 3 && (encounter is PpyEncounter or PpyDialogueEncounter ||
+                RunManager.Instance.DebugOnlyGetState()?.Act is PippiFourthAct))
+                actIndex = 2;
+        }
+    }
+
+    [HarmonyPatch(typeof(ProgressSaveManager), "ObtainCharUnlockEpoch")]
+    private static class FourthActUnlocks
+    {
+        private static bool Prefix(Player localPlayer, int act) =>
+            act != 3 || localPlayer.RunState.Act is not PippiFourthAct;
+    }
 }
 
 internal sealed class PippiFourthMap : ActMap
@@ -121,17 +142,6 @@ public sealed class PpyEncounter() : CustomEncounterModel(RoomType.Boss, autoAdd
     public override string CustomRunHistoryIconOutlinePath => BossNodePath + "_outline.png";
     protected override IReadOnlyList<(MonsterModel, string?)> GenerateMonsters() =>
         [(ModelDb.Monster<Ppy>().ToMutable(), null)];
-
-    [HarmonyPatch(typeof(MultiplayerScalingModel), nameof(MultiplayerScalingModel.GetMultiplayerScaling))]
-    private static class MultiplayerScaling
-    {
-        // Act IV follows the last native act's multiplayer scaling, including at revivals.
-        private static void Prefix(EncounterModel? encounter, ref int actIndex)
-        {
-            if (actIndex == 3 && encounter is PpyEncounter or PpyDialogueEncounter)
-                actIndex = 2;
-        }
-    }
 }
 
 internal static class FourthActRoute

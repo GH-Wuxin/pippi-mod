@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.Models.Encounters;
 using MegaCrit.Sts2.Core.Models.Events;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Models.Relics;
@@ -147,12 +148,16 @@ public static partial class ReplayCheck
             (int)savedPage.GetType().GetProperty("Item")!.GetValue(savedPage, [loaded.Players[0]])!, 5);
 
         var encounter = ModelDb.Encounter<PpyEncounter>();
+        var architect = ModelDb.Encounter<TheArchitectEventEncounter>();
         int baseHp = light ? 300 : 800;
         for (int partySize = 2; partySize <= 4; partySize++)
         {
             int nativeBossHp = (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 2);
             Check($"Act 4 HP uses native boss scaling for {partySize} players",
                 (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 3), nativeBossHp);
+            Check($"The Architect dialogue loads at Act 4 with {partySize} players",
+                (int)Creature.ScaleHpForMultiplayer(100, architect, partySize, 3),
+                (int)Creature.ScaleHpForMultiplayer(100, architect, partySize, 2));
         }
 
         await manager.EnterMapCoord(points[3].coord);

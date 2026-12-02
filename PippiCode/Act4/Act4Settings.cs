@@ -26,6 +26,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     private static readonly SavedSpireField<Player, int> SavedPage = new(() => 0, "PippiAct4SettingsPage");
     private static readonly SavedSpireField<Player, int> OpeningStat = new(() => 0, "PippiAct4SettingsStat");
+    private static readonly SemaphoreSlim CheckpointSave = new(1, 1);
 
     internal static void Initialize()
     {
@@ -74,8 +75,23 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
         SavedPage[Player] = (int)next;
         PpyPresentation.SettingsFeedback(Player, cue);
         DrawPage();
-        if (RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is EventRoom { CanonicalEvent: Act4Settings } room)
-            await SaveManager.Instance.SaveRun(room);
+        var manager = RunManager.Instance;
+        if (manager.DebugOnlyGetState() != Player.RunState ||
+            Player.RunState.CurrentRoom is not EventRoom { CanonicalEvent: Act4Settings } room)
+            return;
+
+        // Players may finish separate pages together. Save one snapshot at a time
+        // and let the map transition take over once the party leaves Settings.
+        await CheckpointSave.WaitAsync();
+        try
+        {
+            if (!manager.IsChangingRooms && manager.DebugOnlyGetState()?.CurrentRoom == room)
+                await SaveManager.Instance.SaveRun(room);
+        }
+        finally
+        {
+            CheckpointSave.Release();
+        }
     }
 
     private async Task LargeMapping()
