@@ -56,11 +56,25 @@ internal sealed class PippiFight
         _perfectRewards.Add(source);
         if (LightMode.For(card.Owner) && card.IsUpgraded) _perfectOnS.Add(source);
     }
+    internal bool HasPpMultiplier => _ppMultiplier > 1;
+
     internal void MultiplyPp(decimal multiplier, bool light) => _ppMultiplier = Math.Min(int.MaxValue,
         light ? _ppMultiplier + multiplier - 1 : _ppMultiplier * multiplier);
-    internal void RecordScoreV2(int multiplier) => _scoreV2Multiplier = Math.Max(_scoreV2Multiplier, multiplier);
+    internal bool RecordScoreV2(int multiplier)
+    {
+        if (multiplier <= _scoreV2Multiplier)
+            return false;
+        _scoreV2Multiplier = multiplier;
+        return true;
+    }
 
-    public void RecordBonusPp(int points) => _gradePpBonus = Math.Max(_gradePpBonus, points);
+    internal bool RecordBonusPp(int points)
+    {
+        if (points <= _gradePpBonus)
+            return false;
+        _gradePpBonus = points;
+        return true;
+    }
 
     public void AddCardPp(int points) => _cardPp += points;
 
@@ -121,6 +135,8 @@ internal sealed class PippiFight
         if (change != 0)
             creature.GetPower<ComboPower>()?.NotifyComboChanged(change);
     }
+    internal int RestDiscount => _restDiscount;
+
     public void BankRestDiscount(int amount) => _restDiscount = Math.Max(_restDiscount, amount);
 
     public static void RefreshHandCosts(Player player)

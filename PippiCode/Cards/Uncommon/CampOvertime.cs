@@ -22,7 +22,13 @@ public sealed class CampOvertime() : PippiCard(1, CardType.Skill, CardRarity.Unc
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        PippiFight.For(Owner.Creature)?.BankRestDiscount(DynamicVars["Discount"].IntValue);
+        if (PippiFight.For(Owner.Creature) is { } fight)
+        {
+            int prior = fight.RestDiscount;
+            fight.BankRestDiscount(DynamicVars["Discount"].IntValue);
+            if (fight.RestDiscount > prior)
+                PippiSkillDisplay.SaveCampCoupon(this);
+        }
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
     }
 

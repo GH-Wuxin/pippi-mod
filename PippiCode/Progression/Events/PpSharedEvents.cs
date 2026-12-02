@@ -33,19 +33,22 @@ internal static class PpSharedEvents
         }));
     }
 
-    internal static async Task<bool> Confirm(Player player, LocString title, LocString body, string yes, string no)
+    internal static Task<bool> Confirm(Player player, LocString title, LocString body, string yes, string no) =>
+        Confirm(player, title, body, PpEventPage.Common(yes), PpEventPage.Common(no));
+
+    internal static async Task<bool> Confirm(Player player, LocString title, LocString body, LocString yes, LocString no)
     {
         var manager = RunManager.Instance;
         var sync = manager.PlayerChoiceSynchronizer;
         uint choice = sync.ReserveChoiceId(player);
         if (!LocalContext.IsMe(player) || manager.NetService.Type == NetGameType.Replay)
             return (await sync.WaitForRemoteChoice(player, choice)).AsIndex() == 1;
-        bool accepted = await AskLocally(title, body, PpEventPage.Common(yes), PpEventPage.Common(no));
+        bool accepted = await AskLocally(title, body, yes, no);
         sync.SyncLocalChoice(player, choice, PlayerChoiceResult.FromIndex(accepted ? 1 : 0));
         return accepted;
     }
 
-    internal static async Task<bool> AskLocally(LocString title, LocString body, LocString yes, LocString? no = null)
+    private static async Task<bool> AskLocally(LocString title, LocString body, LocString yes, LocString no)
     {
         if (NModalContainer.Instance is not { OpenModal: null } container || NGenericPopup.Create() is not { } popup)
             return false;

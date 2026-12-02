@@ -36,11 +36,29 @@ func _prop(id: int, p: Vector2, width: float, a: float, angle := 0.0) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _bead(p: Vector2, r: float, ink: Color) -> void:
-	_disc(p + Vector2(0, 0.9), r + 1.4, Color(SHADOW, ink.a * 0.92))
-	_disc(p, r, Color(ink.darkened(0.26), ink.a))
-	_arc(p, r * 0.88, -2.87, 0.08, Color(IVORY.lerp(ink, 0.36), ink.a * 0.9), maxf(1, r * 0.15))
-	_disc(p + Vector2(-r * 0.25, -r * 0.26), r * 0.18, Color(IVORY, ink.a * 0.91))
+func _ink_tab(p: Vector2, size: float, ink: Color, angle := 0.0) -> void:
+	if ink.a <= 0.003:
+		return
+	var along := Vector2.from_angle(angle) * size
+	var across := along.orthogonal()
+	var edge := PackedVector2Array([
+		p - along * 1.26 + across * 0.52, p - along * 0.68 - across * 0.44,
+		p + along * 1.30 - across * 0.41, p + along * 0.67 + across * 0.38,
+	])
+	_poly(edge, Color(ink.darkened(0.39), ink.a))
+	edge.append(edge[0])
+	_stroke(edge, Color(SHADOW, ink.a * 0.91), 1.8)
+	_line(edge[1], edge[2], Color(IVORY.lerp(ink, 0.44), ink.a), maxf(1.1, size * 0.19))
+
+
+func _recovery_cross(p: Vector2, size: float, ink: Color) -> void:
+	var lift := Vector2(0, size)
+	var reach := Vector2(size * 0.79, 0)
+	var thickness := maxf(1.3, size * 0.42)
+	_line(p - lift, p + lift, Color(SHADOW, ink.a * 0.76), thickness + 2.1)
+	_line(p - reach, p + reach, Color(SHADOW, ink.a * 0.76), thickness + 2.1)
+	_line(p - lift, p + lift, ink, thickness)
+	_line(p - reach, p + reach, ink, thickness)
 
 
 func _small_receipt(p: Vector2, a: float, full: bool, ink := CREAM, factor := 1.0) -> void:
@@ -53,16 +71,11 @@ func _ticket(p: Vector2, angle: float, a: float, ink: Color) -> void:
 	_paint(Art.TICKET, p, Vector2(76, 55), Color(ink.lightened(0.24), a), angle)
 
 
-func _embers(p: Vector2, t: float, a: float) -> void:
-	for i in range(3):
-		var u := fposmod(t * 1.2 + i * 0.29, 1)
-		var q := p + Vector2((i - 1) * 12 + sin(u * 4.0) * 6, -u * 37)
-		_diamond(q, Vector2(3.5, 7.0) * (1.0 - 0.52 * u), Color(EMBER.lerp(IVORY, (1.0 - u) * 0.68), a * (1.0 - u)))
-
-
 func _tickmarks(p: Vector2, count: int, a: float, ink: Color, step: float) -> void:
 	for i in range(count):
-		_disc(p + Vector2((i - (count - 1) * 0.5) * step, 0), maxf(1.3, step * 0.22), Color(ink, a))
+		var x := p + Vector2((i - (count - 1) * 0.5) * step, 0)
+		var tick := Vector2(step * 0.16, -step * 0.45)
+		_line(x - tick, x + tick, Color(ink, a), maxf(1.2, step * 0.20))
 
 
 func _slider(p: Vector2, progress: float, a: float) -> void:
@@ -71,23 +84,14 @@ func _slider(p: Vector2, progress: float, a: float) -> void:
 		var u := i / 18.0
 		points.append(p + Vector2(94 * u - 42, 13 * sin(u * PI) - 24 * u))
 	_ribbon(points, 15, Color(PINK.darkened(0.32), a * 0.84), Color(CREAM, a * 0.92))
-	_bead(points[roundi(progress * 18)], 9.5, Color(PINK, a))
+	var head := _path_point(points, progress)
+	_ink_tab(head, 10.5, Color(PINK, a), -0.29)
 
 
 func _return_hook(p: Vector2, r: float, ink: Color) -> void:
 	_arc(p, r, -1.16, 2.17, ink, maxf(1.6, r * 0.12))
 	var end := p + Vector2.from_angle(2.17) * r
 	_poly(PackedVector2Array([end + Vector2(-1, -7), end + Vector2(-8, 3), end + Vector2(7, 4)]), ink)
-
-
-func _return_spring(p: Vector2, r: float, ink: Color, phase: float) -> void:
-	var points := PackedVector2Array()
-	for i in range(12):
-		var u := i / 11.0
-		points.append(p + Vector2((u - 0.5) * r * 2, sin(u * TAU * 1.75 + phase * 5) * r * 0.24))
-	_stroke(points, ink, maxf(1.5, r * 0.08))
-	_bead(points[0], r * 0.13, ink)
-	_bead(points[-1], r * 0.13, ink)
 
 
 func _reticle(p: Vector2, r: float, ink: Color, solid: bool) -> void:
@@ -99,19 +103,6 @@ func _reticle(p: Vector2, r: float, ink: Color, solid: bool) -> void:
 		_diamond(p, Vector2(6, 9), ink)
 
 
-func _half_clock(p: Vector2, r: float, a: float, t: float) -> void:
-	_arc(p, r, PI, TAU, Color(INK[P.HALF_TIME], a), maxf(2.0, r * 0.12))
-	_line(p - Vector2(r, 0), p + Vector2(r, 0), Color(PLUM.lightened(0.29), a), 2.0)
-	var tilt := sin(t) * 0.58 - PI / 2
-	_line(p, p + Vector2.from_angle(tilt) * r * 0.81, Color(IVORY, a * 0.87), 1.8)
-	_disc(p, 2.5, Color(IVORY, a))
-
-
-func _veil(p: Vector2, a: float) -> void:
-	var i := smoothstep(-1.0, 1.0, sin(_clock * 5.3))
-	_arc(p + Vector2(-24, -60), 29 + i * 9, 1.89, 3.02, Color(VIOLET, a * 0.70), 3.2)
-	_arc(p + Vector2(26, -84), 24 + i * 12, -0.43, 0.73, Color(VIOLET, a * 0.47), 2.9)
-	_arc(p + Vector2(6, -7), 22, 0.64, 1.98, Color(SILVER, a * 0.51), 1.7)
 
 
 func _mod_tray(p: Vector2, f: float, a: float, open: float, choices: int) -> void:
@@ -148,29 +139,12 @@ func _dial(p: Vector2, r: float, a: float, spin: float) -> void:
 	_arc(p, r, -2.67, 2.71, Color(VIOLET, a), maxf(1.6, r * 0.11))
 	for i in range(3):
 		var q := p + Vector2.from_angle(spin + i * TAU / 3) * r * 0.67
-		_bead(q, maxf(2.4, r * 0.14), Color(IVORY if i == 0 else PINK, a))
+		_ink_tab(q, maxf(2.4, r * 0.14), Color(IVORY if i == 0 else PINK, a), spin + i * TAU / 3.0)
 
 
 func _cost_clip(p: Vector2, f: float, a: float) -> void:
 	_plate(p, Vector2(27, 9) * f, Color(PLUM, a), Color(VIOLET, a))
 	_line(p + Vector2(-5, 0) * f, p + Vector2(5, 0) * f, Color(IVORY, a), 2.2 * f)
-
-
-func _spinner(p: Vector2, f: float, a: float, phase: float) -> void:
-	var points := _circle_path(p, Vector2(84, 17) * f, phase)
-	_stroke(points, Color(PLUM.lightened(0.37), a * 0.93), 2.1 * f)
-	var gleam := p + Vector2(cos(phase) * 42, sin(phase) * 8.5) * f
-	_bead(gleam, maxf(2.5, 4.5 * f), Color(VIOLET, a))
-
-
-func _strips(p: Vector2, t: float, a: float, broken: bool) -> void:
-	for i in range(2):
-		var q := p + Vector2(i * 5 + 21 * t, -i * 9)
-		var points := PackedVector2Array([q + Vector2(-25, 0), q + Vector2(-6, -7), q + Vector2(22, 0)])
-		if broken:
-			points = PackedVector2Array([q + Vector2(-16 + i * 34 * t, i * t * 12),
-				q + Vector2(-3 + i * 38 * t, -5 + i * t * 16)])
-		_ribbon(points, 3.0 if t < 0.6 else 4.0, Color(BLOOD, a * (1.0 - 0.25 * i)), Color(IVORY, a * 0.58))
 
 
 func _galaxy(p: Vector2, f: float, a: float, phase: float) -> void:

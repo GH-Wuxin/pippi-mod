@@ -36,6 +36,9 @@ public sealed class CommunityRhythmGame() : PippiCard(1, CardType.Skill, CardRar
             return;
         var moved = await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, Owner);
         if (moved.success)
+        {
             moved.cardAdded.EnergyCost.SetThisCombat(0);
+            PippiSkillDisplay.MarkGift(this, moved.cardAdded);
+        }
     }
 }

@@ -15,11 +15,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Supporter() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Multiplier", 1.2m)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Percent", 20)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        PowerCmd.Apply<SupporterPower>(context, Owner.Creature,
-            Light ? DynamicVars["Percent"].BaseValue : 100 * (DynamicVars["Multiplier"].BaseValue - 1), Owner.Creature, this);
+        PowerCmd.Apply<SupporterPower>(context, Owner.Creature, DynamicVars["Percent"].BaseValue, Owner.Creature, this);
 
-    protected override void UpgradeStandard() => DynamicVars["Multiplier"].UpgradeValueBy(0.1m);
+    protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(10);
 }

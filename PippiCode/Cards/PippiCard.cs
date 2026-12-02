@@ -64,12 +64,14 @@ public abstract partial class PippiCard(int cost, CardType type, CardRarity rari
             .ExecutePresented(choiceContext, this, target: cardPlay.Target);
     }
 
-    protected async Task<int> ExhaustFromHand(PlayerChoiceContext choiceContext, CardSelectorPrefs prefs)
+    protected async Task<int> ExhaustFromHand(PlayerChoiceContext choiceContext, CardSelectorPrefs prefs,
+        Func<CardModel, IDisposable?>? trackVisual = null)
     {
         var selected = await CardSelectCmd.FromHand(choiceContext, Owner, prefs, card => card != this, this);
         int exhausted = 0;
         foreach (var card in selected)
         {
+            using var visual = trackVisual?.Invoke(card);
             if ((await CardCmd.Exhaust(choiceContext, card))?.success == true)
                 exhausted++;
         }

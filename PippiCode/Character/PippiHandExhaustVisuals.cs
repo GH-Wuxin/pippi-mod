@@ -14,7 +14,7 @@ namespace Pippi.PippiCode.Character;
 /// <summary>
 /// Exhaust VFX can outlive the ownership of their pooled visual. Never let an old
 /// effect return a reused NCard (including when its new model is the same card).
-/// This does not touch the backing card, piles, or non-exhaust pool entries.
+/// Coalesce pending returns for every card view before a new holder can borrow it.
 /// </summary>
 internal static class PippiHandExhaustVisuals
 {
@@ -66,19 +66,21 @@ internal static class PippiHandExhaustVisuals
                 return;
             lifetime.HasExhaustLease = true;
             Effects.AddOrUpdate(__result, new Lease(cardNode, model, parent, lifetime.Generation, ++lifetime.LeaseSerial));
+            PippiSkillDisplay.AnimateSelectedExhaust(cardNode, __result);
         }
     }
 
     [HarmonyPatch(typeof(GodotTreeExtensions), nameof(GodotTreeExtensions.QueueFreeSafely))]
-    private static class QueueExhaustVisualOnlyOnce
+    private static class QueueCardVisualOnlyOnce
     {
         [HarmonyPriority(Priority.First)]
         private static bool Prefix(Node node)
         {
-            if (node is not NCard card || !Lifetimes.TryGetValue(card, out var lifetime) || !lifetime.HasExhaustLease)
+            if (node is not NCard card || !GodotObject.IsInstanceValid(card))
                 return true;
-            // Native QueueFreeSafely removes the node synchronously and then defers
-            // NodePool.Free. Removal can call the child's _ExitTree re-entrantly.
+            // Two deferred frees can straddle a new borrow; the second would erase
+            // the new holder's portrait. Mark before removal can trigger _ExitTree.
+            var lifetime = Lifetimes.GetValue(card, static _ => new Lifetime());
             if (lifetime.ReturnPending)
                 return false;
             lifetime.ReturnPending = true;

@@ -21,10 +21,13 @@ public partial class MainFile : Node
     {
         ModConfigRegistry.Register(ModId, new PippiAudioSettings());
         PpWallet.Initialize();
+        Act4.BanchoCombat.Initialize();
+        Act4.Act4Settings.Initialize();
         Ancients.TwinDeckMarks.Initialize();
         Cards.BlueZenith.Initialize();
         PpMerchant.Initialize();
         PpRestOption.Initialize();
+        Progression.Events.RoomEventProgress.Initialize();
         var assembly = Assembly.GetExecutingAssembly();
 
         //If you want to use scripts defined in your mod for Godot scenes, uncomment the following line.

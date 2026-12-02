@@ -73,6 +73,7 @@ public static partial class ReplayCheck
             var game = NGame.Instance!;
             await game.GameStartupComplete;
             MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("combat_rules_ftue");
+            MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("shuffle_ftue");
             var lightSetting = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
             if (suite == "light-catalog")
                 Check("Fresh settings enable Light", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
@@ -87,6 +88,13 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if (suite.EndsWith("-act4", StringComparison.Ordinal))
+            {
+                await VerifyFourthAct(game, light);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.Contains("-yuzu", StringComparison.Ordinal))
             {
                 await VerifyYuzu(game, suite, light);
@@ -118,6 +126,7 @@ public static partial class ReplayCheck
             if (suite is "assets" or "assets-skin")
             {
                 VerifyPortableAssets(suite == "assets-skin");
+                await VerifyCardViewReuse();
                 ReportLine("DONE failures=" + failures);
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;

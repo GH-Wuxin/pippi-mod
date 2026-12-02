@@ -23,7 +23,7 @@ public sealed class DeleteBeatmap() : PippiCard(1, CardType.Skill, CardRarity.Co
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["ExhaustCount"].IntValue);
-        await ExhaustFromHand(choiceContext, prefs);
+        await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.DeleteBeatmap));
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 

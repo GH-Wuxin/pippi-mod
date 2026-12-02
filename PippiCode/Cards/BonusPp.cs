@@ -22,7 +22,8 @@ public sealed class BonusPp() : PippiCard(1, CardType.Skill, CardRarity.Common, 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        PippiFight.For(Owner.Creature)?.RecordBonusPp(DynamicVars["Pp"].IntValue);
+        if (PippiFight.For(Owner.Creature)?.RecordBonusPp(DynamicVars["Pp"].IntValue) == true)
+            PippiSkillDisplay.ConfirmPayout(this);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 

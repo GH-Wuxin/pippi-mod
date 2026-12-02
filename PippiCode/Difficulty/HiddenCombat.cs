@@ -158,7 +158,7 @@ internal static class HiddenCombat
                     continue;
                 }
                 old.Size = old.Whitecar
-                    ? PippiChallengeSchedule.WhitecarShieldLayer(target.MaxHp, ++old.LayerIndex)
+                    ? AdjustLayer(target, PippiChallengeSchedule.WhitecarShieldLayer(target.MaxHp, ++old.LayerIndex))
                     : PippiChallengeSchedule.HiddenNextLayer(old.Size);
                 old.Remaining = old.Size;
                 Refresh(target);
@@ -274,13 +274,13 @@ internal static class HiddenCombat
                     foreach (var enemy in combat.Enemies.ToArray())
                     {
                         InvalidateLayer(enemy);
-                        if (!enemy.IsAlive || IsExempt(enemy))
+                        if (!enemy.IsAlive || IsExempt(enemy) || Act4.BanchoCombat.Suppresses(combat, Act4.BanchoMod.Hd))
                             continue;
                         var third = IsThirdForm(enemy);
                         bool whitecar = PippiChallengeModes.Whitecar(combat.RunState);
                         if (!whitecar && !PippiChallengeSchedule.HiddenShield(combat.RoundNumber, third))
                             continue;
-                        var size = whitecar ? PippiChallengeSchedule.WhitecarShieldLayer(enemy.MaxHp, 0) : PippiChallengeSchedule.HiddenLayer(enemy.MaxHp);
+                        var size = AdjustLayer(enemy, whitecar ? PippiChallengeSchedule.WhitecarShieldLayer(enemy.MaxHp, 0) : PippiChallengeSchedule.HiddenLayer(enemy.MaxHp));
                         Layers.Add(enemy, new Layer { Round = combat.RoundNumber, ThirdForm = third,
                             Whitecar = whitecar, Size = size, Remaining = size });
                         Refresh(enemy);
@@ -290,4 +290,7 @@ internal static class HiddenCombat
             await Hook.BeforeSideTurnStart(combat, side, participants);
         }
     }
+
+    private static int AdjustLayer(Creature enemy, int size) =>
+        enemy.Monster is Act4.Ppy && Act4.BanchoCombat.HasKick(enemy.CombatState) ? (size + 1) / 2 : size;
 }

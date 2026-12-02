@@ -28,8 +28,6 @@ public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncom
             var bounty = (MapBountyPower)ModelDb.Power<MapBountyPower>().ToMutable();
             bounty.RewardPp = DynamicVars["Pp"].IntValue;
             await PowerCmd.Apply(context, bounty, play.Target, DynamicVars["Turns"].IntValue, Owner.Creature, this);
-            if (play.Target.Powers.Contains(bounty))
-                PippiAttackAccents.Show(play.Target, AttackAccent.InkStamp);
         }
         await AttackTarget(context, play);
     }

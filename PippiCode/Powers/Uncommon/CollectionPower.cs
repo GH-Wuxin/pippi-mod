@@ -1,6 +1,7 @@
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
@@ -10,7 +11,22 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class CollectionPower : InstancedPippiPower
 {
-    internal IReadOnlyList<CardModel> Cards { get; set; } = [];
+    private IReadOnlyList<CardModel> _cards = [];
+    internal IReadOnlyList<CardModel> Cards
+    {
+        get => _cards;
+        set
+        {
+            _cards = value;
+            PippiSkillDisplay.UpdateCollectionFolder(Owner);
+        }
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        PippiSkillDisplay.UpdateCollectionFolder(oldOwner);
+        return Task.CompletedTask;
+    }
 
     public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
     {
@@ -27,6 +43,7 @@ public sealed class CollectionPower : InstancedPippiPower
         if (Cards.FirstOrDefault(card => card.Pile?.Type == PileType.Hand) is { } retained)
         {
             int bpm = Owner.GetPowerAmount<BpmPower>();
+            using var showOnFigure = PippiPowerDisplay.DuringBodyBuffAnimation(Owner);
             await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, retained);
             if (Owner.GetPowerAmount<BpmPower>() > bpm)
                 PippiSkillDisplay.Accent(SkillStyle.Collection, SkillCue.Tempo, Owner);

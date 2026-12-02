@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Commands;
@@ -22,7 +23,18 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
 
     protected override void AddExtraArgsToDescription(LocString description)
     {
-        var (damage, hits) = CombatState is null ? (0, 0) : GetStreamValues();
+        bool inCombat = CombatState is not null && CombatManager.Instance.IsInProgress;
+        description.Add("StreamInCombat", inCombat);
+        int damage = 0;
+        int hits = 0;
+        if (inCombat)
+        {
+            (damage, hits) = GetStreamValues();
+            var preview = new DamageVar(damage, ValueProp.Move);
+            var mode = UpgradePreviewType == CardUpgradePreviewType.Combat ? CardPreviewMode.Upgrade : CardPreviewMode.Normal;
+            preview.UpdateCardPreview(this, mode, null, runGlobalHooks: true);
+            damage = (int)preview.PreviewValue;
+        }
         description.Add("StreamDamage", damage);
         description.Add("StreamHits", hits);
     }
@@ -34,7 +46,7 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
             return;
 
         const string hit = "vfx/pippi_stream_hit";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Stream, hit, combat.HittableEnemies);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Stream, hit, combat.HittableEnemies, source: this);
         await DamageCmd.Attack(damage)
             .FromCard(this, cardPlay)
             .TargetingRandomOpponents(combat, allowDuplicates: true)

@@ -11,6 +11,7 @@ public sealed class BpFiftyPower : RareBuff
     public override MegaCrit.Sts2.Core.Entities.Powers.PowerInstanceType InstanceType =>
         LightMode.Current ? MegaCrit.Sts2.Core.Entities.Powers.PowerInstanceType.Instanced : base.InstanceType;
     private int _awarded;
+    internal bool VisualCanAward => !LightMode.For(Owner.Player) || _awarded < Amount * 9;
     public override Task AfterCardExhausted(PlayerChoiceContext context, CardModel card, bool causedByEthereal)
     {
         if (card.Owner.Creature.Side == Owner.Side && PippiFight.For(Owner) is { } fight)

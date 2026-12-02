@@ -72,10 +72,20 @@ public static partial class ReplayCheck
         Check("Yuzu's map stamp loads", yuzu.MapIcon.GetWidth(), 200);
         Check("Yuzu has all nine relic textures", ModelDb.All.OfType<YuzuRelic>()
             .Count(relic => GD.Load<Texture2D>(relic.PackedIconPath)?.GetWidth() == 94), 9);
+        var dialogueSet = yuzu.DialogueSet;
+        var repeat = dialogueSet.GetValidDialogues(player.Character.Id, 3, 3,
+            !yuzu.AnyCharacterDialogueBlacklist.Contains(player.Character)).ToArray();
         if (!otherCharacter)
         {
-            var dialogue = yuzu.DialogueSet.CharacterDialogues[player.Character.Id.Entry];
+            var dialogue = dialogueSet.CharacterDialogues[player.Character.Id.Entry];
             Check("Yuzu has the three confirmed visits", dialogue.Select(visit => visit.Lines.Count).SequenceEqual([1, 3, 2]) ? 1 : 0, 1);
+            Check("Yuzu repeats only the Pippi greeting on the fourth visit",
+                repeat.Length == 1 && repeat[0] == dialogue[2] ? 1 : 0, 1);
+        }
+        else
+        {
+            Check("Yuzu still repeats the shared greeting for another character",
+                repeat.Length == 1 && repeat[0] == dialogueSet.AgnosticDialogues[0] ? 1 : 0, 1);
         }
 
         var tree = (SceneTree)Engine.GetMainLoop();

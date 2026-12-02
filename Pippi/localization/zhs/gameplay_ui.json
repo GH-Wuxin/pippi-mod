@@ -1,5 +1,6 @@
 {
   "PIPPI_PP_REWARD": "{Grade} 评级　+{Amount} pp",
+  "PIPPI_BAN_RELIC_REWARD": "选择1件遗物",
   "PIPPI_TOUCH_TARGET": "点选敌人　{Tap}/{Total}",
   "PIPPI_PP.tip": "战斗评级奖励。可用于火堆追加行动、部分事件，以及商店代付（2 pp 抵 1 金币）。",
   "PIPPI_PP_SHOP.substitute_on": "pp 代付 开",

@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Random;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Act4;
 
 namespace Pippi.PippiCode.Difficulty;
 
@@ -55,6 +56,7 @@ internal static class PippiTempoCombat
         PippiTempoEarlyMoves.Register();
         PippiTempoLateMoves.Register();
         PippiTempoSpecialMoves.Register(harmony);
+        RegisterAdapter<Ppy>((ppy, native, candidate) => ppy.TempoMove(native, candidate));
         RegisterAdapterVariant<DecimillipedeSegment, DecimillipedeSegmentFront>();
         RegisterAdapterVariant<DecimillipedeSegment, DecimillipedeSegmentMiddle>();
         RegisterAdapterVariant<DecimillipedeSegment, DecimillipedeSegmentBack>();
@@ -159,6 +161,7 @@ internal static class PippiTempoCombat
     {
         if (!installed || !previewVerified || enemy.CombatState is not { } combat ||
             !PippiChallengeModes.ExtraIntent(combat.RunState, combat.RoundNumber) ||
+            (!PippiChallengeModes.Nightcore(combat.RunState) && BanchoCombat.Suppresses(combat, BanchoMod.Dt)) ||
             enemy.Monster is not { } monster ||
             // Real enemies only; the three timed practice targets intentionally never attack.
             monster is BattleFriendV1 or BattleFriendV2 or BattleFriendV3 ||

@@ -78,7 +78,8 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
         }
 
         const string hit = "vfx/pippi_approach_hit";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Approach, hit, [target]);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Approach,
+            hit, [target], phase: _heldEnds, source: this);
         var attack = PippiCardAttacks.Create(this, cardPlay, 10, hitEffect: hit)
             .Targeting(target);
         var approach = StartApproach(target);
@@ -111,6 +112,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
 
         var ring = GD.Load<PackedScene>("res://scenes/vfx/pippi_approach_prepare.tscn").Instantiate<Node2D>();
         ring.Set("charge", _heldEnds);
+        ring.Set("threshold", DynamicVars["Turns"].IntValue);
         container.AddChildSafely(ring);
         ring.GlobalPosition = creature.VfxSpawnPosition;
         return ring;

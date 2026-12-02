@@ -24,14 +24,20 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
         {
             int strength = enemy.GetPowerAmount<StrengthPower>();
             int dexterity = enemy.GetPowerAmount<DexterityPower>();
-            await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
-            await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this);
-            if (enemy.GetPowerAmount<StrengthPower>() < strength || enemy.GetPowerAmount<DexterityPower>() < dexterity)
-                PippiAttackAccents.Show(enemy, AttackAccent.MetalFlecks);
+            int vulnerable = enemy.GetPowerAmount<VulnerablePower>();
+            int weak = enemy.GetPowerAmount<WeakPower>();
+            await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this, silent: true);
+            await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this, silent: true);
+            bool stripped = enemy.GetPowerAmount<StrengthPower>() < strength || enemy.GetPowerAmount<DexterityPower>() < dexterity;
             for (int i = 0; i < DynamicVars["Times"].IntValue && enemy.IsAlive; i++)
             {
-                await PowerCmd.Apply<VulnerablePower>(context, enemy, 1, Owner.Creature, this);
-                await PowerCmd.Apply<WeakPower>(context, enemy, 1, Owner.Creature, this);
+                await PowerCmd.Apply<VulnerablePower>(context, enemy, 1, Owner.Creature, this, silent: true);
+                await PowerCmd.Apply<WeakPower>(context, enemy, 1, Owner.Creature, this, silent: true);
+            }
+            if (stripped || enemy.GetPowerAmount<VulnerablePower>() > vulnerable || enemy.GetPowerAmount<WeakPower>() > weak)
+            {
+                SfxCmd.Play("event:/sfx/debuff");
+                PippiAttackAccents.Show(enemy, stripped ? AttackAccent.MetalFlecks : AttackAccent.Fracture);
             }
         }
     }

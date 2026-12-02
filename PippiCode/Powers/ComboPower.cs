@@ -93,7 +93,8 @@ public sealed class ComboPower : PippiPower
         if (cardPlay.IsAutoPlay || turn.ComboBlocksRemaining <= 0)
             return;
         turn.ComboBlocksRemaining--;
-        await CreatureCmd.GainBlock(Owner, 3, ValueProp.Unpowered, cardPlay, fast: true);
+        if (await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, 3, cardPlay, fast: true) > 0m)
+            PippiCombatAnimations.FlashComboGuard(Owner);
     }
 
     public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)

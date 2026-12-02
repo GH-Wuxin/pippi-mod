@@ -13,16 +13,18 @@ public sealed class PenDefensePower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
+    private int TriggerLimit => LightMode.For(Owner.Player) ? 1 : 3;
+    internal int WearCount => 1 + Math.Max(0, TriggerLimit - CommonCardBudget.TurnUses(Owner, "PenDefense"));
 
     public override Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target,
         DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
             !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
-            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", LightMode.For(Owner.Player) ? 1 : 3))
+            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", TriggerLimit))
             return Task.CompletedTask;
 
-        PippiSkillDisplay.Accent(SkillStyle.PenDefense, SkillCue.Guard, Owner);
+        PippiSkillDisplay.SetWear(Owner, SkillStyle.PenDefense, WearCount, reacted: true);
         return Owner.GetPower<ComboPower>()?.GainCombo(choiceContext, Amount, cardSource) ?? Task.CompletedTask;
     }
 

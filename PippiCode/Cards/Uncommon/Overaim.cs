@@ -30,15 +30,18 @@ public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
         var right = enemiesToRight.FirstOrDefault(enemy => enemy.IsHittable);
         using var bounce = right is null ? null : PippiSignatureAttack.Begin(Owner.Creature,
-            SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right]);
+            SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right], source: this);
         var followUp = new DamageTargetData(right ?? Owner.Creature)
         {
             hitVfx = right is null ? null : PippiCardAttacks.EnemyHitEffect,
             playVfxOnCreatureCenter = true
         };
+        if (right is null)
+            PippiSignatureAttack.HoldOveraimRecoil(Owner.Creature);
         var damage = await CreatureCmd.Damage(choiceContext, new[] { followUp },
             DynamicVars[right is null ? "Recoil" : "Splash"].IntValue + (right is null ? 0 : 2 * PippiBalance.PeakTier(Owner)), ValueProp.Unpowered, Owner.Creature, this, cardPlay);
-        if (right is null && damage.Any(result => result.Receiver == Owner.Creature && result.TotalDamage > 0))
+        bool recoil = right is null && damage.Any(result => result.Receiver == Owner.Creature && result.TotalDamage > 0);
+        if (!PippiSignatureAttack.CompleteOveraim(Owner.Creature, recoil) && recoil)
             PippiAttackAccents.Recoil(Owner.Creature);
     }
 

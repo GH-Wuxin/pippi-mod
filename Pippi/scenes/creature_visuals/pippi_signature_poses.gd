@@ -7,7 +7,7 @@ enum Attack { YOMI = 1, BLACK, FLASHLIGHT, STREAM, APPROACH }
 const RECOVERY := 0.24
 const IMPACT_BLEND := 0.068
 const FOLLOW_THROUGH := 0.135
-const CLIPS := [&"idle", &"arc", &"hop", &"power", &"tap", &"tap"]
+const CLIPS := [&"idle", &"arc", &"hop", &"reach", &"tap", &"fist"]
 
 var kind := 0
 var variant := 0
@@ -32,7 +32,10 @@ var _series_start := -1.0
 func start(attack: int, phase: int) -> void:
 	kind = attack
 	variant = phase
-	clip = CardMotion.keys_for(attack, phase)[0] if attack >= CardMotion.Style.TOUCH else CLIPS[attack]
+	if attack >= CardMotion.Style.TOUCH:
+		clip = CardMotion.pose_for(attack, phase, 0, CardMotion.keys_for(attack, phase)[0])
+	else:
+		clip = CLIPS[attack]
 	age = 0.0
 	hits = 0
 	released = -1.0
@@ -54,6 +57,8 @@ func strike(beat: int) -> void:
 	if beat >= 0 and beat == _beat:
 		return
 	_beat = beat
+	if kind == CardMotion.Style.FULL_SCREEN_JUMP and hits > 0:
+		return
 	_entry = Vector4(frame, shift.x, shift.y, lean) - _series_motion()
 	_entry_clip = clip
 	_step_start = shift.x
@@ -64,20 +69,20 @@ func strike(beat: int) -> void:
 	_flick = -1.0 if hits % 2 == 0 else 1.0
 
 
-func finish() -> void:
+func finish(wait_for_prop := false) -> void:
 	_finish_requested = true
-	if hits == 0 or _since_hit >= FOLLOW_THROUGH:
+	if not wait_for_prop and (hits == 0 or _since_hit >= _follow_time()):
 		released = 0.0
 
 
-func advance(delta: float) -> bool:
+func advance(delta: float, wait_for_prop := false) -> bool:
 	if released >= 0.0:
 		released += delta
 		return released < _recovery_time()
 	age += delta
 	_since_hit += delta
 	_sample()
-	if _finish_requested and _since_hit >= FOLLOW_THROUGH:
+	if _finish_requested and not wait_for_prop and (hits == 0 or _since_hit >= _follow_time()):
 		released = 0.0
 	return true
 
@@ -88,6 +93,16 @@ func recovery_blend() -> float:
 
 func _recovery_time() -> float:
 	return 0.34 if kind in [Attack.STREAM, CardMotion.Style.ENDING_SPIKE, CardMotion.Style.JUMP] else RECOVERY
+
+
+func _follow_time() -> float:
+	if kind == CardMotion.Style.OVERAIM:
+		return 0.50
+	if kind == CardMotion.Style.COMBO:
+		return 0.28
+	if kind in [CardMotion.Style.RAPID, CardMotion.Style.FINGER_SWITCH]:
+		return FOLLOW_THROUGH
+	return 0.22
 
 
 func _sample() -> void:
@@ -114,18 +129,27 @@ func _sample() -> void:
 			frame = minf(65.0, age * 116.0) + sin(age * 13.0) * 1.7 * held
 			shift = Vector2((2.5 * sin(age * 10.2) * held + 5.0 * _flick * tap), -2.0 * tap)
 			lean = 2.2 * sin(age * 8.4) * held + 3.0 * _flick * tap
+			if hits == 0:
+				_choose_clip(&"reach", 0.0, &"point", 0.0, smoothstep(0.09, 0.29, age))
+			else:
+				_choose_clip(_entry_clip, _entry.x, &"palm_guard", 0.0, smoothstep(0.0, 0.12, _since_hit))
 		Attack.STREAM:
 			frame = lerpf(0.0, 10.5, ready) if hits == 0 else lerpf(10.5, 22.0, tap)
 			shift = Vector2(8.0 * ready + (25.0 + 10.0 * _flick) * tap, 3.0 * tap)
 			lean = -3.0 * ready + (7.0 + 2.3 * _flick) * tap
 		Attack.APPROACH:
-			frame = lerpf(0.0, 11.0, ready) if hits == 0 else lerpf(12.0, 19.0, tap)
-			shift = Vector2(-8.0 * ready + 27.0 * tap, 0.0)
+			if hits == 0:
+				_choose_clip(&"gather", 0.0, &"reach", 0.0, smoothstep(0.11, 0.31, age))
+				lean = -2.0 * ready
+			else:
+				_choose_clip(_entry_clip, _entry.x, &"point", 0.0, smoothstep(0.0, 0.066, _since_hit))
+				lean = (2.3 + 0.43 * float(variant)) * tap
 	var pose := Vector4(frame, shift.x, shift.y, lean)
 	if hits > 0 and _since_hit < IMPACT_BLEND:
 		pose = _entry.lerp(pose, smoothstep(0.0, IMPACT_BLEND, _since_hit))
 	var ongoing := pose + _series_motion()
-	frame = ongoing.x
+	if kind not in [Attack.FLASHLIGHT, Attack.APPROACH]:
+		frame = ongoing.x
 	shift = Vector2(ongoing.y, ongoing.z)
 	lean = ongoing.w
 
@@ -144,22 +168,58 @@ func _series_motion() -> Vector4:
 
 
 func _sample_card_attack() -> void:
-	var keys := CardMotion.keys_for(kind, variant if hits == 0 else _beat)
-	var target_clip: StringName = keys[0]
+	var beat := variant if hits == 0 else _beat
+	var keys := CardMotion.keys_for(kind, beat)
+	var windup := CardMotion.pose_for(kind, beat, 0, keys[0])
+	var contact := CardMotion.pose_for(kind, beat, 1, keys[0])
+	var release := CardMotion.pose_for(kind, beat, 2, keys[0])
 	var entry := _entry
-	if hits > 0 and target_clip != _entry_clip:
+	if hits > 0 and contact != _entry_clip:
 		entry.x = keys[1].x
 	var pose := CardMotion.windup(kind, keys, age) if hits == 0 else CardMotion.follow_through(kind, keys, entry, _since_hit)
-	clip = target_clip
-	frame = pose.x
 	shift = Vector2(pose.y, pose.z)
 	lean = pose.w
-	if hits == 0 or target_clip == _entry_clip or _since_hit >= IMPACT_BLEND:
+	if hits == 0:
+		if kind == CardMotion.Style.OVERAIM:
+			_choose_clip(windup, pose.x, contact, pose.x, smoothstep(0.076, 0.169, age))
+		else:
+			clip = windup
+			frame = pose.x
 		return
-	var amount := smoothstep(0.0, IMPACT_BLEND, _since_hit)
-	if amount < 0.5:
-		transition = [target_clip, frame, amount]
-		clip = _entry_clip
-		frame = _entry.x
+	var blend_time := 0.036 if kind == CardMotion.Style.COMBO else IMPACT_BLEND
+	if _since_hit < blend_time:
+		var amount := smoothstep(0.0, blend_time, _since_hit)
+		var contact_frame := pose.x
+		if contact != _entry_clip and contact in [&"tap", &"arc", &"cast", &"hop", &"block"]:
+			contact_frame = lerpf(7.0, pose.x, amount)
+		_choose_clip(_entry_clip, _entry.x, contact, contact_frame, amount)
+		return
+	if kind == CardMotion.Style.COMBO:
+		if _since_hit < 0.106:
+			_choose_clip(contact, pose.x, &"reach", 0.0, smoothstep(0.060, 0.106, _since_hit))
+		elif _since_hit < 0.166:
+			_choose_clip(&"reach", 0.0, &"brace_open", 0.0, smoothstep(0.106, 0.166, _since_hit))
+		else:
+			_choose_clip(&"brace_open", 0.0, release, keys[3].x, smoothstep(0.166, 0.244, _since_hit))
+		return
+	var handoff := smoothstep(0.08, 0.185, _since_hit)
+	if kind == CardMotion.Style.OVERAIM:
+		handoff = smoothstep(0.21, 0.38, _since_hit)
+	_choose_clip(contact, pose.x, release, keys[3].x, handoff)
+
+
+func _choose_clip(first: StringName, first_frame: float, last: StringName, last_frame: float, mix: float) -> void:
+	if first == last:
+		clip = first
+		frame = lerpf(first_frame, last_frame, mix)
+		return
+	if mix < 0.5:
+		clip = first
+		frame = first_frame
+		if mix > 0.0:
+			transition = [last, last_frame, mix]
 	else:
-		transition = [_entry_clip, _entry.x, 1.0 - amount]
+		clip = last
+		frame = last_frame
+		if mix < 1.0:
+			transition = [first, first_frame, 1.0 - mix]

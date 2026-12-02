@@ -2,6 +2,12 @@ extends "res://Pippi/scenes/vfx/pippi_skill_ink.gd"
 
 const Poses = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd")
 const Machine = preload("res://Pippi/scenes/vfx/pippi_auto_machine.gd")
+const Pigment = preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
+const Painting = preload("res://Pippi/scenes/vfx/pippi_skill_painting.gd")
+const Instruments = preload("res://Pippi/scenes/vfx/pippi_tempo_instruments.gd")
+const ChoiceProps = preload("res://Pippi/scenes/vfx/pippi_selection_props.gd")
+const BeatmapArt = preload("res://Pippi/scenes/vfx/pippi_beatmap_skill_art.gd")
+const Props = preload("res://Pippi/scenes/vfx/pippi_skill_props.gd")
 const Style = Poses.Style
 const Cue = Poses.Cue
 const CLAY := Color("#5e434b")
@@ -21,6 +27,9 @@ const MAP_INK := {
 }
 const SELECTORS := [Style.REPLAY, Style.BOX_SELECT, Style.DELETE_BEATMAP, Style.EZ_POWER, Style.SONG_SELECT,
 	Style.COLLECTION, Style.SKIP_INTRO, Style.FURIOSO, Style.COMMUNITY]
+# Guard, tempo, draw, select, exhaust, queue, effect, heal, pay and rescue.
+const PULSE_TIME := [0.0, 0.43, 0.45, 0.53, 0.55, 0.45, 0.47, 0.59, 0.66, 0.62, 0.68]
+const PULSE_SPACING := [0.0, 0.075, 0.06, 0.068, 0.08, 0.08, 0.054, 0.05, 0.08, 0.08, 0.08]
 
 var style := 0
 var age := 0.0
@@ -32,21 +41,55 @@ var _caster := Vector2.ZERO
 var _floor := Vector2.ZERO
 var _body: Node2D
 var _beats: Array[Array] = []
+var _cue_times := PackedFloat32Array()
+var _first_cues := PackedFloat32Array()
 var _machine: Machine
 var _last_visual := 0.0
 var _windowed := false
+var _windup := 0.55
+var _pigment: Node2D
+var _defend_palm := Vector2.INF
+var _input_pads := PackedVector2Array()
+var _pad_times := PackedFloat32Array([-5.0, -5.0])
+var _last_pad := -1
+var _instrument := Vector2.ZERO
+var _wheel_bpm := 120.0
+var _tempo_goal := 120.0
+var _wheel_angle := -1.5
+var _warm_press := -5.0
+var _redirect_path := PackedVector2Array()
+var _relax_cup := Vector2.ZERO
+var _relax_parked := false
 
-func begin(kind: int, body: Node2D, actor_at: Vector2) -> void:
+func _ready() -> void:
+	super._ready()
+	_pigment = Pigment.layer(self, _draw_pigment)
+	_pigment.show_behind_parent = true
+
+func begin(kind: int, body: Node2D, actor_at: Vector2, bpm := 120) -> void:
 	style = kind
 	_body = body
 	cue_counts.resize(Cue.size() + 1)
+	_cue_times.resize(Cue.size() + 1)
+	_cue_times.fill(-1.0)
+	_first_cues.resize(Cue.size() + 1)
 	_caster = to_local(actor_at)
 	_floor = to_local(body.global_position)
 	_windowed = kind in SELECTORS
+	_windup = Poses.skill_duration(kind)
+	_wheel_bpm = float(bpm if bpm > 0 else 120)
+	_tempo_goal = _wheel_bpm
+	_instrument = _floor + Vector2(87, -126)
+	_relax_cup = _floor + Vector2(52, -79)
+	if kind == Style.WARMUP:
+		var keys: PackedVector2Array = body.hand_speed_pads()
+		if keys.size() == 2:
+			_instrument = to_local(keys[0])
 	if style == Style.AUTO:
 		_machine = Machine.new()
 		_machine.name = &"AutoDealer"
-		_machine.position = _floor + Vector2(162, -7)
+		var sole := to_local(_body.pedal_anchor())
+		_machine.position = sole - Vector2(Machine.PEDAL_X, Machine.REST_SURFACE + Machine.PEDAL_TRAVEL)
 		add_child(_machine)
 	queue_redraw()
 
@@ -54,31 +97,36 @@ func accent(kind: int, cue: int, at: Vector2) -> void:
 	style = kind
 	is_accent = true
 	cue_counts.resize(Cue.size() + 1)
+	_cue_times.resize(Cue.size() + 1)
+	_cue_times.fill(-1.0)
+	_first_cues.resize(Cue.size() + 1)
 	_caster = to_local(at)
 	_floor = _caster + Vector2(0, 98)
 	pulse(cue, at, true, 0)
 	finish()
 
+func redirect(from: Vector2, to: Vector2) -> void:
+	accent(Style.CYCLE_HIT, Cue.EFFECT, to)
+	_redirect_path = PackedVector2Array([to_local(from), to_local(to)])
+
+
 func pulse(cue: int, point: Vector2, has_point: bool, variant: int) -> void:
-	if style == 0:
+	if style == 0 or cue <= 0 or cue >= cue_counts.size():
 		return
 	last_cue = cue
 	cue_counts[cue] += 1
 	if cue == Cue.QUEUE and is_instance_valid(_machine):
-		_machine.advance(age)
 		_machine.dispense()
 		return
 	var origin := to_local(point) if has_point else _caster
-	# Keep rapid pulses legible, while fitting all simultaneous block or draw steps in a short window.
-	var beat_at := age
-	if cue in [Cue.GUARD, Cue.DRAW, Cue.EXHAUST]:
-		var previous := -1.0
-		for i in range(_beats.size() - 1, -1, -1):
-			if int(_beats[i][0]) == cue:
-				previous = float(_beats[i][1])
-				break
-		beat_at = minf(age + 0.38, maxf(age, previous + 0.028))
-	_last_visual = maxf(_last_visual, beat_at + 0.56)
+	# A burst keeps its order even when the game settles several effects on the same frame.
+	var spacing := 0.031 if style == Style.MY_LOVE and cue == Cue.GUARD else float(PULSE_SPACING[cue])
+	var ready_at := age if is_accent else maxf(age, Poses.cue_start(style, cue))
+	var beat_at := minf(ready_at + 0.44, maxf(ready_at, _cue_times[cue] + spacing))
+	_cue_times[cue] = beat_at
+	if cue_counts[cue] == 1:
+		_first_cues[cue] = beat_at
+	_last_visual = maxf(_last_visual, beat_at + float(PULSE_TIME[cue]))
 	_beats.append([cue, beat_at, origin, cue_counts[cue], variant])
 	queue_redraw()
 
@@ -87,7 +135,6 @@ func finish() -> void:
 		return
 	finished_at = age
 	if is_instance_valid(_machine):
-		_machine.advance(age)
 		_machine.stop()
 
 func _process(delta: float) -> void:
@@ -98,9 +145,34 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	if is_instance_valid(_machine):
-		_machine.advance(age)
+		var sole: Vector2 = _body.pedal_sole()
+		_machine.advance(age, _machine.to_local(sole) if sole.is_finite() else Vector2.INF)
+	if not is_accent:
+		if style == Style.DEFEND:
+			var palm: Vector2 = _body.defend_palm()
+			if palm.is_finite():
+				_defend_palm = to_local(palm)
+		elif style == Style.HAND_SPEED:
+			_update_input_pads()
+		elif style == Style.WARMUP:
+			if _warm_press < 0.0 and _body.striking_key(Style.WARMUP) == 0:
+				_warm_press = age
+		elif style in [Style.SPEED_CHANGE, Style.LOW_AR, Style.SONG_SELECT, Style.DOUBLETAP, Style.REPLAY,
+				Style.EZ_POWER, Style.SKIP_INTRO, Style.COLLECTION, Style.CAMP_OVERTIME, Style.CYCLE_HIT,
+				Style.FURIOSO, Style.MY_LOVE, Style.BONUS_PP, Style.BOOKMARK, Style.RELAX, Style.COMMUNITY]:
+			var hand: Vector2 = _body.skill_hand(style)
+			if hand.is_finite():
+				_instrument = to_local(hand)
+			if style == Style.SPEED_CHANGE:
+				_update_tempo(delta)
+			elif style == Style.RELAX:
+				var on_coaster := not hand.is_finite() or cue_counts[Cue.QUEUE] > 0
+				var parked := _floor + Vector2(67, -29)
+				var target := parked if on_coaster else _instrument
+				_relax_cup = _relax_cup.lerp(target, 1.0 - exp(-delta * 21.0))
+				_relax_parked = on_coaster and _relax_cup.distance_squared_to(parked) < 120.0
 	if finished_at >= 0:
-		var end := maxf(1.28, maxf(finished_at + 0.49, _last_visual))
+		var end := maxf(_windup + 0.46, maxf(finished_at + 0.38, _last_visual + 0.06))
 		if is_accent:
 			end = _last_visual + 0.10
 		if is_instance_valid(_machine):
@@ -108,286 +180,479 @@ func _process(delta: float) -> void:
 		if age >= end:
 			queue_free()
 			return
-	while not _beats.is_empty() and float(_beats[0][1]) + 0.72 < age:
-		_beats.pop_front()
+	for i in range(_beats.size() - 1, -1, -1):
+		var beat := _beats[i]
+		if float(beat[1]) + float(PULSE_TIME[int(beat[0])]) <= age:
+			_beats.remove_at(i)
 	queue_redraw()
+	_pigment.queue_redraw()
+
+func _update_tempo(delta: float) -> void:
+	for beat in _beats:
+		if int(beat[0]) == Cue.TEMPO and float(beat[1]) <= age:
+			_tempo_goal = float(beat[4])
+	_wheel_bpm = lerpf(_wheel_bpm, _tempo_goal, 1.0 - exp(-delta * 8.3))
+	_wheel_angle = fposmod(_wheel_angle + delta * _wheel_bpm * TAU / 146.0, TAU)
 
 func _draw() -> void:
 	if style == 0:
 		return
 	if not is_accent:
-		var alpha := smoothstep(0.035, 0.18, age) * (1.0 - smoothstep(0.49, 1.13, age))
-		if _windowed:
-			alpha = smoothstep(0.04, 0.18, age) * (0.74 if finished_at < 0.0 else 1.0 - smoothstep(0.13, 0.56, age - finished_at))
+		var alpha := _opening_alpha()
 		if alpha > 0.003:
-			_draw_opening(Vector2(102, -147) + _floor, alpha * 0.91)
+			_draw_opening(Vector2(102, -147) + _floor, alpha)
 	for beat in _beats:
-		var t := (age - float(beat[1])) / 0.56
+		var t := (age - float(beat[1])) / float(PULSE_TIME[int(beat[0])])
 		if t >= 0.0 and t < 1.0:
 			_draw_beat(int(beat[0]), beat[2], t, int(beat[3]), int(beat[4]))
 
+func _opening_alpha() -> float:
+	var entrance := smoothstep(0.016, 0.145, age)
+	if not _windowed:
+		return entrance * (1.0 - smoothstep(_windup * 0.79, _windup + 0.42, age))
+	var hold := lerpf(1.0, 0.68, smoothstep(_windup, _windup + 0.24, age))
+	var release := 1.0 if finished_at < 0.0 else 1.0 - smoothstep(0.01, 0.34, age - finished_at)
+	return entrance * hold * release
+
+func _draw_pigment(canvas: Node2D) -> void:
+	if style == 0:
+		return
+	var hue := _tint()
+	if not is_accent:
+		var alpha := _opening_alpha()
+		if alpha > 0.003:
+			var progress := minf(age / _windup, 1.0)
+			match style:
+				Style.SAVE_ME:
+					BeatmapArt.shelter(canvas, _floor, progress, alpha, cue_counts[Cue.GUARD] > 0)
+				Style.DISCO:
+					BeatmapArt.rainbow(canvas, _floor, progress, alpha, cue_counts[Cue.HEAL] > 0)
+				Style.TSUKINAMI:
+					BeatmapArt.sunrise(canvas, _floor, progress, alpha * 0.68)
+				Style.DOUBLE_TIME:
+					Props.sprint(canvas, _floor, progress, alpha * (0.36 + 0.64 * (1.0 - _windup_fade(Cue.TEMPO))))
+				_:
+					Painting.opening(canvas, style, _floor, progress, alpha)
+	for beat in _beats:
+		var event: int = beat[0]
+		var t := (age - float(beat[1])) / float(PULSE_TIME[event])
+		if t < 0.0 or t >= 1.0:
+			continue
+		if style == Style.SIDETRACKED and event == Cue.GUARD:
+			var side := -1.0 if int(beat[3]) % 2 == 1 else 1.0
+			var a := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.36, 1.0, t))
+			BeatmapArt.daylight(canvas, _floor, side, t, a)
+		else:
+			Painting.cue(canvas, style, event, beat[2], _floor, t, int(beat[3]), hue)
+
+func _windup_fade(cue: int) -> float:
+	return 1.0 if cue_counts[cue] == 0 else 1.0 - smoothstep(0.0, 0.16, age - _first_cues[cue])
+
 func _draw_opening(p: Vector2, a: float) -> void:
-	var t := minf(age, 1.0)
+	var t := minf(age / _windup, 1.0)
 	match style:
 		Style.DEFEND:
-			_guard(p + Vector2(-19, 20), t * 0.44, a, SILVER)
+			if _defend_palm.is_finite():
+				_palm_ward(_defend_palm, smoothstep(0.22, 0.62, t), a * _windup_fade(Cue.GUARD))
 		Style.HAND_SPEED:
-			_keyboard(p, a, t * 25.0)
+			for i in range(_input_pads.size()):
+				var pressed := 1.0 - smoothstep(0.01, 0.14, age - float(_pad_times[i]))
+				_input_pad(_input_pads[i], pressed, a, VIOLET if i == 0 else PINK)
 		Style.WARMUP:
-			_keyboard(p, a, t * 9.1)
-			for i in range(3):
-				var s := fposmod(t * 1.8 + i * 0.24, 1.0)
-				_stroke(PackedVector2Array([p + Vector2(-25 + 21 * i, -12 - s * 38), p + Vector2(-17 + 21 * i, -30 - s * 38),
-					p + Vector2(-23 + 21 * i, -46 - s * 38)]), Color(BRASS, (1.0 - s) * a), 2.6)
+			var since := age - _warm_press
+			var press := (1.0 - smoothstep(0.045, 0.18, since)) * smoothstep(0.0, 0.045, since)
+			Instruments.warmup(self, _instrument, press, a * smoothstep(0.15, 0.43, t))
 		Style.SPEED_CHANGE:
-			_tempo(p + Vector2(-31, 0), a, 2, t)
+			var charge := 1.0 - _windup_fade(Cue.TEMPO)
+			Instruments.wheel(self, _instrument + Vector2(24, 7), _wheel_angle, charge, a)
 		Style.REPLAY:
-			_page(p + Vector2(48.0 - 77.0 * smoothstep(0.05, 0.50, t), -46), -0.26 - t * 0.32, Color(VIOLET, a))
-			_arrow(p + Vector2(30, -12), p + Vector2(-46, -12), Color(VIOLET, a), 3.0)
-		Style.MISS:
-			var cross := p + Vector2(-14, -16 + 55.0 * t * t)
-			for side in [-1, 1]:
-				_line(cross + Vector2(-19, -18 * side).rotated(-t * 0.6), cross + Vector2(19, 18 * side).rotated(-t * 0.6),
-					Color(RED, a * 0.84), 6.0)
-			_chips(cross, t, Color(RED, a), 45.0, 6)
+			var tempo := 1.0 - _windup_fade(Cue.TEMPO)
+			var moved := 1.0 - _windup_fade(Cue.SELECT)
+			ChoiceProps.rewind_player(self, _instrument + Vector2(15, 8), (age * 2.4 + tempo) * (1.0 - 0.50 * moved), tempo, a)
 		Style.STACK:
-			for i in range(3):
-				_tile(p + Vector2(float(i) * 3, 35 - 21 * i), Color(SILVER, a * 0.37), -0.17)
-		Style.BOX_SELECT:
-			var size := Vector2(68, 44) * (0.42 + 0.58 * smoothstep(0.08, 0.38, t))
-			_brackets(p, size, Color(SILVER, a))
-			_needle(p + size * Vector2(1, -1), Color(CREAM, a))
+			var drops: Array[float] = []
+			var settled := cue_counts[Cue.GUARD]
+			var active_drops: Array[float] = []
+			for beat in _beats:
+				if beat[0] == Cue.GUARD and float(beat[1]) > age:
+					settled -= 1
+				elif beat[0] == Cue.GUARD:
+					active_drops.append(smoothstep(0.0, 0.20, age - float(beat[1])))
+					settled -= 1
+			for i in range(clampi(settled, 0, 7)):
+				drops.append(1.0)
+			drops.append_array(active_drops)
+			if drops.size() > 7:
+				drops.resize(7)
+			Props.stack(self, _floor, drops, a)
 		Style.PEN_DEFENSE:
-			var reach := p + Vector2(24, -12)
-			var guard_point := reach.lerp(_pen_tip(reach) + Vector2(3, 24), smoothstep(0.14, 0.29, t))
-			_guard(guard_point, t * 0.37, a * 0.95, BRASS.lerp(SILVER, 0.48))
-			_paint(Art.BRUSH, guard_point - Vector2(1, 20), Vector2(38, 12), Color(CREAM, a * 0.52), -0.7)
-			_dust(p + Vector2(-111, 142), t, Color(PARCHMENT, a))
-		Style.FLOW:
-			var river := PackedVector2Array()
-			for i in range(22):
-				var u := float(i) / 21.0
-				river.append(p + Vector2(192.0 * u - 80, sin(u * TAU - 0.25) * 36.0 + 47.0 * (1.0 - u)))
-			_ribbon(river.slice(0, clampi(ceili(44 * t), 2, 22)), 10.0, Color(TEAL, a * 0.61), Color(SILVER, a * 0.93))
-		Style.BONUS_PP:
-			_ticket(p + Vector2(21, -63 + 38 * t), -0.20, a, TEAL)
-			_star(p + Vector2(54, -78 + 32 * t), 12, Color(CREAM, a), 0.12)
+			var tip := _pen_tip(p + Vector2(24, -15))
+			_glint(tip, Vector2(8, -15), 2.0, Color(PARCHMENT, a * sin(PI * t) * 0.70))
 		Style.LOW_AR:
-			_low_ar(p + Vector2(-8, -5), 0.36 + t * 0.63, a * 0.64)
-		Style.BREAK_SECTION:
-			_seat_stone(_floor + Vector2(-57, -5), a)
-			_plate(p + Vector2(-10, -17), Vector2(138, 9), Color(SHADOW, a), Color(MOSS, a * 0.54))
-			for i in range(2):
-				_rect(p + Vector2(-27 + i * 22, -65), Vector2(9, 25), Color(CREAM, a * 0.73))
-			_disc(p + Vector2((1.0 - t) * 115 - 66, -17), 6, Color(MOSS, a))
-		Style.DELETE_BEATMAP:
-			_page(p + Vector2(37, -40), 0.15, Color(ASH, a))
-			_line(p + Vector2(-1, -20), p + Vector2(67, -58), Color(RED, a), 6.0)
-			_brackets(p + Vector2(37, -39), Vector2(41, 28), Color(RED, a * 0.81))
+			_low_aperture(_instrument + Vector2(39, -9), t * 0.62, a * _windup_fade(Cue.GUARD), false)
 		Style.BOOKMARK:
-			_bookmark(p + Vector2(37, -29), a, 1.0)
-		Style.DOUBLETAP:
-			for i in range(2):
-				var point := p + Vector2(46 * i - 14, -12 - i * 22)
-				var progress := clampf(t * 3.1 - i * 0.53, 0.0, 1.0)
-				_note(point, 12.0 + 15.0 * (1.0 - progress), CREAM if i == 0 else PINK, a * (0.52 + 0.48 * progress))
+			Props.bookmark(self, _instrument, t, a * _windup_fade(Cue.EFFECT))
 		Style.EZ_POWER:
-			for i in range(3):
-				_shelf(p + Vector2(50 + (i - 1) * 51, -26 + abs(i - 1) * 16), i, Color(MOSS, a))
+			ChoiceProps.easy_case(self, _instrument + Vector2(17, 7), t, 1.0 - _windup_fade(Cue.SELECT), a)
 		Style.SONG_SELECT:
-			_tracks(p + Vector2(39, -33), t, a, false)
+			var choose := 1.0 - _windup_fade(Cue.SELECT)
+			Instruments.album(self, _instrument, t * (1.0 - 0.68 * choose),
+				(1.0 - _windup_fade(Cue.TEMPO)) * (0.6 + 0.4 * choose), a)
 		Style.COLLECTION:
-			_plate(p + Vector2(50, -26), Vector2(98, 68), Color(CLAY, a), Color(PARCHMENT, a), -0.09)
-			_plate(p + Vector2(29, -61), Vector2(44, 12), Color(CLAY, a), Color(PARCHMENT, a), -0.13)
-			_bookmark(p + Vector2(58, -37), a, 0.62)
+			var filed := 1.0 - _windup_fade(Cue.SELECT)
+			ChoiceProps.tab_folder(self, _instrument + Vector2(8, 0), smoothstep(0.02, 0.62, t) * (1.0 - 0.68 * filed),
+				a * (1.0 - 0.8 * filed))
 		Style.SALVAGE:
+			var settle := ease(t, 0.47)
 			for j in range(6):
-				var heading := -PI * 0.94 + float(j) * 0.33
-				var point := p + Vector2(0, 16) + Vector2.from_angle(heading) * (70.0 - 46.0 * ease(t, 0.46))
-				_diamond(point, Vector2(11, 23), Color(TEAL.lerp(SILVER, j / 5.0), a * 0.73), heading)
+				var heading := -PI * 0.95 + float(j) * 0.37
+				var x := p + Vector2(1, 21) + Vector2.from_angle(heading + 0.40 * t) * lerpf(77.0, 24.0, settle)
+				var hue := TEAL.lerp(SILVER, j / 5.0)
+				_diamond(x, Vector2(8, 18), Color(hue, a * 0.88), heading + 0.50 * settle)
+				_glint(x, Vector2.from_angle(heading) * -20.0, 1.65, Color(hue, a * sin(PI * settle) * 0.69))
+			_arc(p + Vector2(0, 21), 33.0, -2.81, 0.18, Color(TEAL, a * smoothstep(0.50, 1.0, t)), 2.8)
 		Style.SKIP_INTRO:
-			_tracks(p + Vector2(48, 9), t, a, true)
+			ChoiceProps.skip_reflection(self, _instrument + Vector2(14, 7), t, a)
 		Style.CAMP_OVERTIME:
-			_ticket(p + Vector2(23, -41), -0.30 + t * 0.30, a, BRASS)
-			var ember := 12.0 * sin(t * PI) + 8.0
-			_star(p + Vector2(29, -79), ember, Color(CREAM, a), -0.08)
-		Style.HIT_300:
-			_grade(p + Vector2(38, -12), a, true)
+			ChoiceProps.fire(self, _floor + Vector2(78, -13), age, a * smoothstep(0.03, 0.36, t))
 		Style.CYCLE_HIT:
-			_loop_arrows(p + Vector2(30, 3), t, a * 0.68)
-		Style.SAVE_ME:
-			var wave := PackedVector2Array()
-			for i in range(19):
-				var u := i / 18.0
-				wave.append(p + Vector2(u * 114 - 49, -13 + 21 * sin(u * TAU + t * 5.0)))
-			_ribbon(wave, 6.0, Color(MAP_INK[style][1], a * 0.84), Color(_tint(), a * 0.92))
-			for i in [2, 6, 10, 14]:
-				_note(wave[i], 7.0 + i * 0.38, _tint(), a * (0.44 + 0.48 * sin(PI * (t + float(i) / 18.0))))
-			_page(wave[-1] - Vector2(8, 8), -t * 0.85, Color(MAP_INK[style][2], a), 25, 36)
-		Style.DOUBLE_TIME:
-			_tempo(p + Vector2(-10, 1), a, 4, t)
+			var turn := lerpf(-2.25, 0.37, smoothstep(0.22, 0.67, t))
+			BeatmapArt.bat(self, _instrument, turn + 0.22 * smoothstep(0.61, 0.87, t), a)
 		Style.RELAX:
-			for i in range(3):
-				_page(p + Vector2(18 + i * 31, -40 - sin(t * 5.5 + i * 0.8) * 11.0), -0.18 + 0.11 * i, Color(VIOLET, a * 0.64))
+			if _relax_parked:
+				var stand := _relax_cup + Vector2(9, 7)
+				_line(stand, Vector2(stand.x - 8.0, _floor.y - 2.0), Color(CLAY, a * 0.91), 5.3)
+				_line(stand, Vector2(stand.x + 12.0, _floor.y), Color(CLAY, a * 0.91), 5.3)
+				_disc(stand, 14.0, Color(SHADOW, a * 0.80))
+			Props.cold_drink(self, _relax_cup, a)
 		Style.FURIOSO:
-			for i in range(4):
-				var aim := -2.58 + 0.46 * i
-				var point := p + Vector2(36, -14) + Vector2.from_angle(aim) * (60.0 + t * 14.0)
-				var edge := Color(_tint().lerp(MAP_INK[style][2], i / 4.0), a * (0.66 + i * 0.075))
-				_paint(Art.BRUSH, point + Vector2(3, 20), Vector2(51, 11), edge, aim + 0.73)
-				_page(point, aim + PI * 0.5, edge, 25, 38)
+			var position := _instrument + Vector2(45, -20)
+			BeatmapArt.eclipse(self, position, smoothstep(0.02, 0.73, t), a * _windup_fade(Cue.QUEUE))
 		Style.COMMUNITY:
-			for i in range(5):
-				var center := p + Vector2(6 + i * 40, -89 - 21 * sin(i * PI / 4.0))
-				_plate(center, Vector2(34, 25), Color(SHADOW, a * 0.91), Color(TEAL.lerp(PINK, i / 4.0), a), -0.06)
-				_star(center, 9, Color(CREAM, a), i * 0.28)
+			Props.community(self, _instrument, smoothstep(0.06, 0.60, t), a * _windup_fade(Cue.SELECT))
 		Style.CINEMA:
-			_seat_stone(_floor + Vector2(-57, -5), a)
 			_curtain(_floor + Vector2(2, -150), t, a)
-		Style.NO_FAIL:
-			_lantern(p + Vector2(-1, -5), t, a)
-		Style.SCORE_V2:
-			_grade(p + Vector2(27, -31), a, false)
-			_ticket(p + Vector2(59, -52), -0.09, a * 0.90, BRASS)
-		Style.DISCO:
-			_disco(p + Vector2(42, -149), t, a)
 		Style.MY_LOVE:
-			_petals(p + Vector2(-54, 33), t * 0.44, 0, a)
-		Style.SIDETRACKED:
-			_side_stream(_floor + Vector2(0, -145), t, a)
-		Style.TSUKINAMI:
-			_ritual(_floor + Vector2(38, -12), t, a)
-		Style.UNFORGIVING:
-			_hush(p + Vector2(-13, 8), t, a)
+			var pressed := cue_counts[Cue.GUARD]
+			var recent := -5.0
+			for beat in _beats:
+				if beat[0] == Cue.GUARD:
+					var at := float(beat[1])
+					if at > age:
+						pressed -= 1
+					else:
+						recent = maxf(recent, at)
+			if pressed > 0:
+				BeatmapArt.love_guard(self, _instrument, pressed, exp(-12.0 * (age - recent)), a)
 
 func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> void:
-	var alpha := (1.0 - smoothstep(0.14, 1.0, t)) * smoothstep(0.0, 0.11, t)
+	var alpha := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.27, 1.0, t))
 	match cue:
 		Cue.GUARD:
 			match style:
-				Style.STACK:
-					_tile(_floor + Vector2(95 + order % 2 * 12, -49 - (order - 1) % 5 * 21 + 25.0 * (1.0 - t)), Color(SILVER, alpha), -0.16)
-				Style.MY_LOVE:
-					_petals(at + Vector2(34, 2), t, order, alpha)
-				Style.SIDETRACKED:
-					var side := -1.0 if order % 2 == 1 else 1.0
-					var hue: Color = MAP_INK[style][0 if side < 0 else 2]
-					_guard(_floor + Vector2(side * 98, -122), t, alpha, hue, side)
+				Style.DEFEND:
+					if _defend_palm.is_finite():
+						_palm_ward(_defend_palm, 0.81 + 0.19 * smoothstep(0.0, 0.25, t), alpha)
+				Style.HAND_SPEED:
+					if _input_pads.size() == 2:
+						var midpoint := _input_pads[0].lerp(_input_pads[1], 0.5)
+						var rim := Vector2(28 + 22 * t, 13 + 16 * t)
+						_stroke(_circle_path(midpoint + Vector2(1, -5), rim).slice(0, 23), Color(PINK, alpha * 0.91), 3.1)
+				Style.SPEED_CHANGE:
+					Instruments.dial_guard(self, _instrument + Vector2(25, 11), t, alpha)
+				Style.LOW_AR:
+					_low_aperture(_instrument + Vector2(39, -9), t, alpha, false)
+				Style.DOUBLETAP:
+					_doubletap_guard(t, alpha)
+				Style.COLLECTION:
+					var folio := _instrument + Vector2(37 + 10 * t, -8)
+					ChoiceProps.tab_folder(self, folio, smoothstep(0.0, 0.3, t), alpha * 0.91)
+				Style.FLOW:
+					_flow_guard(t, alpha)
+				Style.BREAK_SECTION:
+					pass
+				Style.STACK, Style.MY_LOVE, Style.SAVE_ME, Style.SIDETRACKED:
+					pass # These guard cues are drawn with their props or ground effects.
+				Style.HIT_300:
+					Props.strike_ring(self, _floor + Vector2(45, -37), t, alpha)
 				Style.CINEMA:
-					_chips(_floor + Vector2(105, -27), t, Color(BRASS, alpha), 92.0, 10)
-				Style.PEN_DEFENSE, Style.SALVAGE:
-					if is_accent:
-						_followup(at, t, alpha, false)
-					elif style == Style.PEN_DEFENSE:
-						_chips(_pen_tip(at + Vector2(63, 5)), t, Color(CREAM, alpha * 0.71), 41.0, 7)
-					else:
-						_guard(at + Vector2(63, 12), t, alpha, _tint())
-				Style.UNFORGIVING:
-					_hush(at + Vector2(54, 8), t, alpha)
+					var foot := _floor + Vector2(96, -22)
+					_glint(foot, Vector2(39, 0) * (0.25 + t), 2.8, Color(BRASS, alpha))
+					_chips(foot, t, Color(BRASS, alpha * 0.72), 81.0, 8)
+				Style.PEN_DEFENSE:
+					Props.pen_block(self, _pen_tip(at + Vector2(63, 5)), -0.89, t, alpha)
+				Style.SALVAGE:
+					var stone := _floor + Vector2(55, -16)
+					_glint(stone, Vector2(-13, -26) * t, 3.5, Color(TEAL, alpha))
+					_glint(stone + Vector2(17, -3), Vector2(13, -17) * t, 2.8, Color(PARCHMENT, alpha))
 				_:
-					_guard(at + Vector2(55 + (order - 1) % 4 * 8, 12), t, alpha, _tint())
+					var x := at + Vector2(94 + (order - 1) % 4 * 9, 12)
+					_guard(x, t, alpha, _tint())
 		Cue.TEMPO:
-			if style == Style.COLLECTION and is_accent:
-				_bookmark(at + Vector2(55.0, -18.0 - t * 43.0), alpha, 0.92)
-			var origin := _floor + Vector2(60.0 + (order - 1) % 6 * 13, -177.0)
-			_diamond(origin + Vector2(19, -80) * t, Vector2(6, 16) * (1.0 - 0.45 * t), Color(_tint(), alpha), 0.33)
-			_line(origin + Vector2(0, -47 * t), origin + Vector2(13, -65 * t), Color(CREAM, alpha * 0.65), 2.4)
+			if style == Style.WARMUP:
+				var light := _instrument + Vector2(-29, 10)
+				_glint(light, Vector2(-6, -18), 2.2, Color(CREAM, alpha))
+			elif style in [Style.SPEED_CHANGE, Style.SONG_SELECT, Style.REPLAY, Style.DOUBLE_TIME]:
+				pass # The prop or the footwork reacts here.
+			elif style == Style.HAND_SPEED and _input_pads.size() == 2:
+				_hand_speed_tempo(_input_pads[0].lerp(_input_pads[1], 0.5) + Vector2(17, -34), t, alpha)
+			else:
+				_tempo_pulse(at, t, order, alpha)
 		Cue.DRAW, Cue.SELECT, Cue.QUEUE:
-			_card_move(cue, at, t, order, variant, alpha)
-		Cue.EXHAUST:
-			var x := _floor + Vector2(99 + (order - 1) % 3 * 39, -165)
-			_page(x + Vector2(9, 26) * t, t * 1.05, Color(ASH.lerp(RED, t), alpha * (1.0 - t)))
-			_chips(x, t, Color(RED.lerp(CREAM, t), alpha), 92.0, 12)
+			if cue == Cue.DRAW and style == Style.FLOW:
+				_flow_draw(t, order, alpha)
+			elif cue == Cue.DRAW and style == Style.WARMUP:
+				var at_key := _instrument + Vector2(7, -15) + Vector2(19, -29) * t
+				_note(at_key, 6.7, BRASS, alpha * 0.85)
+			elif cue == Cue.DRAW and style == Style.CAMP_OVERTIME:
+				var ember := _floor + Vector2(83 + order * 3, -38 - 30 * t)
+				_glint(ember, Vector2(9, -20) * t, 1.9, Color(PARCHMENT, alpha))
+			elif style == Style.FURIOSO and cue == Cue.QUEUE:
+				BeatmapArt.eclipse(self, _instrument + Vector2(51, -17), smoothstep(0.0, 0.77, t), alpha, true)
+			elif ((cue == Cue.SELECT and style in [Style.SONG_SELECT, Style.REPLAY, Style.EZ_POWER, Style.SKIP_INTRO,
+					Style.COLLECTION, Style.FURIOSO, Style.COMMUNITY]) or (cue == Cue.DRAW and style in
+					[Style.SAVE_ME, Style.FURIOSO, Style.DOUBLE_TIME, Style.HIT_300, Style.SCORE_V2]) or
+					(cue == Cue.QUEUE and style == Style.RELAX)):
+				pass # The actual card's flight provides the draw and selection.
+			else:
+				_card_move(cue, at, t, order, variant, alpha)
 		Cue.EFFECT, Cue.RESCUE:
 			_followup(at, t, alpha, cue == Cue.RESCUE)
 		Cue.HEAL:
-			var hue: Color = MAP_INK[style][1] if style == Style.DISCO else MOSS
+			if style == Style.DISCO:
+				return # The native heal amount and rainbow provide the recovery.
+			if style == Style.HIT_300:
+				Props.strike_ring(self, _caster + Vector2(4, 24), t, alpha * 0.65)
+				return
+			var hue := MOSS
 			for i in range(3):
-				var x := at + Vector2(-37 + 35 * i, -16 - t * 55 + 12 * sin(i + t * 3.6))
-				_line(x - Vector2(0, 7), x + Vector2(0, 7), Color(hue, alpha * 0.92), 2.7)
-				_line(x - Vector2(7, 0), x + Vector2(7, 0), Color(hue, alpha * 0.92), 2.7)
-			_chips(at, t, Color(hue, alpha * 0.76), 72.0, 8)
+				var x := at + Vector2(-32 + 33 * i, -14 - t * 58 + 8 * sin(i + t * 4.2))
+				var radius := (6.5 if i == 1 else 4.8) * lerpf(0.87, 1.0, smoothstep(0.0, 0.4, t))
+				_line(x - Vector2(0, radius), x + Vector2(0, radius), Color(hue, alpha * 0.95), 3.3)
+				_line(x - Vector2(radius, 0), x + Vector2(radius, 0), Color(hue, alpha * 0.95), 3.3)
+				_star(x, radius * 0.94, Color(CREAM, alpha * 0.64), 0.08)
+			_chips(at, t, Color(hue, alpha * 0.79), 78.0, 8)
 		Cue.PAY:
-			_ticket(at + Vector2(29, -49.0 * t), -0.46 + 0.57 * t, alpha, BRASS if style == Style.SCORE_V2 else TEAL)
-			_chips(at, t, Color(CREAM, alpha), 77.0, 12)
+			if style == Style.CAMP_OVERTIME:
+				var slip := _floor + Vector2(21, -74) + Vector2(-4, -18) * sin(PI * t)
+				_ticket(slip, -0.32 + 0.42 * t, alpha, PARCHMENT)
+				return
+			if style == Style.BONUS_PP and not is_accent:
+				Props.receipt(self, _instrument, t, alpha)
+				return
+			var ink := TEAL if style == Style.BONUS_PP else PARCHMENT
+			var x := at + Vector2(25 + t * 12, -12 - 41.0 * ease(t, 0.56))
+			_ticket(x, -0.44 + 0.52 * t, alpha, ink)
+			_glint(x + Vector2(26, -10), Vector2(19, -19), 2.8, Color(ink, alpha * 0.82))
+			_chips(at, t, Color(ink, alpha), 78.0, 10)
 
 func _tint() -> Color:
 	if MAP_INK.has(style):
 		return MAP_INK[style][0]
 	match style:
-		Style.DEFEND, Style.STACK, Style.BREAK_SECTION:
+		Style.DEFEND, Style.STACK:
 			return SILVER
-		Style.BONUS_PP, Style.FLOW, Style.SALVAGE:
+		Style.BONUS_PP, Style.FLOW, Style.SALVAGE, Style.BOX_SELECT:
 			return TEAL
-		Style.PEN_DEFENSE, Style.BOOKMARK, Style.CAMP_OVERTIME, Style.NO_FAIL, Style.SCORE_V2:
-			return BRASS
+		Style.PEN_DEFENSE, Style.CAMP_OVERTIME, Style.NO_FAIL, Style.SCORE_V2, Style.COLLECTION:
+			return PARCHMENT
+		Style.BOOKMARK, Style.DELETE_BEATMAP, Style.MISS:
+			return RED
 		Style.HAND_SPEED, Style.DOUBLETAP:
 			return PINK
+		Style.BREAK_SECTION, Style.EZ_POWER:
+			return MOSS
+		Style.WARMUP:
+			return BRASS
 	return VIOLET
 
+func _tempo_pulse(at: Vector2, t: float, order: int, a: float) -> void:
+	if style == Style.COLLECTION and is_accent:
+		_bookmark(at + Vector2(55.0, -17.0 - t * 40.0), a, 0.81)
+	var from := _floor + Vector2(59.0 + (order - 1) % 4 * 14, -157.0)
+	var drift := Vector2(26, -72)
+	match style:
+		Style.HAND_SPEED:
+			drift = Vector2((order % 2 * 2 - 1) * 17, -69)
+		Style.DOUBLE_TIME:
+			drift = Vector2(82, -49)
+	var x := from + drift * ease(t, 0.61)
+	var axis := drift.normalized()
+	var ink := _tint()
+	Pigment.tapered_line(self, x - axis * 41.0, x + axis * 18.0, 6.8 * (1.0 - 0.44 * t), Color(SHADOW, a * 0.93))
+	Pigment.tapered_line(self, x - axis * 37.0 - axis.orthogonal() * 2.0, x + axis * 21.0,
+		2.9, Color(ink.lightened(0.44), a))
+	if style == Style.DOUBLE_TIME:
+		var echo := x + Vector2(-17, 16)
+		Pigment.tapered_line(self, echo - axis * 32.0, echo + axis * 17.0, 3.8, Color(TEAL, a * 0.74))
+
 func _card_move(cue: int, at: Vector2, t: float, order: int, variant: int, a: float) -> void:
-	var x := (order - 1) % 6
-	var from := _floor + Vector2(62 + 24 * x, -161 + (x % 2) * 17)
-	var to := _floor + Vector2(37 + x * 8, -275 + (x % 3) * 14)
+	var lane := (order - 1) % 5
+	var from := _floor + Vector2(73 + 20 * lane, -154 + (lane % 2) * 17)
+	var to := _floor + Vector2(42 + lane * 14, -248 + (lane % 3) * 13)
+	var arc := Vector2(-13, -40)
+	var hue := _tint()
+	match cue:
+		Cue.DRAW:
+			match style:
+				Style.DOUBLE_TIME:
+					from += Vector2(32, -13)
+					to += Vector2(66, 2)
+					arc = Vector2(12, -25)
+				Style.MISS, Style.DELETE_BEATMAP:
+					from += Vector2(16, 21)
+				Style.BOOKMARK, Style.NO_FAIL:
+					hue = PARCHMENT
+		Cue.SELECT:
+			from = _floor + Vector2(160 + (variant % 3) * 24, -182)
+			to = _floor + Vector2(71, -172)
+			arc = Vector2(4, -52)
+		Cue.QUEUE:
+			from = _floor + Vector2(82 + lane * 15, -157)
+			var target := from + Vector2(159, -55) if at == _caster else at
+			to = from.lerp(target, 0.34)
+			arc = Vector2(6, -25 if style == Style.RELAX else -44)
+	var u := ease(t, 0.64 if cue == Cue.QUEUE else 0.86)
+	var control := from.lerp(to, 0.5) + arc * 2.0
+	var x := Pigment.curve_point(from, control, to, u)
+	var previous := Pigment.curve_point(from, control, to, maxf(0.0, u - 0.19))
+	var angle := lerpf(-0.36 + (lane % 3) * 0.18, 0.26, u)
+	var width := 30.0 * lerpf(0.57, 1.0, absf(cos(u * PI)))
+	Pigment.trail(self, from, control, to, u, 0.48, 7.5 if cue == Cue.QUEUE else 10.0,
+		Color(hue.lightened(0.29), a * 0.86))
+	_glint(x + Vector2(2, 9), x - previous, 1.9, Color(hue, a * 0.71))
+	_page(x, angle, Color(hue, a), width, 43.0)
 	if cue == Cue.SELECT:
-		from = _floor + Vector2(167 + (variant % 3) * 26, -195)
-		to = _floor + Vector2(67, -176)
-	elif cue == Cue.QUEUE:
-		from = _floor + Vector2(82 + (x % 4) * 17, -146)
-		to = at if at != _caster else from + Vector2(142, -52)
-		to = from.lerp(to, 0.29)
-	var point := from.lerp(to, ease(t, 0.6)) - Vector2(0, 43.0 * sin(t * PI))
-	_page(point, -0.20 + (x % 3 - 1) * 0.24 + t * 0.45, Color(_tint(), a * 0.92), 32.0, 46.0)
-	if cue != Cue.DRAW:
-		_chips(point, t, Color(CREAM, a), 53.0, 5)
-	if cue == Cue.SELECT:
-		_brackets(point, Vector2(25, 31), Color(TEAL, a))
+		_brackets(x, Vector2(23, 28) * lerpf(1.34, 0.92, u), Color(hue.lerp(CREAM, 0.52), a * 0.95))
 
 func _followup(at: Vector2, t: float, a: float, rescue: bool) -> void:
 	match style:
-		Style.PEN_DEFENSE:
-			_guard(at + Vector2(91, 12), t, a, BRASS)
-			_chips(at + Vector2(70, 23), t, Color(CREAM, a), 117.0, 13)
 		Style.LOW_AR:
-			_low_ar(at, t, a)
+			_low_aperture(at, t, a, true)
 		Style.BOOKMARK:
-			_bookmark(at + Vector2(33, -31 - 19 * t), a, 0.75)
-			_chips(at, t, Color(RED, a), 82.0, 8)
+			pass # The mark is anchored to the actual enemy.
 		Style.CYCLE_HIT:
-			_loop_arrows(at, t, a)
+			if _redirect_path.size() == 2:
+				BeatmapArt.caught_ball(self, _redirect_path[0], _redirect_path[1], t)
 		Style.DOUBLETAP:
-			for i in range(2):
-				_diamond(at + Vector2(16 + 25 * i, -37 - 30 * t), Vector2(8, 22), Color(CREAM, a), 0.20)
+			pass # The cuffs are registered on the performer.
 		Style.COLLECTION:
 			_bookmark(at + Vector2(26, -26), a, 0.86)
-		Style.SALVAGE:
-			_guard(at + Vector2(36, 8), t, a, TEAL)
 		Style.CINEMA:
 			if is_accent:
 				_curtain(at, t, a * 0.69)
 			else:
 				_chips(at + Vector2(92, 20), t, Color(_tint(), a), 88.0, 10)
-		Style.UNFORGIVING:
-			_chips(at + Vector2(52, 24), t, Color(MAP_INK[style][2], a), 67.0, 8)
-		Style.SIDETRACKED:
-			var clasp := at + Vector2(68, -27 - 23 * t)
-			_tile(clasp, Color(MAP_INK[style][2], a * 0.89), 0.20)
-			_note(clasp, 13, MAP_INK[style][0], a)
+		Style.UNFORGIVING, Style.SIDETRACKED, Style.TSUKINAMI:
+			pass # Active protection, the seal, and the sunlight are carried by the figure.
 		Style.NO_FAIL:
-			_lantern(at, t, a)
 			if rescue:
-				_chips(at, t, Color(CREAM, a), 96.0, 12)
-		Style.TSUKINAMI:
-			_ritual(_floor + Vector2(30, -4), t, a)
+				_chips(at + Vector2(55, -13), t, Color(CREAM, a * 0.83), 63.0, 7)
 		_:
 			_disperse(at, t, Color(_tint(), a))
 
-func _keyboard(p: Vector2, a: float, beat: float) -> void:
-	if not _paint(Art.KEYPAD, p + Vector2(9, 32), Vector2(95, 44), Color(Color.WHITE, a), -0.07):
-		_plate(p + Vector2(9, 34), Vector2(90, 38), Color(SHADOW, a), Color(CLAY.lightened(0.30), a), -0.12)
-	var index := floori(beat) % 2
-	var center := p + Vector2(-11 + index * 37, 26 - index * 5)
-	_note(center, 9, BRASS if style == Style.WARMUP else PINK, a * (1.0 - fposmod(beat, 1.0)))
+func _flow_guard(t: float, a: float) -> void:
+	var palm := _pen_tip(_floor + Vector2(101, -132))
+	var progress := smoothstep(0.0, 0.51, t)
+	var marks := PackedVector2Array()
+	for i in range(25):
+		var angle := lerpf(-1.48, 1.19, i / 24.0 * progress)
+		marks.append(palm + Vector2(38.0 * cos(angle), 56.0 * sin(angle)))
+	_stroke(marks, Color(SHADOW, a * 0.71), 7.0)
+	_stroke(marks, Color(TEAL.lightened(0.30), a), 3.4)
+	for i in range(3):
+		var bloom := smoothstep(0.04 + i * 0.14, 0.21 + i * 0.14, progress)
+		var angle := -1.22 + i * 1.03
+		var note := palm + Vector2(38.0 * cos(angle), 56.0 * sin(angle))
+		_arc(note, 6.5, 0.0, TAU, Color(CREAM, a * bloom), 2.6)
+
+
+func _low_aperture(at: Vector2, t: float, a: float, on_enemy: bool) -> void:
+	var crawl := smoothstep(0.0, 1.0, t)
+	var width := lerpf(53.0, 25.0, crawl) if not on_enemy else lerpf(83.0, 26.0, crawl)
+	var height := width * (1.11 if on_enemy else 0.81)
+	var center := at + (Vector2(10, -1) if on_enemy else Vector2(5, 0))
+	for i in range(3):
+		var extra := (i - 1) * 7.4
+		var shape := Vector2(width + extra, height + extra)
+		var points := _circle_path(center, shape)
+		var ink := RED.lerp(BRASS, (float(i) + 1.0) / 3.0)
+		_stroke(points, Color(SHADOW, a * 0.57), 4.1)
+		_stroke(points, Color(ink, a * (0.95 - 0.22 * i)), 1.9)
+	if on_enemy:
+		for side: float in [-1.0, 1.0]:
+			var half := center + Vector2(side * width, 0)
+			_line(half - Vector2(0, height * 0.21), half + Vector2(0, height * 0.22), Color(CREAM, a), 2.7)
+
+
+func _doubletap_guard(t: float, a: float) -> void:
+	# The block stays by the forearm. The two switches themselves remain on the cuff.
+	var ring := _instrument + Vector2(12, 5)
+	var lift := smoothstep(0.0, 0.46, t)
+	for i in range(2):
+		var radius := Vector2(19 + 9 * i + lift * 17.0, 28 + 11 * i + lift * 19.0)
+		var path := _circle_path(ring + Vector2(i * 12, -i * 6), radius, -PI * 0.59).slice(0, 17)
+		_stroke(path, Color(SHADOW, a * 0.81), 4.2)
+		_stroke(path, Color(TEAL.lerp(CREAM, 0.16 + i * 0.31), a * 0.94), 2.1)
+
+
+func _flow_draw(t: float, order: int, a: float) -> void:
+	var away := _floor + Vector2(185, -109)
+	var toward := _floor + Vector2(70 + mini(order, 4) * 7, 29)
+	var bend := _floor + Vector2(84, -190)
+	var u := smoothstep(0.0, 1.0, t)
+	var from := Pigment.curve_point(away, bend, toward, maxf(0.0, u - 0.20))
+	var at := Pigment.curve_point(away, bend, toward, u)
+	Pigment.tapered_line(self, from, at, 5.1, Color(TEAL.lightened(0.27), a * 0.73))
+	_page(at, (at - from).angle() - PI / 2.0, Color(TEAL.lerp(CREAM, 0.46), a), 25.0, 36.0)
+
+
+func _update_input_pads() -> void:
+	var key: int = _body.striking_key(Style.HAND_SPEED)
+	if key >= 0 and key != _last_pad:
+		if _input_pads.is_empty():
+			for pad: Vector2 in _body.hand_speed_pads():
+				_input_pads.append(to_local(pad))
+		_pad_times[key] = age
+	_last_pad = key
+
+
+func _input_pad(at: Vector2, pressed: float, a: float, tint: Color) -> void:
+	var deck := _circle_path(at + Vector2(0, 5), Vector2(20, 8))
+	_poly(deck, Color(SHADOW, a * 0.92))
+	var rim := _circle_path(at + Vector2(0, pressed * 3), Vector2(18, 7))
+	_poly(rim, Color(tint.darkened(0.58).lerp(tint, pressed * 0.62), a * 0.93))
+	_stroke(rim, Color(tint.lerp(CREAM, pressed * 0.63), a), 2.1)
+	if pressed > 0.02:
+		var wave := _circle_path(at, Vector2(20, 7) * (1.0 + 0.65 * (1.0 - pressed)))
+		_stroke(wave, Color(CREAM, a * pressed * 0.80), 1.8)
+
+
+func _hand_speed_tempo(at: Vector2, t: float, a: float) -> void:
+	var cradle := PackedVector2Array([at + Vector2(-14, 14), at + Vector2(-8, -16),
+		at + Vector2(8, -16), at + Vector2(14, 14), at + Vector2(-14, 14)])
+	_poly(cradle, Color(SHADOW, a * 0.89))
+	_stroke(cradle, Color(PINK, a * 0.93), 2.0)
+	var pivot := at + Vector2(0, 8)
+	var needle := pivot + Vector2(sin(t * 19.0) * 12.0, -20.0)
+	_line(pivot, needle, Color(CREAM, a), 2.2)
+
+
+func _palm_ward(at: Vector2, opened: float, a: float) -> void:
+	var top := at + Vector2(4, -54) * opened
+	var foot := at + Vector2(4, 52) * opened
+	var lip := PackedVector2Array()
+	for i in range(23):
+		var angle := lerpf(-PI * 0.5, PI * 0.5, i / 22.0)
+		lip.append(at + Vector2(4.0 + 32.0 * cos(angle), 53.0 * sin(angle)) * opened)
+	var pane := lip.duplicate()
+	pane.append(at - Vector2(12.0 * opened, 0.0))
+	_poly(pane, Color(SILVER, a * 0.23))
+	_stroke(lip, Color(SHADOW, a * 0.59), 7.1)
+	_stroke(lip, Color(SILVER.lightened(0.35), a * 0.98), 3.5)
+	_line(top, top + Vector2(3, 13) * opened, Color(CREAM, a * 0.79), 2.0)
+	_line(foot, foot + Vector2(4, -11) * opened, Color(CREAM, a * 0.51), 1.7)
+
 
 func _pen_tip(fallback: Vector2) -> Vector2:
 	if is_instance_valid(_body):
@@ -396,24 +661,19 @@ func _pen_tip(fallback: Vector2) -> Vector2:
 			return to_local(stylus.to_global(stylus.get("nib")))
 	return fallback
 
-func _tempo(p: Vector2, a: float, spacing: int, t: float) -> void:
-	for rail in range(2):
-		var start := p + Vector2(-43, rail * 29)
-		_line(start, start + Vector2(178, -65), Color(PARCHMENT, a * 0.66), 2.4)
-		for i in range(6):
-			var u := i / 5.0 if spacing == 4 else pow(i / 5.0, 0.61)
-			var x := start + Vector2(178, -65) * u
-			var on := absf(t * 1.55 - u - rail * 0.16) < 0.10
-			_note(x, 10.0 if on else 5.5, CREAM if on else (TEAL if rail == 0 else PINK), a * (0.99 if on else 0.54))
-
 func _guard(p: Vector2, t: float, a: float, ink: Color, direction := 1.0) -> void:
-	var bulge := 24.0 + 17.0 * t
-	var height := 54.0 + 13.0 * t
-	var hue := Color.WHITE.lerp(ink, 0.73)
-	var rim_at := p + Vector2(direction * (7.0 + bulge * 0.36), -1)
-	if _paint(Art.MICA, rim_at, Vector2(45.0 + t * 16.0, height * 2.0),
-		Color(hue, a * 0.87), direction * 0.10, direction < 0.0):
-		_chips(rim_at + Vector2(direction * 15, 10), t, Color(ink, a), 53, 7)
+	var open := ease(t, 0.61)
+	var bulge := 24.0 + 18.0 * open
+	var height := 48.0 + 19.0 * open
+	var hue := Color.WHITE.lerp(ink, 0.52)
+	var rim_at := p + Vector2(direction * (2.0 + bulge * 0.50), -2.0)
+	var size := Vector2(39.0 + open * 17.0, height * 2.0)
+	if _paint(Art.MICA, rim_at - Vector2(direction * 7, 2), size * 1.06,
+		Color(SHADOW, a * 0.66), direction * 0.07, direction < 0.0):
+		_paint(Art.MICA, rim_at, size, Color(hue, a * 0.95), direction * 0.07, direction < 0.0)
+		var glint := rim_at + Vector2(direction * (size.x * 0.43 - 7.0 * absf(2 * t - 1)), lerpf(-40, 39, t))
+		_glint(glint, Vector2(direction * 4, 18), 2.35, Color(ink, a * sin(PI * t) * 0.85))
+		_chips(rim_at + Vector2(direction * 19, 8), t, Color(ink, a * 0.82), 56, 7)
 		return
 	var rim := PackedVector2Array()
 	for i in range(19):
@@ -427,7 +687,9 @@ func _guard(p: Vector2, t: float, a: float, ink: Color, direction := 1.0) -> voi
 	_chips(p + Vector2(direction * bulge, 11), t, Color(ink, a), 65.0, 6)
 
 func _tile(p: Vector2, ink: Color, angle: float) -> void:
-	if _paint(Art.SLATE, p, Vector2(82, 24), Color(Color.WHITE.lerp(ink, 0.62), ink.a), angle):
+	if _paint(Art.SLATE, p + Vector2(2, 4), Vector2(82, 29), Color(SHADOW, ink.a * 0.70), angle):
+		_paint(Art.SLATE, p, Vector2(82, 29), Color(Color.WHITE.lerp(ink, 0.54), ink.a), angle)
+		_line(p + Vector2(-32, -6).rotated(angle), p + Vector2(16, -9).rotated(angle), Color(CREAM, ink.a * 0.57), 1.4)
 		return
 	_plate(p + Vector2(4, 6), Vector2(83, 23), Color(SHADOW, ink.a), Color(ASH, ink.a * 0.49), angle)
 	_plate(p, Vector2(83, 20), Color(CLAY.lerp(ink, 0.72), ink.a * 0.85), Color(ink, ink.a), angle)
@@ -437,11 +699,11 @@ func _brackets(p: Vector2, size: Vector2, ink: Color) -> void:
 	for side in [-1, 1]:
 		for row in [-1, 1]:
 			var edge := p + Vector2(side, row) * size
-			_stroke(PackedVector2Array([edge - Vector2(side * 18, 0), edge, edge - Vector2(0, row * 17)]), ink, 3.4)
-
-func _needle(p: Vector2, ink: Color) -> void:
-	_diamond(p, Vector2(9, 16), Color(SHADOW, ink.a), -0.46)
-	_diamond(p, Vector2(5, 11), ink, -0.46)
+			var corner := PackedVector2Array([edge - Vector2(side * minf(18.0, size.x * 0.72), 0),
+				edge, edge - Vector2(0, row * minf(17.0, size.y * 0.72))])
+			_stroke(corner, Color(SHADOW, ink.a * 0.79), 5.8)
+			_stroke(corner, ink, 2.8)
+			_disc(edge, 2.0, Color(CREAM, ink.a * 0.73))
 
 func _arrow(from: Vector2, to: Vector2, ink: Color, thick: float) -> void:
 	_line(from, to, ink, thick)
@@ -457,13 +719,6 @@ func _ticket(p: Vector2, angle: float, a: float, ink: Color) -> void:
 		_line(p + Vector2(-24 + i * 7, -7).rotated(angle), p + Vector2(-24 + i * 7, 7).rotated(angle), Color(ink, a), 1.8)
 	_star(p + Vector2(18, 0).rotated(angle), 8.0, Color(CREAM, a), angle)
 
-func _low_ar(p: Vector2, t: float, a: float) -> void:
-	for i in range(3):
-		var radius := 15.0 + 16.0 * i + 38.0 * (1.0 - t)
-		_arc(p + Vector2(7 * i, 4 * i), radius, -1.91 + i * 0.11, 2.39 - i * 0.09,
-			Color(VIOLET.lerp(ASH, i / 3.0), a * (0.92 - i * 0.14)), 2.2)
-	_note(p, 13.5, VIOLET, a * 0.87)
-
 func _bookmark_tail(p: Vector2, a: float, s: float) -> void:
 	_poly(PackedVector2Array([p + Vector2(-9, 12) * s, p + Vector2(10, 12) * s, p + Vector2(10, 52) * s,
 		p + Vector2(1, 43) * s, p + Vector2(-14, 53) * s]), Color(RED.darkened(0.23), a))
@@ -472,66 +727,23 @@ func _bookmark(p: Vector2, a: float, s: float) -> void:
 	_bookmark_tail(p, a, s)
 	_disc(p, 17.0 * s, Color(CLAY, a))
 	_disc(p - Vector2(1, 2), 13.5 * s, Color(RED, a))
+	_arc(p - Vector2(1, 2), 11.4 * s, -2.91, -0.22, Color(PARCHMENT, a * 0.77), 1.5)
 	_diamond(p - Vector2(0, 2), Vector2(5, 8) * s, Color(CREAM, a))
-
-func _shelf(p: Vector2, i: int, ink: Color) -> void:
-	_plate(p + Vector2(0, 7), Vector2(36, 10), Color(SHADOW, ink.a), Color(PARCHMENT, ink.a))
-	_page(p - Vector2(0.0, 11.0), (i - 1) * 0.15, ink, 24.0, 33.0)
-
-func _tracks(p: Vector2, t: float, a: float, skip: bool) -> void:
-	for i in range(3):
-		var center := p + Vector2(-11 + 11 * i, 22 * i - 22)
-		var width := (169.0 if i == 1 else 131.0)
-		_plate(center, Vector2(width, 14), Color(CLAY, a * 0.84), Color(VIOLET if i == 1 else ASH, a * 0.72))
-	if skip:
-		_arrow(p + Vector2(-67 + 87 * t, 0), p + Vector2(-17 + 87 * t, 0), Color(CREAM, a), 4.0)
-	else:
-		_diamond(p + Vector2(-63, -2), Vector2(7, 12), Color(CREAM, a))
-
-func _grade(p: Vector2, a: float, high: bool) -> void:
-	_plate(p, Vector2(83, 54), Color(CLAY, a * 0.95), Color(CREAM, a), -0.10)
-	var text_ink := TEAL if high else BRASS
-	var rows := ["111 111 111", "001 101 101", "111 101 101", "001 101 101", "111 111 111"] if high else ["111 111", "100 001", "111 111", "001 100", "111 111"]
-	for y in range(5):
-		var row: String = rows[y]
-		for x in range(row.length()):
-			if row[x] == "1":
-				_rect(p + Vector2((x - row.length() / 2.0) * 5.3, (y - 2.5) * 5.7), Vector2(5.0, 5.3), Color(text_ink, a))
-	_star(p + Vector2(38, -23), 14.0, Color(CREAM, a), -0.22)
 
 func _note(p: Vector2, radius: float, hue: Color, a: float) -> void:
 	if a <= 0.005:
 		return
-	_disc(p, radius + 1.2, Color(SHADOW, a * 0.85))
-	_disc(p, radius * 0.83, Color(hue.darkened(0.42), a * 0.84))
-	_arc(p, radius, -2.88, 2.73, Color(hue.lightened(0.19), a * 0.92), 1.65)
-	_paint(Art.BRUSH, p + Vector2(-radius * 0.12, -radius * 0.63), Vector2(radius * 1.08, radius * 0.39),
-		Color(hue.lightened(0.46), a * 0.67), -0.19)
-
-func _loop_arrows(p: Vector2, t: float, a: float) -> void:
-	var colors: Array = MAP_INK[Style.CYCLE_HIT]
-	for i in range(2):
-		var angle := i * PI - 1.1 + t * 2.6
-		var point := p + Vector2.from_angle(angle) * 47.0
-		var ink := Color(colors[0 if i == 0 else 2], a * 0.83)
-		_arc(p, 47.0, angle - 1.28, angle, Color(colors[1], a * 0.60), 3.8)
-		_arc(p, 46.8, angle - 1.13, angle - 0.11, Color(colors[2], a * 0.64), 1.4)
-		var tangent := Vector2.from_angle(angle + PI * 0.5)
-		_paint(Art.BRUSH, point - tangent * 14.0, Vector2(38, 12), ink, tangent.angle())
-		var head := point + tangent * 9.0
-		_poly(PackedVector2Array([head, point - tangent * 8.0 + tangent.orthogonal() * 6.0,
-			point - tangent * 6.0, point - tangent * 11.0 - tangent.orthogonal() * 6.0]), ink)
-		_note(p + Vector2.from_angle(angle - 0.89) * 47.0, 5.5, colors[2], a * 0.67)
-
-func _seat_stone(p: Vector2, a: float) -> void:
-	var level := smoothstep(0.09, 0.25, age) * (1.0 - smoothstep(0.82, 1.04, age))
-	if _paint(Art.SEAT, p + Vector2(1, -31), Vector2(73, 64), Color(Color.WHITE, level * a)):
-		return
-	var path := PackedVector2Array([p + Vector2(-32, 0), p + Vector2(-35, -29), p + Vector2(-19, -43),
-		p + Vector2(24, -47), p + Vector2(40, -32), p + Vector2(39, 0)])
-	_poly(path, Color(CLAY, level * a * 0.89))
-	_stroke(path.slice(0, 5), Color(ASH, level * a * 0.65), 2.2)
-	_line(p + Vector2(-28, -30), p + Vector2(31, -34), Color(ASH, level * a * 0.40), 1.7)
+	var outline := PackedVector2Array([
+		p + Vector2(-1.33, 0.35) * radius, p + Vector2(-0.32, -0.81) * radius,
+		p + Vector2(1.30, -0.36) * radius, p + Vector2(0.54, 0.71) * radius,
+		p + Vector2(-0.85, 0.69) * radius,
+	])
+	_poly(outline, Color(hue.darkened(0.42), a * 0.96))
+	outline.append(outline[0])
+	_stroke(outline, Color(SHADOW, a * 0.9), 2.2)
+	_line(outline[1], outline[2], Color(hue.lightened(0.48), a * 0.97), 1.8)
+	_line(p + Vector2(-0.12, -0.37) * radius, p + Vector2(-0.56, 0.25) * radius,
+		Color(CREAM, a * 0.73), 1.3)
 
 func _curtain(p: Vector2, t: float, a: float) -> void:
 	var unfold := smoothstep(0.0, 0.48, t)
@@ -540,73 +752,16 @@ func _curtain(p: Vector2, t: float, a: float) -> void:
 	for side in [-1, 1]:
 		var center := p + Vector2(side * spread, -13)
 		var panel_size := Vector2(87.0 - unfold * 16.0, 153.0)
+		var top := p + Vector2(side * 71, -77)
+		var foot := p + Vector2(side * 85, 107)
+		_poly(PackedVector2Array([top - Vector2(3, 0), top + Vector2(3, 0),
+			foot + Vector2(28, 0), foot + Vector2(-28, 0)]), Color(PARCHMENT, a * unfold * 0.11))
+		_arc(foot, 13.0 + 7.0 * unfold, -1.14, -0.28, Color(PARCHMENT, a * unfold * 0.69), 1.6)
+		_star(foot, 5.3, Color(CREAM, a * unfold * 0.78), 0.17)
+		_paint(Art.CURTAIN, center + Vector2(side * 4, 4), panel_size, Color(SHADOW, a * 0.56), side * -0.035, side > 0)
 		if not _paint(Art.CURTAIN, center, panel_size, Color(cloth, a * 0.91), side * -0.035, side > 0):
 			_line(center + Vector2(0, -73), center + Vector2(side * 11, 59), Color(cloth, a * 0.66), 4.2)
 		_chips(center + Vector2(-side * 26, 52), t, Color(BRASS, a * 0.53), 56.0, 8)
-
-func _hush(p: Vector2, t: float, a: float) -> void:
-	var ink: Array = MAP_INK[Style.UNFORGIVING]
-	var radius := 41.0 + 27.0 * (1.0 - t)
-	for side in [-1, 1]:
-		var center := p + Vector2(side * radius, 11 + 19 * t)
-		_paint(Art.MICA, center, Vector2(36 + 14 * t, 96.0 + 12 * t), Color(ink[0], a * 0.75), side * 0.25, side < 0)
-		_paint(Art.BRUSH, center + Vector2(side * 13, 55), Vector2(63, 13), Color(ink[1], a * 0.72), side * 0.13, side < 0)
-	_chips(p, t, Color(ink[2], a * 0.72), 74.0, 9)
-
-func _lantern(p: Vector2, t: float, a: float) -> void:
-	var center := p + Vector2(0, -13 * t)
-	if _paint(Art.LANTERN, center, Vector2(40, 55), Color(Color.WHITE, a), 0.12 * sin(t * 7.4)):
-		_paint(Art.FLECKS, center + Vector2(5, -21 - 9 * t), Vector2(39, 29), Color(BRASS, a * 0.45))
-		return
-	_plate(center + Vector2(0, 6), Vector2(33, 42), Color(CLAY, a), Color(BRASS, a), 0.12)
-	_diamond(center + Vector2(0, 4), Vector2(7, 15) * (1.0 + 0.14 * sin(t * 14.0)), Color(CREAM, a), 0.07)
-	_arc(center - Vector2(0, 15), 9.0, -PI, 0.0, Color(PARCHMENT, a), 2.5)
-
-func _disco(p: Vector2, t: float, a: float) -> void:
-	var colors: Array = MAP_INK[Style.DISCO]
-	var at := p + Vector2(sin(t * 5.0) * 11.0, 2.0)
-	if not _paint(Art.MIRROR, at, Vector2(48, 50), Color(Color.WHITE.lerp(colors[0], 0.28), a), sin(t * 6.2) * 0.08):
-		_disc(at, 22, Color(colors[0], a))
-	for i in range(5):
-		var heading := (i * TAU / 5.0) + t * 2.4
-		var ray := Vector2.from_angle(heading)
-		var color := Color(colors[i % 3], a * (0.58 + i % 2 * 0.15))
-		_paint(Art.BRUSH, at + ray * (34 + (i % 2) * 13), Vector2(23, 9), color, heading)
-		_diamond(at + ray * (46 + (i % 2) * 13), Vector2(2.5, 4.5), color, heading)
-
-func _petals(p: Vector2, t: float, index: int, a: float) -> void:
-	var inks: Array = MAP_INK[Style.MY_LOVE]
-	for i in range(2 if index > 0 else 5):
-		var angle := -2.86 + fposmod(index * 1.31 + i * 0.67, 2.67)
-		var ray := Vector2.from_angle(angle)
-		var q := p + ray * (26.0 + (52.0 + 7 * (i % 4)) * t) + Vector2(0, 19.0 * t * t)
-		var size := Vector2(14.0 + i % 2 * 3, 29.0) * (1.0 - t * 0.49)
-		var color := Color(inks[0].lerp(inks[2], i % 2 * 0.48), a * 0.91)
-		if not _paint(Art.PETAL, q, size, color, angle + t * 0.83):
-			_diamond(q, size * 0.43, color, angle + t * 0.83)
-
-func _side_stream(p: Vector2, t: float, a: float) -> void:
-	var hues: Array = MAP_INK[Style.SIDETRACKED]
-	for row in range(2):
-		var origin := p + Vector2(-110 + row * 180, row * 24)
-		var path := PackedVector2Array()
-		for i in range(13):
-			path.append(origin + Vector2(i * 6.5, sin(i * 0.18) * (-24 if row == 0 else 27)))
-		_ribbon(path, 4.8, Color(hues[1], a * 0.72), Color(hues[row * 2], a * 0.78))
-		for i in [2, 6, 10]:
-			var glow := sin(PI * fposmod(t * 1.7 + i * 0.075 + row * 0.28, 1.0))
-			_note(path[i], 6.0 + glow * 3.5, hues[row * 2], a * (0.46 + glow * 0.42))
-
-func _ritual(p: Vector2, t: float, a: float) -> void:
-	var hues: Array = MAP_INK[Style.TSUKINAMI]
-	var ring := _circle_path(p, Vector2(76, 22), -PI * 0.8)
-	var curve := ring.slice(0, clampi(ceili(t * 123.0), 2, ring.size()))
-	_ribbon(curve, 3.2, Color(hues[1], a * 0.87), Color(hues[0], a * 0.92))
-	_stroke(_circle_path(p, Vector2(57, 14)), Color(hues[2], a * 0.46), 1.25)
-	for i in range(3):
-		var point := p + Vector2.from_angle(-2.9 + i * 1.04) * Vector2(70, 20)
-		var rise := maxf(0.0, t - i * 0.15)
-		_note(point - Vector2(0, rise * (21 + i * 9)), 6.0 + i * 0.6, hues[2], a * 0.68)
 
 func _disperse(p: Vector2, t: float, ink: Color) -> void:
 	_chips(p, t, ink, 95.0, 10)

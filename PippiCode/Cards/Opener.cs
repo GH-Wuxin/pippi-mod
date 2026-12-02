@@ -25,7 +25,7 @@ public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, 
             !ReferenceEquals(entry.CardPlay, cardPlay) && entry.CardPlay.Player == Owner &&
             entry.CardPlay.Card.Type == CardType.Attack && entry.HappenedThisTurn(combat));
 
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 3);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 3, phase: firstAttack ? 1 : 0);
         if (firstAttack && (await CardPileCmd.Draw(choiceContext, 1, Owner)).Any())
             PippiAttackAccents.Show(Owner.Creature, AttackAccent.CardDraw);
     }

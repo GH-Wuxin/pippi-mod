@@ -1,3 +1,4 @@
+using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -15,6 +16,8 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class CycleHitPower : InstancedPippiPower
 {
+    private Node2D? _baseball;
+
     public override PowerType Type => PowerType.Debuff;
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Chance", 50)];
 
@@ -24,8 +27,27 @@ public sealed class CycleHitPower : InstancedPippiPower
         set => DynamicVars["Chance"].BaseValue = value;
     }
 
-    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants) =>
-        participants.Contains(Owner) ? PowerCmd.Decrement(this) : Task.CompletedTask;
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        if (applier?.Player?.Character is global::Pippi.PippiCode.Character.Pippi)
+            _baseball = PippiTargetMark.Attach(Owner, TargetMark.CycleHit, Amount);
+        return Task.CompletedTask;
+    }
+
+    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (!participants.Contains(Owner))
+            return;
+        await PowerCmd.Decrement(this);
+        PippiTargetMark.Remaining(_baseball, Amount);
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        PippiTargetMark.Release(_baseball);
+        _baseball = null;
+        return Task.CompletedTask;
+    }
 
     [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Damage), [typeof(PlayerChoiceContext),
         typeof(IEnumerable<DamageTargetData>), typeof(decimal), typeof(ValueProp), typeof(Creature),
@@ -43,10 +65,11 @@ public sealed class CycleHitPower : InstancedPippiPower
             var hits = targetData.ToArray();
             for (int i = 0; i < hits.Length; i++)
             {
-                if (hits[i].target.Side == dealer.Side || !marks.Any(mark => rng.NextInt(100) < mark.Chance))
+                if (hits[i].target.Side == dealer.Side || marks.FirstOrDefault(mark => rng.NextInt(100) < mark.Chance) is not { } applied)
                     continue;
                 hits[i] = hits[i] with { target = allies.Length == 0 ? dealer : allies[rng.NextInt(allies.Length)] };
-                PippiSkillDisplay.Accent(SkillStyle.CycleHit, SkillCue.Effect, dealer, hits[i].target);
+                if (applied._baseball is not null)
+                    PippiSkillDisplay.CycleRedirect(dealer, hits[i].target);
             }
             targetData = hits;
         }

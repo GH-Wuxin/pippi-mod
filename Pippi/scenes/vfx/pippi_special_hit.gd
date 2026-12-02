@@ -8,11 +8,13 @@ const MULBERRY := Color("#613841")
 const CHARCOAL := Color("#312b2d")
 const SAND := Color("#aa987d")
 const HONEY := Color("#e7bd89")
+const APPROACH_ROSE := Color("#ed819f")
 
 enum Effect { BLACK, BLACK_END, FLASHLIGHT, STREAM, APPROACH, APPROACH_HIT }
 
 @export var effect: Effect = Effect.BLACK
 var charge := 0
+var threshold := 2
 var _age := 0.0
 var _direction := 0.0
 var _dust: Texture2D
@@ -93,19 +95,21 @@ func _draw_stream(t: float) -> void:
 
 
 func _draw_approach() -> void:
-	var t := clampf(_age / 0.29, 0.0, 1.0)
-	var fade := 1.0 - smoothstep(0.52, 0.92, _age)
-	var radius := lerpf(84.0 + 12.0 * float(charge), 24.0, smoothstep(0.0, 1.0, t))
-	for segment in range(4):
-		var tilt := 0.20 + TAU * float(segment) / 4.0
-		var curve := PackedVector2Array()
-		for i in range(13):
-			var u := float(i) / 12.0
-			var angle := tilt + u * (1.28 if charge > 0 else 1.14)
-			curve.append(Vector2.from_angle(angle) * (radius + 1.2 * sin(u * 18.0)) * Vector2(1, 0.91))
-		draw_polyline(curve, Color(CHARCOAL, fade * 0.71), 6.8, true)
-		draw_polyline(curve, Color(PARCHMENT, fade * 0.82), 2.1 + float(charge) * 0.31, true)
-	Brush.stamp(self, _dust, Vector2(-2, 13), Vector2(78, 60), Color(ROSE, fade * t * 0.28))
+	var t := smoothstep(0.02, 0.32, _age)
+	var alpha := smoothstep(0.0, 0.062, _age) * (1.0 - smoothstep(0.65, 0.95, _age))
+	var radius := lerpf(90.0 + float(charge) * 16.0, 27.0, t)
+	var ink := APPROACH_ROSE if charge < threshold else HONEY
+	draw_circle(Vector2.ZERO, 25.0, Color(MULBERRY, 0.16 * alpha), true, -1.0, true)
+	draw_arc(Vector2.ZERO, 25.0, 0.0, TAU, 48, Color(PARCHMENT, 0.49 * alpha), 1.9, true)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 72, Color(CHARCOAL, 0.79 * alpha), 5.2, true)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 72, Color(ink, alpha * 0.89), 2.5 + 0.36 * charge, true)
+	for i in range(charge):
+		var angle := -PI * 0.5 + (float(i) - (float(charge) - 1.0) * 0.5) * 0.42
+		var ray := Vector2.from_angle(angle)
+		draw_line(ray * (radius + 2.0), ray * (radius + 10.0), Color(ink, 0.82 * alpha), 2.4, true)
+	var at := Vector2(7, 6)
+	draw_circle(at, 3.0 + 2.2 * t, Color(ink, alpha), true, -1.0, true)
+	draw_circle(at, 1.9, Color(PARCHMENT, alpha * t), true, -1.0, true)
 
 
 func _draw_approach_hit(t: float) -> void:

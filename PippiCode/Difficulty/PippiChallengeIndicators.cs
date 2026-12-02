@@ -32,7 +32,8 @@ internal static class PippiChallengeIndicators
         if (!creature.IsEnemy || !creature.IsAlive || creature.CombatState is not { } combat)
             return;
 
-        if (PippiChallengeModes.Hidden(combat.RunState) && !HiddenCombat.IsExempt(creature))
+        if (PippiChallengeModes.Hidden(combat.RunState) && !HiddenCombat.IsExempt(creature) &&
+            !Act4.BanchoCombat.Suppresses(combat, Act4.BanchoMod.Hd))
         {
             Add<HiddenEnemyChallengePower>(creature);
         }
@@ -42,7 +43,8 @@ internal static class PippiChallengeIndicators
             return;
         if (PippiChallengeModes.Nightcore(combat.RunState))
             Add<NightcoreChallengePower>(creature);
-        else if (PippiChallengeModes.DoubleTime(combat.RunState))
+        else if (PippiChallengeModes.DoubleTime(combat.RunState) &&
+                 !Act4.BanchoCombat.Suppresses(combat, Act4.BanchoMod.Dt))
             Add<DoubleTimeChallengePower>(creature);
     }
 

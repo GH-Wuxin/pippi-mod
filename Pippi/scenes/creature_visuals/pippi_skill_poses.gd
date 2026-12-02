@@ -12,47 +12,47 @@ enum Cue { GUARD = 1, TEMPO, DRAW, SELECT, EXHAUST, QUEUE, EFFECT, HEAL, PAY, RE
 # Duration, free hands, choice hold, then keys (cel atlas, cel time, whole-body x/y, tilt).
 # The authored silhouette and the barrel stay rigid throughout.
 const PROFILES := {
-	Style.DEFEND: [0.44, false, false, [[&"block", 13, 3, 0, 2], [&"block", 25, -15, 3, -5], [&"block", 39, -10, 0, -2]]],
-	Style.HAND_SPEED: [0.54, true, false, [[&"power", 10, 11, 4, 6], [&"power", 18, 24, 7, 9], [&"power", 10, 18, 4, 4], [&"power", 23, 27, 2, 7], [&"power", 18, 12, 0, 2]]],
-	Style.WARMUP: [0.65, true, false, [[&"power", 10, -14, 0, -9], [&"power", 18, 12, 4, 7], [&"power", 25, 30, -14, 9], [&"power", 15, 8, 3, 2]]],
-	Style.SPEED_CHANGE: [0.62, false, false, [[&"cast", 13, -16, 3, -5], [&"cast", 24, -10, 3, -3], [&"cast", 26, -7, 3, -2], [&"cast", 36, 20, -5, 7], [&"cast", 52, 53, -8, 8]]],
-	Style.REPLAY: [0.55, false, false, [[&"cast", 48, 20, 0, 6], [&"cast", 40, -4, 2, 2], [&"cast", 24, -23, 7, -5], [&"cast", 15, -32, 4, -6]]],
-	Style.MISS: [0.52, false, false, [[&"hurt", 6, -18, -2, -7], [&"hurt", 11, -33, 5, -12], [&"hurt", 24, -24, 0, -6], [&"idle", 84, -8, 0, 2]]],
-	Style.STACK: [0.55, false, false, [[&"block", 8, 7, -3, 1], [&"block", 13, 10, 6, 5], [&"block", 19, 5, 9, 1], [&"block", 24, 0, 3, -3], [&"block", 33, 0, 0, 0]]],
-	Style.BOX_SELECT: [0.57, false, true, [[&"cast", 17, -6, -1, 3], [&"cast", 27, 18, -9, -1], [&"cast", 40, 36, 9, 10], [&"cast", 53, 31, 6, 5]]],
-	Style.PEN_DEFENSE: [0.60, false, false, [[&"block", 8, 11, -9, 2], [&"block", 19, 25, 1, 1], [&"block", 27, 17, 5, -7], [&"block", 40, 10, 0, -1]]],
-	Style.FLOW: [0.62, false, false, [[&"cast", 14, -25, 2, -4], [&"cast", 27, -8, -3, 3], [&"cast", 40, 34, -18, 8], [&"cast", 56, 65, -6, 10], [&"cast", 63, 35, 0, 5]]],
-	Style.BONUS_PP: [0.54, true, false, [[&"power", 14, 13, 3, 7], [&"power", 24, 21, 0, 3], [&"power", 37, 4, -12, -3], [&"power", 21, 0, 0, 1]]],
-	Style.LOW_AR: [0.76, false, false, [[&"cast", 12, -18, 5, -7], [&"cast", 16, -14, 5, -4], [&"cast", 21, -4, 4, 1], [&"cast", 29, 6, 3, 2], [&"cast", 40, 18, 0, 4]]],
-	Style.BREAK_SECTION: [0.77, true, false, [[&"block", 8, -6, 3, -6], [&"seat", 0, -13, 7, 0], [&"seat", 0, -13, 7, -1.7], [&"seat", 0, -13, 7, 0]]],
-	Style.DELETE_BEATMAP: [0.61, false, true, [[&"cast", 14, 9, -2, 3], [&"cast", 27, 24, 1, 5], [&"block", 18, 34, 12, 10], [&"block", 31, 16, 10, 5]]],
-	Style.BOOKMARK: [0.55, false, false, [[&"cast", 19, 12, -9, -1], [&"cast", 35, 44, 4, 6], [&"cast", 45, 28, 3, 2], [&"cast", 47, 15, 0, 1]]],
-	Style.DOUBLETAP: [0.53, false, false, [[&"tap", 10, 7, -2, 4], [&"tap", 18, 28, 0, 8], [&"tap", 11, 12, -2, 2], [&"tap", 21, 44, -4, 9], [&"block", 35, 18, 0, 1]]],
-	Style.EZ_POWER: [0.58, false, true, [[&"power", 8, -8, 0, -4], [&"power", 13, 3, 3, 2], [&"power", 24, 14, -9, 6], [&"power", 32, 17, -5, 3]]],
-	Style.SONG_SELECT: [0.55, false, true, [[&"cast", 23, -16, 1, -3], [&"cast", 29, -2, 3, 1], [&"cast", 38, 18, -5, 4], [&"cast", 43, 24, -2, 5]]],
-	Style.COLLECTION: [0.57, true, true, [[&"power", 9, -3, 0, -2], [&"power", 19, 18, 6, 3], [&"power", 26, 26, -7, 5], [&"power", 20, 10, 1, 1]]],
-	Style.SALVAGE: [0.66, false, false, [[&"block", 9, 9, 7, 3], [&"block", 23, -4, 10, -6], [&"block", 32, -23, 4, -7], [&"block", 41, -13, -4, -4]]],
-	Style.SKIP_INTRO: [0.50, false, true, [[&"cast", 15, -10, 0, -4], [&"cast", 28, 12, -4, 4], [&"cast", 51, 56, -9, 9], [&"cast", 60, 40, 0, 4]]],
-	Style.CAMP_OVERTIME: [0.57, true, false, [[&"power", 8, -7, 1, -2], [&"power", 15, 10, 8, 7], [&"power", 21, 26, 5, 7], [&"power", 18, 8, 0, 2]]],
-	Style.HIT_300: [0.62, false, false, [[&"hop", 8, 8, -2, 0], [&"hop", 15, 33, -16, 7], [&"hop", 20, 49, 0, 5], [&"hop", 31, 22, -6, 2]]],
-	Style.CYCLE_HIT: [0.68, false, false, [[&"arc", 9, -17, -6, -9], [&"arc", 17, 20, -11, 8], [&"arc", 25, 31, -5, 5], [&"arc", 37, 11, 0, -3]]],
-	Style.SAVE_ME: [0.54, true, false, [[&"power", 13, -8, 0, -5], [&"power", 19, 14, 3, 6], [&"power", 21, 5, -4, 3], [&"power", 16, -12, 0, -3]]],
-	Style.DOUBLE_TIME: [0.62, false, false, [[&"cast", 17, 0, -5, 4], [&"tap", 19, 30, -8, 6], [&"tap", 10, 9, -2, -2], [&"tap", 19, 58, -8, 8], [&"cast", 63, 36, 0, 3]]],
-	Style.RELAX: [0.66, true, false, [[&"power", 9, 2, 0, -2], [&"power", 16, -16, 4, -5], [&"power", 22, -14, -4, -2], [&"power", 14, -4, 0, 1]]],
-	Style.AUTO: [0.70, true, false, [[&"hop", 12, 16, -5, 4], [&"hop", 19, 40, 6, 8], [&"power", 24, 0, -14, -6], [&"power", 38, -54, -25, -9], [&"power", 53, -71, -6, -7], [&"power", 60, -63, 3, -2]]],
-	Style.FURIOSO: [0.69, false, true, [[&"cast", 13, 4, 5, 3], [&"cast", 25, 30, -8, -3], [&"arc", 14, 55, -14, 6], [&"arc", 22, 35, -9, 9], [&"cast", 52, 12, 0, -3]]],
-	Style.COMMUNITY: [0.67, true, true, [[&"power", 10, -10, 0, -5], [&"power", 20, 4, -2, 3], [&"power", 31, 35, -9, 8], [&"power", 44, 28, -14, 4], [&"power", 53, 12, -7, 0]]],
-	Style.CINEMA: [0.88, true, false, [[&"cast", 21, -14, 0, -3], [&"cast", 37, 20, 15, 10], [&"seat", 0, -10, 8, -1.5], [&"seat", 0, -10, 8, 0]]],
-	Style.NO_FAIL: [0.67, false, false, [[&"hurt", 10, -27, 10, -12], [&"hurt", 20, -21, 9, -8], [&"power", 16, -5, -4, 2], [&"power", 29, 18, -22, 7], [&"power", 46, 8, -9, 3]]],
-	Style.SCORE_V2: [0.60, true, false, [[&"power", 14, 12, -4, 4], [&"power", 22, 22, 3, 8], [&"power", 26, 13, -10, 2], [&"power", 29, 1, -9, -3]]],
-	Style.DISCO: [0.75, true, false, [[&"power", 15, -22, 2, -8], [&"power", 24, -13, -13, -5], [&"power", 33, 21, -6, 9], [&"power", 48, 42, -12, 12], [&"power", 57, 26, -5, 5], [&"power", 67, 6, 3, -1]]],
-	Style.MY_LOVE: [0.67, true, false, [[&"power", 14, -5, 5, -3], [&"power", 21, 0, 7, 0], [&"power", 32, 7, -19, 3], [&"power", 48, 9, -20, 1], [&"power", 59, 0, 0, -1]]],
-	Style.SIDETRACKED: [0.68, false, false, [[&"block", 13, -21, 5, -9], [&"block", 22, -32, 4, -10], [&"block", 35, -6, -7, 0], [&"block", 26, 29, 1, 9], [&"block", 42, 24, 0, 5]]],
-	Style.TSUKINAMI: [0.79, false, false, [[&"block", 12, 2, 5, 2], [&"block", 22, 13, 14, 12], [&"cast", 25, 21, 28, 15], [&"cast", 38, 31, 19, 12], [&"cast", 42, 14, 4, 5]]],
-	Style.UNFORGIVING: [0.90, false, false, [[&"block", 12, 2, 2, -2], [&"block", 21, -23, 12, -10], [&"block", 29, -27, 15, -10], [&"block", 39, -20, 6, -6], [&"block", 47, -11, 0, -3]]],
+	Style.DEFEND: [0.45, true, false, [[&"brace_open", 0, 2, 1, 1], [&"palm_guard", 0, -12, 3, 3], [&"palm_guard", 0, -9, 1, 3], [&"brace_open", 0, -3, 1, 0]]],
+	Style.HAND_SPEED: [0.58, true, false, [[&"key_left", 0, 8, 3, 6], [&"key_right", 0, 17, 3, 7], [&"key_left", 0, 16, 4, 5], [&"key_right", 0, 19, 4, 8], [&"palm_guard", 0, 8, 1, -2]]],
+	Style.WARMUP: [0.68, true, false, [[&"gather", 0, -5, 2, -4], [&"open_hands", 0, 1, -1, -1], [&"reach", 0, 8, 0, 2], [&"key_left", 0, 7, 3, 2], [&"key_left", 0, 7, 3, 2], [&"open_hands", 0, 4, 0, 0]]],
+	Style.SPEED_CHANGE: [0.67, true, false, [[&"point", 0, 1, 3, -2], [&"reach", 0, 12, 5, 3], [&"key_right", 0, 18, 6, 5], [&"key_right", 0, 18, 6, 5], [&"palm_guard", 0, 17, 3, 3], [&"brace_open", 0, 2, 1, 1]]],
+	Style.REPLAY: [0.63, true, true, [[&"gather", 0, -10, 4, -3], [&"point", 0, 1, 3, 1], [&"key_left", 0, 5, 5, 2], [&"key_left", 0, 5, 4, 2], [&"offer", 0, 2, 2, -1]]],
+	Style.MISS: [0.59, true, false, [[&"key_left", 0, 0, 0, 0], [&"startled", 0, 0, 0, -3], [&"startled", 0, 0, 0, -1], [&"open_hands", 0, 0, 0, 0]]],
+	Style.STACK: [0.63, true, false, [[&"brace_open", 0, 4, 4, 5], [&"palm_guard", 0, 17, 5, 9], [&"brace_open", 0, 7, 7, 4], [&"palm_guard", 0, 19, 8, 8], [&"brace_open", 0, 0, 4, 2]]],
+	Style.BOX_SELECT: [0.63, true, true, [[&"key_left", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0]]],
+	Style.PEN_DEFENSE: [0.59, false, false, [[&"block", 8, 7, -3, 1], [&"block", 25, 31, 5, 7], [&"block", 31, 27, 3, 5], [&"block", 52, 12, 1, 1]]],
+	Style.FLOW: [0.68, false, false, [[&"cast", 12, -24, 4, -5], [&"cast", 26, -6, 2, 0], [&"cast", 47, 42, -12, 8], [&"cast", 61, 67, -4, 10], [&"offer", 0, 30, 0, 2]]],
+	Style.BONUS_PP: [0.58, true, false, [[&"brace_open", 0, 1, 4, -3], [&"catch", 0, 6, -6, -6], [&"offer", 0, 20, -10, 3], [&"gather", 0, 7, 0, 0]]],
+	Style.LOW_AR: [0.73, true, false, [[&"brace_open", 0, -16, 6, -4], [&"palm_guard", 0, -7, 4, -2], [&"palm_guard", 0, -7, 4, -2], [&"point", 0, 15, 3, 5], [&"offer", 0, 10, 0, 1]]],
+	Style.BREAK_SECTION: [0.82, true, false, [[&"gather", 0, 0, 0, -1], [&"brace_open", 0, 0, 0, -2], [&"brace_open", 0, 0, 0, -2], [&"gather", 0, 0, 0, 0]]],
+	Style.DELETE_BEATMAP: [0.63, false, true, [[&"arc", 10, -7, -6, -7], [&"cast", 26, 20, -8, 4], [&"arc", 23, 43, 11, 12], [&"brace_open", 0, 24, 5, 4]]],
+	Style.BOOKMARK: [0.58, false, false, [[&"cast", 13, -2, -10, -6], [&"tap", 18, 55, 3, 9], [&"tap", 24, 42, 2, 6], [&"point", 0, 22, 1, 3]]],
+	Style.DOUBLETAP: [0.58, true, false, [[&"gather", 0, -3, 4, -2], [&"key_left", 0, 4, 5, 3], [&"offer", 0, 3, 3, 1], [&"key_right", 0, 10, 2, 3], [&"palm_guard", 0, 6, 2, 2]]],
+	Style.EZ_POWER: [0.58, true, true, [[&"brace_open", 0, -7, 2, -2], [&"palm_guard", 0, -1, 1, -1], [&"palm_guard", 0, 1, 1, -1], [&"offer", 0, 1, 2, 0]]],
+	Style.SONG_SELECT: [0.62, true, true, [[&"gather", 0, -9, 3, -3], [&"offer", 0, 3, 2, 0], [&"offer", 0, 5, 2, 1], [&"reach", 0, 14, 2, 3], [&"offer", 0, 11, 2, 1]]],
+	Style.COLLECTION: [0.68, true, true, [[&"offer", 0, -3, 1, -4], [&"gather", 0, 4, 4, 0], [&"gather", 0, 5, 4, 0], [&"catch", 0, 7, 3, 2], [&"gather", 0, 3, 2, 0]]],
+	Style.SALVAGE: [0.74, true, false, [[&"brace_open", 0, 3, 3, 4], [&"huddle", 0, 0, 5, 4], [&"kneel", 0, -5, 6, -2], [&"huddle", 0, -9, 7, 1], [&"palm_guard", 0, -4, 0, 2]]],
+	Style.SKIP_INTRO: [0.51, true, true, [[&"reach", 0, -6, 1, -3], [&"release", 0, 6, -2, 3], [&"release", 0, 9, -2, 4], [&"catch", 0, 4, 1, 1]]],
+	Style.CAMP_OVERTIME: [0.86, true, false, [[&"brace_open", 0, -3, 3, -3], [&"gather", 0, -3, 4, -1], [&"huddle", 0, -5, 4, 1], [&"huddle", 0, -6, 6, 0], [&"kneel", 0, -7, 6, 0], [&"seat", 0, -7, 8, 0], [&"seat", 0, -7, 8, 0]]],
+	Style.HIT_300: [0.62, false, false, [[&"block", 8, 0, 4, -3], [&"hop", 9, 4, -3, -2], [&"hop", 15, 17, -31, 2], [&"hop", 20, 30, -11, 6], [&"block", 34, 25, 4, 1], [&"block", 61, 12, 2, -1]]],
+	Style.CYCLE_HIT: [0.69, true, false, [[&"fist", 0, -12, 3, -4], [&"brace_open", 0, -17, 5, -5], [&"reach", 0, 15, 1, 7], [&"point", 0, 35, -2, 8], [&"reach", 0, 25, 1, 3], [&"offer", 0, 12, 2, 0]]],
+	Style.SAVE_ME: [0.65, true, false, [[&"brace_open", 0, -6, 1, -2], [&"gather", 0, -5, 5, -2], [&"huddle", 0, -5, 8, 1], [&"kneel", 0, -6, 8, 0], [&"huddle", 0, -4, 6, -1], [&"gather", 0, -1, 4, -2]]],
+	Style.DOUBLE_TIME: [0.64, true, false, [[&"brace_open", 0, -3, 3, -4], [&"pedal", 0, -4, 6, -2], [&"pedal", 0, 10, 6, 5], [&"reach", 0, 35, -2, 8], [&"release", 0, 47, -4, 10], [&"gather", 0, 32, 4, 1]]],
+	Style.RELAX: [0.69, true, false, [[&"gather", 0, -4, 3, -3], [&"offer", 0, 3, 2, -2], [&"offer", 0, 4, 2, -2], [&"open_hands", 0, 9, 2, 2], [&"gather", 0, 3, 1, -1]]],
+	Style.AUTO: [0.77, true, false, [[&"point", 0, 5, 0, 3], [&"pedal", 0, 14, 4, 5], [&"pedal", 0, 18, 5, 7], [&"pedal", 0, 16, 5, 6], [&"offer", 0, -15, -2, -5], [&"offer", 0, -42, 1, -6]]],
+	Style.FURIOSO: [0.72, true, true, [[&"cast", 13, -5, 5, -3], [&"arc", 6, -15, -4, -6], [&"arc", 11, -18, -5, -9], [&"arc", 20, 62, -12, 12], [&"cast", 49, 42, -7, 7], [&"catch", 0, 8, 0, 0]]],
+	Style.COMMUNITY: [0.7, true, true, [[&"offer", 0, -19, 2, -5], [&"open_hands", 0, 4, -7, 2], [&"point", 0, 31, -3, 7], [&"offer", 0, 21, 1, 4]]],
+	Style.CINEMA: [0.89, true, false, [[&"open_hands", 0, -18, 1, -6], [&"offer", 0, 1, 6, 2], [&"power", 6, -4, 7, 1], [&"huddle", 0, -8, 8, -1], [&"seat", 0, -13, 10, 0], [&"seat", 0, -13, 10, -0.5]]],
+	Style.NO_FAIL: [0.73, true, false, [[&"gather", 0, -4, 3, -2], [&"offer", 0, 3, -6, 2], [&"open_hands", 0, 5, -3, 1], [&"brace_open", 0, 2, 1, 0], [&"gather", 0, 0, 0, 0]]],
+	Style.SCORE_V2: [0.62, true, false, [[&"gather", 0, 6, 5, 2], [&"offer", 0, 14, 0, 6], [&"point", 0, 29, -5, 8], [&"catch", 0, 3, 0, -3]]],
+	Style.DISCO: [0.78, true, false, [[&"brace_open", 0, -12, 3, -4], [&"open_hands", 0, -11, 3, -5], [&"pedal", 0, 11, 5, 2], [&"open_hands", 0, 19, 3, 6], [&"offer", 0, 9, 2, 2], [&"brace_open", 0, 4, 1, 0]]],
+	Style.MY_LOVE: [0.7, true, false, [[&"gather", 0, -7, 4, -4], [&"gather", 0, 0, 3, -1], [&"open_hands", 0, 11, -9, 4], [&"offer", 0, 11, -4, 3], [&"gather", 0, 0, 1, 0]]],
+	Style.SIDETRACKED: [0.74, false, false, [[&"brace_open", 0, -24, 5, -9], [&"block", 8, -32, 5, -10], [&"block", 19, -39, 5, -12], [&"block", 35, -9, -8, 0], [&"block", 24, 38, 0, 12], [&"block", 49, 33, 0, 8], [&"palm_guard", 0, 24, 0, 5]]],
+	Style.TSUKINAMI: [0.86, true, false, [[&"offer", 0, 1, 4, 1], [&"power", 6, 5, 6, 2], [&"huddle", 0, 7, 7, 4], [&"kneel", 0, 12, 10, 7], [&"kneel", 0, 20, 13, 11], [&"huddle", 0, 18, 8, 4], [&"gather", 0, 11, 6, 3]]],
+	Style.UNFORGIVING: [0.84, true, false, [[&"brace_open", 0, -5, 3, -3], [&"palm_guard", 0, -19, 6, -5], [&"gather", 0, -26, 8, -5], [&"gather", 0, -24, 8, -3], [&"brace_open", 0, -12, 5, -2]]],
 }
 const NEUTRAL := [&"idle", 0.0, 0.0, 0.0, 0.0]
-const AUTO_RETURN := [[&"power", 18, -29, 4, -7], [&"power", 23, -11, 5, 6], [&"power", 17, 2, 0, 2]]
+const AUTO_RETURN := [[&"pedal", 0, -29, 4, -7], [&"gather", 0, -13, 4, 5], [&"offer", 0, 2, 0, 1]]
 const SETTLE := 0.26
 var kind := 0
 var clip: StringName = &"idle"
@@ -67,6 +67,20 @@ var _duration := 0.0
 var _last_beat := -1.0
 var _held := false
 var _keys: Array = []
+
+static func skill_duration(style: int) -> float:
+	return float(PROFILES[style][0]) * 1.08 + 0.055
+
+static func cue_start(style: int, cue: int) -> float:
+	var duration := skill_duration(style)
+	match cue:
+		Cue.GUARD:
+			return clampf(duration * (0.39 if style in [Style.DEFEND, Style.PEN_DEFENSE] else 0.28), 0.14, 0.25)
+		Cue.TEMPO:
+			return clampf(duration * 0.28, 0.13, 0.22)
+		Cue.SELECT, Cue.EXHAUST, Cue.EFFECT:
+			return clampf(duration * 0.34, 0.16, 0.25)
+	return minf(duration * 0.26, 0.21)
 
 func start(style: int, auto_return := false) -> void:
 	start_profile(style, PROFILES[style], auto_return)

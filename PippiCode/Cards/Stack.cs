@@ -8,6 +8,7 @@ using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.ValueProps;
 
@@ -15,9 +16,13 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Stack() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
+    private const int BlockPerGain = 2;
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new BlockVar(2, ValueProp.Move), new DynamicVar("Times", 4)];
+        [new BlockVar(BlockPerGain, ValueProp.Move), new GrowthBlockVar("FirstBlock", BlockPerGain), new DynamicVar("Times", 4)];
+
+    protected override void AddExtraArgsToDescription(LocString description) =>
+        description.Add("HasGrowth", CombatState is not null && PippiBalance.AvailableGrowth(this) > 0);
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {

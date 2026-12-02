@@ -2,6 +2,7 @@ using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 
 namespace Pippi.PippiCode.Powers;
@@ -41,10 +42,16 @@ public sealed class SuddenDeathModPower : RareBuff
         if (_queued.Contains(play.Card))
         {
             if (!play.IsFirstInSeries && play.PlayIndex <= Amount)
-                PippiPowerDisplay.Signal(Owner, PowerStyle.SuddenDeath, hit: play.Target);
+                PippiPowerDisplay.BeginSuddenDeathReplay(Owner, play.Card);
             if (play.IsLastInSeries)
                 _queued.Remove(play.Card);
         }
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        PippiPowerDisplay.EndSuddenDeathReplay(Owner, play.Card);
         return Task.CompletedTask;
     }
 

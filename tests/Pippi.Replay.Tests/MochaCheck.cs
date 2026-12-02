@@ -45,6 +45,8 @@ public static partial class ReplayCheck
         var run = player.RunState;
         var manager = RunManager.Instance;
         Check("Ancient switch stored in new run", run.Modifiers.OfType<PippiAncientRules>().Count(), forced ? 1 : 0);
+        var rules = ModelDb.Modifier<PippiAncientRules>();
+        Check("Ancient toggle tooltip has localized text", rules.Title.Exists() && rules.Description.Exists() ? 1 : 0, 1);
         if (suite == "classic-mocha-vanilla")
         {
             Check("Other character with switch off keeps the vanilla ancients",

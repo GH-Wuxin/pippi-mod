@@ -30,12 +30,14 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         int removed = before - target.Block;
         if (removed > 0 && target.IsHittable)
         {
-            if (target.Block > 0)
-                PippiAttackAccents.Show(target, AttackAccent.ShieldChip, Math.Clamp(removed / 18f, 0.7f, 1.5f));
-            else
+            var attack = DamageCmd.Attack(removed).FromCard(this, play).Targeting(target).WithPippiHitEffect();
+            using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.PenPry,
+                PippiCardAttacks.EnemyHitEffect, [target], attack, removed, this);
+            if (target.Block == 0)
                 VfxCmd.PlayOnCreatureCenter(target, "vfx/vfx_block_broken");
-            await DamageCmd.Attack(removed).FromCard(this, play).Targeting(target)
-                .WithPippiHitEffect().ExecutePresented(context, this);
+            else if (motion is null)
+                PippiAttackAccents.Show(target, AttackAccent.ShieldChip, Math.Clamp(removed / 18f, 0.7f, 1.5f));
+            await attack.Execute(context);
         }
     }
 

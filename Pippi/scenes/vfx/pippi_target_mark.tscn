@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Pippi/scenes/vfx/pippi_target_mark.gd" id="1_seal"]
+
+[node name="PippiTargetMark" type="Node2D"]
+z_index = 4
+script = ExtResource("1_seal")

@@ -35,6 +35,7 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
         {
             if (Light) PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
             else PippiBalance.GrantNextPlayFree(moved.cardAdded);
+            PippiAttackAccents.ShowCostTurn(moved.cardAdded);
         }
     }
 

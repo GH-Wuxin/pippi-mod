@@ -1,5 +1,6 @@
 {
   "PIPPI_PP_REWARD": "{Grade} rank　+{Amount} pp",
+  "PIPPI_BAN_RELIC_REWARD": "Choose a Relic",
   "PIPPI_TOUCH_TARGET": "Tap an enemy　{Tap}/{Total}",
   "PIPPI_PP.tip": "Earn pp from combat grades. Spend it on extra rest site actions, selected events, or shop purchases at 2 pp per gold.",
   "PIPPI_PP_SHOP.substitute_on": "Use pp: on",

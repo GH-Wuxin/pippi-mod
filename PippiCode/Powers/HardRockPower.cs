@@ -26,8 +26,25 @@ public sealed class HardRockPower : PippiPower
         [new DynamicVar("FirstRound", 0), new DynamicVar("FirstStrength", 0),
          new DynamicVar("SecondRound", 0), new DynamicVar("SecondStrength", 0)];
 
-    protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
-        ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
+    protected override string SmartDescriptionLocKey
+    {
+        get
+        {
+            var run = IsMutable ? Owner?.CombatState?.RunState : null;
+            if (IsMutable && Owner?.Monster is Act4.Ppy)
+                return Id.Entry + (PippiChallengeModes.Whitecar(run) ? ".fourthWhitecar" : ".fourth");
+            if (run == null || !PippiChallengeModes.Whitecar(run))
+                return base.SmartDescriptionLocKey;
+
+            return run.CurrentActIndex switch
+            {
+                0 => Id.Entry + ".whitecarAct1",
+                1 => Id.Entry + ".whitecarAct2",
+                2 => Id.Entry + ".whitecarAct3",
+                _ => base.SmartDescriptionLocKey
+            };
+        }
+    }
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
@@ -52,7 +69,12 @@ public sealed class HardRockPower : PippiPower
         if (side != CombatSide.Player || round <= _lastGrantRound || !Owner.IsAlive) return;
 
         int strength;
-        if (PippiChallengeModes.Whitecar(combatState.RunState))
+        if (Owner.Monster is Act4.Ppy)
+        {
+            strength = PippiChallengeSchedule.FourthStrength(round, PippiChallengeModes.Whitecar(combatState.RunState));
+            if (strength == 0) return;
+        }
+        else if (PippiChallengeModes.Whitecar(combatState.RunState))
         {
             strength = PippiChallengeSchedule.WhitecarStrength(combatState.RunState.CurrentActIndex, round);
             if (strength == 0) return;

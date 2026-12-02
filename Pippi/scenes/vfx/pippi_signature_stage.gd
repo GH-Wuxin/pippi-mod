@@ -1,8 +1,12 @@
 extends Node2D
 
-const Brush := preload("res://Pippi/scenes/vfx/pippi_combat_fx_brush.gd")
+signal painted_contact(point: Vector2)
 
-enum Attack { YOMI = 1, BLACK, FLASHLIGHT, STREAM, APPROACH }
+const Brush := preload("res://Pippi/scenes/vfx/pippi_combat_fx_brush.gd")
+const Pigment := preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
+const Painting := preload("res://Pippi/scenes/vfx/pippi_attack_painting.gd")
+
+const Attack := Painting.Signature
 
 const RELEASE := 0.58
 const SOOT := Color("#2d272a")
@@ -27,25 +31,37 @@ var _last_strike := -4.0
 var _finish_time := -1.0
 var _caster_floor := Vector2.ZERO
 var _last_target := Vector2.ZERO
+var _figure: Node2D
+var _focus := Vector2.ZERO
+var _has_focus := false
+var _sweep := false
 var _centers: Array[Vector2] = []
 var _feet: Array[Vector2] = []
 var _pulses: Array[GroundPulse] = []
 var _last_wave: PackedVector2Array = []
 var _dust: Texture2D
 var _ground_dust: Texture2D
+var _pigment: Node2D
+var _contacts: Array[Array] = []
 
 
 func _ready() -> void:
 	Brush.prepare(self)
 	_dust = Brush.texture(Brush.DUST)
 	_ground_dust = Brush.texture(Brush.GROUND_DUST)
+	_pigment = Pigment.layer(self, _draw_pigment)
 
 
-func begin(kind: int, floor: Vector2, centers: Array[Vector2], feet: Array[Vector2]) -> void:
+func begin(kind: int, floor: Vector2, centers: Array[Vector2], feet: Array[Vector2], phase := 0,
+		figure: Node2D = null, focus := Vector2.ZERO, has_focus := false) -> void:
 	_kind = kind
 	_caster_floor = floor
 	_centers = centers
 	_feet = feet
+	_figure = figure
+	_focus = focus
+	_sweep = phase > 0
+	_has_focus = has_focus
 
 
 func strike(target: Vector2) -> void:
@@ -55,12 +71,18 @@ func strike(target: Vector2) -> void:
 		if _age - _last_strike > 0.055:
 			_last_wave.clear()
 		var floor := _floor_for(target)
+		for i in range(_pulses.size() - 1, -1, -1):
+			if _pulses[i].floor.is_equal_approx(floor):
+				_pulses.remove_at(i)
 		_pulses.append(GroundPulse.new(floor, _age))
 		if not _last_wave.has(floor):
 			_last_wave.append(floor)
 	_last_strike = _age
+	var origin := _last_target if strike_count > 0 and _kind == Attack.STREAM else _hand_origin()
 	_last_target = target
+	_contacts.append([target, _age, strike_count, origin])
 	strike_count += 1
+	painted_contact.emit(target)
 
 
 func finish() -> void:
@@ -74,7 +96,30 @@ func _process(delta: float) -> void:
 		return
 	while not _pulses.is_empty() and _age - _pulses[0].at >= 0.31:
 		_pulses.pop_front()
+	while not _contacts.is_empty() and _age - float(_contacts[0][1]) >= 0.43:
+		_contacts.pop_front()
 	queue_redraw()
+	_pigment.queue_redraw()
+
+
+func _draw_pigment(canvas: Node2D) -> void:
+	var newest := {}
+	for i in range(_contacts.size() - 1, -1, -1):
+		var contact: Array = _contacts[i]
+		var point: Vector2 = contact[0]
+		if _kind in [Attack.BLACK, Attack.FLASHLIGHT] and newest.has(point):
+			continue
+		newest[point] = true
+		Painting.contact(canvas, _kind, to_local(point), to_local(_floor_for(point)) - Vector2(0, 15),
+			to_local(contact[3]), int(contact[2]), 0, (_age - float(contact[1])) / 0.43)
+
+
+func _hand_origin() -> Vector2:
+	if is_instance_valid(_figure):
+		var hand: Vector2 = _figure.signature_source_point(_kind)
+		if hand.is_finite():
+			return hand
+	return _caster_floor + Vector2(60, -112)
 
 
 func _floor_for(target: Vector2) -> Vector2:
@@ -90,21 +135,13 @@ func _floor_for(target: Vector2) -> Vector2:
 
 func _draw() -> void:
 	match _kind:
-		Attack.YOMI:
-			if _first_hit >= 0.0:
-				_draw_step(to_local(_caster_floor) + Vector2(105, -5), _age - _first_hit, false)
 		Attack.BLACK:
 			_draw_black()
 		Attack.FLASHLIGHT:
 			_draw_flashlight()
 		Attack.STREAM:
-			if strike_count > 0:
-				_draw_step(to_local(_caster_floor) + Vector2(25.0, -6.0), _age - _last_strike, false)
 			if strike_count > 1 and _finish_time >= 0.0:
 				_draw_stream_finish()
-		Attack.APPROACH:
-			if _first_hit >= 0.0:
-				_draw_step(to_local(_caster_floor) + Vector2(22.0, -8.0), _age - _first_hit, false)
 
 
 func _draw_step(at: Vector2, time: float, heavy: bool) -> void:
@@ -124,8 +161,6 @@ func _draw_step(at: Vector2, time: float, heavy: bool) -> void:
 
 
 func _draw_black() -> void:
-	if _first_hit >= 0.0:
-		_draw_step(to_local(_caster_floor) + Vector2(28, -5), _age - _first_hit, true)
 	for pulse in _pulses:
 		var t := clampf((_age - pulse.at) / 0.31, 0.0, 1.0)
 		var at := to_local(pulse.floor) - Vector2(0, 16)
@@ -186,26 +221,29 @@ func _draw_flashlight() -> void:
 		if point.x > right.x:
 			right = point
 	var phase := 0.5 - 0.5 * cos(minf(_age / 0.56, 3.0) * PI)
-	var position := left.lerp(right, phase)
-	var floor := to_local(position) + Vector2(0, 21)
-	var roof := to_local(left.lerp(right, 0.43)) - Vector2(27, 422)
+	var position := _focus if _has_focus and not _sweep else left.lerp(right, phase)
+	var floor := to_local(position) + Vector2(0, 17)
+	var lamp := to_local(_hand_origin())
+	var across := (floor - lamp).normalized().orthogonal()
+	var beam_width := 78.0 if _sweep else 49.0
 	var fade := smoothstep(0.05, 0.29, _age)
 	if _finish_time >= 0.0:
 		fade *= 1.0 - smoothstep(0.0, 0.35, _age - _finish_time)
 	for strip in range(10):
 		var a := float(strip) / 5.0 - 1.0
 		var b := float(strip + 1) / 5.0 - 1.0
-		var color_a := Color(OLD_GOLD, fade * 0.42 * cos(a * PI * 0.5))
-		var color_b := Color(OLD_GOLD, fade * 0.42 * cos(b * PI * 0.5))
+		var color_a := Color(OLD_GOLD, fade * 0.29 * cos(a * PI * 0.5))
+		var color_b := Color(OLD_GOLD, fade * 0.29 * cos(b * PI * 0.5))
 		draw_polygon(PackedVector2Array([
-			roof + Vector2(56 * a, 0), roof + Vector2(56 * b, 0),
-			floor + Vector2(159 * b, -13 * b * b), floor + Vector2(159 * a, -13 * a * a),
+			lamp + across * (6.0 * a), lamp + across * (6.0 * b),
+			floor + across * (beam_width * b), floor + across * (beam_width * a),
 		]), PackedColorArray([Color(color_a, color_a.a * 0.15), Color(color_b, color_b.a * 0.15), color_b, color_a]))
-	Brush.stamp(self, _ground_dust, floor - Vector2(0, 5), Vector2(282, 88),
-		Color(OLD_GOLD, 0.48 * fade), 0.12)
-	for i in range(8):
+	Brush.stamp(self, _ground_dust, floor - Vector2(0, 5), Vector2(beam_width * 1.9, 42),
+		Color(OLD_GOLD, 0.35 * fade), 0.12)
+	draw_circle(lamp, 5.2, Color(PARCHMENT, 0.84 * fade), true, -1.0, true)
+	for i in range(3):
 		var t := fposmod(_age * (0.24 + float(i % 3) * 0.07) + float(i) * 0.21, 1.0)
-		var motes := roof.lerp(floor, t) + Vector2(sin(i * 23.0 + _age) * 76.0 * t, 0)
+		var motes := lamp.lerp(floor, t) + across * (sin(i * 23.0 + _age) * 27.0 * t)
 		var alpha := smoothstep(0.08, 0.32, t) * (1.0 - smoothstep(0.78, 1.0, t))
 		draw_circle(motes, 1.4 + float(i % 3) * 0.48, Color(PARCHMENT, fade * alpha * 0.60), true, -1.0, true)
 

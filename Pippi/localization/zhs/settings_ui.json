@@ -1,6 +1,6 @@
 {
   "PIPPI-PIPPI_ANCIENTS_ONLY.title": "只出现 Pippi 模组的先古之民",
-  "PIPPI-PIPPI_ANCIENTS_ONLY.description": "开启后，标准和恐惧新局的第一幕固定遇见双子，第二幕遇见 mocha，第三幕遇见 Yuzu。适用于所有队伍。联机时使用房主的设置。",
+  "PIPPI-PIPPI_ANCIENTS_ONLY.hover.desc": "开启后，标准和恐惧新局的第一幕固定遇见双子，第二幕遇见 mocha，第三幕遇见 Yuzu。适用于所有队伍。联机时使用房主的设置。",
   "PIPPI-BEATMAP_VOLUME.title": "谱面音量",
   "PIPPI-LIGHT_MODE.title": "Pippi Light",
   "PIPPI-LIGHT_MODE.hover.desc": "更平衡的pippi"

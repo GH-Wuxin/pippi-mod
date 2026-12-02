@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using Pippi.PippiCode.Cards;
@@ -8,6 +9,11 @@ namespace Pippi.PippiCode.Character;
 
 internal static class PippiCardMotion
 {
+    internal static bool HasPresentation(CardPlay play) =>
+        play.Player.Character is Pippi &&
+        play.Player.Creature.GetCreatureNode()?.Body?.HasMethod("begin_signature") == true &&
+        (play.Card is TheBigBlack or YomiYori || play.Card is PippiCard card && StyleFor(card) != SignatureAttack.None);
+
     internal static async Task<AttackCommand> ExecutePresented(this AttackCommand attack,
         PlayerChoiceContext context, PippiCard card, int phase = 0, Creature? target = null)
     {
@@ -15,7 +21,7 @@ internal static class PippiCardMotion
         var owner = card.Owner.Creature;
         IEnumerable<Creature> anchors = target is null ? owner.CombatState?.HittableEnemies ?? [] : [target];
         using var motion = style == SignatureAttack.None ? null : PippiSignatureAttack.Begin(
-            owner, style, PippiCardAttacks.EnemyHitEffect, anchors, attack, phase);
+            owner, style, PippiCardAttacks.EnemyHitEffect, anchors, attack, phase, card);
         return await attack.Execute(context);
     }
 
@@ -26,7 +32,6 @@ internal static class PippiCardMotion
         HardRockMod => SignatureAttack.HardRock,
         SideToSide => SignatureAttack.SideToSide,
         Overaim => SignatureAttack.Overaim,
-        PenPry => SignatureAttack.PenPry,
         Jump => SignatureAttack.Jump,
         FullScreenJump => SignatureAttack.FullScreenJump,
         RepeatSlider => SignatureAttack.RepeatSlider,

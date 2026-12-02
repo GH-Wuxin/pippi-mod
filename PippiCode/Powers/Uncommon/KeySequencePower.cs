@@ -10,7 +10,8 @@ namespace Pippi.PippiCode.Powers;
 public sealed class KeySequencePower : TurnLimitedPippiPower
 {
     private int _step;
-    internal int VisualProgress => LightMode.For(Owner.Player) && TriggersThisTurn > 0 ? 0 : _step;
+    internal bool VisualAvailable => !LightMode.For(Owner.Player) || TriggersThisTurn == 0;
+    internal int VisualProgress => VisualAvailable ? _step : 0;
     private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,

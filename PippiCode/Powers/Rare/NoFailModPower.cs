@@ -14,6 +14,18 @@ public sealed class NoFailModPower : RareBuff
     public override PowerStackType StackType => PowerStackType.Single;
     private bool _limitedNextHit;
 
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        PippiSkillDisplay.SetNoFailNet(Owner, true);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        PippiSkillDisplay.SetNoFailNet(oldOwner, oldOwner.HasPower<NoFailModPower>());
+        return Task.CompletedTask;
+    }
+
     public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource)
     {

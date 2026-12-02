@@ -1,3 +1,4 @@
+using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -17,17 +18,26 @@ public sealed class TouchDeviceMod() : PippiModCard(2, CardType.Attack, TargetTy
     {
         var target = cardPlay.Target;
         Creature? previous = null;
-        for (int tap = 0; tap < DynamicVars["Taps"].IntValue && !CombatManager.Instance.IsOverOrEnding; tap++)
+        var tablet = PippiSignatureAttack.OpenTouchTablet(Owner.Creature, DynamicVars["Taps"].IntValue);
+        try
         {
-            if (AutopilotModPower.ForcedTarget(this) is { } forced)
-                target = forced;
-            else if (tap > 0 || target?.IsHittable != true)
-                target = cardPlay.IsAutoPlay ? Owner.RunState.Rng.CombatTargets.NextItem(CombatState!.HittableEnemies)
-                    : await TouchTargetChoice.Pick(choiceContext, Owner, previous, tap + 1, DynamicVars["Taps"].IntValue);
-            if (target?.IsHittable != true)
-                break;
-            await CreateAttack(cardPlay).Targeting(target).ExecutePresented(choiceContext, this, tap, target);
-            previous = target;
+            for (int tap = 0; tap < DynamicVars["Taps"].IntValue && !CombatManager.Instance.IsOverOrEnding; tap++)
+            {
+                if (AutopilotModPower.ForcedTarget(this) is { } forced)
+                    target = forced;
+                else if (tap > 0 || target?.IsHittable != true)
+                    target = cardPlay.IsAutoPlay ? Owner.RunState.Rng.CombatTargets.NextItem(CombatState!.HittableEnemies)
+                        : await TouchTargetChoice.Pick(choiceContext, Owner, previous, tap + 1, DynamicVars["Taps"].IntValue);
+                if (target?.IsHittable != true)
+                    break;
+                await CreateAttack(cardPlay).Targeting(target).ExecutePresented(choiceContext, this, tap, target);
+                previous = target;
+            }
+        }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(tablet))
+                tablet!.Call("stow");
         }
     }
 

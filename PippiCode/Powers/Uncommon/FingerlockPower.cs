@@ -1,3 +1,4 @@
+using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -14,6 +15,7 @@ public sealed class FingerlockPower : InstancedPippiPower
     public override PowerType Type => PowerType.Debuff;
     private bool _targetTurnStarted;
     private int _strengthLost;
+    private Node2D? _binding;
 
     public override async Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
@@ -21,7 +23,7 @@ public sealed class FingerlockPower : InstancedPippiPower
         await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Owner, -Amount, applier, cardSource, silent: true);
         _strengthLost = Math.Max(0, before - Owner.GetPowerAmount<StrengthPower>());
         if (_strengthLost > 0)
-            PippiAttackAccents.Show(Owner, AttackAccent.StrengthDust);
+            _binding = PippiTargetMark.Attach(Owner, TargetMark.Fingerlock, _strengthLost);
     }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
@@ -37,6 +39,8 @@ public sealed class FingerlockPower : InstancedPippiPower
 
     public override Task AfterRemoved(Creature oldOwner)
     {
+        PippiTargetMark.Release(_binding);
+        _binding = null;
         int restore = _strengthLost;
         _strengthLost = 0;
         return restore > 0 && oldOwner.IsAlive

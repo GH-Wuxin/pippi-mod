@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Nodes.Events;
 using Pippi.PippiCode.Character;
+using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Ancients;
 
@@ -27,6 +28,8 @@ public sealed class Yuzu : CustomAncientModel
     public override string CustomMapIconOutlinePath => Images + "map_outline.png";
     public override string CustomRunHistoryIconPath => Images + "portrait.png";
     public override string CustomRunHistoryIconOutlinePath => Images + "portrait_outline.png";
+    public override IEnumerable<CharacterModel> AnyCharacterDialogueBlacklist =>
+        [ModelDb.Character<PippiCharacter>()];
 
     public override bool IsValidForAct(ActModel act) =>
         act is Glory && CurrentGeneratingRunState.State is { } run && ManiMari.EligibleForPippiAncients(run);

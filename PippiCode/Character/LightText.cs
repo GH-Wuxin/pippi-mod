@@ -99,6 +99,7 @@ internal static class LightText
             "PIPPI-ONE_NOTE.description",
             "PIPPI-OSU_STABLE.description",
             "PIPPI-PEPPY.description",
+            "PIPPI-RETRY_RELIC.description",
             "PIPPI-SAYO_KEYPAD.description",
             "PIPPI-TABLET_STYLUS.description",
         },

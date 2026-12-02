@@ -79,7 +79,12 @@ public sealed class AutopilotModPower : RareBuff
     public override Task BeforeAttack(AttackCommand command)
     {
         if (command.Attacker == Owner)
-            AttackKinds.Push(command.IsSingleTargeted || command.IsRandomlyTargeted);
+        {
+            bool aimed = command.IsSingleTargeted || command.IsRandomlyTargeted;
+            AttackKinds.Push(aimed);
+            if (aimed && command.ModelSource is CardModel card && IsAimedAttack(card))
+                PippiPowerDisplay.Signal(Owner, PowerStyle.Autopilot);
+        }
         return Task.CompletedTask;
     }
 

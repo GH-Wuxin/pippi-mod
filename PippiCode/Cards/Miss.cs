@@ -26,7 +26,7 @@ public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, Tar
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 1);
-        if (await ExhaustFromHand(choiceContext, prefs) == 0)
+        if (await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.Miss)) == 0)
             return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         if (Light) await PlayerCmd.GainEnergy(1, Owner);

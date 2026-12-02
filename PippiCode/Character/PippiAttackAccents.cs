@@ -14,7 +14,7 @@ namespace Pippi.PippiCode.Character;
 internal enum AttackAccent
 {
     Fracture = 1, MetalFlecks, ShieldChip, CardDraw, FarmTicket,
-    InkStamp, BountyPaid, UpgradeEmber, ArtifactClasp, StrengthDust, CostTurn
+    BountyPaid, UpgradeEmber, CostTurn
 }
 
 internal static class PippiAttackAccents

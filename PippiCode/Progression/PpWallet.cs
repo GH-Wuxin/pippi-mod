@@ -115,6 +115,20 @@ internal static class PpWallet
         return true;
     }
 
+    internal static bool TrySpendTogether(IReadOnlyList<Player> players, int amount)
+    {
+        if (amount < 0 || players.Any(player => Balance(player) < amount))
+            return false;
+        if (amount == 0)
+            return true;
+
+        foreach (var player in players)
+            SavedBalance[player] -= amount;
+        foreach (var player in players)
+            Changed?.Invoke(player);
+        return true;
+    }
+
     public static void Refund(Player player, int amount)
     {
         if (amount > 0)

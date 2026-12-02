@@ -35,9 +35,11 @@ public sealed class SpunOutModPower : InstancedPippiPower
         for (int i = 0; i < spins && !CombatManager.Instance.IsOverOrEnding && Owner.IsAlive; i++)
         {
             PippiPowerDisplay.Signal(Owner, PowerStyle.SpunOut, value: i + 1);
-            await CreatureCmd.GainBlock(Owner, SpinBlock, ValueProp.Unpowered, null);
-            await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, SpinDamage,
+            await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, SpinBlock);
+            var hits = await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, SpinDamage,
                 ValueProp.Unpowered, Owner, null, null);
+            foreach (var hit in hits)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.SpunOut, PowerBeat.Spent, hit.Receiver, i + 1);
         }
     }
 }

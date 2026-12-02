@@ -33,6 +33,7 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
             return;
 
         PippiSkillDisplay.Confirm(this);
+        PippiSkillDisplay.MarkEncore(this, chosen);
         _pendingReplay = chosen;
         try
         {

@@ -3,12 +3,17 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Encounters;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Unlocks;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
@@ -17,8 +22,42 @@ using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 public static partial class ReplayCheck
 {
+    private static async Task VerifyCardViewReuse()
+    {
+        var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
+        _ = RunState.CreateForTest(players: [player]);
+        var defends = player.Deck.Cards.OfType<DefendPippi>().Take(2).ToArray();
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var holder = new Control();
+        tree.Root.AddChild(holder);
+        var oldView = NCard.Create(defends[0])!;
+        holder.AddChild(oldView);
+        oldView.UpdateVisuals(PileType.Deck, CardPreviewMode.Normal);
+
+        NCard? reused = null;
+        oldView.QueueFreeSafely();
+        Callable.From(() =>
+        {
+            reused = NCard.Create(defends[1])!;
+            holder.AddChild(reused);
+            reused.UpdateVisuals(PileType.Deck, CardPreviewMode.Normal);
+        }).CallDeferred();
+        oldView.QueueFreeSafely();
+        for (int frame = 0; frame < 3; frame++)
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+
+        Check("The second Defend occupies the reused card view",
+            reused is not null && reused == oldView && reused.Model == defends[1] ? 1 : 0, 1);
+        Check("A deferred return leaves the reused Defend portrait visible",
+            reused?.GetParent() == holder && reused.GetNodeOrNull<TextureRect>("%Portrait") is { Texture: not null } ? 1 : 0, 1);
+        reused?.QueueFreeSafely();
+        holder.QueueFreeSafely();
+    }
+
     private static void VerifyPortableAssets(bool skin)
     {
+        Check("Forced Ancient configuration has localized hover text",
+            new LocString("settings_ui", "PIPPI-PIPPI_ANCIENTS_ONLY.hover.desc").Exists() ? 1 : 0, 1);
         var paths = new HashSet<string>(StringComparer.Ordinal);
         string? manifest = System.Environment.GetEnvironmentVariable("PIPPI_ASSET_LIST");
         if (manifest != null) paths.UnionWith(File.ReadAllLines(manifest));

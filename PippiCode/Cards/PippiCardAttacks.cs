@@ -20,10 +20,10 @@ internal static class PippiCardAttacks
             .FromCard(card, play).WithPippiHitEffect(hitEffect);
 
     internal static Task AttackTarget(PlayerChoiceContext context, PippiCard card, CardPlay play,
-        int coefficient, int hitCount = 1)
+        int coefficient, int hitCount = 1, int phase = 0)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         return Create(card, play, coefficient).Targeting(play.Target).WithHitCount(hitCount)
-            .ExecutePresented(context, card, target: play.Target);
+            .ExecutePresented(context, card, phase, play.Target);
     }
 }

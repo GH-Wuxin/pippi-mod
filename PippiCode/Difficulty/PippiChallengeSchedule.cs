@@ -30,4 +30,7 @@ internal static class PippiChallengeSchedule
 
     internal static int HiddenAbsorb(int remaining, decimal damageAfterNativeBlock) =>
         (int)Math.Min(remaining, Math.Floor(Math.Max(0m, damageAfterNativeBlock)));
+
+    internal static int FourthStrength(int round, bool whitecar) =>
+        round < 2 ? 0 : (int)Math.Min(int.MaxValue, (long)round + (whitecar ? 2 : 0));
 }

@@ -106,7 +106,8 @@ internal static class HardRockCombat
             cap.SetAmount((int)Math.Min(MaxHealth, Math.Ceiling((decimal)cap.Amount * health.Adjusted / health.Original)),
                 silent: true);
         }
-        if (enemy.IsAlive && !enemy.HasPower<HardRockPower>())
+        if (enemy.IsAlive && !enemy.HasPower<HardRockPower>() &&
+            !Act4.BanchoCombat.Suppresses(enemy.CombatState, Act4.BanchoMod.Hr))
             await PowerCmd.Apply<HardRockPower>(new ThrowingPlayerChoiceContext(), enemy, 1, enemy, null, silent: true);
     }
 
@@ -127,7 +128,7 @@ internal static class HardRockCombat
         }
     }
 
-    private static decimal PhaseHealth(decimal native, MonsterModel monster)
+    internal static decimal PhaseHealth(decimal native, MonsterModel monster)
     {
         var creature = monster.Creature;
         return creature.CombatState is { } state && creature.IsEnemy && HardRockLobby.Active(state.RunState)

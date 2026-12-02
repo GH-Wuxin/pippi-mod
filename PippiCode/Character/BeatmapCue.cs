@@ -43,7 +43,8 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
             NCombatRoom.Instance is not { } room || !room.IsInsideTree())
             return;
 
-        if (play.IsFirstInSeries && !PippiSkillDisplay.Supports(play) && room.GetCreatureNode(play.Player.Creature) is { } actor)
+        if (play.IsFirstInSeries && !PippiSkillDisplay.Supports(play) && !PippiPowerDisplay.Supports(play) &&
+            !PippiCardMotion.HasPresentation(play) && room.GetCreatureNode(play.Player.Creature) is { } actor)
         {
             var ring = new Line2D { Points = RingPoints, Width = 4, Antialiased = true,
                 DefaultColor = new Color("#ff83bb"), ZIndex = 4, Scale = Vector2.One * 1.4f };

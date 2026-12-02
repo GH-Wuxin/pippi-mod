@@ -20,6 +20,8 @@ public sealed class PpReworkPower : RareBuff
     private int _lastLightTurn = -1;
     private readonly HashSet<CardModel> _fixed = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<CardModel, int> _rolledXCosts = new(ReferenceEqualityComparer.Instance);
+    internal bool VisualReady => !LightMode.For(Owner.Player) ||
+        _lastLightTurn != Owner.Player?.PlayerCombatState?.TurnNumber;
 
     internal bool IsFixedCost(CardModel card) => _fixed.Contains(card);
 
@@ -48,17 +50,23 @@ public sealed class PpReworkPower : RareBuff
         {
             if (!PippiBalance.IsManual(play) || _lastLightTurn == combat.TurnNumber) return;
             _lastLightTurn = combat.TurnNumber;
+            PippiPowerDisplay.Refresh(Owner);
             var prefs = new CardSelectorPrefs(new LocString("cards","PIPPI-PP_REWORK.lightPrompt"), 0, Math.Max(2, LightPicks)) { Cancelable = true };
             var selected = await CardSelectCmd.FromHand(context, play.Player, prefs, c => c != play.Card && CanReroll(c), play.Card);
+            bool changed = false;
             foreach (var card in selected)
             {
                 PippiBalance.GrantNextPlayCost(card, play.Player.RunState.Rng.CombatEnergyCosts.NextInt(3));
                 PippiPowerDisplay.CostRework(card);
+                changed = true;
             }
+            if (changed)
+                PippiPowerDisplay.Signal(Owner, PowerStyle.PpRework);
             return;
         }
         if (!play.IsLastInSeries) return;
         var rng = play.Player.RunState.Rng.CombatEnergyCosts;
+        bool rerolled = false;
         foreach (var card in combat.Hand.Cards.ToArray())
         {
             if (!CanReroll(card) || _fixed.Contains(card))
@@ -72,6 +80,9 @@ public sealed class PpReworkPower : RareBuff
             else
                 card.EnergyCost.SetThisCombat(cost, reduceOnly: false);
             PippiPowerDisplay.CostRework(card);
+            rerolled = true;
         }
+        if (rerolled)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.PpRework);
     }
 }

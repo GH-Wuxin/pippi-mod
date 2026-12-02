@@ -3,7 +3,7 @@
   "name": "Pippi",
   "author": "Wuxin",
   "description": "osu! Standard 模式吉祥物 pippi\n新开局默认启用 Light 规则，可在模组设置中切换，联机由房主选择。\n适用于游戏 Beta 分支。",
-  "version": "0.6.0-Beta",
+  "version": "0.7.1-Beta",
   "min_game_version": "0.113.0",
   "has_pck": true,
   "has_dll": true,

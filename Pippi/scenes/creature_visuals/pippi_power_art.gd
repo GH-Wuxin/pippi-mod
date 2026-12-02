@@ -9,6 +9,62 @@ const STARTS := [0, 4, 8, 12, 16, 19, 22, 25, 27, 29, 31, 34, 37, 40, 45, 47, 50
 const DRAWINGS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0]
 
 # Atlas region, uniform scale, shoe/flight origin, head, gripping hand, pen angle, finger region and its location on the body.
+# Shoe sole contact marks in source pixels. Matches each frame in FRAMES.
+const SOLES := [
+    [
+        Vector4(51, 514, 137, 509),
+        Vector4(59, 518, 150, 514),
+        Vector4(58, 510, 133, 506),
+        Vector4(67, 504, 145, 498),
+        Vector4(61, 497, 144, 490),
+        Vector4(63, 519, 133, 513),
+        Vector4(51, 511, 108, 507),
+        Vector4(67, 487, 120, 482),
+        Vector4(73, 506, 129, 508),
+        Vector4(84, 482, 137, 481),
+        Vector4(87, 472, 144, 480),
+        Vector4(80, 473, 135, 488),
+        Vector4(113, 468, 165, 476),
+        Vector4(101, 456, 149, 466),
+        Vector4(93, 472, 142, 477),
+        Vector4(90, 506, 140, 509),
+        Vector4(82, 502, 154, 499),
+        Vector4(88, 481, 152, 489),
+        Vector4(92, 506, 164, 505),
+        Vector4(60, 486, 124, 485),
+        Vector4(63, 515, 142, 511),
+        Vector4(62, 492, 141, 484),
+        Vector4(60, 511, 145, 502),
+        Vector4(60, 518, 146, 513),
+    ],
+    [
+        Vector4(53, 519, 141, 514),
+        Vector4(64, 523, 153, 519),
+        Vector4(61, 514, 142, 511),
+        Vector4(69, 510, 149, 503),
+        Vector4(63, 502, 144, 494),
+        Vector4(63, 517, 133, 511),
+        Vector4(52, 517, 109, 513),
+        Vector4(71, 487, 125, 483),
+        Vector4(77, 512, 133, 514),
+        Vector4(88, 481, 143, 483),
+        Vector4(93, 465, 149, 480),
+        Vector4(82, 476, 136, 491),
+        Vector4(112, 471, 164, 480),
+        Vector4(100, 460, 147, 469),
+        Vector4(97, 474, 145, 479),
+        Vector4(94, 507, 145, 510),
+        Vector4(86, 509, 157, 504),
+        Vector4(93, 479, 157, 489),
+        Vector4(96, 512, 168, 511),
+        Vector4(62, 487, 129, 488),
+        Vector4(64, 518, 144, 514),
+        Vector4(65, 494, 149, 487),
+        Vector4(62, 517, 154, 510),
+        Vector4(62, 526, 153, 521),
+    ],
+]
+
 const FRAMES := [
     [
         [Rect2i(2, 2, 178, 519), 0.518155, Vector2(92, 513), Vector2(101, 101.61), Vector2(155.51, 185), -40.59, Rect2i(2, 2, 116, 106), Vector2(57, 166)],

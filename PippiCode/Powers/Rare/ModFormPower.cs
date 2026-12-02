@@ -38,8 +38,17 @@ public sealed class ModFormPower : InstancedPippiPower
         }
         PippiPowerDisplay.Claim(Owner, PowerStyle.ModForm);
         PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, value: choices.Count);
-        var picked = (await CardSelectCmd.FromSimpleGrid(choiceContext, choices, player,
-            new CardSelectorPrefs(new LocString("cards", "PIPPI-MOD_FORM.selectionScreenPrompt"), 1))).FirstOrDefault();
+        PippiPowerDisplay.ShowModChoices(Owner, choices.Count);
+        CardModel? picked;
+        try
+        {
+            picked = (await CardSelectCmd.FromSimpleGrid(choiceContext, choices, player,
+                new CardSelectorPrefs(new LocString("cards", "PIPPI-MOD_FORM.selectionScreenPrompt"), 1))).FirstOrDefault();
+        }
+        finally
+        {
+            PippiPowerDisplay.ShowModChoices(Owner, 0);
+        }
         if (picked is not null)
         {
             await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, player);

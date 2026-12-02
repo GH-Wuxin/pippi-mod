@@ -101,6 +101,7 @@ public sealed class AiNoSukimaPower : TurnLimitedPippiPower
             return;
         int before = Owner.GetPowerAmount<BpmPower>();
         int gain = Gain + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
+        using var showOnFigure = PippiPowerDisplay.DuringBodyBuffAnimation(Owner);
         await PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
         if (Owner.GetPowerAmount<BpmPower>() > before)
             PippiPowerDisplay.Signal(Owner, PowerStyle.AiNoSukima);

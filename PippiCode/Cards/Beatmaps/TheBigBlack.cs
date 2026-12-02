@@ -18,7 +18,7 @@ public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.R
     {
         var combat = CombatState!;
         const string hit = "vfx/pippi_black_hit";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.BigBlack, hit, combat.HittableEnemies);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.BigBlack, hit, combat.HittableEnemies, source: this);
         var attack = await CreateAttack(play, hit)
             .TargetingAllOpponents(combat).WithHitCount(DynamicVars["Hits"].IntValue)
             .OnlyPlayAnimOnce().Execute(context);

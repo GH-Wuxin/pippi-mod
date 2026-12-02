@@ -19,7 +19,7 @@ public sealed class SidetrackedDay() : BeatmapCard(1, CardType.Skill, CardRarity
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play, fast: true);
-        await PowerCmd.Apply<ArtifactPower>(context, Owner.Creature, DynamicVars["Artifact"].IntValue, Owner.Creature, this);
+        await PippiArtifactDisplay.Gain(context, Owner.Creature, this, DynamicVars["Artifact"].IntValue);
     }
 
     protected override void UpgradeStandard()

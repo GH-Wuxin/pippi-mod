@@ -33,7 +33,10 @@ public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, T
             return;
         var moved = await CardPileCmd.Add(selected, PileType.Hand);
         if (!Light && IsUpgraded && moved.success)
+        {
             PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
+            PippiAttackAccents.ShowCostTurn(moved.cardAdded);
+        }
     }
 
     protected override void UpgradeStandard() => DynamicVars["Bpm"].UpgradeValueBy(10);

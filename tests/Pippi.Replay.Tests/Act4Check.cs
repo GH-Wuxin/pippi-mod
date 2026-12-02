@@ -1,0 +1,375 @@
+using Godot;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Acts;
+using MegaCrit.Sts2.Core.Models.Cards;
+using MegaCrit.Sts2.Core.Models.Events;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Models.Relics;
+using MegaCrit.Sts2.Core.MonsterMoves.Intents;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Events;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Unlocks;
+using MegaCrit.Sts2.Core.ValueProps;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using Pippi.PippiCode.Act4;
+using Pippi.PippiCode.Powers;
+using Environment = System.Environment;
+using PippiCharacter = Pippi.PippiCode.Character.Pippi;
+
+public static partial class ReplayCheck
+{
+    private static async Task VerifyFourthAct(NGame game, bool light)
+    {
+        var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
+        MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("rest_site_ftue");
+        if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is { Length: > 0 })
+            Engine.TimeScale = 1.8;
+        await game.StartNewSingleplayerRun(player, true,
+            [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], [],
+            "PPY4CHECK", light ? GameMode.Dread : GameMode.Standard, false, 10, null);
+        var manager = RunManager.Instance;
+        var run = player.RunState;
+        bool hadDoubleBoss = run.Acts[2].HasSecondBoss;
+        Check("Native third act keeps Double Boss before the transition", hadDoubleBoss ? 1 : 0, 1);
+        await manager.EnterAct(2, doTransition: false);
+        await manager.EnterNextAct();
+        Check("Third-act exit opens ppy’s escape", run.CurrentRoom is EventRoom { CanonicalEvent: PpyBeforeFourthAct } ? 1 : 0, 1);
+        await WaitFor(() => NEventRoom.Instance?.Layout is NCombatEventLayout { EmbeddedCombatRoom: not null }, "Architect dialogue layout");
+        Check("The two actors share the native Architect scene",
+            NCombatRoom.Instance!.CreatureNodes.Any(n => n.Entity.Player == player) &&
+            NCombatRoom.Instance.CreatureNodes.Any(n => n.Entity.Monster is Ppy) ? 1 : 0, 1);
+        string[] lines = ["你怎么来这当boss了？", "mocha都能当先古之民，我怎么不能当boss?", "接招吧！", "先别急"];
+        for (int line = 0; line < lines.Length; line++)
+        {
+            string expectedLine = lines[line];
+            await WaitFor(() => ContainsBubble((SceneTree)Engine.GetMainLoop(), expectedLine), "native line " + line);
+            Check("Native speech bubble shows line " + (line + 1), 1, 1);
+            if (line is 0 or 1)
+                await CaptureFourthFrame($"01-{line}-summit-talk", delay: 0.80);
+            if (line == lines.Length - 1)
+                await CaptureFourthFrame("01-final-pivot", "pivot");
+            await WaitFor(FourthOptionVisible, "dialogue option visible");
+            await ChooseFourth(0);
+        }
+        await WaitFor(() => run.CurrentActIndex == 3 && run.Act is PippiFourthAct && run.CurrentRoom is MapRoom,
+            "enter fourth-act map");
+
+        Check("Fourth act adds a single act and a single boss", run.Acts.Count == 4 && !run.Act.HasSecondBoss ? 1 : 0, 1);
+        Check("Third-act boss pairing survives late insertion", run.Acts[2].HasSecondBoss == hadDoubleBoss ? 1 : 0, 1);
+        var points = new List<MapPoint> { run.Map.StartingMapPoint };
+        while (points[^1].Children.Count > 0)
+            points.Add(points[^1].Children.Single());
+        MapPointType[] expected = [MapPointType.Ancient, MapPointType.RestSite, MapPointType.Unknown,
+            MapPointType.Shop, MapPointType.RestSite, MapPointType.Boss];
+        Check("Fixed fourth-act path", points.Select(point => point.PointType).SequenceEqual(expected) ? 1 : 0, 1);
+        await CaptureFourthFrame("02-map", delay: 2.6);
+
+        var choices = new Choices { Count = 99 };
+        using var chooser = manager.CardSelectorStack.UseSelector(player, choices);
+        await manager.EnterMapCoord(points[0].coord);
+        await WaitFor(() => manager.EventSynchronizer.GetLocalEvent() is BanchoBot, "Bancho event initialized");
+        var bancho = manager.EventSynchronizer.GetLocalEvent();
+        Check("Bancho shows one gift from each of three pools", bancho.CurrentOptions.Count, 3);
+        Check("Bancho HR uses the Hard Rock mod icon",
+            ModelDb.Relic<BanchoHr>().PackedIconPath == ModelDb.Power<HardRockPower>().CustomPackedIconPath ? 1 : 0, 1);
+        Check("Bancho DT and the active DT modifier share their icon",
+            ModelDb.Relic<BanchoDt>().Icon.GetRid() == ModelDb.Power<DoubleTimeChallengePower>().Icon.GetRid() ? 1 : 0, 1);
+        Check("Bancho’s screen is visible", NEventRoom.Instance?.FindChild("Terminal", true, false) != null ? 1 : 0, 1);
+        await CaptureFourthFrame("03-bancho", delay: 2.7);
+        await ChooseFourth(0);
+        Check("Bancho grants one of his gifts", player.Relics.OfType<BanchoGift>().Count(), 1);
+        // These gifts intentionally change the damage and artifact amounts exercised below.
+        if (player.GetRelic<BanchoHr>() is { } hr)
+            await RelicCmd.Remove(hr);
+        if (player.GetRelic<BanchoKick>() is { } kick)
+            await RelicCmd.Remove(kick);
+
+        // Enter the actual map nodes before exercising both reward paths.
+        await manager.EnterMapCoord(points[1].coord);
+        await manager.EnterMapCoord(points[2].coord);
+        Check("Unknown node always opens Settings", run.CurrentRoom is EventRoom { CanonicalEvent: Act4Settings } ? 1 : 0, 1);
+        var settings = manager.EventSynchronizer.GetLocalEvent();
+        await CaptureFourthFrame("04-settings", delay: 1.06);
+        int oldGold = player.Gold;
+        int oldCards = player.Deck.Cards.Count;
+        if (light)
+        {
+            await ChooseFourth(0);
+            Check("Large mapping grants gold", player.Gold, oldGold + 1000);
+            Check("Large mapping grants the native courier", player.GetRelic<TheCourier>() != null ? 1 : 0, 1);
+        }
+        else
+        {
+            await ChooseFourth(1);
+            Check("Small mapping removes four before asking to copy", player.Deck.Cards.Count, oldCards - 4);
+            Check("Copying is the next page in the same event", settings.CurrentOptions.Count, 2);
+            await ChooseFourth(0);
+            Check("Copying duplicates the remaining deck", player.Deck.Cards.Count, (oldCards - 4) * 2);
+        }
+        int relicCount = player.Relics.Count;
+        await ChooseFourth(light ? 0 : 1);
+        Check("Volume grants one Ancient relic", player.Relics.Count, relicCount + 1);
+        int previousCards = player.Deck.Cards.Count;
+        int previousRelics = player.Relics.Count;
+        await ChooseFourth(light ? 1 : 0);
+        if (light)
+            Check("Dim 0 percent grants four Rare relics", player.Relics.Count, previousRelics + 4);
+        else
+            Check("Dim 100 percent grants the five chosen Rare cards", player.Deck.Cards.Count, previousCards + 5);
+        var wallet = typeof(Ppy).Assembly.GetType("Pippi.PippiCode.Progression.PpWallet")!;
+        wallet.GetMethod("Refund")!.Invoke(null, [player, 879]);
+        await ChooseFourth(0);
+        Check("Chart setting spends all pp", (int)wallet.GetMethod("Balance")!.Invoke(null, [player])!, 0);
+        Check("Settings is finished after its four groups", settings.IsFinished ? 1 : 0, 1);
+        await SaveManager.Instance.SaveRun(run.CurrentRoom);
+        var diskSave = SaveManager.Instance.LoadRunSave();
+        Check("The native loader reads the fourth-act save from disk", diskSave.Success ? 1 : 0, 1);
+        var loaded = RunState.FromSerializable(diskSave.SaveData ?? throw new InvalidOperationException(diskSave.ErrorMessage));
+        Check("Fourth-act map and Settings round-trip in a native save",
+            loaded.Acts.Count == 4 && loaded.Act is PippiFourthAct &&
+                loaded.Act.GetRoomsDebug().events.Single() is Act4Settings ? 1 : 0, 1);
+        var savedPage = typeof(Act4Settings).GetField("SavedPage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        Check("The finished personal settings page survives native serialization",
+            (int)savedPage.GetType().GetProperty("Item")!.GetValue(savedPage, [loaded.Players[0]])!, 5);
+
+        var encounter = ModelDb.Encounter<PpyEncounter>();
+        int baseHp = light ? 300 : 800;
+        for (int partySize = 2; partySize <= 4; partySize++)
+        {
+            int nativeBossHp = (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 2);
+            Check($"Act 4 HP uses native boss scaling for {partySize} players",
+                (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 3), nativeBossHp);
+        }
+
+        await manager.EnterMapCoord(points[3].coord);
+        await manager.EnterMapCoord(points[4].coord);
+        await manager.EnterMapCoord(points[5].coord);
+        await WaitFor(() => CombatManager.Instance.IsInProgress && player.PlayerCombatState is { Phase: PlayerTurnPhase.Play }, "ppy combat");
+        var combat = player.Creature.CombatState!;
+        var boss = combat.Enemies.Single();
+        var ppy = (Ppy)boss.Monster!;
+        var context = new BlockingPlayerChoiceContext();
+        var intent = boss.GetCreatureNode()!.Visuals.GetNode<Marker2D>("%IntentPos");
+        Check("The intent anchor clears ppy's head", intent.Position.Y <= -500 ? 1 : 0, 1);
+        await CaptureFourthFrame("05-ppy-ready", delay: 1.05);
+        // The Dim and Volume relics can add their own Dexterity during combat setup.
+        Check("First Settings stat lands at combat start",
+            player.Creature.GetPowerAmount<DexterityPower>() >= (light ? 8 : 10) ? 1 : 0, 1);
+        Check("The first bar has its mode-specific base health", boss.MaxHp, light ? 300 : 800);
+        await CreatureCmd.SetMaxHp(player.Creature, 4000);
+        await CreatureCmd.Heal(player.Creature, 4000);
+
+        await Hurt(100000);
+        Check("The opening phase stays at one HP until ppy moves", boss.CurrentHp, 1);
+        await CreatureCmd.Kill(boss);
+        Check("An instant kill before the first action also leaves one HP", boss.CurrentHp, 1);
+        var punchFrame = CaptureFourthFrame("06-ppy-strike", "strike_mid");
+        await MoveTo("CALIBRATE");
+        await punchFrame;
+        Check("The opening move grants the mode-specific Artifact", boss.GetPowerAmount<ArtifactPower>(), light ? 6 : 24);
+        await PowerCmd.Apply<StrengthPower>(context, boss, 7, boss, null);
+        double priorSpeed = Engine.TimeScale;
+        if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is { Length: > 0 })
+            Engine.TimeScale = 1;
+        var fallingFrames = ObservePpyMotion("fall");
+        await Hurt(100000);
+        if (await fallingFrames is { } fallCount)
+            Check("Ten distinct fall cels reached the sprite", fallCount, 10);
+        Check("First defeat forecasts Heal and Buff", ppy.NextMove.Id == "RISE" && ppy.NextMove.Intents.Count == 2 ? 1 : 0, 1);
+        await CaptureFourthFrame("07-ppy-down");
+        var gettingUp = ObservePpyMotion("rise");
+        var riseFrame = CaptureFourthFrame("08-ppy-rise", "rise_07");
+        await MoveTo("TIMING_OPEN");
+        if (await gettingUp is { } riseCount)
+            Check("Ten distinct rise cels reached the sprite", riseCount, 10);
+        await riseFrame;
+        Engine.TimeScale = priorSpeed;
+        Check("Second bar and clean base Strength", boss.MaxHp, light ? 400 : 1100);
+        Check("Strength clears at the phase change", boss.GetPowerAmount<StrengthPower>(), 0);
+        await MoveTo("TIMING_STREAM");
+        Check("Timing and !ban appear on the first action", boss.HasPower<PpyTimingPower>() && boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        var attack = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
+        attack.DynamicVars.Damage.BaseValue = decimal.Floor(boss.MaxHp * 0.78m);
+        await CardPileCmd.AddGeneratedCardToCombat(attack, PileType.Hand, player);
+        var action = new PlayCardAction(attack, boss);
+        manager.ActionQueueSynchronizer.RequestEnqueue(action);
+        await WaitFor(() => action.State.ToString() is "Finished" or "Canceled", "!ban test card resolves");
+        ReportLine($"Threshold play {action.State}, HP {boss.CurrentHp}/{boss.MaxHp}, turn {player.PlayerCombatState!.TurnNumber}, next {ppy.NextMove.Id}");
+        await WaitFor(() => player.PlayerCombatState!.TurnNumber > 3 && ppy.NextMove.Id == "REPLAY" &&
+            player.PlayerCombatState.Phase == PlayerTurnPhase.Play, "threshold attack resolves and !ban advances once");
+        Check("A single attack crosses both lines and leaves the boss alive", boss.CurrentHp * 3 <= boss.MaxHp && boss.IsAlive ? 1 : 0, 1);
+        Check("The intended stream was executed before Replay", ppy.NextMove.Id == "REPLAY" ? 1 : 0, 1);
+        await Hurt(100000);
+        await MoveTo("SPIN_OPEN");
+        Check("Third bar has the approved HP", boss.MaxHp, light ? 500 : 1400);
+        await MoveTo("SPIN_ACCELERATE");
+        int unit = (int)Math.Ceiling(boss.MaxHp * (light ? 0.12m : 0.15m));
+        await Hurt(2 * unit);
+        await MoveTo("SPIN_FINISH");
+        await Hurt(2 * unit);
+        Check("Two sections at two rotations forecast a stun", ppy.NextMove.Intents.Single() is StunIntent ? 1 : 0, 1);
+        await MoveTo("SPIN_HEAVY");
+        Check("Spinner awards the next-round bonus", boss.HasPower<PpySpinBonusPower>() ? 1 : 0, 1);
+        await Hurt(100000);
+        await MoveTo("RANK_OPEN");
+        int expectedFinal = light ? 600 : 1700;
+        Check("Final bar has the approved HP", boss.MaxHp, expectedFinal);
+        if (player.GetRelic<BanchoKick>() == null)
+            await RelicCmd.Obtain<BanchoKick>(player);
+        await MoveTo("RANK_STREAM");
+        Check("Kick doubles the Hardened Shell limit", boss.GetPowerAmount<HardenedShellPower>(), (int)(expectedFinal * 0.4m));
+        Check("Kick halves the Combo drain", boss.GetPowerAmount<PpyComboDrainPower>(), light ? 25 : 50);
+        await PlayStrike(11);
+        Check("Attack damage is recorded during the final phase", boss.CurrentHp < boss.MaxHp ? 1 : 0, 1);
+        await MoveTo("UNBAN");
+        await MoveTo("RANK_HEAVY");
+        var penalty = player.Creature.GetPower<PpyScorePenaltyPower>();
+        var penaltyPreview = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
+        await CardPileCmd.AddGeneratedCardToCombat(penaltyPreview, PileType.Hand, player);
+        Check("!unban applies a player debuff", penalty != null ? 1 : 0, 1);
+        Check("!unban doubles the recorded Attack's cost", penaltyPreview.EnergyCost.GetWithModifiers(CostModifiers.All), 2);
+        var penaltyText = penalty?.SmartDescription;
+        if (penaltyText != null)
+            penalty!.DynamicVars.AddTo(penaltyText);
+        Check("!unban names the affected card", penaltyText?.GetFormattedText().Contains(penaltyPreview.Title) == true ? 1 : 0, 1);
+        await MoveTo("RANK_CLEANSE");
+        Check("!unban expires at the end of its player turn", player.Creature.HasPower<PpyScorePenaltyPower>() ? 1 : 0, 0);
+        await MoveTo("RANK_SHIELD");
+        await MoveTo("RANK_REPEAT");
+        Check("The final shield obeys the Kick reduction", boss.Block, (expectedFinal + 1) / 2);
+        int shell = boss.GetPowerAmount<HardenedShellPower>();
+        while (boss.CurrentHp > shell)
+        {
+            await Hurt(100000);
+            await MoveTo(null);
+        }
+        await CreatureCmd.LoseBlock(context, boss, boss.Block, null);
+        await PlayStrike(100000);
+        await WaitFor(() => !CombatManager.Instance.IsInProgress, "final ppy victory");
+        await manager.EnterNextAct();
+        Check("Final victory gives the escape scene", run.CurrentRoom is EventRoom { CanonicalEvent: PpyAfterFourthAct } ? 1 : 0, 1);
+        Check("Post-boss escape also uses the native Architect scene",
+            NEventRoom.Instance?.Layout is NCombatEventLayout { EmbeddedCombatRoom: not null } ? 1 : 0, 1);
+        await CaptureFourthFrame("09-ppy-pivot", "pivot");
+        await WaitFor(FourthOptionVisible, "Next after the escape animation");
+        await ChooseFourth(0);
+        await WaitFor(() => run.CurrentRoom is EventRoom { CanonicalEvent: TheArchitect }, "native Architect after ppy");
+        Check("Next opens the original Architect room", 1, 1);
+
+        Task Hurt(int damage) => CreatureCmd.Damage(context, new[] { boss }, damage,
+            ValueProp.Unpowered | ValueProp.Unblockable, player.Creature, null, null);
+
+        async Task PlayStrike(int damage)
+        {
+            await PlayerCmd.GainEnergy(3, player);
+            var strike = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
+            strike.DynamicVars.Damage.BaseValue = damage;
+            await CardPileCmd.AddGeneratedCardToCombat(strike, PileType.Hand, player);
+            var play = new PlayCardAction(strike, boss);
+            manager.ActionQueueSynchronizer.RequestEnqueue(play);
+            await WaitFor(() => play.State.ToString() is "Finished" or "Canceled", "actual strike resolves");
+            if (play.State.ToString() != "Finished")
+                throw new InvalidOperationException("Test attack was canceled");
+            await manager.ActionExecutor.FinishedExecutingActions();
+        }
+
+        async Task MoveTo(string? move)
+        {
+            int turn = player.PlayerCombatState!.TurnNumber;
+            CombatManager.Instance.SetReadyToEndTurn(player, canBackOut: false);
+            await WaitFor(() => player.PlayerCombatState is { Phase: PlayerTurnPhase.Play } playerTurn &&
+                playerTurn.TurnNumber > turn, "ppy turn " + (move ?? ppy.NextMove.Id));
+            if (move != null)
+            {
+                ReportLine("NEXT " + ppy.NextMove.Id);
+                Check("Native move order reaches " + move, ppy.NextMove.Id == move ? 1 : 0, 1);
+                if (ppy.NextMove.Id != move)
+                    throw new InvalidOperationException("Expected " + move + ", saw " + ppy.NextMove.Id);
+            }
+        }
+    }
+
+    private static bool FourthOptionVisible() =>
+        NEventRoom.Instance?.Layout is NCombatEventLayout layout && layout.OptionButtons.Any(button => button.IsVisibleInTree());
+
+    private static async Task<int?> ObservePpyMotion(string name)
+    {
+        if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is not { Length: > 0 })
+            return null;
+        var textures = new HashSet<string>(StringComparer.Ordinal);
+        string prefix = "/ppy_" + name + "_";
+        var figure = NCombatRoom.Instance!.CreatureNodes.Single(node => node.Entity.Monster is Ppy)
+            .Visuals.GetNode<Sprite2D>("Visuals/Body");
+        await WaitFor(() =>
+        {
+            var path = figure.Texture?.ResourcePath;
+            if (path?.Contains(prefix, StringComparison.Ordinal) != true)
+                return false;
+            textures.Add(path);
+            return path.EndsWith(prefix + "10.png", StringComparison.Ordinal);
+        }, name + " cel sequence");
+        if (textures.Count != 10)
+            ReportLine("Observed " + name + " cels " + string.Join(", ", textures.Select(Path.GetFileName)));
+        return textures.Count;
+    }
+
+    private static bool ContainsBubble(SceneTree tree, string expected)
+    {
+        return Contains(tree.Root);
+
+        bool Contains(Node node) => node is NSpeechBubbleVfx bubble &&
+            bubble.GetNode<RichTextLabel>("%Text").Text.Contains(expected, StringComparison.Ordinal) ||
+            node.GetChildren().Any(Contains);
+    }
+
+    private static async Task CaptureFourthFrame(string name, string? pose = null, double delay = 0.32)
+    {
+        if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is not { Length: > 0 } directory)
+            return;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        if (name == "02-map" && NMapScreen.Instance is { } map && !map.IsVisibleInTree())
+            map.Open();
+        if (pose != null)
+        {
+            string suffix = $"/ppy_{pose}.png";
+            await WaitFor(() => NCombatRoom.Instance?.CreatureNodes.FirstOrDefault(node => node.Entity.Monster is Ppy)
+                    ?.Visuals.GetNodeOrNull<Sprite2D>("Visuals/Body")?.Texture?.ResourcePath.EndsWith(suffix, StringComparison.Ordinal) == true,
+                "capture pose " + pose);
+        }
+        else
+        {
+            await tree.ToSignal(tree.CreateTimer(delay), SceneTreeTimer.SignalName.Timeout);
+        }
+        await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (name == "02-map" && NMapScreen.Instance?.GetNodeOrNull<NMapBg>("%MapBg") is { } paper)
+        {
+            foreach (var strip in paper.GetChildren().OfType<TextureRect>())
+                ReportLine($"Map texture {strip.Name} {strip.GetGlobalRect()} {strip.StretchMode}");
+        }
+        using var frame = tree.Root.GetTexture().GetImage();
+        Check("Rendered " + name, frame.SavePng(Path.Combine(directory, name + ".png")) == Error.Ok ? 1 : 0, 1);
+        if (name == "02-map" && RunManager.Instance.DebugOnlyGetState()?.CurrentRoom is not MapRoom)
+            NMapScreen.Instance?.Close();
+    }
+
+    private static async Task ChooseFourth(int index)
+    {
+        var sync = RunManager.Instance.EventSynchronizer;
+        sync.ChooseLocalOption(index);
+        await sync.AwaitPendingOptionTasks();
+    }
+}

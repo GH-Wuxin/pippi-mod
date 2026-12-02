@@ -14,9 +14,9 @@ public sealed class SalvageComboPower : InstancedPippiPower
         if (!participants.Contains(Owner))
             return;
         int block = Owner.Block;
-        await CreatureCmd.GainBlock(Owner, Math.Min(Amount, Owner.Block), ValueProp.Unpowered, null);
+        await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, Math.Min(Amount, Owner.Block));
         if (Owner.Block > block)
-            PippiSkillDisplay.Accent(SkillStyle.Salvage, SkillCue.Guard, Owner);
+            PippiSkillDisplay.SetWear(Owner, SkillStyle.Salvage, Amount, reacted: true);
         await PowerCmd.Remove(this);
     }
 }

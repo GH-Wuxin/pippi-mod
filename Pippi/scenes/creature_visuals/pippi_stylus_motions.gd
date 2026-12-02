@@ -2,7 +2,9 @@ extends Node2D
 
 const Art = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_art.gd")
 const PowerFlipbook = preload("res://Pippi/scenes/creature_visuals/pippi_power_flipbook.gd")
-const PoseMesh = preload("res://Pippi/scenes/creature_visuals/pippi_pose_mesh.gd")
+const PoseFrame = preload("res://Pippi/scenes/creature_visuals/pippi_pose_mesh.gd")
+const Gestures = preload("res://Pippi/scenes/creature_visuals/pippi_gesture_art.gd")
+const GESTURE_ALPHA := preload("res://Pippi/scenes/creature_visuals/pippi_gesture_alpha.gdshader")
 const VARIANTS := [&"tap", &"arc", &"hop"]
 const IDLE_FRAMES := 336
 const ATTACK_FRAMES := 58
@@ -15,6 +17,7 @@ const SLIDER_START := 17
 const SLIDER_END := 49
 const POWER_PEAK := 40
 enum { HEAD, BELT, BACK_FOOT, FRONT_FOOT, NIB, CAP }
+enum { LAYER_CEL, LAYER_GRIP, LAYER_AXIS, LAYER_WEIGHT, LAYER_PORTRAIT, LAYER_FINGERS, LAYER_PEN }
 
 # Frame, painted cel, movement of the whole figure in game units.
 # 0..5 are breathing drawings, 6..7 the grip adjustment, 8..15 the chosen action.
@@ -35,6 +38,13 @@ const ATTACKS := [
     [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,0,0), Vector4(13,10,9,-32),
      Vector4(18,11,18,0), Vector4(23,12,19,0), Vector4(32,13,11,0), Vector4(43,14,3,0),
      Vector4(51,15,0,0), Vector4(ATTACK_FRAMES,0,0,0)],
+]
+
+# At low health she keeps her weight higher through the windup.
+const WOUNDED_ARC := [
+    Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,-1,0), Vector4(11,9,-1,0),
+    Vector4(15,11,1,0), Vector4(18,12,2,0), Vector4(27,13,2,0), Vector4(38,14,1,0),
+    Vector4(49,15,0,0), Vector4(ATTACK_FRAMES,0,0,0),
 ]
 
 const TRACKS := {
@@ -58,7 +68,7 @@ class Cel:
     var marks := PackedVector2Array()
     var grip: Vector2
     var shaft: Vector2
-    var mesh: PoseMesh
+    var _painting: PoseFrame
 
     func _init(sheet: Array, index: int) -> void:
         texture = sheet[0]
@@ -76,24 +86,34 @@ class Cel:
         var face_center: Vector2 = region.position + landmarks[HEAD] + Vector2(-6, 1) / scale_factor
         portrait = Rect2(face_center - portrait_size * 0.5, portrait_size).intersection(region)
 
-    func surface() -> PoseMesh:
-        if mesh == null:
-            mesh = PoseMesh.new(texture, region, drawing, marks, marks[CAP], marks[NIB], 18.0)
-        return mesh
+    func surface() -> PoseFrame:
+        if _painting == null:
+            _painting = PoseFrame.new(texture, region, drawing, marks)
+        return _painting
 
 static var _cache := {}
+static var _gesture_material: ShaderMaterial
+var _body_ink: ShaderMaterial
 var _source: Cel
-var _targets := PackedVector2Array()
-var _grip_transform := Transform2D.IDENTITY
+var _registration := Transform2D.IDENTITY
 var _power := PowerFlipbook.new()
 var _playing_power := false
 var _carry_pen := true
+var _shown_pose: Array[Array] = [[&"idle", 0.0, 1.0, true, true]]
+var _skill_layers: Array[Array] = []
+var _skill_pen: Array = []
+var _skill_cel: PoseFrame
+var _skill_portrait: Array = []
 var nib := Vector2.ZERO
 var barrel_cap := Vector2.ZERO
 var head_center := Vector2.ZERO
+var hand_position := Vector2.ZERO
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    if _gesture_material == null:
+        _gesture_material = ShaderMaterial.new()
+        _gesture_material.shader = GESTURE_ALPHA
 
 static func _cel(code: int, clip: StringName, wounded: bool) -> Cel:
     var name: StringName = &"idle"
@@ -131,7 +151,7 @@ static func _fraction(a: Vector4, b: Vector4, frame: float, resting: bool) -> fl
     return lerpf(t, smoothstep(0.0, 1.0, t), 0.72 if resting else 0.35)
 
 static func _sample(clip: StringName, frame: float, wounded: bool) -> Array:
-    var track: Array = TRACKS[clip]
+    var track: Array = WOUNDED_ARC if wounded and clip == &"arc" else TRACKS[clip]
     var index := _segment(track, frame)
     var a: Vector4 = track[index]
     var b: Vector4 = track[index + 1]
@@ -143,38 +163,38 @@ static func _sample(clip: StringName, frame: float, wounded: bool) -> Array:
     var offset := _offset(a, wounded).lerp(_offset(b, wounded), t)
     var head := left.marks[HEAD].lerp(right.marks[HEAD], t) + offset
     var waist := left.marks[BELT].lerp(right.marks[BELT], t) + offset
-    var grip := left.grip.lerp(right.grip, t) + offset
-    var angle := lerp_angle(left.shaft.angle(), right.shaft.angle(), t)
     if resting:
         var breath := sin(TAU * frame / (IDLE_FRAMES * 0.5))
         var tremble := 0.85 * sin(TAU * frame / 9.0) * pow(maxf(0.0, breath), 2.0) if wounded else 0.0
         head += Vector2(1.1 * breath + tremble, -1.8 * breath)
         waist += Vector2(-0.38 * breath, -0.55 * breath)
-        grip += Vector2(0.95 * breath + tremble, -1.35 * breath)
-        angle += 0.021 * breath
     var targets := PackedVector2Array([head, waist,
         left.marks[BACK_FOOT].lerp(right.marks[BACK_FOOT], t) + offset,
         left.marks[FRONT_FOOT].lerp(right.marks[FRONT_FOOT], t) + offset])
-    return [source, targets, grip, angle]
+    return [source, targets, left, right, t]
 
 # Effects sample this exact painted path even after the hand has begun to retract.
 static func nib_at(clip: StringName, frame: float, wounded: bool) -> Vector2:
     if clip == &"power":
         return PowerFlipbook.tip_at(frame, wounded)
+    if Gestures.has_clip(clip):
+        return Gestures.layer(clip, wounded)[LAYER_GRIP]
     var sample := _sample(clip, frame, wounded)
     var source: Cel = sample[0]
-    return PoseMesh.grip_transform(source.grip, source.shaft, sample[2], sample[3]) * source.marks[NIB]
+    var targets: PackedVector2Array = sample[1]
+    return source.surface().registration(targets[BACK_FOOT], targets[HEAD]) * source.marks[NIB]
 
 static func _bridge(transition: Array, wounded: bool) -> Array:
     if transition.is_empty():
         return []
-    var pose: Array
+    var targets: PackedVector2Array
     if transition[0] == &"power":
-        pose = PowerFlipbook.pose_targets(transition[1], wounded)
+        targets = PowerFlipbook.pose_targets(transition[1], wounded)
+    elif Gestures.has_clip(transition[0]):
+        targets = Gestures.layer(transition[0], wounded)[LAYER_CEL].marks
     else:
-        pose = _sample(transition[0], transition[1], wounded).slice(1)
-    pose.append(transition[2])
-    return pose
+        targets = _sample(transition[0], transition[1], wounded)[1]
+    return [targets, transition[2]]
 
 func display(frame: float, clip: StringName, wounded: bool, carry_pen := true, transition: Array = []) -> void:
     if clip == &"power" and frame > 86.0 and transition.is_empty():
@@ -185,6 +205,15 @@ func display(frame: float, clip: StringName, wounded: bool, carry_pen := true, t
             transition = [&"power", frame, 1.0 - rest]
             clip = &"idle"
             frame = 0.0
+    _skill_layers.clear()
+    _skill_pen.clear()
+    _skill_cel = null
+    _refresh_material()
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    _shown_pose = [[clip, frame, 1.0, carry_pen, true]]
+    if not transition.is_empty():
+        _shown_pose[0][2] = 1.0 - float(transition[2])
+        _shown_pose.append([transition[0], transition[1], transition[2], carry_pen, true])
     _playing_power = clip == &"power"
     _carry_pen = carry_pen
     var bridge := _bridge(transition, wounded)
@@ -193,31 +222,184 @@ func display(frame: float, clip: StringName, wounded: bool, carry_pen := true, t
         nib = _power.nib
         barrel_cap = _power.cap
         head_center = _power.head
+        hand_position = _power.grip
+        queue_redraw()
+        return
+    if Gestures.has_clip(clip):
+        var gesture := Gestures.layer(clip, wounded)
+        var cel: PoseFrame = gesture[LAYER_CEL]
+        var targets := cel.marks
+        if not bridge.is_empty():
+            targets = PoseFrame.blend_landmarks(targets, bridge[0], bridge[1])
+        gesture.append(0.0)
+        _display_cel(gesture, targets[BACK_FOOT], targets[HEAD])
         queue_redraw()
         return
     var sample := _sample(clip, frame, wounded)
     _source = sample[0]
-    _targets = sample[1]
-    var grip: Vector2 = sample[2]
-    var angle: float = sample[3]
+    var targets: PackedVector2Array = sample[1]
     if not bridge.is_empty():
-        _targets = PoseMesh.blend_landmarks(_targets, bridge[0], bridge[3])
-        grip = grip.lerp(bridge[1], bridge[3])
-        angle = lerp_angle(angle, bridge[2], bridge[3])
-    _grip_transform = PoseMesh.grip_transform(_source.grip, _source.shaft, grip, angle)
-    head_center = _targets[HEAD]
-    barrel_cap = _grip_transform * _source.marks[CAP]
-    nib = _grip_transform * _source.marks[NIB]
+        targets = PoseFrame.blend_landmarks(targets, bridge[0], bridge[1])
+    _registration = _source.surface().registration(targets[BACK_FOOT], targets[HEAD])
+    head_center = _registration * _source.marks[HEAD]
+    barrel_cap = _registration * _source.marks[CAP]
+    nib = _registration * _source.marks[NIB]
+    hand_position = _registration * _source.grip
     queue_redraw()
 
+func shown_pose() -> Array[Array]:
+    return _shown_pose
+
+
+func set_body_ink(ink: ShaderMaterial) -> void:
+    _body_ink = ink
+    _refresh_material()
+
+
+func portrait_material() -> Material:
+    return _gesture_material if _skill_cel != null and _skill_cel.clean_silhouette else null
+
+
+func _refresh_material() -> void:
+    if _body_ink != null:
+        _body_ink.set_shader_parameter("gesture_matte", _skill_cel != null and _skill_cel.clean_silhouette)
+        material = _body_ink
+    else:
+        material = portrait_material()
+
+
+func shoes() -> PackedVector2Array:
+    if _skill_cel != null:
+        return _skill_cel.shoes(_registration)
+    if _playing_power:
+        return _power._pose.shoes(_power._registration)
+    return _source.surface().shoes(_registration)
+
+
+func waist_position() -> Vector2:
+    if _skill_cel != null:
+        return _registration * _skill_cel.marks[BELT]
+    if _playing_power:
+        return _power._registration * _power._pose.marks[BELT]
+    return _registration * _source.marks[BELT]
+
+static func _cel_layer(cel: Cel, weight: float) -> Array:
+    return [cel.surface(), cel.grip, cel.shaft, weight, cel.portrait, []]
+
+static func _motion_sample(clip: StringName, frame: float, wounded: bool, captured: bool) -> Array:
+    if clip == &"power":
+        return PowerFlipbook.motion_sample(frame, wounded, captured)
+    if Gestures.has_clip(clip):
+        var gesture := Gestures.layer(clip, wounded)
+        return [gesture[LAYER_CEL].marks, [gesture]]
+    var sampled := _sample(clip, frame, wounded)
+    var layers: Array[Array] = []
+    if captured or sampled[2] == sampled[3]:
+        layers.append(_cel_layer(sampled[0], 1.0))
+    else:
+        var weight: float = sampled[4]
+        if weight < 1.0:
+            layers.append(_cel_layer(sampled[2], 1.0 - weight))
+        if weight > 0.0:
+            layers.append(_cel_layer(sampled[3], weight))
+    return [sampled[1], layers]
+
+func display_skill(samples: Array[Array], wounded: bool, seat_weight := 0.0, seat_head := Vector2.ZERO) -> void:
+    _skill_layers.clear()
+    _skill_pen.clear()
+    _playing_power = false
+    _shown_pose = samples
+    var total := 0.0
+    var heel := Vector2.ZERO
+    var head := Vector2.ZERO
+    for sample in samples:
+        if sample[0] == &"seat":
+            continue
+        var weight: float = sample[2]
+        var drawing := _motion_sample(sample[0], sample[1], wounded, sample[4])
+        var marks: PackedVector2Array = drawing[0]
+        heel += marks[BACK_FOOT] * weight
+        head += marks[HEAD] * weight
+        total += weight
+        for layer: Array in drawing[1]:
+            _add_skill_layer(layer, weight, sample[3])
+    if not _skill_layers.is_empty():
+        heel /= total
+        head /= total
+        if seat_weight > 0.0:
+            # Ease the standing cel down as the character sits.
+            var change := clampf(seat_head.y - head.y, -18.0, 18.0) * smoothstep(0.05, 0.78, seat_weight)
+            heel.y += change
+            head.y += change
+        _select_skill_cel(heel, head)
+    queue_redraw()
+
+func _add_skill_layer(layer: Array, sample_weight: float, carry_pen: bool) -> void:
+    var weight := sample_weight * float(layer[LAYER_WEIGHT])
+    if weight < 0.002:
+        return
+    var pen := weight if carry_pen and not layer[LAYER_FINGERS].is_empty() else 0.0
+    for previous in _skill_layers:
+        if previous[LAYER_CEL] == layer[LAYER_CEL]:
+            previous[LAYER_WEIGHT] += weight
+            previous[LAYER_PEN] += pen
+            return
+    layer[LAYER_WEIGHT] = weight
+    layer.append(pen)
+    _skill_layers.append(layer)
+
+func _select_skill_cel(heel: Vector2, head: Vector2) -> void:
+    var strongest: Array = _skill_layers[0]
+    var previous: Array = []
+    for candidate in _skill_layers:
+        if float(candidate[LAYER_WEIGHT]) > float(strongest[LAYER_WEIGHT]):
+            strongest = candidate
+        if candidate[LAYER_CEL] == _skill_cel:
+            previous = candidate
+    # Keep the current drawing near the crossover to avoid flipping back and forth.
+    if not previous.is_empty() and float(strongest[LAYER_WEIGHT]) - float(previous[LAYER_WEIGHT]) < 0.061:
+        strongest = previous
+    _display_cel(strongest, heel, head)
+
+
+func _display_cel(layer: Array, heel: Vector2, head: Vector2) -> void:
+    _skill_cel = layer[LAYER_CEL]
+    _refresh_material()
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if _skill_cel.clean_silhouette else CanvasItem.TEXTURE_FILTER_LINEAR
+    _registration = _skill_cel.registration(heel, head)
+    head_center = _registration * _skill_cel.marks[HEAD]
+    _position_skill_pen(layer, _registration)
+
+
+
+func _position_skill_pen(layer: Array, registration: Transform2D) -> void:
+    _skill_portrait = [_skill_cel.texture, layer[LAYER_PORTRAIT]]
+    var grip_at: Vector2 = registration * layer[LAYER_GRIP]
+    hand_position = grip_at
+    var axis := registration.basis_xform(layer[LAYER_AXIS])
+    var integrated: bool = layer[LAYER_FINGERS].is_empty()
+    var shaft := axis if integrated else axis.normalized() * PowerFlipbook.PEN_LENGTH
+    var fraction := 0.56 if integrated else PowerFlipbook.GRIP_FRACTION
+    barrel_cap = grip_at - shaft * fraction
+    nib = grip_at + shaft * (1.0 - fraction)
+    if float(layer[LAYER_PEN]) > 0.004:
+        _skill_pen = [grip_at, axis.angle(), layer[LAYER_FINGERS]]
+
 func portrait_frame() -> Array:
+    if _skill_cel != null:
+        return _skill_portrait
     if _playing_power:
         return _power.portrait_frame()
     return [_source.texture, _source.portrait]
 
 func _draw() -> void:
-    if _playing_power:
+    if _skill_cel != null:
+        _skill_cel.draw_painting(self, _registration)
+        if not _skill_pen.is_empty():
+            PowerFlipbook.draw_pen(self, _skill_pen[0], _skill_pen[1], Color.WHITE)
+            PowerFlipbook.draw_fingers(self, _skill_pen[2], _registration, Color.WHITE)
+    elif _playing_power:
         _power.draw_on(self, _carry_pen)
     elif _source != null:
-        _source.surface().draw_on(self, _targets, _grip_transform)
+        _source.surface().draw_painting(self, _registration)
 
