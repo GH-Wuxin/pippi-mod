@@ -73,6 +73,6 @@ public static partial class ReplayCheck
         CheckHint(bpm.HoverTips, "BPM", light ? "60 BPM" : "25");
         CheckHint(player.Creature.GetPower<ComboPower>()!.HoverTips, "Combo", light ? "25 Combo" : "10 Combo");
         await RelicCmd.Obtain<Headphones>(player);
-        CheckHint(bpm.HoverTips, "BPM", light ? "10／25" : "30 BPM");
+        CheckHint(bpm.HoverTips, "BPM", light ? "10或25 BPM" : "30 BPM");
     }
 }
