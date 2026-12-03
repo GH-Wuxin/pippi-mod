@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Unlocks;
+using Pippi.PippiCode.Act4;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
@@ -75,6 +76,18 @@ public static partial class ReplayCheck
             paths.Add(power.CustomBigIconPath);
         }
         foreach (var relic in ModelDb.All.OfType<PippiRelic>()) paths.Add(relic.PackedIconPath);
+        // Exercise the large and outline assets even on runs where Bancho never
+        // offers a particular gift. The combat sheets and escape poses are loaded
+        // dynamically, so a clean install must also resolve them by their paths.
+        foreach (var gift in ModelDb.All.OfType<BanchoGift>())
+        {
+            paths.Add((string)AccessTools.Property(gift.GetType(), "BigIconPath").GetValue(gift)!);
+            paths.Add((string)AccessTools.Property(gift.GetType(), "PackedIconOutlinePath").GetValue(gift)!);
+        }
+        var boss = ModelDb.Encounter<PpyEncounter>();
+        paths.UnionWith(boss.ExtraAssetPaths);
+        paths.Add(boss.CustomRunHistoryIconPath);
+        paths.Add(boss.CustomRunHistoryIconOutlinePath);
         var ch=ModelDb.Character<PippiCharacter>();
         paths.UnionWith([ch.CustomArmPointingTexturePath,ch.CustomArmRockTexturePath,ch.CustomArmPaperTexturePath,ch.CustomArmScissorsTexturePath,
             ch.CustomIconTexturePath,ch.CustomCharacterSelectIconPath,ch.CustomCharacterSelectLockedIconPath,ch.CustomMapMarkerPath,
@@ -98,6 +111,8 @@ public static partial class ReplayCheck
         Check("Six challenge icons for both lobby and HUD", icons.Values.Count(t=>t!=null && t.GetWidth()>0), 6);
         var dt = ModelDb.Power<DoubleTimeChallengePower>().Icon;
         Check("DT status uses chosen icon", dt == icons["DT"] ? 1 : 0, 1);
+        Check("Player HD status uses chosen icon", ModelDb.Power<HiddenChallengePower>().Icon == icons["HD"] ? 1 : 0, 1);
+        Check("Enemy HD status uses chosen icon", ModelDb.Power<HiddenEnemyChallengePower>().BigIcon == icons["HD"] ? 1 : 0, 1);
         Check("DT bundled or private skin", dt.ResourcePath == (skin ? "" : art+"selection-mod-doubletime.png") ? 1 : 0, 1);
         Check("NC status uses the shipped icon", ModelDb.Power<NightcoreChallengePower>().BigIcon.ResourcePath == art+"selection-mod-nightcore.png" ? 1:0, 1);
         Check("Whitecar lobby asset", ((Texture2D)AccessTools.Method(panel,"LoadWhitecarIcon").Invoke(null,null)!).ResourcePath==art+"whitecar.png"?1:0,1);

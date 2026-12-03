@@ -29,7 +29,13 @@ public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, Tar
         if (await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.Miss)) == 0)
             return;
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        if (Light) await PlayerCmd.GainEnergy(1, Owner);
+        if (Light)
+        {
+            int before = Owner.PlayerCombatState?.Energy ?? 0;
+            await PlayerCmd.GainEnergy(1, Owner);
+            if (Owner.PlayerCombatState?.Energy > before)
+                PippiSkillDisplay.ConfirmEnergy(this);
+        }
         else await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 

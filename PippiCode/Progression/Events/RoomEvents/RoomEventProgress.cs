@@ -48,6 +48,13 @@ internal static class EventCardMarks
         return markedTurn >= 0 && card.Owner.PlayerCombatState is { } state && markedTurn == state.TurnNumber;
     }
 
+    internal static void KeepCopy(CardModel card, bool light)
+    {
+        ++Score[card];
+        if (!light && !card.EnergyCost.CostsX)
+            TwinDeckMarks.ReduceEnergyCost(card, 1);
+    }
+
     internal static void MarkScore(CardModel card, int copies, bool light)
     {
         Score[card] += light ? copies : 2 * copies;
@@ -137,6 +144,12 @@ internal sealed class RoomEventSave
     public int TempoAct { get; set; } = -1;
     public int TrialBattles { get; set; }
     public bool TrialLight { get; set; }
+    public bool TimedWager { get; set; }
+    public int SubmitBattles { get; set; }
+    public bool SubmitLight { get; set; }
+    public int FullPracticeAct { get; set; } = -1;
+    public int FullPracticeWins { get; set; }
+    public bool FullPracticeLight { get; set; }
     public int BossBuffAct { get; set; } = -1;
     public int BossBuff { get; set; }
     public string LastBattle { get; set; } = "";
@@ -218,6 +231,10 @@ internal sealed class BattleEventState(Player player)
     internal bool RetryLight => !_save.RetryPermanent;
     internal int Tempo => _save.TempoBattles > 0 || _save.TempoAct == player.RunState.CurrentActIndex
         ? _save.Tempo : 0;
+    internal int BossOpeningBonus => player.RunState.CurrentRoom?.RoomType == RoomType.Boss &&
+        _save.FullPracticeAct == player.RunState.CurrentActIndex && !_save.FullPracticeLight
+            ? Math.Min(5, _save.FullPracticeWins) : 0;
+    internal bool Submit { get; set; }
     internal bool Trial { get; set; }
     internal bool TrialLight => _save.TrialLight;
 }
@@ -249,13 +266,22 @@ internal sealed class RoomCombatHooks : AbstractModel
             return;
         foreach (var player in combat.Players)
         {
-            State(player).Trial = room.RoomType is RoomType.Monster or RoomType.Elite &&
-                RoomEventProgress.Get(player).TrialBattles > 0;
+            bool eligible = room.RoomType is RoomType.Monster or RoomType.Elite;
+            var save = RoomEventProgress.Get(player);
+            State(player).Trial = eligible && save.TrialBattles > 0;
+            State(player).Submit = eligible && save.SubmitBattles > 0;
         }
         var ctx = new ThrowingPlayerChoiceContext();
         if (RoomEventBattle.Get<CutVersion>(combat.RunState) is { Short: true, IsLight: false })
             foreach (var enemy in combat.Enemies.Where(e => !e.IsDead))
                 await CreatureCmd.SetCurrentHp(enemy, (enemy.CurrentHp + 1) / 2);
+        // Enemies are shared. Apply the difficulty once, even when several
+        // players submit the same fight. Each player's reward is independent.
+        int strength = combat.Players.Where(p => State(p).Submit)
+            .Select(p => RoomEventProgress.Get(p).SubmitLight ? 2 : 3).DefaultIfEmpty().Max();
+        if (strength > 0)
+            foreach (var enemy in combat.Enemies.Where(e => !e.IsDead).ToArray())
+                await PowerCmd.Apply<StrengthPower>(ctx, enemy, strength, null, null);
         if (combat.Players.Any(p => State(p).Tempo == 2))
             foreach (var enemy in combat.Enemies.Where(e => !e.IsDead))
                 await PowerCmd.Apply<StrengthPower>(ctx, enemy, 2, null, null);
@@ -277,6 +303,7 @@ internal sealed class RoomCombatHooks : AbstractModel
         int turn = player.PlayerCombatState?.TurnNumber ?? 0;
         var tempo = State(player).Tempo;
         int energy = tempo switch { 1 => 1, 2 => 2, -1 when turn == 1 => -1, -2 when turn == 1 => 2, _ => 0 };
+        if (turn == 1) energy += State(player).BossOpeningBonus;
         if (turn == 1 && player.Deck.Cards.Any(EventCardMarks.AutoCostsEnergy))
             energy -= AutoPlayRoom.LightOpeningEnergyCost;
         if (energy > 0)
@@ -286,7 +313,8 @@ internal sealed class RoomCombatHooks : AbstractModel
     }
 
     public override decimal ModifyHandDraw(Player player, decimal count) =>
-        State(player).Tempo == 2 ? count + 2 : count;
+        count + (State(player).Tempo == 2 ? 2 : 0) +
+        (player.PlayerCombatState?.TurnNumber == 1 ? State(player).BossOpeningBonus : 0);
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState state)
     {
@@ -458,6 +486,20 @@ internal sealed class RoomRunHooks : AbstractModel
                 --save.TrialBattles;
                 if (!effects.TrialLight && player.Creature.CurrentHp < effects.StartHp)
                     await CreatureCmd.SetCurrentHp(player.Creature, Math.Min(effects.StartHp, player.Creature.MaxHp));
+            }
+            if (effects.Submit)
+            {
+                --save.SubmitBattles;
+                room.AddExtraReward(player, save.SubmitLight
+                    ? new RelicReward(player)
+                    : new RelicReward(MegaCrit.Sts2.Core.Entities.Relics.RelicRarity.Rare, player));
+            }
+            if (save.FullPracticeAct == run.CurrentActIndex && room.RoomType is RoomType.Monster or RoomType.Elite)
+            {
+                if (save.FullPracticeLight)
+                    await CreatureCmd.Heal(player.Creature, 5);
+                else
+                    save.FullPracticeWins = Math.Min(5, save.FullPracticeWins + 1);
             }
             RecycleCards.AfterBattle(player, room);
             await Qualified.AfterBattle(player);

@@ -30,7 +30,7 @@ internal enum PowerStyle
     SpunOut, SuddenDeath, FreedomDive, BlueZenith, GalaxyCollapse, Harumachi, Vibro
 }
 
-internal enum PowerBeat { Trigger = 1, Spent, Draw, Energy, Reward, Rescue, Select }
+internal enum PowerBeat { Trigger = 1, Spent, Draw, Energy, Reward, Rescue, Select, Input }
 
 internal sealed class PippiPowerDisplay
 {
@@ -39,7 +39,6 @@ internal sealed class PippiPowerDisplay
     private static readonly ConditionalWeakTable<Player, Control> WalletRows = new();
     private static readonly ConditionalWeakTable<PowerModel, NPower> Icons = new();
     private static readonly AsyncLocal<Acquisition?> Current = new();
-    private static readonly AsyncLocal<Creature?> BodyBuffAnimation = new();
     private static readonly Dictionary<Type, PowerStyle> Styles = new()
     {
         [typeof(BurningHeart)] = PowerStyle.BurningHeart,
@@ -78,7 +77,7 @@ internal sealed class PippiPowerDisplay
     private readonly HashSet<PowerStyle> _applied = [];
     private Creature? _aim;
     private CardModel? _suddenDeathReplay;
-    private int _vibroStartingBpm = int.MaxValue;
+    private int _restSliderLayers;
 
     private PippiPowerDisplay(Creature owner, Node2D body, Node2D stage)
     {
@@ -86,6 +85,8 @@ internal sealed class PippiPowerDisplay
         _body = body;
         _stage = stage;
         stage.Call("setup", body);
+        if (owner.GetBackVfxContainer() is { } backLayer)
+            stage.Call("set_back_layer", backLayer);
     }
 
     internal static bool Supports(CardPlay play) => !TestMode.IsOn &&
@@ -96,9 +97,11 @@ internal sealed class PippiPowerDisplay
     internal static bool Holding(Node2D? body) => body is not null && GodotObject.IsInstanceValid(body) &&
         body.HasMethod("is_power_card_active") && body.Call("is_power_card_active").AsBool();
 
-    internal static bool ReplacesBlockVfx(Creature owner, CardPlay? play) =>
-        play is not null && Current.Value is { Style: PowerStyle.Composure } cast &&
-        cast.Owner == owner && cast.Card == play.Card;
+    internal static bool HasBlockMotion(Creature owner, CardPlay? play) =>
+        play is not null && Current.Value is { } cast && cast.Owner == owner && cast.Card == play.Card &&
+        (cast.Style == PowerStyle.Composure ||
+         cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
+         Existing(owner)?._stage.HasMethod("guard") == true);
 
     private static PippiPowerDisplay? Existing(Creature owner) =>
         Displays.TryGetValue(owner, out var display) && GodotObject.IsInstanceValid(display._stage) &&
@@ -163,22 +166,12 @@ internal sealed class PippiPowerDisplay
 
     internal static void Refresh(Creature owner) => Existing(owner)?.UpdateMarks();
 
-    internal static IDisposable DuringBodyBuffAnimation(Creature owner) => new BodyBuffScope(owner);
-
-    private sealed class BodyBuffScope : IDisposable
-    {
-        private readonly Creature? _prior = BodyBuffAnimation.Value;
-
-        internal BodyBuffScope(Creature owner) => BodyBuffAnimation.Value = owner;
-
-        public void Dispose() => BodyBuffAnimation.Value = _prior;
-    }
-
     internal static void BeginSuddenDeathReplay(Creature owner, CardModel card)
     {
         if (Existing(owner) is not { } display || !display._applied.Contains(PowerStyle.SuddenDeath))
             return;
         display._suddenDeathReplay = card;
+        display._stage.Call("begin_sudden_replay");
         display.UpdateMarks();
     }
 
@@ -188,10 +181,14 @@ internal sealed class PippiPowerDisplay
             display._suddenDeathReplay = null;
     }
 
-    internal static Node2D? SuddenDeathReplayStage(Creature owner, CardModel? card) =>
-        card is not null && Existing(owner) is { } display && ReferenceEquals(display._suddenDeathReplay, card)
-            ? display._stage
-            : null;
+    internal static void ShowSuddenDeathReplayHit(Creature owner, CardModel? card, Creature target)
+    {
+        if (card is null || Existing(owner) is not { } display || !ReferenceEquals(display._suddenDeathReplay, card))
+            return;
+        Vector2 point = CreaturePoint(target);
+        if (point != Vector2.Zero)
+            display._stage.Call("sudden_contact", point);
+    }
 
     internal static void Signal(Creature owner, PowerStyle style, PowerBeat beat = PowerBeat.Trigger,
         Creature? hit = null, int value = 1)
@@ -316,8 +313,9 @@ internal sealed class PippiPowerDisplay
                     Mark(style, _owner.HasPower<SlashAltPower>() ? 1 - CommonCardBudget.TurnUses(_owner, "SlashAlt") : -1, bpm);
                     break;
                 case PowerStyle.RestSlider:
-                    int buffer = _owner.GetPowerAmount<BufferPower>() - BeatmapBuffer.Count(_owner.GetPower<BufferPower>());
-                    Mark(style, buffer > 0 ? buffer : -1);
+                    int ordinary = _owner.GetPowerAmount<BufferPower>() - BeatmapBuffer.Count(_owner.GetPower<BufferPower>());
+                    _restSliderLayers = Math.Clamp(_restSliderLayers, 0, Math.Max(0, ordinary));
+                    Mark(style, _restSliderLayers > 0 ? _restSliderLayers : -1);
                     break;
                 case PowerStyle.KeySequence:
                     var sequence = _owner.GetPower<KeySequencePower>();
@@ -357,9 +355,7 @@ internal sealed class PippiPowerDisplay
                     Mark(style, halfTime?.DisplayAmount ?? -1, state: light ? halfTime?.Amount ?? 0 : 0);
                     break;
                 case PowerStyle.Hidden:
-                    int intangible = _owner.GetPowerAmount<IntangiblePower>();
-                    int nemesis = _owner.GetPowerAmount<NemesisPower>();
-                    Mark(style, intangible > 0 || nemesis > 0 ? intangible : -1, null, nemesis);
+                    UpdateHiddenMark();
                     break;
                 case PowerStyle.ModForm:
                     Mark(style, _owner.HasPower<ModFormPower>() ? 1 : -1, room?.Ui?.Hand, light ? 2 : 3);
@@ -395,12 +391,6 @@ internal sealed class PippiPowerDisplay
                 case PowerStyle.BlueZenith:
                     int contracts = PpWallet.BlueZenithCount(player);
                     Mark(style, contracts > 0 ? contracts : -1, wallet);
-                    break;
-                case PowerStyle.Vibro:
-                    int afterVibro = _owner.GetPowerAmount<BpmPower>() - _vibroStartingBpm;
-                    if (afterVibro <= 0)
-                        _vibroStartingBpm = int.MaxValue;
-                    Mark(style, afterVibro > 0 ? afterVibro : -1, bpm);
                     break;
                 case PowerStyle.GalaxyCollapse:
                     Mark(style, _owner.HasPower<GalaxyCollapsePower>() ? _owner.GetPowerAmount<GalaxyCollapsePower>() : -1, room?.Ui?.Hand);
@@ -438,8 +428,15 @@ internal sealed class PippiPowerDisplay
             // Several Powers also complete without a separate positive PowerCmd at cap.
             if (!_lit && style is not (PowerStyle.BlueZenith or PowerStyle.Perfect))
                 Light();
-            if (style == PowerStyle.Vibro && Owner.GetPowerAmount<BpmPower>() > _bpmOnPlay)
-                display._vibroStartingBpm = Math.Min(display._vibroStartingBpm, _bpmOnPlay);
+            if (style == PowerStyle.Vibro)
+            {
+                int gained = Owner.GetPowerAmount<BpmPower>() - _bpmOnPlay;
+                if (gained > 0)
+                {
+                    display.Mark(style, gained);
+                    Signal(Owner, style, value: gained);
+                }
+            }
             display.UpdateMarks();
         }
     }
@@ -487,10 +484,12 @@ internal sealed class PippiPowerDisplay
     {
         private static void Prefix(PowerModel power, decimal amount, CardModel? cardSource)
         {
+            if (amount > 0 && power is BufferPower && cardSource is RestSlider && Existing(power.Owner) is { } display)
+                display._restSliderLayers += (int)amount;
             if (amount > 0 && Current.Value is { } cast && cast.Card == cardSource && cast.Owner == power.Owner)
                 cast.Light();
-            if (power is BlueZenithPower && amount > 0 && GetOrCreate(power.Owner) is { } display)
-                display._applied.Add(PowerStyle.BlueZenith);
+            if (power is BlueZenithPower && amount > 0 && GetOrCreate(power.Owner) is { } zenith)
+                zenith._applied.Add(PowerStyle.BlueZenith);
             Refresh(power.Owner);
         }
     }
@@ -500,9 +499,13 @@ internal sealed class PippiPowerDisplay
     {
         private static void Prefix(Creature creature, decimal amount, CardModel? cardSource)
         {
-            if (amount > 0 && Current.Value is { Style: PowerStyle.Composure } cast &&
-                cast.Card == cardSource && cast.Owner == creature)
+            if (amount <= 0 || Current.Value is not { } cast || cast.Card != cardSource || cast.Owner != creature)
+                return;
+            if (cast.Style == PowerStyle.Composure)
                 Signal(creature, PowerStyle.Composure);
+            else if (cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
+                     Existing(creature) is { } display && display._stage.HasMethod("guard"))
+                display._stage.Call("guard", (int)cast.Style);
         }
     }
 
@@ -511,58 +514,25 @@ internal sealed class PippiPowerDisplay
     {
         private static void Prefix(BufferPower __instance)
         {
-            if (BeatmapBuffer.Count(__instance) == 0)
-                Signal(__instance.Owner, PowerStyle.RestSlider, PowerBeat.Spent);
+            if (BeatmapBuffer.Count(__instance) != 0 || Existing(__instance.Owner) is not { _restSliderLayers: > 0 } display)
+                return;
+            display._restSliderLayers--;
+            Signal(__instance.Owner, PowerStyle.RestSlider, PowerBeat.Spent);
         }
     }
 
-    [HarmonyPatch(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx.Create))]
-    private static class UseCardChoreography
-    {
-        private static bool Prefix(PowerModel power, bool isBuff, ref NPowerAppliedVfx? __result)
-        {
-            if (!isBuff)
-                return true;
-            var owner = power.Owner;
-            bool powerCast = (Current.Value?.Owner == owner && Existing(owner) is not null) ||
-                (BodyBuffAnimation.Value == owner && owner.GetCreatureNode()?.Body?.HasMethod("paint_body") == true);
-            if (!powerCast && !PippiSkillDisplay.ReplacesBuffVfx(power) && !PippiArtifactDisplay.ReplacesBuffVfx(power))
-                return true;
-
-            __result = null;
-            return false;
-        }
-    }
-
+    // Hidden also reacts on the character when Intangible flashes.
+    // Leave the game's trigger icon and all other power feedback intact.
     [HarmonyPatch(typeof(NPowerFlashVfx), nameof(NPowerFlashVfx.Create))]
-    private static class UseTriggerChoreography
+    private static class HiddenTrigger
     {
-        private static bool Prefix(PowerModel power, ref NPowerFlashVfx? __result)
+        private static void Postfix(PowerModel power)
         {
-            var style = power switch
-            {
-                BurningHeartPower => PowerStyle.BurningHeart,
-                BurstHitPower => PowerStyle.Burst,
-                BpFiftyPower => PowerStyle.BpFifty,
-                SlashAltPower => PowerStyle.SlashAlt,
-                KeySequencePower => PowerStyle.KeySequence,
-                BackhandFlickPower => PowerStyle.BackhandFlick,
-                ComboBreakPower => PowerStyle.ComboBreak,
-                EasyModPower => PowerStyle.Easy,
-                NightcoreModPower => PowerStyle.Nightcore,
-                IntangiblePower => PowerStyle.Hidden,
-                _ => (PowerStyle)0
-            };
-            if (style == 0 || Existing(power.Owner) is not { } display || !display._applied.Contains(style))
-                return true;
-
-            if (style == PowerStyle.Hidden)
-                Signal(power.Owner, style);
-            __result = null;
-            return false;
+            if (power is IntangiblePower && Existing(power.Owner) is { } display &&
+                display._applied.Contains(PowerStyle.Hidden))
+                Signal(power.Owner, PowerStyle.Hidden);
         }
     }
-
 
     [HarmonyPatch(typeof(NPower), nameof(NPower._Ready))]
     private static class WatchIcon
@@ -578,21 +548,28 @@ internal sealed class PippiPowerDisplay
         }
     }
 
-    [HarmonyPatch(typeof(NCreature), "OnPowerRemoved")]
-    private static class Removed
+    private void UpdateHiddenMark()
     {
-        private static void Postfix(NCreature __instance, PowerModel power)
+        int intangible = _owner.GetPowerAmount<IntangiblePower>();
+        int nemesis = _owner.GetPowerAmount<NemesisPower>();
+        Mark(PowerStyle.Hidden, intangible > 0 || nemesis > 0 ? intangible : -1, state: nemesis);
+    }
+
+    [HarmonyPatch(typeof(Creature), nameof(Creature.RemovePowerInternal))]
+    private static class PowerRemoved
+    {
+        private static void Postfix(Creature __instance, PowerModel power)
         {
-            if (Existing(__instance.Entity) is not { } display)
+            if (Existing(__instance) is not { } display)
                 return;
-            var owner = __instance.Entity;
-            if (power is BufferPower && !owner.HasPower<BufferPower>())
+            if (power is BufferPower && !__instance.HasPower<BufferPower>())
             {
+                display._restSliderLayers = 0;
                 if (display._applied.Remove(PowerStyle.RestSlider))
                     display.Mark(PowerStyle.RestSlider, -1);
             }
-            if (power is IntangiblePower or NemesisPower && !owner.HasPower<IntangiblePower>() &&
-                !owner.HasPower<NemesisPower>() && display._applied.Remove(PowerStyle.Hidden))
+            if (power is IntangiblePower or NemesisPower && !__instance.HasPower<IntangiblePower>() &&
+                !__instance.HasPower<NemesisPower>() && display._applied.Remove(PowerStyle.Hidden))
                 display.Mark(PowerStyle.Hidden, -1);
             if (power is SuddenDeathModPower)
                 display._suddenDeathReplay = null;

@@ -150,16 +150,22 @@ public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
 public sealed class MapForMap() : RoomEvent("M4M", 0)
 {
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) &&
-        runState.Players.Any(p => p.Deck.Cards.Any(card => card.Enchantment != null));
+        runState.Players.Any(p => Available(p) != (false, false));
 
-    protected override IReadOnlyList<EventOption> GenerateInitialOptions()
+    private static (bool Swap, bool Move) Available(Player player)
     {
-        var deck = Player.Deck.Cards;
+        var deck = player.Deck.Cards;
         bool CanSwap(CardModel card) => card.Enchantment != null && deck.Any(other => CanExchange(card, other));
         bool CanMove(CardModel card) => card.Enchantment is { } enchant &&
             deck.Any(other => other.Enchantment == null && enchant.CanEnchant(other));
         bool swap = deck.Any(CanSwap);
-        bool move = (!Light || Player.Gold >= 35) && deck.Any(CanMove);
+        bool move = (!Character.LightMode.For(player) || player.Gold >= 35) && deck.Any(CanMove);
+        return (swap, move);
+    }
+
+    protected override IReadOnlyList<EventOption> GenerateInitialOptions()
+    {
+        var (swap, move) = Available(Player);
         if (!swap && !move)
             return [Leave()];
         return [Choice("SWAP", swap ? Swap : null, Text("SWAP_RULE")),

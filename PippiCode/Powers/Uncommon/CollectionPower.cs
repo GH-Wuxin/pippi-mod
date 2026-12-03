@@ -43,7 +43,6 @@ public sealed class CollectionPower : InstancedPippiPower
         if (Cards.FirstOrDefault(card => card.Pile?.Type == PileType.Hand) is { } retained)
         {
             int bpm = Owner.GetPowerAmount<BpmPower>();
-            using var showOnFigure = PippiPowerDisplay.DuringBodyBuffAnimation(Owner);
             await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, retained);
             if (Owner.GetPowerAmount<BpmPower>() > bpm)
                 PippiSkillDisplay.Accent(SkillStyle.Collection, SkillCue.Tempo, Owner);

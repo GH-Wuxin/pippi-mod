@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -9,10 +10,11 @@ namespace Pippi.PippiCode.Character;
 
 internal static class PippiCardMotion
 {
-    internal static bool HasPresentation(CardPlay play) =>
+    internal static bool HasPresentation(CardPlay play) => play.Card is Ooparts ||
         play.Player.Character is Pippi &&
         play.Player.Creature.GetCreatureNode()?.Body?.HasMethod("begin_signature") == true &&
-        (play.Card is TheBigBlack or YomiYori || play.Card is PippiCard card && StyleFor(card) != SignatureAttack.None);
+        (play.Card is TheBigBlack or YomiYori or StreamAttack or FlashlightMod or WaitForApproach or PenPry ||
+            play.Card is PippiCard card && StyleFor(card) != SignatureAttack.None);
 
     internal static async Task<AttackCommand> ExecutePresented(this AttackCommand attack,
         PlayerChoiceContext context, PippiCard card, int phase = 0, Creature? target = null)
@@ -21,7 +23,9 @@ internal static class PippiCardMotion
         var owner = card.Owner.Creature;
         IEnumerable<Creature> anchors = target is null ? owner.CombatState?.HittableEnemies ?? [] : [target];
         using var motion = style == SignatureAttack.None ? null : PippiSignatureAttack.Begin(
-            owner, style, PippiCardAttacks.EnemyHitEffect, anchors, attack, phase, card);
+            owner, style, PippiCardAttacks.EnemyHitEffect, anchors, attack, phase);
+        if (style == SignatureAttack.AimLock && motion is not null)
+            await Cmd.CustomScaledWait(0.24f, 0.34f);
         return await attack.Execute(context);
     }
 

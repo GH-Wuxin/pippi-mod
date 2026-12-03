@@ -30,7 +30,7 @@ public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
         var right = enemiesToRight.FirstOrDefault(enemy => enemy.IsHittable);
         using var bounce = right is null ? null : PippiSignatureAttack.Begin(Owner.Creature,
-            SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right], source: this);
+            SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right]);
         var followUp = new DamageTargetData(right ?? Owner.Creature)
         {
             hitVfx = right is null ? null : PippiCardAttacks.EnemyHitEffect,

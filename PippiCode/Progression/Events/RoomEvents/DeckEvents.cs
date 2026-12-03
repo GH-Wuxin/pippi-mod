@@ -203,10 +203,31 @@ public sealed class AutoPlayRoom() : RoomEvent("AUTO", 3)
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() =>
         Player.Deck.Cards.Any(IsPower)
-            ? [Choice("BIND", Bind, Light ? Text("OPTION.BIND.LIGHT", ("Energy", LightOpeningEnergyCost)) : null, WithRules())]
+            ? [Choice("BIND", Bind, Light ? Text("OPTION.BIND.LIGHT", ("Energy", LightOpeningEnergyCost)) : null, WithRules()),
+                Choice("MANUAL", Manual)]
             : [Leave()];
 
     private static bool IsPower(CardModel card) => card.Type == CardType.Power;
+
+    private async Task Manual()
+    {
+        var cards = (await CardSelectCmd.FromDeckGeneric(Player,
+            Select(Text("MANUAL_PROMPT"), 1, Light ? 1 : 2), IsPower)).ToArray();
+        if (cards.Length == 0)
+        {
+            Show("INTRO", GenerateInitialOptions());
+            return;
+        }
+        foreach (var card in cards)
+        {
+            EventCardMarks.ClearAuto(card);
+            TwinDeckMarks.MakeInnate(card);
+            if (card.EnergyCost.CostsX) continue;
+            if (Light) TwinDeckMarks.ReduceEnergyCost(card, 1);
+            else TwinDeckMarks.MakeFree(card);
+        }
+        Finish("MANUAL");
+    }
 
     private async Task Bind()
     {
@@ -234,7 +255,21 @@ public sealed class KeepHighScore() : RoomEvent("HIGH_SCORE", 3)
         runState.Players.Any(p => p.Deck.Cards.Any(c => CanKeep(p.Deck.Cards, c)));
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() =>
-        Player.Deck.Cards.Any(c => CanKeep(Player.Deck.Cards, c)) ? [Choice("KEEP", Keep, tips: WithRules())] : [Leave()];
+        Player.Deck.Cards.Any(c => CanKeep(Player.Deck.Cards, c)) ? [Choice("KEEP", Keep, tips: WithRules()), Choice("ALL", KeepAll)] : [Leave()];
+
+    private async Task KeepAll()
+    {
+        var chosen = (await CardSelectCmd.FromDeckGeneric(Player, Select(Text("ALL_PROMPT"), 1, 1),
+            card => CanKeep(Player.Deck.Cards, card))).FirstOrDefault();
+        if (chosen == null)
+        {
+            Show("INTRO", GenerateInitialOptions());
+            return;
+        }
+        foreach (var card in Player.Deck.Cards.Where(c => Light ? c == chosen : c.Id == chosen.Id))
+            EventCardMarks.KeepCopy(card, Light);
+        Finish("ALL");
+    }
 
     private async Task Keep()
     {

@@ -4,8 +4,8 @@ const Profiles = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.
 const MotionEntry = preload("res://Pippi/scenes/creature_visuals/pippi_motion_entry.gd")
 const Style = Profiles.Style
 const Cue = Profiles.Cue
-const STAND := [&"block", 36.0, -4.0, 9.0, -2.0]
-const RISE := [&"block", 55.0, -2.0, 4.0, -1.0]
+const STAND := [&"bend_knees", 0.0, -4.0, 5.0, -1.0]
+const RISE := [&"lower_hands", 0.0, -2.0, 2.0, 0.0]
 const AUTO_EXIT := [[&"offer", 0, -48, 2, -6], [&"gather", 0, -29, 2, -4], [&"brace_open", 0, -11, 1, -1]]
 const REST_FRAMES := {&"cast": 78.0, &"block": 66.0, &"tap": 58.0, &"arc": 58.0,
 	&"hop": 58.0, &"hurt": 52.0, &"power": 94.0}

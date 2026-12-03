@@ -180,6 +180,24 @@ internal static class FourthActRoute
         }
     }
 
+    [HarmonyPatch(typeof(NMapScreen), "GetLineEndpoint")]
+    private static class FourthActPathAnchors
+    {
+        private static void Postfix(NMapPoint point, IRunState ____runState, ref Vector2 __result)
+        {
+            if (____runState.Act is not PippiFourthAct)
+                return;
+
+            // Keep the dotted path out of the transparent terminal screen and hooded portrait.
+            __result.Y += point switch
+            {
+                NAncientMapPoint => -point.Size.Y * 0.41f,
+                NBossMapPoint => point.Size.Y * 0.43f,
+                _ => 0f,
+            };
+        }
+    }
+
     [HarmonyPatch(typeof(NRestSiteCharacter), nameof(NRestSiteCharacter._Ready))]
     private static class RestSiteAnimations
     {
@@ -216,11 +234,8 @@ internal static class FourthActRoute
                 return true;
             }
 
-            if (run.Act is PippiFourthAct && run.CurrentRoom is CombatRoom { Encounter: PpyEncounter })
-            {
-                __result = Show<PpyAfterFourthAct>(__instance);
-                return false;
-            }
+            // The fourth-act exit now plays inside the fight. Let native Proceed
+            // open the Architect directly. Keep the old event loadable for saves.
 
             if (run.CurrentActIndex == 2 && run.Acts.Count == 3 && Eligible(run))
             {

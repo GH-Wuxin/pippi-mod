@@ -1,9 +1,7 @@
 extends Node2D
 
-const INK := Color("#413045")
-const BINDING := Color("#5e7859")
-const STRAP := Color("#d4bd84")
-const SHEET := Color("#fff1bc")
+const Art := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
+
 var _kept := 0
 var _presence := 0.0
 var _open := 0.0
@@ -29,22 +27,11 @@ func follow(at: Vector2, tilt: float, delta: float) -> void:
 
 func _draw() -> void:
 	var sweep := 1.0 - _open / 0.49
-	var push := sin(sweep * PI) if _open > 0.0 else 0.0
-	var a := maxf(_presence, 0.82 * push)
-	var folder := PackedVector2Array([Vector2(-20, -11), Vector2(-11, -16), Vector2(16, -15),
-		Vector2(22, -7), Vector2(18, 10), Vector2(-18, 15), Vector2(-20, -11)])
-	draw_colored_polygon(folder, Color(INK, a))
-	for i in range(clampi(_kept, 1, 3)):
-		var top := Vector2(-11 - i * 0.9, -13 - i * 3.5 - push * (8 + i * 2))
-		var page := PackedVector2Array([top, top + Vector2(24, -2), top + Vector2(25, 21), top + Vector2(2, 24)])
-		draw_colored_polygon(page, Color(SHEET.lerp(STRAP, i * 0.19), a * 0.96))
-		draw_line(top + Vector2(4, 4), top + Vector2(17, 3), Color(BINDING, a * 0.85), 1.55, true)
-	var cover := PackedVector2Array([Vector2(-20, -4), Vector2(6, -9), Vector2(21, -6),
-		Vector2(19, 12), Vector2(-18, 16), Vector2(-20, -4)])
-	draw_colored_polygon(cover, Color(BINDING, a))
-	draw_polyline(cover, Color(STRAP, 0.91 * a), 1.5, true)
-	draw_line(Vector2(8, -7), Vector2(9, 6 + push * 3), Color(STRAP, a), 3.3, true)
-	draw_circle(Vector2(9, 6 + push * 3), 2.5, Color(INK, a), true, -1.0, true)
-	if push > 0.015:
-		var ribbon := Vector2(13 + 25 * sweep, -19 - 34 * sweep)
-		draw_arc(ribbon, 8.0 + 11.0 * sweep, -1.74, 1.89, 21, Color(SHEET, push * 0.83), 1.6, true)
+	var rise := sin(sweep * PI) if _open > 0.0 else 0.0
+	var alpha := maxf(_presence, 0.82 * rise)
+	var hinge := Vector2(48, 41) * (1.0 + 0.22 * rise)
+	Art.stamp(self, &"AddToCollection", Vector2(-4, 1), hinge, -0.16 + 0.30 * rise, alpha)
+	if rise > 0.01:
+		for i in range(clampi(_kept, 1, 3)):
+			var at := Vector2(8.0 * i + 20.0 * sweep, -9.0 - 32.0 * sweep - i * 5.0)
+			Art.stamp(self, &"RetrievalCard", at, Vector2(28, 34), i * 0.53 - sweep * 0.8, rise * 0.82)

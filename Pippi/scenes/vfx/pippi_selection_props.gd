@@ -56,27 +56,6 @@ static func skip_reflection(canvas: Node2D, p: Vector2, t: float, a: float) -> v
 	canvas.draw_polyline(sparks, Color(PAPER, window), 1.54, true)
 
 
-static func fire(canvas: Node2D, p: Vector2, age: float, a: float) -> void:
-	for log: float in [-1.0, 1.0]:
-		canvas.draw_line(p + Vector2(-17, 4 * log), p + Vector2(18, -4 * log),
-			Color(INK, a), 7.8, true)
-		canvas.draw_line(p + Vector2(-15, 4 * log - 2), p + Vector2(17, -4 * log - 2),
-			Color(AMBER.darkened(0.50), a), 2.7, true)
-	var wind := sin(age * 12.3) * 4.5
-	var rise := 26.0 + sin(age * 15.7) * 4.0
-	var orange := PackedVector2Array([p + Vector2(-14, 0), p + Vector2(-17, -11), p + Vector2(-7, -22),
-		p + Vector2(wind - 4, -rise), p + Vector2(10, -14), p + Vector2(15, -24),
-		p + Vector2(17, -6), p + Vector2(10, 1)])
-	canvas.draw_colored_polygon(orange, Color(AMBER, a * 0.93))
-	var bright := PackedVector2Array([p + Vector2(-7, -2), p + Vector2(-9, -9), p + Vector2(wind * 0.54, -rise * 0.74),
-		p + Vector2(8, -8), p + Vector2(6, -1)])
-	canvas.draw_colored_polygon(bright, Color(PEACH.lerp(PAPER, 0.5), a * 0.89))
-	for i in range(2):
-		var drift := fposmod(age * 1.7 - i * 0.47, 1.0)
-		var spot := p + Vector2(5 + 10 * drift + i * 3, -rise - 23 * drift)
-		canvas.draw_circle(spot, 1.9 - drift, Color(PAPER, a * sin(PI * drift)), true, -1.0, true)
-
-
 static func _panel(canvas: Node2D, p: Vector2, size: Vector2, face: Color, rim: Color, a: float) -> PackedVector2Array:
 	var corners := PackedVector2Array([p + Vector2(-size.x, -size.y * 0.6), p + Vector2(size.x - 4.0, -size.y),
 		p + Vector2(size.x + 4.0, -size.y * 0.15), p + Vector2(size.x - 2, size.y * 0.66),

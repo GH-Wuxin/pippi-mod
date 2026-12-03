@@ -26,7 +26,7 @@ func bind(card: Control, style: int) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var effect := get_parent()
-	if _time >= DURATION or not is_instance_valid(_card) or not _card.is_inside_tree() or \
+	if _time >= DURATION or not is_instance_valid(_card) or not is_instance_valid(_surface) or not _card.is_inside_tree() or \
 		not (effect.is_ancestor_of(_card) or _card.is_ancestor_of(effect)):
 		queue_free()
 		return

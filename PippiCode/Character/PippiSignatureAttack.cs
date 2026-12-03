@@ -21,7 +21,6 @@ internal enum SignatureAttack
 [HarmonyPatch]
 internal sealed class PippiSignatureAttack : IDisposable
 {
-    private const string StagePath = MainFile.ResPath + "/scenes/vfx/pippi_signature_stage.tscn";
     internal const string CardStagePath = MainFile.ResPath + "/scenes/vfx/pippi_card_stage.tscn";
     private static readonly AsyncLocal<PippiSignatureAttack?> Current = new();
 
@@ -30,13 +29,12 @@ internal sealed class PippiSignatureAttack : IDisposable
     private readonly Node2D _stage;
     private readonly int _motion;
     private readonly string _hitEffect;
-    private readonly float _sparkOpacity;
     private readonly List<Vector2> _localHits = [];
     private readonly AttackCommand? _command;
     private readonly int _phase;
-    private readonly bool _painted;
     private readonly bool _throwsStylus;
     private bool _queuedStylusImpact;
+    private int _contacts;
 
     private PippiSignatureAttack(Node2D rig, Node2D stage, SignatureAttack style, string hitEffect,
         Godot.Collections.Array<Vector2> centers, Godot.Collections.Array<Vector2> feet,
@@ -45,38 +43,26 @@ internal sealed class PippiSignatureAttack : IDisposable
         _rig = rig;
         _stage = stage;
         _hitEffect = hitEffect;
-        _painted = HasPaintedStage(style);
         _throwsStylus = style is SignatureAttack.Overaim or SignatureAttack.OveraimBounce;
         _command = command;
-        _sparkOpacity = style switch
-        {
-            SignatureAttack.BigBlack => 0.33f,
-            SignatureAttack.Flashlight => 0.21f,
-            SignatureAttack.Stream => 0.38f,
-            >= SignatureAttack.Touch => 0.43f,
-            _ => 1f
-        };
         _motion = style == SignatureAttack.OveraimBounce ? 0 : rig.Call("begin_signature", (int)style, phase).AsInt32();
         if (style == SignatureAttack.Overaim && centers.Count > 0 && rig.HasMethod("aim_signature"))
             rig.Call("aim_signature", _motion, centers[0]);
         _phase = style == SignatureAttack.Strike ? rig.Call("signature_variant").AsInt32() : phase;
-        if (_painted)
-            stage.Call("begin", (int)style, rig.GlobalPosition, centers, feet, _phase, rig);
-        else
-            stage.Call("begin", (int)style, rig.GlobalPosition, centers, feet, phase, rig, focus ?? Vector2.Zero, focus.HasValue);
+        stage.Call("begin", (int)style, rig.GlobalPosition, centers, feet, _phase, rig,
+            focus ?? Vector2.Zero, focus.HasValue);
         _previous = Current.Value;
         Current.Value = this;
     }
 
     internal static PippiSignatureAttack? Begin(Creature attacker, SignatureAttack style,
         string hitEffect, IEnumerable<Creature> targets, AttackCommand? command = null, int phase = 0,
-        CardModel? source = null, Creature? focus = null)
+        Creature? focus = null)
     {
-        string path = HasPaintedStage(style) ? CardStagePath : StagePath;
         if (TestMode.IsOn || attacker.IsDead || attacker.Player?.Character is not Pippi ||
             attacker.GetCreatureNode()?.Body is not Node2D rig || !rig.HasMethod("begin_signature") ||
             attacker.GetVfxContainer() is not { } layer ||
-            !ResourceLoader.Exists(path) || GD.Load<PackedScene>(path) is not { } packed)
+            !ResourceLoader.Exists(CardStagePath) || GD.Load<PackedScene>(CardStagePath) is not { } packed)
             return null;
 
         Godot.Collections.Array<Vector2> centers = [];
@@ -97,15 +83,22 @@ internal sealed class PippiSignatureAttack : IDisposable
             return null;
         }
         layer.AddChildSafely(stage);
-        if (PippiPowerDisplay.SuddenDeathReplayStage(attacker, source) is { } echo &&
-            stage.HasSignal("painted_contact") && echo.HasMethod("sudden_contact"))
-            stage.Connect("painted_contact", new Callable(echo, "sudden_contact"));
+        if (style != SignatureAttack.Ooparts)
+        {
+            Godot.Collections.Array<Vector2> points = [];
+            Godot.Collections.Array backLayers = [];
+            foreach (var enemy in attacker.CombatState?.HittableEnemies ?? [])
+            {
+                if (enemy.GetCreatureNode() is not { } node || enemy.GetBackVfxContainer() is not { } rear)
+                    continue;
+                points.Add(node.VfxSpawnPosition);
+                backLayers.Add(rear);
+            }
+            stage.Call("attach_targets", points, backLayers);
+        }
         return new PippiSignatureAttack(rig, stage, style, hitEffect, centers, feet, command, phase,
             focus?.GetCreatureNode()?.VfxSpawnPosition);
     }
-
-    private static bool HasPaintedStage(SignatureAttack style) =>
-        style is SignatureAttack.Approach or >= SignatureAttack.Touch;
 
     internal static Node2D? OpenTouchTablet(Creature attacker, int taps)
     {
@@ -138,13 +131,11 @@ internal sealed class PippiSignatureAttack : IDisposable
     private void Impact(Vector2 position)
     {
         // The native damage VFX call occurs at the resolved target, including random and redirected hits.
-        if (_sparkOpacity < 1)
-        {
-            _localHits.Add(position);
-            if (_localHits.Count > 24)
-                _localHits.RemoveAt(0);
-        }
-        int beat = _painted ? _phase + (_command?.Results.Count() ?? 0) : -1;
+        _localHits.Add(position);
+        if (_localHits.Count > 24)
+            _localHits.RemoveAt(0);
+        int beat = _phase + (_command?.Results.Count() ?? _contacts);
+        _contacts++;
         if (GodotObject.IsInstanceValid(_rig))
         {
             if (_throwsStylus && !_queuedStylusImpact && GodotObject.IsInstanceValid(_stage) &&
@@ -160,12 +151,7 @@ internal sealed class PippiSignatureAttack : IDisposable
                 _rig.Call("bounce_signature_stylus", position);
         }
         if (GodotObject.IsInstanceValid(_stage))
-        {
-            if (_painted)
-                _stage.Call("strike", position, beat);
-            else
-                _stage.Call("strike", position);
-        }
+            _stage.Call("strike", position, beat);
     }
 
     public void Dispose()
@@ -182,19 +168,11 @@ internal sealed class PippiSignatureAttack : IDisposable
     [HarmonyPrefix]
     private static bool PaintHit(Vector2 __0, string __1)
     {
-        if (Current.Value is not { _painted: true } sequence || __1 != sequence._hitEffect)
+        if (Current.Value is not { } sequence || __1 != sequence._hitEffect)
             return true;
 
         sequence.Impact(__0);
         return false;
-    }
-
-    [HarmonyPatch(typeof(VfxCmd), nameof(VfxCmd.PlayVfx))]
-    [HarmonyPostfix]
-    private static void OnHit(Vector2 __0, string __1)
-    {
-        if (Current.Value is { _painted: false } sequence && __1 == sequence._hitEffect)
-            sequence.Impact(__0);
     }
 
     [HarmonyPatch(typeof(NHitSparkVfx), nameof(NHitSparkVfx.Create))]
@@ -211,7 +189,7 @@ internal sealed class PippiSignatureAttack : IDisposable
             return;
         sequence._localHits.RemoveAt(hit);
         var tint = __result.Modulate;
-        tint.A *= sequence._sparkOpacity;
+        tint.A = 0f;
         __result.Modulate = tint;
     }
 }

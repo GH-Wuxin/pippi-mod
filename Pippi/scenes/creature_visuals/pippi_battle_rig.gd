@@ -22,14 +22,15 @@ const DoubletapCuff = preload("res://Pippi/scenes/creature_visuals/pippi_doublet
 const ArtifactSeal = preload("res://Pippi/scenes/creature_visuals/pippi_artifact_seal.gd")
 const PowerWear = preload("res://Pippi/scenes/creature_visuals/pippi_power_wear.gd")
 const CollectionFolder = preload("res://Pippi/scenes/creature_visuals/pippi_collection_folder.gd")
+const DeckArt = preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
 const BODY_INK := preload("res://Pippi/scenes/creature_visuals/pippi_body_ink.gdshader")
-const TEA_CUP := preload("res://Pippi/images/vfx/break_section_cup.svg")
 const NIGHTCORE_HEADPHONES := preload("res://Pippi/images/vfx/power/nightcore_headphones.svg")
 const SEATED := preload("res://Pippi/images/creature_visuals/pippi/pippi_rest_site.png")
 const WOUNDED_SEATED := preload("res://Pippi/images/creature_visuals/pippi/wounded/seat.png")
 const SEATED_FACE := Rect2(340, 141, 483, 457)
 const SEATED_FLOOR := Vector2(654, 1458)
 const SEATED_SCALE := 0.180
+const SEATED_OFFSET := Vector2(25, 0)
 const DEFEAT_FLOOR := Vector2(575, 1244)
 const ART_SCALE := 0.178
 const DEFAULT_PORTRAIT := Rect2(291, 12, 423, 388)
@@ -95,6 +96,7 @@ var _sudden_visible := false
 var _hidden_visible := false
 var _heart_visible := false
 var _score_ink_visible := false
+var _fabric_visible := false
 var _ending_rest := false
 var _combo_guard := 0.0
 var _combo_tempo := 0.0
@@ -414,14 +416,17 @@ func is_power_card_active() -> bool:
 	return _power_card.kind != 0
 
 
-func paint_body(sudden: Vector3, hidden: Vector2, clock: float, heart := Vector3.ZERO,
-		score := Vector4.ZERO, reaction := Vector3.ZERO, galaxy := Vector2.ZERO) -> void:
-	var was_painted := _sudden_visible or _hidden_visible or _heart_visible or _score_ink_visible
+func paint_body(sudden: Vector4, hidden: Vector2, clock: float, heart := Vector3.ZERO,
+		score := Vector4.ZERO, reaction := Vector3.ZERO, galaxy := Vector2.ZERO,
+		easy_count := 0, orbit_beat := Vector2.ZERO, burst_stitches := Vector4.ZERO,
+		key_threads := Vector4.ZERO, fabric_motion := Vector2.ZERO) -> void:
+	var was_painted := _sudden_visible or _hidden_visible or _heart_visible or _score_ink_visible or _fabric_visible
 	_sudden_visible = sudden.x > 0.003
 	_hidden_visible = hidden.x > 0.003
 	_heart_visible = heart.x > 0.003
 	_score_ink_visible = score.length_squared() > 0.00001 or reaction.length_squared() > 0.00001 or galaxy.x > 0.003
-	var show_ink := _sudden_visible or _hidden_visible or _heart_visible or _score_ink_visible
+	_fabric_visible = burst_stitches.x > 0.003 or key_threads.x > 0.003
+	var show_ink := _sudden_visible or _hidden_visible or _heart_visible or _score_ink_visible or _fabric_visible
 	if not show_ink and not was_painted:
 		return
 	if _surface_ink == null:
@@ -429,6 +434,13 @@ func paint_body(sudden: Vector3, hidden: Vector2, clock: float, heart := Vector3
 		_surface_ink.shader = BODY_INK
 		_sprite_ink = ShaderMaterial.new()
 		_sprite_ink.shader = BODY_INK
+		for material_ink: ShaderMaterial in [_surface_ink, _sprite_ink]:
+			material_ink.set_shader_parameter("fittings", DeckArt.FITTINGS)
+			material_ink.set_shader_parameter("band_region", _detail_region(&"WristBand"))
+			material_ink.set_shader_parameter("stud_region", _detail_region(&"Stud"))
+			material_ink.set_shader_parameter("seal_region", _detail_region(&"GoldSeal"))
+		_sprite_ink.set_shader_parameter("collar_frame", Vector3(-26, -161, 1))
+		_sprite_ink.set_shader_parameter("wrist_frame", Vector4(0, -124, 0.19, 0.98))
 	if was_painted != show_ink:
 		_stylus.set_body_ink(_surface_ink if show_ink else null)
 		_skill_seat.material = _sprite_ink if show_ink else null
@@ -438,18 +450,38 @@ func paint_body(sudden: Vector3, hidden: Vector2, clock: float, heart := Vector3
 			ink.set_shader_parameter("presence", sudden.x)
 			ink.set_shader_parameter("pressure", sudden.y)
 			ink.set_shader_parameter("contact", sudden.z)
+			ink.set_shader_parameter("sudden_drain", sudden.w)
 			ink.set_shader_parameter("hidden", hidden.x)
 			ink.set_shader_parameter("hidden_contact", hidden.y)
 			ink.set_shader_parameter("burning_heart", heart)
 			ink.set_shader_parameter("score_paint", score)
 			ink.set_shader_parameter("score_reaction", reaction)
 			ink.set_shader_parameter("galaxy", galaxy)
+			ink.set_shader_parameter("easy_count", easy_count)
+			ink.set_shader_parameter("orbit_beat", orbit_beat)
+			ink.set_shader_parameter("burst_stitches", burst_stitches)
+			ink.set_shader_parameter("key_threads", key_threads)
+			ink.set_shader_parameter("fabric_motion", fabric_motion)
 			ink.set_shader_parameter("clock", fmod(clock, 512.0))
 		_surface_ink.set_shader_parameter("grip", _stylus.hand_position)
-		if (_heart_visible or _score_ink_visible) and _stylus.visible:
-			var sternum := _stylus.head_center.lerp(_stylus.waist_position(), 0.47)
+		if (_sudden_visible or _heart_visible or _score_ink_visible or _fabric_visible) and _stylus.visible:
+			var belt := _stylus.waist_position()
+			var sternum := _stylus.head_center.lerp(belt, 0.47)
 			_surface_ink.set_shader_parameter("chest", sternum + Vector2(6.0, 0.0))
+			_surface_ink.set_shader_parameter("waist", belt)
 		_sprite_ink.set_shader_parameter("body_scale", _skill_seat.scale.x if _skill_seat.visible else _painted_pose.scale.x)
+
+
+func _detail_region(key: StringName) -> Vector4:
+	var rect: Rect2 = DeckArt.DETAILS[key]
+	var size := DeckArt.FITTINGS.get_size()
+	return Vector4(rect.position.x / size.x, rect.position.y / size.y, rect.size.x / size.x, rect.size.y / size.y)
+
+
+func sudden_hem_position() -> Vector2:
+	if _stylus.visible:
+		return _stylus.to_global(_stylus.waist_position() + Vector2(0, 30))
+	return to_global(Vector2(0, -61))
 
 
 func set_nightcore_headphones(presence: float, beat: float) -> void:
@@ -506,18 +538,20 @@ func spun_out_origin() -> Vector2:
 	return _disk.to_global(Vector2(0, -6))
 
 
-func set_rest_guard(presence: float, impact: float, clock: float) -> void:
+func set_rest_guard(presence: float, impact: float, clock: float, remaining := 0) -> void:
 	var grip := to_local(action_hand_position()) if _stylus.visible else Vector2(12, -105)
 	_rest_guard.position = grip + Vector2(7, 6)
 	_rest_guard.rotation = -0.39 + (_stylus.rotation * 0.5 if _stylus.visible else 0.0)
-	_rest_guard.hold(presence, impact, clock)
+	_rest_guard.hold(presence, impact, clock, remaining)
 
 
 func set_combo_clasp(presence: float, split: float) -> void:
-	var latch := Vector2(-24, -155)
+	var latch := Vector2(-42, -143)
 	if _stylus.visible:
-		var shoulder := _stylus.head_center.lerp(_stylus.waist_position(), 0.49)
-		latch = to_local(_stylus.to_global(shoulder + Vector2(-24, -3)))
+		var clasp := _stylus.collar_position() + Vector2(-17, 18)
+		if _power_wear._parts.has(PowerPoses.Power.SUPPORTER):
+			clasp += Vector2(16, 3)
+		latch = to_local(_stylus.to_global(clasp))
 	_combo_clasp.position = latch
 	_combo_clasp.hold(presence, split)
 
@@ -546,8 +580,8 @@ func finish_doubletap_series() -> void:
 	_doubletap.finish_series()
 
 
-func show_artifact_seal(charges: int, added: bool, spent: bool) -> void:
-	_artifact_seal.apply(charges, added, spent)
+func show_artifact_seal(charges: int, added: bool, spent: bool, from_lock := false) -> void:
+	_artifact_seal.apply(charges, added, spent, from_lock)
 
 func update_power_wear(kind: int, count: int, state: int, reaction: float, delta: float) -> void:
 	_power_wear.update_piece(kind, count, state, reaction, delta)
@@ -562,6 +596,37 @@ func clear_power_wear() -> void:
 
 func show_mod_choices(count: int) -> void:
 	_power_wear.show_mod_choices(count)
+
+
+func power_feedback_point(kind: int) -> Vector2:
+	var p := Vector2(13, -132)
+	if not _stylus.visible:
+		if _skill_seat.visible and kind == PowerPoses.Power.KEY_SEQUENCE:
+			p = _skill_seat.position + Vector2(-29, -93)
+		return get_global_transform_with_canvas() * p
+	var waist := _stylus.waist_position()
+	var chest := _stylus.head_center.lerp(waist, 0.53)
+	match kind:
+		PowerPoses.Power.FREEDOM_DIVE, PowerPoses.Power.SLASH_ALT:
+			var feet := _stylus.shoes()
+			p = feet[0].lerp(feet[1], 0.5)
+		PowerPoses.Power.AI_NO_SUKIMA:
+			p = _stylus.collar_position().lerp(waist, 0.73) + Vector2(-15, 21)
+		PowerPoses.Power.GALAXY_COLLAPSE:
+			p = waist + Vector2(12, 35)
+		PowerPoses.Power.KEY_SEQUENCE:
+			p = waist + Vector2(-3, 25)
+		PowerPoses.Power.BURST:
+			p = _stylus.wrist_frame().origin
+		PowerPoses.Power.PERFECT, PowerPoses.Power.SUPPORTER:
+			p = _stylus.collar_position()
+		PowerPoses.Power.BURNING_HEART, PowerPoses.Power.NUMBER_ONE, PowerPoses.Power.EASY:
+			p = chest
+		PowerPoses.Power.COMBO_BREAK, PowerPoses.Power.SEE_YOU_NEXT_TIME:
+			p = chest + Vector2(-27, 8)
+		_:
+			p = _stylus.hand_position.lerp(waist, 0.20)
+	return _stylus.get_global_transform_with_canvas() * p
 
 func set_collection_folder(count: int) -> void:
 	_collection_folder.hold(count)
@@ -672,6 +737,10 @@ func striking_key(skill_style := 0) -> int:
 	return -1
 
 
+func power_key_contact() -> int:
+	return striking_key() if _power_card.kind == PowerPoses.Power.KEY_SEQUENCE else -1
+
+
 func defend_palm() -> Vector2:
 	if _skill.kind != SkillPoses.Style.DEFEND or _stylus._skill_cel != Paint.layer(&"palm_guard", _low_health)[0]:
 		return Vector2.INF
@@ -721,12 +790,12 @@ func _apply_skill() -> void:
 			seated += float(sample[2])
 	seated = clampf(seated, 0.0, 1.0)
 	_skill_seat.visible = seated >= 0.5
-	_skill_seat.position = _footwork.offset
+	_skill_seat.position = _footwork.offset + SEATED_OFFSET
 	_skill_seat.rotation_degrees = clampf(_skill.lean, -1.5, 1.5)
 	_skill_seat.texture = WOUNDED_SEATED if _low_health else SEATED
 	_stylus.visible = not _skill_seat.visible
 	if _stylus.visible:
-		var seat_head := (SEATED_FACE.get_center() - SEATED_FLOOR) * SEATED_SCALE
+		var seat_head := (SEATED_FACE.get_center() - SEATED_FLOOR) * SEATED_SCALE + SEATED_OFFSET
 		_stylus.display_skill(_skill.samples, _low_health, seated, seat_head)
 		_place_stylus(_skill.lean)
 
@@ -739,7 +808,7 @@ func _apply_pose(motion: SkillPoses) -> void:
 	_skill_seat.modulate.a = 1.0
 	_stylus.modulate.a = 1.0
 	if seated:
-		_skill_seat.position = _footwork.offset
+		_skill_seat.position = _footwork.offset + SEATED_OFFSET
 		_skill_seat.rotation_degrees = clampf(motion.lean, -1.5, 1.5)
 		_skill_seat.texture = WOUNDED_SEATED if _low_health else SEATED
 	else:
@@ -952,29 +1021,32 @@ func _update_artifact_seal(delta: float) -> void:
 
 func _locate_power_wear(delta: float) -> void:
 	_power_wear.advance_skill_pieces(delta)
-	_power_wear.visible = _power_wear.has_pieces() and drawn_pose != &"defeat"
+	_power_wear.show_pieces(_power_wear.has_pieces() and drawn_pose != &"defeat")
 	if not _power_wear.visible:
 		return
 	if not _stylus.visible:
 		# The seated figure has its own origin and shirt and shoe registration.
 		var weight := _skill_seat.position
 		_power_wear.locate(PackedVector2Array([
-			weight + Vector2(-38, -103), weight + Vector2(13, -148), weight + Vector2(-21, -134),
-			weight + Vector2(1, -81), weight + Vector2(28, -49),
+			weight + Vector2(0, -124), weight + Vector2(-26, -161), weight + Vector2(-45, -142),
+			weight + Vector2(-32, -117), weight + Vector2(-29, -93),
 			weight + Vector2(-25, -6), weight + Vector2(26, -7),
-		]), _skill_seat.rotation, delta)
+			weight + Vector2(-13, -196),
+		]), _skill_seat.rotation, delta, 1.38 + _skill_seat.rotation, true)
 		return
 	var waist: Vector2 = _stylus.waist_position()
-	var chest := _stylus.head_center.lerp(waist, 0.55)
-	var wrist := _stylus.hand_position.lerp(waist, 0.28)
+	var wrist := _stylus.wrist_frame().origin
+	var collar := _stylus.collar_position()
+	var belt := collar.lerp(waist, 0.73)
 	var shoes := _stylus.shoes()
 	var mounts := PackedVector2Array([
-		wrist, chest, chest + Vector2(-29, 27), waist,
-		waist + Vector2(9, 43), shoes[0], shoes[1],
+		wrist, collar, collar + Vector2(-21, 17), belt,
+		belt + Vector2(0, 28), shoes[0], shoes[1], _stylus.head_center,
 	])
 	for i in range(mounts.size()):
 		mounts[i] = to_local(_stylus.to_global(mounts[i]))
-	_power_wear.locate(mounts, _stylus.rotation, delta)
+	_power_wear.locate(mounts, _stylus.rotation, delta, _stylus.wrist_frame().get_rotation() + _stylus.rotation,
+		_stylus.costume_pose().collar_exposed)
 
 
 func _apply_defeat_pose(pose: StringName) -> void:
@@ -1069,32 +1141,20 @@ func _add_keys(animation: Animation, property: StringName, keys: Array, frame_ra
 func _draw_effects() -> void:
 	if _landing_age < 0.18:
 		var t := _landing_age / 0.18
-		var dim := Color("#a89778")
-		dim.a = 0.42 * sin(PI * t) * (1.0 - t)
-		for direction: float in [-1.0, 1.0]:
-			var at := _landing_at + Vector2(direction * (18.0 + 23.0 * t), -1.0)
-			_effects.draw_line(at, at + Vector2(direction * 18.0, -2.0), dim, 2.0, true)
-	if _signature.kind == Signature.CardMotion.Style.PEN_PRY and _stylus.visible and \
-		_stylus._skill_cel == Paint.layer(&"pedal", _low_health)[0]:
-		var light := smoothstep(0.035, 0.12, _signature.age)
-		var angle := lerpf(0.62, 0.30, smoothstep(0.06, 0.26, _signature.age))
-		Stylus.PowerFlipbook.draw_pen(_effects, to_local(action_hand_position()), angle, Color(1.0, 1.0, 1.0, light))
+		DeckArt.stamp(_effects, &"DustLick", _landing_at + Vector2(0, -7),
+			Vector2(77.0 + 51.0 * t, 22.0 + 12.0 * t), 0.0, 0.62 * sin(PI * t))
 	if _signature.kind == Signature.CardMotion.Style.FINGER_SWITCH:
-		_draw_switch_keys()
-	if _skill.kind == SkillPoses.Style.BREAK_SECTION and _stylus.visible:
-		_draw_tea_break()
-	if _skill.kind == SkillPoses.Style.BOX_SELECT and striking_key(SkillPoses.Style.BOX_SELECT) >= 0:
-		_draw_selection_mouse()
+		var beat := sin(_signature.age * 28.0)
+		var at := to_local(action_hand_position()) + Vector2(19.0 + 9.0 * beat, 12.0)
+		DeckArt.stamp(_effects, &"FingerSwitch", at, Vector2(80, 56), 0.23 * beat, 0.73)
 	if _combo_guard > 0.0 and _stylus.visible:
 		_draw_combo_guard()
 	if _combo_tempo > 0.0 and _stylus.visible:
 		var t := 1.0 - _combo_tempo / 0.28
 		var a := sin(PI * t)
 		var at := to_local(action_hand_position()) + Vector2(12.0 + 16.0 * t, -8.0 - 18.0 * t)
-		for side: float in [-1.0, 1.0]:
-			var slope := Vector2(10 + 12 * t, (7.0 + 6.0 * t) * side)
-			_effects.draw_line(at - slope, at + slope, Color(ROSE if side > 0.0 else LILAC, a * 0.89), 2.45, true)
-	if _signature.kind != 0 or _skill.kind != 0:
+		DeckArt.stamp(_effects, &"Combo", at, Vector2(74, 53), -0.28 - 0.3 * t, a * 0.79)
+	if _signature.kind != 0 or _skill.kind != 0 or _power_card.kind != 0:
 		return
 	match active_motion:
 		&"hurt":
@@ -1113,105 +1173,9 @@ func _draw_effects() -> void:
 
 func _draw_seat_support() -> void:
 	if _skill.kind == SkillPoses.Style.CINEMA:
-		_draw_cinema_seat()
+		DeckArt.stamp(_seat_support, &"CinemaSeat", Vector2(17, -13), Vector2(179, 210), 0.0, 1.0)
 	else:
-		_draw_camp_log()
-
-
-func _draw_cinema_seat() -> void:
-	var frame := Color("#422b44")
-	var cloth := Color("#684459")
-	var pipe := Color("#a1778a")
-	var back := PackedVector2Array([Vector2(-49, 49), Vector2(-55, -42), Vector2(-51, -76),
-		Vector2(-35, -82), Vector2(-20, -76), Vector2(-11, -65), Vector2(-7, 21), Vector2(-18, 46)])
-	_seat_support.draw_colored_polygon(back, frame)
-	back.append(back[0])
-	_seat_support.draw_polyline(back, pipe, 2.4, true)
-	var seat := PackedVector2Array([Vector2(-51, 11), Vector2(-27, 2), Vector2(22, 4), Vector2(33, 12),
-		Vector2(32, 24), Vector2(26, 29), Vector2(-47, 29), Vector2(-51, 19)])
-	_seat_support.draw_colored_polygon(seat, cloth)
-	seat.append(seat[0])
-	_seat_support.draw_polyline(seat, pipe, 2.1, true)
-	_seat_support.draw_line(Vector2(-37, 30), Vector2(-43, 66), frame, 7.7, true)
-	_seat_support.draw_line(Vector2(24, 28), Vector2(28, 64), frame, 7.7, true)
-	_seat_support.draw_line(Vector2(-43, 15), Vector2(25, 17), pipe.darkened(0.24), 1.7, true)
-
-
-func _draw_camp_log() -> void:
-	var bark := Color("#503343")
-	var seam := Color("#925c4a")
-	var cut := Color("#b77e58")
-	var outline := PackedVector2Array([Vector2(-40, 3), Vector2(-19, -1), Vector2(25, 3),
-		Vector2(34, 17), Vector2(34, 49), Vector2(18, 64), Vector2(-35, 60),
-		Vector2(-44, 50), Vector2(-44, 13)])
-	_seat_support.draw_colored_polygon(outline, bark)
-	outline.append(outline[0])
-	_seat_support.draw_polyline(outline, seam, 2.7, true)
-	for i in range(4):
-		var point := Vector2(-39, 13 + 13 * i)
-		_seat_support.draw_line(point, point + Vector2(63, 3 - i * 1.6), seam.darkened(0.10 + i * 0.06), 2.1, true)
-	var end := Vector2(26, 34)
-	var rings := PackedVector2Array()
-	for j in range(32):
-		rings.append(end + Vector2.from_angle(j * TAU / 32.0) * Vector2(12, 29))
-	_seat_support.draw_colored_polygon(rings, cut)
-	rings.append(rings[0])
-	_seat_support.draw_polyline(rings, bark, 2.5, true)
-	for i in range(2):
-		var grain := PackedVector2Array()
-		for j in range(20):
-			var angle := -1.21 + 4.97 * j / 19.0
-			grain.append(end + Vector2.from_angle(angle) * Vector2(5 + i * 3, 13 + i * 7))
-		_seat_support.draw_polyline(grain, seam, 1.45, true)
-
-
-func _draw_switch_keys() -> void:
-	var lit := striking_key()
-	var pads := hand_speed_pads()
-	var a := smoothstep(0.02, 0.16, _signature.age) * (1.0 - _signature.recovery_blend())
-	for i in range(pads.size()):
-		var seat := to_local(pads[i]) + Vector2(2, 5)
-		var down := 3.0 if lit == i else 0.0
-		var foot := seat + Vector2(0, 6)
-		var edge := Color("#a5e3de") if i == 0 else LILAC
-		_effects.draw_rect(Rect2(foot - Vector2(12, 6), Vector2(24, 11)), Color(Color("#353047"), a * 0.93))
-		_effects.draw_rect(Rect2(seat - Vector2(10, 6) + Vector2(0, down), Vector2(20, 9)),
-			Color(edge.lerp(GOLD, 0.55 if lit == i else 0.05), a * 0.88))
-		_effects.draw_line(seat + Vector2(-6, -3 + down), seat + Vector2(6, -3 + down), Color(GOLD, a * 0.71), 1.25, true)
-
-
-func _draw_tea_break() -> void:
-	var time := _skill._time
-	var alpha := smoothstep(0.12, 0.26, time) * (1.0 - smoothstep(0.71, 1.00, time))
-	if alpha < 0.004:
-		return
-	var grip := to_local(action_hand_position())
-	var drinking := smoothstep(0.29, 0.43, time) * (1.0 - smoothstep(0.64, 0.78, time))
-	var center := grip + Vector2(-13.4, -11.0)
-	_effects.draw_set_transform(center, -0.13 * drinking, Vector2.ONE)
-	_effects.draw_texture_rect(TEA_CUP, Rect2(-24.1, -23.1, 48.2, 40.9), false, Color(1.0, 1.0, 1.0, alpha))
-	_effects.draw_set_transform(Vector2.ZERO)
-	for wisp in range(2):
-		var rising := fposmod(time * 2.34 + float(wisp) * 0.48, 1.0)
-		var vapor := PackedVector2Array()
-		for i in range(8):
-			var along := float(i) / 7.0
-			var drift := 5.5 * sin(time * 8.0 + along * 4.4 + float(wisp))
-			vapor.append(center + Vector2(drift + float(wisp) * 7.8, -19.0 - 28.0 * rising - 17.0 * along))
-		_effects.draw_polyline(vapor, Color(GOLD, 0.44 * alpha * sin(rising * PI)), 1.45, true)
-
-
-func _draw_selection_mouse() -> void:
-	var grip := to_local(action_hand_position())
-	var body := PackedVector2Array([Vector2(-12, 2), Vector2(-11, -5), Vector2(-6, -9), Vector2(4, -9),
-		Vector2(12, -4), Vector2(13, 2), Vector2(7, 7), Vector2(-6, 8)])
-	_effects.draw_set_transform(grip + Vector2(4, 5), -0.18, Vector2.ONE)
-	_effects.draw_colored_polygon(body, Color("#392a46"))
-	body.append(body[0])
-	_effects.draw_polyline(body, Color("#ad92b2"), 1.5, true)
-	_effects.draw_line(Vector2(1, -8), Vector2(0, -1), Color("#efafcb"), 1.85, true)
-	_effects.draw_line(Vector2(-9, 1), Vector2(10, 1), Color("#695079"), 1.2, true)
-	_effects.draw_set_transform(Vector2.ZERO)
+		DeckArt.stamp(_seat_support, &"CampLog", Vector2(17, 19), Vector2(157, 110), 0.0, 1.0)
 
 
 func _draw_combo_guard() -> void:

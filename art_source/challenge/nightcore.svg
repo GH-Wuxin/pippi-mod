@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 96 96">
-  <title>NC</title>
-  <defs><linearGradient id="panel" x2=".35" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#635aba"/><stop offset="1" stop-color="#302d74"/></linearGradient></defs>
-  <path d="M16 6h63q10 0 10 10v55L77 87H16Q6 87 6 77V16Q6 6 16 6Z" fill="#191727" stroke="#171724" stroke-width="5"/>
-  <path d="M16 6h64q8 0 8 9v55L76 84H16q-7 0-7-8V16q0-10 7-10Z" fill="url(#panel)" stroke="#a9e7ff" stroke-width="3"/>
-  <path d="m11 60 75-10v12l-10 20H16q-5 0-5-5z" fill="#22182b" opacity=".42"/>
-  <g stroke="#fff5e8" fill="#fff5e8" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.8"><path fill="none" d="M25 43c0-30 46-30 46 0"/><path d="M22 41q1-4 5-4h7v19h-7q-5-1-5-6zm52 0q-1-4-5-4h-7v19h7q5-1 5-6z" stroke-width="1.7"/><path fill="none" d="m38 43 4 0 3-7 5 14 4-10 4 0" stroke-width="3" stroke="#a9e7ff"/></g>
-  <g fill="none" stroke="#fff7e8" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(35 68)" d="M0 14V0l10 14V0"/><path transform="translate(51 68)" d="M11 2C-1-6-4 20 11 12"/></g>
-</svg>

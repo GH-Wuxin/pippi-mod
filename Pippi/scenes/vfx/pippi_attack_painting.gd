@@ -50,7 +50,7 @@ static func contact(canvas: Node2D, kind: int, at: Vector2, floor: Vector2,
 	var flash := rise * (1.0 - smoothstep(0.30, 0.66, t))
 	var fade := smoothstep(0.0, 0.20, t) * (1.0 - smoothstep(0.32, 1.0, t))
 	var travel := ease(t, 0.69)
-	var side := -1.0 if beat % 2 == 1 else 1.0
+	var side := -1.0 if (beat + phase) % 2 == 1 else 1.0
 	match kind:
 		Signature.YOMI:
 			_cut(canvas, at, 1.13, Vector2(308, 144), ROSE, travel, flash)
@@ -72,11 +72,8 @@ static func contact(canvas: Node2D, kind: int, at: Vector2, floor: Vector2,
 		Signature.APPROACH:
 			_approach_snap(canvas, at, phase, travel, flash)
 		Style.TOUCH:
+			_route(canvas, from, from.lerp(at, 0.53) + Vector2(9, -63), at, 6.5, TAP_TEAL, t)
 			_touch_press(canvas, at, travel, flash, fade)
-		Style.OOPARTS:
-			_plates(canvas, at, false, travel, fade)
-			Pigment.stamp(canvas, Brush.SPLINTERS, at + Vector2(0, 17), Vector2(201, 130),
-				Color(HONEY, flash * 0.87), 0.18)
 		Style.HARD_ROCK:
 			_crush(canvas, at, floor, 1.0, travel, flash, fade)
 		Style.SIDE_TO_SIDE:
@@ -137,8 +134,7 @@ static func contact(canvas: Node2D, kind: int, at: Vector2, floor: Vector2,
 				4.6, Color(HONEY, fade))
 		Style.DAIDAI_GENOME:
 			_cut(canvas, at, -0.65, Vector2(267, 104), Color("#ffa66f"), travel, flash)
-			Pigment.stamp(canvas, Brush.SPLINTERS, at + Vector2(17.0, -11.0), Vector2(151, 156) * (0.72 + 0.52 * travel),
-				Color(Color("#f4a77b"), fade * 0.93), -0.62)
+			_spray(canvas, at, -0.78, 142.0, t, fade * 0.95, FINISHER, 10)
 		Style.STRIKE:
 			var ink := Color("#f4bac3")
 			_input_ring(canvas, at, 20.0 + 20.0 * travel, fade, ink)
@@ -147,15 +143,15 @@ static func contact(canvas: Node2D, kind: int, at: Vector2, floor: Vector2,
 				var edge := at + direction * (14.0 + 13.0 * travel)
 				Pigment.tapered_line(canvas, edge, edge + direction * (12.0 + 6.0 * travel), 4.4, Color(BONE, flash))
 		Style.COMBO:
-			var first := at + Vector2(-95, 45)
-			var guide := at + Vector2(-43, 46)
-			var middle := Pigment.curve_point(first, guide, at, 0.51)
-			canvas.draw_line(first + Vector2(10, -4), middle, Color(DARK, fade * 0.76), 5.4, true)
-			canvas.draw_line(middle, at - Vector2(12, -6), Color(ROSE, fade * 0.74), 3.6, true)
-			_input_ring(canvas, first, 14.0, fade * 0.53, ROSE)
-			_input_ring(canvas, middle, 17.0, fade * 0.77, ROSE)
-			_input_ring(canvas, at, 29.0 + 14.0 * travel, fade, ROSE.lightened(0.34))
-			Pigment.stamp(canvas, Brush.IMPACT, at, Vector2(63, 56) * (0.86 + 0.27 * travel), Color(BONE, flash * 0.71), -0.48)
+			var first := from.lerp(at, 0.48)
+			var bend := first.lerp(at, 0.50) + Vector2(9, 61)
+			Pigment.trail(canvas, first, bend, at, 0.34 + 1.68 * t, 0.56, 12.0, Color(ROSE, fade))
+			for i in range(3):
+				var offset := float(i) * 0.11
+				var peak := smoothstep(offset, offset + 0.12, t) * (1.0 - smoothstep(offset + 0.30, offset + 0.69, t))
+				var position := Pigment.curve_point(first, bend, at, 0.20 + i * 0.40)
+				_input_ring(canvas, position, lerpf(13.0 + i * 4.0, 29.0 + i * 5.0, travel), peak * 0.82, ROSE.lightened(i * 0.12))
+			_spray(canvas, at, -0.52, 91.0, t, flash * 0.84, ROSE, 6)
 		Style.OVERAIM_BOUNCE:
 			_route(canvas, from, from.lerp(at, 0.42) - Vector2(0, 103), at, 9.0, HONEY, t)
 			_crush(canvas, at, floor, 0.59, travel, flash, fade)
@@ -248,20 +244,27 @@ static func _input_ring(canvas: Node2D, at: Vector2, radius: float, a: float, in
 static func _cut(canvas: Node2D, at: Vector2, angle: float, size: Vector2,
 		tint: Color, travel: float, flash: float) -> void:
 	var axis := Vector2.from_angle(angle)
-	var center := at + axis * (68.0 * travel - 26.0) * size.x / 220.0
-	Pigment.stamp(canvas, Brush.STREAK, center, size * Vector2(1.18, 1.25),
-		Color(tint, flash), angle)
-	Pigment.tapered_line(canvas, center - axis * size.x * 0.49, center + axis * size.x * 0.46,
-		size.y * 0.052, Color(BONE, flash * 0.84))
+	var cross := axis.orthogonal()
+	var from := at - axis * size.x * 0.55 - cross * size.y * 0.19
+	var end := at + axis * size.x * 0.45 + cross * size.y * 0.25
+	var bend := at - cross * size.y * 0.65
+	Pigment.trail(canvas, from, bend, end, 0.37 + 1.67 * travel, 0.61, size.y * 0.12, Color(tint, flash * 0.98))
+	Pigment.trail(canvas, from + cross * 14.0, bend - cross * 9.0, end, 1.98 * travel, 0.34,
+		size.y * 0.047, Color(BONE, flash * 0.92))
 
 
 static func _ground(canvas: Node2D, at: Vector2, width: float, tint: Color, travel: float, fade: float) -> void:
-	Pigment.stamp(canvas, Brush.DUST, at, Vector2(width, width * 0.25) * (0.52 + travel * 0.60),
-		Color(tint, fade * 0.89))
-	var size := width * (0.31 + 0.29 * travel)
-	for s: float in [-1.0, 1.0]:
-		Pigment.tapered_line(canvas, at + Vector2(s * size * 0.35, 4), at + Vector2(s * size, -6),
-			4.1, Color(tint, fade * 0.80))
+	if fade <= 0.003:
+		return
+	var radius := width * lerpf(0.15, 0.58, 1.0 - exp(-3.3 * travel))
+	for i in range(3):
+		var path := PackedVector2Array()
+		var scale := 1.0 + i * 0.26
+		for k in range(25):
+			var angle := lerpf(0.12 + 0.09 * i, PI - 0.16, k / 24.0)
+			var grain := 1.0 + sin(angle * 9.0 + travel * 3.3 + i) * 0.07
+			path.append(at + Vector2(cos(angle), sin(angle) * 0.32) * radius * scale * grain)
+		canvas.draw_polyline(path, Color(tint, fade * (0.68 - i * 0.15)), 3.4 - i * 0.65, true)
 
 
 static func _route(canvas: Node2D, from: Vector2, control: Vector2, at: Vector2,
@@ -274,11 +277,9 @@ static func _route(canvas: Node2D, from: Vector2, control: Vector2, at: Vector2,
 
 static func _crush(canvas: Node2D, at: Vector2, floor: Vector2,
 		size: float, travel: float, flash: float, fade: float) -> void:
-	_ground(canvas, floor, 251.0 * size, HONEY, travel, fade)
-	Pigment.stamp(canvas, Brush.IMPACT, at + Vector2(5, 5), Vector2(228.0, 206.0) * size,
-		Color(HONEY, flash), 0.13)
-	Pigment.stamp(canvas, Brush.SPLINTERS, at + Vector2(0, travel * 11.0),
-		Vector2(212, 191) * size * (0.67 + 0.5 * travel), Color(ASH, fade * 0.96), 0.03)
+	var from := at.lerp(floor, 0.27)
+	_cut(canvas, from, 1.28, Vector2(205.0, 76.0) * size, HONEY, travel, flash)
+	_spray(canvas, from, -0.78, 113.0 * size, travel, fade, HONEY, 8)
 	_crack(canvas, at, 1.31, 73.0 * size, travel, fade, BONE)
 
 
@@ -294,11 +295,132 @@ static func _crack(canvas: Node2D, at: Vector2, angle: float, size: float,
 	canvas.draw_polyline(path, Color(Pigment.INK, fade * 0.84), 8.0, true)
 	canvas.draw_polyline(path, Color(tint, fade), 2.4, true)
 
+static func contact_time(kind: int) -> float:
+	match kind:
+		Signature.STREAM, Style.RAPID, Style.FINGER_SWITCH, Signature.FLASHLIGHT:
+			return 0.21
+		Style.STRIKE, Style.HIGH_AR, Style.OPENER, Style.TOUCH:
+			return 0.29
+		Style.HARD_ROCK, Signature.YOMI, Style.PEN_PRY, Style.ENDING_SPIKE, Style.DAIDAI_GENOME:
+			return 0.45
+		_:
+			return 0.37
 
-static func _plates(canvas: Node2D, at: Vector2, lift: bool, travel: float, fade: float) -> void:
-	for i in range(2):
-		var s := -1.0 if i == 0 else 1.0
-		var rise := -64.0 if lift else 14.0
-		var plate := at + Vector2(s * (23 + travel * 59.0), rise * travel - 12 * i)
-		Pigment.stamp(canvas, Brush.MICA, plate, Vector2(68, 94) * (1.00 - 0.29 * travel),
-			Color(BLUE if lift else HONEY, fade * 0.94), s * (0.12 + travel * 0.72), i == 0)
+
+static func light_beam(canvas: Node2D, source: Vector2, target: Vector2, alpha: float, beat: float) -> void:
+	if alpha < 0.009 or source.distance_squared_to(target) < 144.0:
+		return
+	var axis := source.direction_to(target)
+	var cross := axis.orthogonal()
+	var end := target + axis * 21.0
+	var width := 54.0 + 12.0 * beat
+	var hue := Color("#ffdc9d")
+	canvas.draw_polygon(
+		PackedVector2Array([source - cross * 2.0, source + cross * 2.0, end + cross * width, end - cross * width]),
+		PackedColorArray([Color(BONE, alpha * 0.32), Color(BONE, alpha * 0.30), Color(hue, alpha * 0.065), Color(hue, alpha * 0.065)]))
+	canvas.draw_polygon(
+		PackedVector2Array([source, end + cross * width * 0.38, end - cross * width * 0.38]),
+		PackedColorArray([Color(BONE, alpha * 0.16), Color(hue, alpha * (0.05 + beat * 0.04)), Color(hue, alpha * 0.05)]))
+	var spot := PackedVector2Array()
+	for i in range(24):
+		var angle := TAU * i / 23.0
+		spot.append(target + axis * 11.0 * cos(angle) + cross * width * 0.80 * sin(angle))
+	canvas.draw_polyline(spot, Color(BONE, alpha * (0.42 + 0.25 * beat)), 2.1, true)
+	if beat > 0.07:
+		Pigment.tapered_line(canvas, source.lerp(target, 0.67), target + axis * 12.0,
+			5.0 + 3.0 * beat, Color(BONE, beat * alpha * 0.56))
+
+
+static func group_path(canvas: Node2D, kind: int, left: Vector2, right: Vector2, beat: int, t: float) -> void:
+	if left.distance_squared_to(right) < 96.0 * 96.0:
+		return
+	var curve := Vector2(0, -116) if kind == Style.FULL_SCREEN_JUMP else Vector2(0, -48)
+	var a := smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.25, 0.92, t))
+	var reverse := kind == Style.FULL_SCREEN_JUMP and beat % 2 != 0
+	var start := right if reverse else left
+	var finish := left if reverse else right
+	Pigment.trail(canvas, start, start.lerp(finish, 0.52) + curve, finish, 0.25 + 1.28 * t, 0.44,
+		9.0 if kind == Style.FULL_SCREEN_JUMP else 6.9, Color(ROSE, a * 0.82))
+
+
+static func aftershock(canvas: Node2D, kind: int, at: Vector2, floor: Vector2, beat: int, phase: int, t: float) -> void:
+	if t < 0.0 or t > 1.0:
+		return
+	var a := smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.18, 1.0, t))
+	match kind:
+		Signature.YOMI:
+			_ground(canvas, floor, 235.0, PLUM.lerp(ROSE, 0.42), t, a)
+			_spray(canvas, floor - Vector2(0, 12), -1.13, 92.0, t, a * 0.82, PLUM, 11)
+		Style.HARD_ROCK, Style.PEN_PRY, Style.ENDING_SPIKE, Style.DAIDAI_GENOME:
+			var tint := SHIELD_GLASS if kind == Style.PEN_PRY else HONEY
+			_ground(canvas, floor, 208.0, tint, t, a)
+			_spray(canvas, floor - Vector2(0, 7), -PI * 0.50, 73.0 + 8.0 * phase, t, a, tint, 9)
+		Style.JUMP, Style.FULL_SCREEN_JUMP, Style.SIDE_TO_SIDE:
+			_ground(canvas, floor, 163.0 if kind == Style.JUMP else 202.0,
+				BLUE.lerp(ROSE, float(beat % 2) * 0.55), t, a * 0.77)
+		Signature.APPROACH:
+			var radius := lerpf(20.0, 55.0 + 5.0 * phase, t)
+			canvas.draw_arc(at, radius, -2.53, 0.44, 32, Color(APPROACH_ROSE, a * 0.86), 4.1, true)
+
+
+# The order is shared with AttackAccent in PippiAttackAccents.cs.
+static func accent(canvas: Node2D, kind: int, at: Vector2, weight: float, t: float) -> void:
+	if t < 0.0 or t >= 1.0:
+		return
+	var a := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.22, 1.0, t))
+	match kind:
+		1:
+			_crack(canvas, at + Vector2(7, 7), 1.49, 82.0 * weight, t, a, ROSE)
+			_spray(canvas, at, -0.87, 65.0 * weight, t, a * 0.72, ROSE, 6)
+		2, 3:
+			_spray(canvas, at + Vector2(26, 9), -0.69, 94.0 * weight, t, a, SHIELD_GLASS, 9)
+		4:
+			var rise := at + Vector2(49 * t, -79 * t)
+			canvas.draw_arc(rise, 18.0 + 7.0 * t, -2.45, 0.47, 26, Color(BONE, a * 0.91), 2.3, true)
+			_spray(canvas, rise, -1.4, 41.0, t, a, BONE, 4)
+		5, 6:
+			var tag := at + Vector2(18 + 28.0 * t, -16 - 65.0 * t)
+			var box := Rect2(-20, -10, 40, 20)
+			canvas.draw_set_transform(tag, -0.51 + t * 1.38, Vector2(0.52 + 0.48 * absf(cos(t * PI)), 1.0))
+			canvas.draw_rect(box, Color(DARK, a * 0.93))
+			canvas.draw_rect(box, Color(HONEY, a), false, 2.2)
+			canvas.draw_line(Vector2(-11, -2), Vector2(10, -2), Color(BONE, a * 0.94), 2.0, true)
+			canvas.draw_line(Vector2(-7, 4), Vector2(7, 4), Color(HONEY, a * 0.72), 1.5, true)
+			canvas.draw_set_transform(Vector2.ZERO)
+			_spray(canvas, tag, -1.62, 45.0, t, a * 0.79, HONEY, 6)
+		7:
+			_spray(canvas, at, -PI * 0.50, 93.0, t, a, FINISHER, 12)
+			canvas.draw_arc(at - Vector2(0, 12), 17.0 + 51.0 * t, -2.66, 0.11, 38, Color(BONE, a), 3.1, true)
+		8:
+			var spin := t * TAU * 1.2
+			for i in range(3):
+				var angle := spin + TAU * i / 3.0
+				canvas.draw_arc(at, 14.0 + 5.0 * t, angle, angle + 0.73, 12, Color(ROSE, a), 2.4, true)
+		9:
+			_spray(canvas, at + Vector2(58, -15), -0.29, 52.0 * weight, t, a, SHIELD_GLASS, 4)
+		10:
+			_spray(canvas, at - Vector2(0, 42), -PI * 0.50, 59.0, t, a, BONE, 7)
+			canvas.draw_arc(at - Vector2(0, 27), 56.0 - 18.0 * t, -2.62, -0.49, 33, Color(HONEY, a), 3.1, true)
+		11:
+			for side: float in [-1.0, 1.0]:
+				var root := at + Vector2(side * lerpf(57.0, 27.0, t), -7)
+				var brace := PackedVector2Array([root + Vector2(side * 13, -24), root,
+					root + Vector2(0, 16), root + Vector2(side * 13, 27)])
+				canvas.draw_polyline(brace, Color(PLUM, a), 7.0, true)
+				canvas.draw_polyline(brace, Color(ROSE, a), 2.8, true)
+
+
+static func _spray(canvas: Node2D, at: Vector2, angle: float, range_px: float, t: float,
+		a: float, hue: Color, count: int) -> void:
+	if a <= 0.003:
+		return
+	for i in range(count):
+		var heading := angle + (float(i) / maxf(1.0, count - 1.0) - 0.5) * 2.4
+		var axis := Vector2.from_angle(heading)
+		var speed := range_px * (0.52 + 0.18 * float((i * 7) % 4))
+		var head := at + axis * speed * (1.0 - exp(-2.2 * t)) + Vector2(0, 34.0 * t * t)
+		var tail_t := maxf(0.0, t - 0.23)
+		var tail := at + axis * speed * (1.0 - exp(-2.2 * tail_t)) + Vector2(0, 34.0 * tail_t * tail_t)
+		var spark := hue.lerp(BONE, 0.45 if i % 3 == 0 else 0.08)
+		canvas.draw_line(tail, head, Color(spark, a * 0.43), 3.7, true)
+		Pigment.tapered_line(canvas, tail, head, 1.7, Color(spark, a * 0.95))

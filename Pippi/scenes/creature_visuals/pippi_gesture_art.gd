@@ -6,8 +6,13 @@ const INPUTS := [preload(ROOT + "gesture_inputs.png"), preload(ROOT + "gesture_i
 const REACTIONS := [preload(ROOT + "gesture_reactions.png"), preload(ROOT + "gesture_reactions_wounded.png")]
 const ACTIONS := [preload(ROOT + "gesture_actions.png"), preload(ROOT + "gesture_actions_wounded.png")]
 
+const SETTLE := preload(ROOT + "gesture_settle.png")
+
 # Atlas pair, tile, uniform scale, then the floor origin, face and leading hand.
 const ATLAS_POSES := {
+	&"lower_hands": [[SETTLE, SETTLE], Vector2i(0, 0), 0.523, Vector2(243, 502), Vector2(269, 92), Vector2(395, 164)],
+	&"bend_knees": [[SETTLE, SETTLE], Vector2i(1, 0), 0.520, Vector2(239, 502), Vector2(266, 119), Vector2(386, 240)],
+	&"reach_down": [[SETTLE, SETTLE], Vector2i(2, 0), 0.520, Vector2(229, 502), Vector2(272, 164), Vector2(367, 387)],
 	&"key_left": [INPUTS, Vector2i(0, 0), 0.52, Vector2(244, 502), Vector2(270, 92), Vector2(318, 268)],
 	&"key_right": [INPUTS, Vector2i(1, 0), 0.52, Vector2(241, 503), Vector2(255, 92), Vector2(350, 268)],
 	&"catch": [INPUTS, Vector2i(2, 0), 0.52, Vector2(247, 503), Vector2(253, 92), Vector2(377, 141)],
@@ -48,6 +53,9 @@ const WOUNDED := {
 	&"combo_contact": [Vector2(233, 501), Vector2(252, 92), Vector2(390, 156)],
 }
 const SOLES := {
+	&"lower_hands": [Vector4(188, 502, 298, 500), Vector4(188, 502, 298, 500)],
+	&"bend_knees": [Vector4(188, 502, 283, 500), Vector4(188, 502, 283, 500)],
+	&"reach_down": [Vector4(186, 502, 259, 499), Vector4(186, 502, 259, 499)],
 	&"key_left": [Vector4(192, 502, 308, 501), Vector4(191, 503, 309, 502)],
 	&"key_right": [Vector4(189, 503, 308, 501), Vector4(188, 504, 309, 502)],
 	&"catch": [Vector4(169, 503, 333, 502), Vector4(136, 504, 300, 503)],
@@ -86,7 +94,9 @@ static func layer(clip: StringName, wounded: bool) -> Array:
 static func _register(clip: StringName, wounded: bool) -> Array:
 	var pose: Array = ATLAS_POSES[clip]
 	var region := Rect2(Vector2(pose[1]) * 512.0, Vector2(512, 512))
-	var marks: Array = WOUNDED[clip] if wounded else pose.slice(3)
+	if wounded and pose[0][0] == SETTLE:
+		region.position.y += 512.0
+	var marks: Array = WOUNDED[clip] if wounded and WOUNDED.has(clip) else pose.slice(3)
 	var shoe_pixels: Vector4 = SOLES[clip][int(wounded)]
 	var painting := _painting(pose[0][int(wounded)], region, marks[0], marks[1], marks[2], pose[2], shoe_pixels)
 	var cel: PoseFrame = painting[0]

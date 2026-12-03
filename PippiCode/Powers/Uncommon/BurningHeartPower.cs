@@ -23,7 +23,6 @@ public sealed class BurningHeartPower : TurnLimitedPippiPower
             return;
         Flash();
         int bpm = Owner.GetPowerAmount<BpmPower>();
-        using var showOnFigure = PippiPowerDisplay.DuringBodyBuffAnimation(Owner);
         await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, card);
         if (Owner.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(choiceContext, ComboPerExhaust, card);

@@ -82,8 +82,6 @@ public sealed class AutopilotModPower : RareBuff
         {
             bool aimed = command.IsSingleTargeted || command.IsRandomlyTargeted;
             AttackKinds.Push(aimed);
-            if (aimed && command.ModelSource is CardModel card && IsAimedAttack(card))
-                PippiPowerDisplay.Signal(Owner, PowerStyle.Autopilot);
         }
         return Task.CompletedTask;
     }
@@ -97,8 +95,19 @@ public sealed class AutopilotModPower : RareBuff
 
     public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
-        dealer == Owner && props.IsPoweredAttack() && cardSource is not null && IsAimedAttack(cardSource) &&
-        (AttackKinds.Count == 0 || AttackKinds.Peek()) ? Amount : 0;
+        AimsDamage(props, dealer, cardSource) ? Amount : 0;
+
+    public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
+        ValueProp props, Creature target, CardModel? cardSource)
+    {
+        if (target.Side != Owner.Side && AimsDamage(props, dealer, cardSource))
+            PippiPowerDisplay.Signal(Owner, PowerStyle.Autopilot, hit: result.Receiver);
+        return Task.CompletedTask;
+    }
+
+    private bool AimsDamage(ValueProp props, Creature? dealer, CardModel? source) =>
+        dealer == Owner && props.IsPoweredAttack() && source is not null && IsAimedAttack(source) &&
+        (AttackKinds.Count == 0 || AttackKinds.Peek());
 
     [HarmonyPatch]
     private static class LockCardTarget

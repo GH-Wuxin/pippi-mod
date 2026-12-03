@@ -19,25 +19,27 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         var combat = CombatState!;
-        await CreateAttack(play).TargetingAllOpponents(combat).ExecutePresented(context, this);
+        await CreateAttack(play).TargetingAllOpponents(combat).BeforeDamage(() =>
+        {
+            foreach (var enemy in combat.HittableEnemies)
+                PippiOopartsBurst.Queue(enemy, groupHit: true);
+            return Task.CompletedTask;
+        }).ExecutePresented(context, this);
         foreach (var enemy in combat.HittableEnemies.ToArray())
         {
-            int strength = enemy.GetPowerAmount<StrengthPower>();
-            int dexterity = enemy.GetPowerAmount<DexterityPower>();
-            int vulnerable = enemy.GetPowerAmount<VulnerablePower>();
-            int weak = enemy.GetPowerAmount<WeakPower>();
-            await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this, silent: true);
-            await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this, silent: true);
-            bool stripped = enemy.GetPowerAmount<StrengthPower>() < strength || enemy.GetPowerAmount<DexterityPower>() < dexterity;
-            for (int i = 0; i < DynamicVars["Times"].IntValue && enemy.IsAlive; i++)
+            // Decide from this target's starting debuffs. The first pair from
+            // this play must never switch the rest of its stream into a batch.
+            bool alreadyMarked = enemy.GetPowerAmount<VulnerablePower>() > 0 && enemy.GetPowerAmount<WeakPower>() > 0;
+            await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
+            await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this);
+            // Resolve stat loss first. Remaining Artifact must still intercept
+            // each individual application, in the original alternating order.
+            int times = DynamicVars["Times"].IntValue;
+            int step = alreadyMarked && enemy.GetPowerAmount<ArtifactPower>() == 0 ? Math.Max(1, times) : 1;
+            for (int i = 0; i < times && enemy.IsAlive; i += step)
             {
-                await PowerCmd.Apply<VulnerablePower>(context, enemy, 1, Owner.Creature, this, silent: true);
-                await PowerCmd.Apply<WeakPower>(context, enemy, 1, Owner.Creature, this, silent: true);
-            }
-            if (stripped || enemy.GetPowerAmount<VulnerablePower>() > vulnerable || enemy.GetPowerAmount<WeakPower>() > weak)
-            {
-                SfxCmd.Play("event:/sfx/debuff");
-                PippiAttackAccents.Show(enemy, stripped ? AttackAccent.MetalFlecks : AttackAccent.Fracture);
+                await PowerCmd.Apply<VulnerablePower>(context, enemy, step, Owner.Creature, this);
+                await PowerCmd.Apply<WeakPower>(context, enemy, step, Owner.Creature, this);
             }
         }
     }
@@ -47,8 +49,14 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
         decimal amount, Creature? applier, CardModel? cardSource)
     {
-        if (cardSource == this && power is StrengthPower && amount < 0 && power.Owner.Side != Owner.Creature.Side)
+        if (cardSource != this || power.Owner.Side == Owner.Creature.Side)
+            return Task.CompletedTask;
+
+        if (power is StrengthPower && amount < 0)
             RareCombatState.RecordTemporaryStrength(power.Owner, (int)-amount);
+        if ((power is StrengthPower or DexterityPower && amount < 0) ||
+            (power is VulnerablePower or WeakPower && amount > 0))
+            PippiOopartsBurst.Queue(power.Owner);
         return Task.CompletedTask;
     }
 

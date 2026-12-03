@@ -25,7 +25,7 @@ internal enum SkillStyle
     DoubleTime, Relax, Auto, Furioso, Community, Cinema, NoFail, ScoreV2, Disco, MyLove, Sidetracked, Tsukinami, Unforgiving
 }
 
-internal enum SkillCue { Guard = 1, Tempo, Draw, Select, Exhaust, Queue, Effect, Heal, Pay, Rescue }
+internal enum SkillCue { Guard = 1, Tempo, Draw, Select, Exhaust, Queue, Effect, Heal, Pay, Rescue, Energy }
 
 internal sealed class PippiSkillDisplay
 {
@@ -100,6 +100,8 @@ internal sealed class PippiSkillDisplay
         _parent = Current.Value;
         var creature = play.Player.Creature.GetCreatureNode()!;
         _motion = body.Call("begin_skill", (int)style).AsInt32();
+        if (Owner.GetBackVfxContainer() is { } backLayer)
+            stage.Call("set_back_layer", backLayer);
         stage.Call("begin", (int)style, body, creature.VfxSpawnPosition, Owner.GetPowerAmount<BpmPower>());
         Current.Value = this;
     }
@@ -113,25 +115,13 @@ internal sealed class PippiSkillDisplay
     internal static bool Holding(Node2D? body) => body is not null && body.HasMethod("is_skill_active") &&
         body.Call("is_skill_active").AsBool();
 
-    internal static bool ReplacesBuffVfx(PowerModel power) =>
-        Current.Value is { _finished: false } live && live.Owner == power.Owner &&
-        (live.Style is (SkillStyle.Warmup or SkillStyle.SpeedChange or SkillStyle.SongSelect or SkillStyle.Replay) &&
-            power is (BpmPower or StrengthPower or DexterityPower) ||
-         live.Style == SkillStyle.Doubletap && power is DoubletapPower ||
-         live.Style == SkillStyle.Collection && power is CollectionPower ||
-         live.Style == SkillStyle.Tsukinami && power is (RitualPower or StrengthPower) ||
-         live.Style == SkillStyle.Unforgiving && power is BufferPower ||
-         live.Style == SkillStyle.Cinema && power is (BarricadePower or CinemaLightPower) ||
-         live.Style == SkillStyle.DoubleTime && power is (BpmPower or StrengthPower or DexterityPower) ||
-         live.Style == SkillStyle.PenDefense && power is PenDefensePower ||
-         live.Style == SkillStyle.Salvage && power is SalvageComboPower);
-
-    internal static bool ReplacesBlockVfx(Creature creature, CardPlay? cardPlay) =>
+    internal static bool HasBlockMotion(Creature creature, CardPlay? cardPlay) =>
         Current.Value is { _finished: false } live && live.Owner == creature && live._play == cardPlay &&
         live.Style is SkillStyle.Defend or SkillStyle.HandSpeed or SkillStyle.Flow or SkillStyle.SpeedChange or
             SkillStyle.Doubletap or SkillStyle.LowAr or SkillStyle.Collection or SkillStyle.SaveMe or
             SkillStyle.MyLove or SkillStyle.Sidetracked or SkillStyle.Cinema or SkillStyle.Stack or
-            SkillStyle.PenDefense or SkillStyle.Hit300 or SkillStyle.Salvage or SkillStyle.BonusPp or SkillStyle.Bookmark;
+            SkillStyle.PenDefense or SkillStyle.Hit300 or SkillStyle.Salvage or SkillStyle.BonusPp or SkillStyle.Bookmark or
+            SkillStyle.BoxSelect or SkillStyle.BreakSection or SkillStyle.DeleteBeatmap;
 
     private static PippiSkillDisplay? Begin(CardPlay play)
     {
@@ -182,6 +172,12 @@ internal sealed class PippiSkillDisplay
     {
         if (Current.Value is { Style: SkillStyle.BonusPp } live && live._play.Card == source)
             live.Pulse(SkillCue.Pay);
+    }
+
+    internal static void ConfirmEnergy(CardModel source)
+    {
+        if (Current.Value is { } live && live._play.Card == source)
+            live.Pulse(SkillCue.Energy);
     }
 
     internal static void MarkGift(CardModel source, CardModel granted)
@@ -248,14 +244,12 @@ internal sealed class PippiSkillDisplay
     {
         if (style == SkillStyle.NoFail && cue == SkillCue.Rescue && Figure(actor, "catch_no_fail") is { } rig)
         {
+            // The net catches the hit and starts the recovery pose itself.
             rig.Call("catch_no_fail");
             return;
         }
         if (style == SkillStyle.Collection && cue == SkillCue.Tempo && Figure(actor, "open_collection_folder") is { } performer)
-        {
             performer.Call("open_collection_folder");
-            return;
-        }
         var room = NCombatRoom.Instance;
         var anchor = (target ?? actor).GetCreatureNode() ?? room?.GetCreatureNodeIncludingDying(target ?? actor);
         if (anchor is null || MakeStage(actor.GetVfxContainer() ?? room?.CombatVfxContainer, "accent") is not { } stage)
@@ -510,15 +504,15 @@ internal sealed class PippiSkillDisplay
         SetWear(owner, style, count);
     }
 
-    [HarmonyPatch(typeof(NCreature), "OnPowerRemoved")]
+    [HarmonyPatch(typeof(Creature), nameof(Creature.RemovePowerInternal))]
     private static class ClearWear
     {
-        private static void Postfix(NCreature __instance, PowerModel power)
+        private static void Postfix(Creature __instance, PowerModel power)
         {
             if (MarkedPowers.TryGetValue(power, out var worn) && MarkedPowers.Remove(power))
-                RefreshWear(__instance.Entity, worn.Style);
-            if (power is BufferPower)
-                SetWear(__instance.Entity, SkillStyle.Unforgiving, 0);
+                RefreshWear(__instance, worn.Style);
+            if (power is BufferPower && !__instance.HasPower<BufferPower>())
+                SetWear(__instance, SkillStyle.Unforgiving, 0);
         }
     }
 
@@ -538,28 +532,13 @@ internal sealed class PippiSkillDisplay
     private static class RitualTick
     {
         private static void Prefix(RitualPower __instance, IEnumerable<Creature> participants,
-            out (RitualPower? Prior, IDisposable? Scope) __state)
+            out RitualPower? __state)
         {
-            __state = (ActiveRitual.Value, null);
-            var owner = __instance.Owner;
-            if (!MarkedPowers.TryGetValue(__instance, out _) || !participants.Contains(owner))
-                return;
-            ActiveRitual.Value = __instance;
-            __state.Scope = PippiPowerDisplay.DuringBodyBuffAnimation(owner);
+            __state = ActiveRitual.Value;
+            if (MarkedPowers.TryGetValue(__instance, out _) && participants.Contains(__instance.Owner))
+                ActiveRitual.Value = __instance;
         }
 
-        private static void Postfix((RitualPower? Prior, IDisposable? Scope) __state) => Restore(__state);
-
-        private static void Finalizer(Exception? __exception, (RitualPower? Prior, IDisposable? Scope) __state)
-        {
-            if (__exception is not null)
-                Restore(__state);
-        }
-
-        private static void Restore((RitualPower? Prior, IDisposable? Scope) state)
-        {
-            state.Scope?.Dispose();
-            ActiveRitual.Value = state.Prior;
-        }
+        private static void Finalizer(RitualPower? __state) => ActiveRitual.Value = __state;
     }
 }

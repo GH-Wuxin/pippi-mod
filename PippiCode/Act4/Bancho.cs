@@ -114,7 +114,7 @@ public abstract class BanchoGift : TwinRelic
     protected abstract string FileName { get; }
     public override string PackedIconPath => PippiFourthAct.Images + FileName + ".png";
     protected override string PackedIconOutlinePath => PippiFourthAct.Images + FileName + "_outline.png";
-    protected override string BigIconPath => PackedIconPath;
+    protected override string BigIconPath => PippiFourthAct.Images + "big/" + FileName + ".png";
     internal virtual bool CanOffer(Player player) => true;
     protected bool BossFight => Owner?.Creature.CombatState?.Encounter is PpyEncounter;
     internal LocString Describe()
@@ -150,7 +150,6 @@ public sealed class BanchoHr : BanchoGift
 {
     private bool _latePaid;
     protected override string FileName => "gift_hr";
-    public override string PackedIconPath => ModelDb.Power<HardRockPower>().CustomPackedIconPath;
     private bool Challenge => HardRockLobby.Active(Owner?.RunState);
 
     public override async Task BeforeCombatStart()
@@ -216,50 +215,63 @@ public sealed class BanchoStart : BanchoGift
 public sealed class BanchoDt : BanchoGift
 {
     protected override string FileName => "gift_dt";
-    public override string PackedIconPath => DreadModPanel.StableIconPath("DT");
     public override decimal ModifyMaxEnergy(Player player, decimal amount) =>
         player == Owner && BossFight ? amount + (Light ? 1 : 2) : amount;
 
     public override bool ShouldTakeExtraTurn(Player player) =>
         player == Owner && BossFight && Turn > 0 && Turn % 2 == 0 && PippiChallengeModes.DoubleTime(Owner.RunState);
 
+    // A personal DT skin replaces only the dial. Keep the same watch, winding
+    // crown and silhouette in the relic bar, ancient offer and compendium.
     [HarmonyPatch]
     private static class SkinArtwork
     {
-        private static readonly ConditionalWeakTable<Texture2D, Texture2D> Outlines = new();
+        private static readonly ConditionalWeakTable<Texture2D, Texture2D> Watches = new();
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.PropertyGetter(typeof(RelicModel), nameof(Icon));
             yield return AccessTools.PropertyGetter(typeof(RelicModel), nameof(BigIcon));
-            yield return AccessTools.PropertyGetter(typeof(RelicModel), nameof(IconOutline));
         }
 
-        private static bool Prefix(RelicModel __instance, MethodBase __originalMethod, ref Texture2D __result)
+        private static void Postfix(RelicModel __instance, ref Texture2D __result)
         {
-            if (__instance is not BanchoDt || DreadModPanel.SkinIcon("DT") is not { } icon)
-                return true;
-            __result = __originalMethod.Name == "get_IconOutline" ? Outlines.GetValue(icon, Outline) : icon;
-            return false;
+            if (__instance is BanchoDt && __result != null && DreadModPanel.SkinIcon("DT") is { } dial)
+                __result = Watches.GetValue(__result, watch => Mount(watch, dial));
         }
 
-        private static Texture2D Outline(Texture2D icon)
+        private static Texture2D Mount(Texture2D watch, Texture2D dial)
         {
-            using var source = icon.GetImage();
-            if (source is null || source.IsEmpty())
-                return icon;
-            int width = source.GetWidth(), height = source.GetHeight();
-            using var outline = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
-            for (int y = 1; y < height - 1; y++)
-            for (int x = 1; x < width - 1; x++)
+            using var face = dial.GetImage();
+            if (face == null || face.IsEmpty()) return watch;
+
+            // The bundled dial is already fitted to both sprite sizes. Do not
+            // resample it a second time when the same skin is installed locally.
+            using var original = GD.Load<Texture2D>(DreadModPanel.StableIconPath("DT"))?.GetImage();
+            if (original != null && original.GetSize() == face.GetSize())
             {
-                float neighbor = Math.Max(Math.Max(source.GetPixel(x - 1, y).A, source.GetPixel(x + 1, y).A),
-                    Math.Max(source.GetPixel(x, y - 1).A, source.GetPixel(x, y + 1).A));
-                float opacity = neighbor * (1f - source.GetPixel(x, y).A);
-                if (opacity > 0)
-                    outline.SetPixel(x, y, new Color(1f, 0.93f, 0.82f, opacity));
+                original.Convert(Image.Format.Rgba8);
+                face.Convert(Image.Format.Rgba8);
+                if (original.GetData().AsSpan().SequenceEqual(face.GetData())) return watch;
             }
-            return ImageTexture.CreateFromImage(outline);
+
+            using var frame = watch.GetImage();
+            if (frame == null || frame.IsEmpty()) return watch;
+            var window = frame.GetWidth() switch
+            {
+                94 => new Rect2I(26, 36, 42, 40),
+                256 => new Rect2I(67, 96, 123, 117),
+                _ => default
+            };
+            var bounds = face.GetUsedRect();
+            if (!window.HasArea() || !bounds.HasArea()) return watch;
+            using var image = face.GetRegion(bounds);
+            frame.Convert(Image.Format.Rgba8);
+            image.Convert(Image.Format.Rgba8);
+            image.Resize(window.Size.X, window.Size.Y, Image.Interpolation.Lanczos);
+            frame.FillRect(window, frame.GetPixelv(window.Position + new Vector2I(2, 2)));
+            frame.BlendRect(image, new Rect2I(Vector2I.Zero, window.Size), window.Position);
+            return ImageTexture.CreateFromImage(frame);
         }
     }
 }

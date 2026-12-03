@@ -5,16 +5,17 @@
     <Nullable>enable</Nullable>
     <GameDir Condition="'$(GameDir)' == ''">$(STS2_TEST_GAME_DIR)</GameDir>
     <BaseLibDir Condition="'$(BaseLibDir)' == ''">$(GameDir)/mods/BaseLib</BaseLibDir>
+    <Candidate Condition="'$(Candidate)' == ''">$(GameDir)/mods/Pippi</Candidate>
     <GameData>$(GameDir)/data_sts2_windows_x86_64</GameData>
   </PropertyGroup>
   <Target Name="CheckTestGame" BeforeTargets="ResolveReferences">
-    <Error Condition="!Exists('$(GameDir)/mods/Pippi/Pippi.dll')" Text="Set GameDir to an isolated game installation with the Pippi build to test." />
+    <Error Condition="!Exists('$(Candidate)/Pippi.dll')" Text="Set GameDir to an isolated game installation with the Pippi build to test." />
   </Target>
   <ItemGroup>
     <Reference Include="GodotSharp" HintPath="$(GameData)/GodotSharp.dll" Private="false" />
     <Reference Include="sts2" HintPath="$(GameData)/sts2.dll" Private="false" />
     <Reference Include="0Harmony" HintPath="$(GameData)/0Harmony.dll" Private="false" />
     <Reference Include="BaseLib" HintPath="$(BaseLibDir)/BaseLib.dll" Private="false" />
-    <Reference Include="Pippi" HintPath="$(GameDir)/mods/Pippi/Pippi.dll" Private="false" />
+    <Reference Include="Pippi" HintPath="$(Candidate)/Pippi.dll" Private="false" />
   </ItemGroup>
 </Project>

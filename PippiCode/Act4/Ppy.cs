@@ -15,6 +15,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Difficulty;
@@ -56,8 +57,8 @@ public sealed class Ppy : CustomMonsterModel
     public override int MinInitialHp => BaseHealth(0, Light);
     public override int MaxInitialHp => MinInitialHp;
     public override string CustomVisualPath => MainFile.ResPath + "/scenes/act4/ppy.tscn";
-    public override bool ShouldFadeAfterDeath => Phase == 3;
-    public override bool ShouldDisappearFromDoom => Phase == 3 && PhaseActed;
+    public override bool ShouldFadeAfterDeath => false;
+    public override bool ShouldDisappearFromDoom => false;
     public override bool HasDeathSfx => false;
     public override bool ShouldShowInCompendium => true;
 
@@ -103,7 +104,7 @@ public sealed class Ppy : CustomMonsterModel
             Move("CALIBRATE", Calibrate, new DebuffIntent(), new BuffIntent(), new DefendIntent()),
             Move("WARMUP_STREAM", targets => Attack(targets, 1, Light ? 10 : 12), new MultiAttackIntent(1, () => Light ? 10 : 12)),
             Move("CLEAR_WARMUP", _ => Cleanse(), new BuffIntent()),
-            Move("WARMUP_FINISH", async targets => { await Attack(targets, Light ? 12 : 20); await Grant<StrengthPower>(Light ? 1 : 2); },
+            Move("WARMUP_FINISH", async targets => { await Attack(targets, Light ? 12 : 20, gesture: "drive"); await Grant<StrengthPower>(Light ? 1 : 2); },
                 new SingleAttackIntent(Light ? 12 : 20), new BuffIntent())
         };
         var phase2 = new[]
@@ -127,7 +128,7 @@ public sealed class Ppy : CustomMonsterModel
         };
         var phase4 = new[]
         {
-            Move("RANK_REPEAT", _ => Grant<StrengthPower>(2), new BuffIntent()),
+            Move("RANK_REPEAT", async _ => { await PpyPresentation.Move(this, "boost"); await Grant<StrengthPower>(2); }, new BuffIntent()),
             Move("RANK_STREAM", RankStream, new MultiAttackIntent(Light ? 6 : 4, () => Light ? 8 : 12), new DebuffIntent()),
             Move("UNBAN", Unban, new DebuffIntent()),
             Move("RANK_HEAVY", targets => Attack(targets, HeavyBase, heavy: true), new SingleAttackIntent(() => HeavyBase)),
@@ -169,7 +170,36 @@ public sealed class Ppy : CustomMonsterModel
         _banPending = false;
         if (Phase >= 3)
         {
-            await PpyPresentation.Move(this, "fall");
+            // Keep the same sprite through the last hit, kneel, recovery and exit.
+            // Native death normally unlinks the node before AfterDeath runs.
+            Rising = true;
+            var state = Creature.CombatState;
+            var room = NCombatRoom.Instance;
+            var node = Creature.GetCreatureNode();
+            try
+            {
+                node?.AnimHideIntent();
+                await PpyPresentation.Move(this, "fall");
+                await PpyPresentation.Move(this, "escape");
+            }
+            finally
+            {
+                Rising = false;
+                if (Godot.GodotObject.IsInstanceValid(room) && Godot.GodotObject.IsInstanceValid(node)
+                    && room!.CreatureNodes.Contains(node!))
+                {
+                    room.RemoveCreatureNode(node!);
+                    node!.QueueFree();
+                }
+                // Match CreatureCmd's removal order, including death during the boss's own move.
+                if (state != null && state.Enemies.Contains(Creature) && Creature.CombatState == state)
+                {
+                    bool acting = IsPerformingMove || Creature.IsAttacking;
+                    CombatManager.Instance.RemoveCreature(Creature);
+                    if (!acting)
+                        state.RemoveCreature(Creature);
+                }
+            }
             return;
         }
         Rising = true;
@@ -217,7 +247,7 @@ public sealed class Ppy : CustomMonsterModel
 
     private async Task TapSetup(IReadOnlyList<Creature> targets, bool opening)
     {
-        await PpyPresentation.Move(this, "timing");
+        await PpyPresentation.Move(this, opening ? "timing" : "drain_energy");
         if (opening)
         {
             BanActive = true;
@@ -231,13 +261,24 @@ public sealed class Ppy : CustomMonsterModel
     private async Task PlayReplay(IReadOnlyList<Creature> targets)
     {
         if (_lastTurn.Length == 0)
+        {
+            await PpyPresentation.Move(this, "empty");
             return;
+        }
         var recording = _lastTurn[RunRng.MonsterAi.NextInt(_lastTurn.Length)];
         await PpyPresentation.Replay(this, recording.Card);
-        foreach (int hit in recording.Hits)
+        try
         {
-            await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), targets.Where(t => t.IsAlive).ToArray(),
-                hit / 10, ValueProp.Unpowered, Creature, null, null);
+            for (int i = 0; i < recording.Hits.Length; i++)
+            {
+                PpyPresentation.Beat(this, i, recording.Hits.Length);
+                await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), targets.Where(t => t.IsAlive).ToArray(),
+                    recording.Hits[i] / 10, ValueProp.Unpowered, Creature, null, null);
+            }
+        }
+        finally
+        {
+            PpyPresentation.ReleaseStrike(this);
         }
     }
 
@@ -271,10 +312,11 @@ public sealed class Ppy : CustomMonsterModel
     private async Task SpinAccelerate(IReadOnlyList<Creature> targets)
     {
         _spinBank = SpinCircles;
+        PpyPresentation.Cue(this, "spin_bank");
         _spinDamage = 0;
         _spinWindow = 2;
         SetIntents(_spinFinish, SpinIntents());
-        await Attack(targets, Light ? 38 : 70);
+        await Attack(targets, Light ? 38 : 70, gesture: "accelerate");
     }
 
     private AbstractIntent[] SpinIntents() => SpinCircles switch
@@ -288,6 +330,7 @@ public sealed class Ppy : CustomMonsterModel
     {
         int circles = SpinCircles;
         _spinWindow = 0;
+        PpyPresentation.Cue(this, "spin_end");
         await PowerCmd.Remove<PpySpinnerPower>(Creature);
         if (circles == 4)
         {
@@ -297,9 +340,12 @@ public sealed class Ppy : CustomMonsterModel
             return;
         }
 
-        await Attack(targets, Light ? 34 : 60);
+        await Attack(targets, Light ? 34 : 60, gesture: "cash_out");
         if (circles < 3)
+        {
+            PpyPresentation.Cue(this, "restore");
             await CreatureCmd.Heal(Creature, Math.Ceiling(Creature.MaxHp * (3 - circles) * (Light ? 0.03m : 0.04m)));
+        }
     }
 
     private async Task OpenRanking(IReadOnlyList<Creature> _)
@@ -319,7 +365,7 @@ public sealed class Ppy : CustomMonsterModel
         for (int hit = 0; hit < 6; hit++)
         {
             foreach (var target in targets.Where(t => t.IsAlive))
-                await Give<VulnerablePower>(target, 1);
+                await Give<VulnerablePower>(target, 1, fracture: true);
         }
     }
 
@@ -333,7 +379,10 @@ public sealed class Ppy : CustomMonsterModel
             var card = board.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key.Entry, StringComparer.Ordinal).First().Key;
             await Give<PpyScorePenaltyPower>(target, 1);
             if (target.GetPower<PpyScorePenaltyPower>() is { } penalty)
+            {
                 penalty.Mark(card, Light);
+                PpyPresentation.Penalize(this, player, card);
+            }
         }
     }
 
@@ -341,7 +390,7 @@ public sealed class Ppy : CustomMonsterModel
     {
         int weak = Creature.GetPowerAmount<WeakPower>();
         int vulnerable = Creature.GetPowerAmount<VulnerablePower>();
-        await Cleanse();
+        await Cleanse("transfer");
         foreach (var target in targets)
         {
             if (weak > 0) await Give<WeakPower>(target, weak);
@@ -349,9 +398,9 @@ public sealed class Ppy : CustomMonsterModel
         }
     }
 
-    private async Task Cleanse()
+    private async Task Cleanse(string gesture = "clear")
     {
-        await PpyPresentation.Move(this, "clear");
+        await PpyPresentation.Move(this, gesture);
         foreach (var power in Creature.Powers.Where(p => p.TypeForCurrentAmount == PowerType.Debuff).ToArray())
             await PowerCmd.Remove(power);
     }
@@ -375,6 +424,7 @@ public sealed class Ppy : CustomMonsterModel
         for (int i = 0; i < count; i++)
         {
             var card = CombatState.CreateCard(pool[RunRng.MonsterAi.NextInt(pool.Length)], player);
+            PpyPresentation.Send(this, player.Creature, type == CardType.Curse ? "curse" : "status", i);
             await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Draw, player, CardPilePosition.Random);
         }
     }
@@ -469,18 +519,32 @@ public sealed class Ppy : CustomMonsterModel
         return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, damage, hits));
     }
 
-    private async Task Attack(IReadOnlyList<Creature> _, decimal amount, int hits = 1, bool heavy = false)
+    private async Task Attack(IReadOnlyList<Creature> _, decimal amount, int hits = 1, bool heavy = false,
+        string? gesture = null)
     {
-        string motion = heavy ? "heavy" : hits > 1 ? "stream" : "strike";
+        string motion = gesture ?? (heavy ? Phase switch { 2 => "orbit", 3 => "collapse", _ => "drop" }
+            : hits > 1 ? "stream" : "strike");
+        bool custom = PpyPresentation.HasStage(this);
         await PpyPresentation.Move(this, motion);
         try
         {
-            await DamageCmd.Attack(amount).FromMonster(this).WithHitCount(hits).WithNoAttackerAnim()
-                .WithHitFx("vfx/vfx_attack_slash").Execute(null);
+            // The native command calls BeforeDamage once per hit, even in a party.
+            // PpyLifePower sends each receiver its impact on that same damage pass.
+            int index = 0;
+            var attack = DamageCmd.Attack(amount).FromMonster(this).WithHitCount(hits).WithNoAttackerAnim();
+            if (custom)
+                attack.BeforeDamage(() =>
+                {
+                    PpyPresentation.Beat(this, index++, hits);
+                    return Task.CompletedTask;
+                });
+            else
+                attack.WithHitFx("vfx/vfx_attack_slash");
+            await attack.Execute(null);
         }
         finally
         {
-            PpyPresentation.ReleaseStrike(this, motion);
+            PpyPresentation.ReleaseStrike(this);
         }
     }
 
@@ -493,8 +557,30 @@ public sealed class Ppy : CustomMonsterModel
 
     private Task Grant<T>(int amount) where T : PowerModel => Give<T>(Creature, amount);
     private Task Give<T>(int amount, Creature target) where T : PowerModel => Give<T>(target, amount);
-    private Task Give<T>(Creature target, int amount) where T : PowerModel =>
-        PowerCmd.Apply<T>(new ThrowingPlayerChoiceContext(), target, amount, Creature, null);
+    private async Task Give<T>(Creature target, int amount, bool fracture = false) where T : PowerModel
+    {
+        var applied = await PowerCmd.Apply<T>(new ThrowingPlayerChoiceContext(), target, amount, Creature, null);
+        if (applied == null) return;
+        if (target == Creature)
+        {
+            if (applied is HardenedShellPower shell) PpyPresentation.WatchShell(this, shell);
+            else if (applied is VigorPower) PpyPresentation.Cue(this, "vigor");
+            else if (applied is ArtifactPower) PpyPresentation.Cue(this, "artifact");
+            else if (applied is StrengthPower) PpyPresentation.Cue(this, "strength");
+            return;
+        }
+        string? effect = applied switch
+        {
+            WeakPower => "weak",
+            VulnerablePower => fracture ? "fracture" : "vulnerable",
+            FrailPower => "frail",
+            StrengthPower or DexterityPower when amount < 0 => "weaken",
+            PpyDrainEnergyPower => "energy",
+            _ => null
+        };
+        if (effect != null)
+            PpyPresentation.Send(this, target, effect);
+    }
 
     private sealed record AttackRecord(CardModel Card, int[] Hits);
 

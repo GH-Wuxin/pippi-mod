@@ -1,18 +1,20 @@
 extends Node2D
 
-const DARK := Color("#192a52")
-const BLUE := Color("#4989e4")
-const BRAID := Color("#a0d4ff")
+const NET := preload("res://Pippi/images/vfx/deck/no_fail_net.png")
+const Art := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
+const PANELS := 24
 
 var _back := Node2D.new()
 var _enabled := false
 var _open := 0.0
 var _caught := 1.0
-var _head := Vector2.ZERO
-var _floor := Vector2.ZERO
+var _clock := 0.0
+var _center := Vector2.ZERO
+var _lean := 0.0
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_back.z_index = -2
 	_back.draw.connect(_draw_back)
 	add_child(_back)
@@ -27,14 +29,17 @@ func pull_taut() -> void:
 
 
 func track(head: Vector2, floor_point: Vector2, delta: float) -> void:
-	_head = head
-	_floor = floor_point
-	var prior := _open
-	_open = move_toward(_open, 1.0 if _enabled else 0.0, delta * (6.2 if _enabled else 4.1))
+	if not _enabled and _open <= 0.0:
+		return
+	_clock += delta
+	_open = move_toward(_open, 1.0 if _enabled else 0.0, delta * (4.1 if _enabled else 3.6))
 	_caught = minf(1.0, _caught + delta)
-	if _open > 0.0 or prior > 0.0:
-		queue_redraw()
-		_back.queue_redraw()
+	# The two hooks follow her weight shift. Only the net yields under load.
+	var weight := clampf(head.x - floor_point.x, -80.0, 80.0)
+	_lean = lerpf(_lean, weight, 1.0 - exp(-12.0 * delta))
+	_center = floor_point + Vector2(_lean * 0.42, -26.0)
+	queue_redraw()
+	_back.queue_redraw()
 
 
 func _draw_back() -> void:
@@ -49,44 +54,44 @@ func _weave(canvas: Node2D, back: bool) -> void:
 	if _open <= 0.001:
 		return
 	var opening := smoothstep(0.0, 1.0, _open)
-	var tension := sin(_caught * 19.6) * exp(-_caught * 6.0)
-	var steady := 1.0 - smoothstep(0.08, 0.58, _caught)
-	var top := _floor.lerp(_head + Vector2(0, -50), opening)
-	var bottom := _floor + Vector2(0, -9)
-	var alpha := opening * (0.53 if back else 0.78)
-	var rope := BLUE.lerp(BRAID, steady * (0.32 if back else 0.57))
-	for row in range(6):
-		var height := (float(row) + 0.45) / 6.0
-		if not back and height < 0.36:
-			continue
-		var line := PackedVector2Array()
-		for i in range(17):
-			var sweep := PI * float(i) / 16.0
-			line.append(_point(top, bottom, height, sweep, back, tension))
-		_braid(canvas, line, rope, alpha, 1.85 if back else 2.25)
-	for rail in range(7):
-		var sweep := PI * float(rail) / 6.0
-		var line := PackedVector2Array()
-		var start := 0.03 if back or rail in [0, 6] else 0.39
-		for i in range(14):
-			var height := lerpf(start, 0.96, float(i) / 13.0)
-			var slant := sin(PI * height) * (0.095 if rail % 2 == 0 else -0.095)
-			line.append(_point(top, bottom, height, clampf(sweep + slant, 0.0, PI), back, tension))
-		_braid(canvas, line, rope, alpha, 1.55 if back else 2.05)
-		if not back:
-			for height: float in [0.41, 0.68, 0.86]:
-				var knot := _point(top, bottom, height, sweep, false, tension)
-				canvas.draw_circle(knot, 3.0, Color(DARK, alpha), true, -1.0, true)
-				canvas.draw_circle(knot - Vector2(0, 0.55), 1.6, Color(BRAID, alpha * 0.92), true, -1.0, true)
-
-
-func _point(top: Vector2, bottom: Vector2, height: float, angle: float, back: bool, tension: float) -> Vector2:
-	var center := top.lerp(bottom, height)
-	var radius := (40.0 + sin(PI * height) * 43.0 - 17.0 * height) * (1.0 + tension * 0.23)
-	var slack := (15.0 + 3.0 * height + tension * 14.0) * (0.62 + 0.38 * sin(PI * height))
-	return center + Vector2(radius * cos(angle), slack * sin(angle) * (-1.0 if back else 1.0))
-
-
-func _braid(canvas: Node2D, line: PackedVector2Array, ink: Color, alpha: float, width: float) -> void:
-	canvas.draw_polyline(line, Color(DARK, alpha * 0.92), width + 1.7, true)
-	canvas.draw_polyline(line, Color(ink, alpha), width, true)
+	var lift := smoothstep(0.0, 0.085, _caught) * (1.0 - smoothstep(0.20, 0.72, _caught))
+	var spring := sin(18.0 * _caught) * exp(-4.9 * _caught) if _caught < 1.0 else 0.0
+	var width := (155.0 + lift * 70.0 - spring * 12.0) * (0.26 + opening * 0.74)
+	var height := 99.0 + lift * 62.0
+	var center := _center + Vector2(0.0, 7.0 * (1.0 - opening) - lift * 30.0)
+	var opacity := opening * (0.91 + 0.09 * lift) * (0.93 if back else 1.0)
+	var color := Color(1.0 + lift * 0.32, 1.0 + lift * 0.26, 1.0 + lift * 0.12, opacity)
+	var colors := PackedColorArray([color])
+	var prior := PackedVector2Array()
+	var prior_uv := PackedVector2Array()
+	for i in range(PANELS + 1):
+		var u := float(i) / PANELS
+		var x := u * 2.0 - 1.0
+		var middle := 1.0 - x * x
+		# The back cord passes behind the ankles. The pink rim stays in front.
+		# Both passes share the same boundary, including during the rebound.
+		var seam := 0.36 + 0.26 * middle
+		var v0 := 0.20 if back else seam
+		var v1 := seam if back else 0.83
+		var wave := sin(_clock * 3.1 - 2.9 * x) * 1.4
+		var sag := middle * (wave + 20.0 * spring + 5.0 * lift)
+		var hook := x * _lean * 0.07 - 6.0 * (1.0 - middle) * sin(opening * PI)
+		var anchor := center + Vector2(x * width * 0.5, sag + hook)
+		var column := PackedVector2Array([anchor + Vector2(0, (v0 - 0.53) * height),
+			anchor + Vector2(0, (v1 - 0.53) * height)])
+		var uv := PackedVector2Array([Vector2(u, v0), Vector2(u, v1)])
+		if i > 0:
+			canvas.draw_polygon(PackedVector2Array([prior[0], column[0], column[1], prior[1]]),
+				colors, PackedVector2Array([prior_uv[0], uv[0], uv[1], prior_uv[1]]), NET)
+		prior = column
+		prior_uv = uv
+	if back or lift < 0.005:
+		return
+	for side in [-1.0, 1.0]:
+		var hook_at := center + Vector2(side * width * 0.45, -height * 0.23 + side * _lean * 0.07)
+		var flash := lift * (1.0 - smoothstep(0.12, 0.49, _caught))
+		Art.stamp(canvas, &"PowerGlint", hook_at, Vector2(62, 48), _caught * side * 2.0, flash)
+		for i in range(3):
+			var velocity := Vector2(side * (41 + i * 58), -163 + i * 21)
+			var at := hook_at + velocity * _caught + Vector2(0, 320 * _caught * _caught)
+			Art.stamp(canvas, &"WarmFragment", at, Vector2(12, 16), i + _caught * 6.0, lift)

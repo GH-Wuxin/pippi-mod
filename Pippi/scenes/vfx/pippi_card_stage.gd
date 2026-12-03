@@ -1,27 +1,12 @@
 extends Node2D
 
-signal painted_contact(point: Vector2)
-
-const Brush := preload("res://Pippi/scenes/vfx/pippi_combat_fx_brush.gd")
-const Moves := preload("res://Pippi/scenes/creature_visuals/pippi_card_choreography.gd")
-const Pigment := preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
 const Painting := preload("res://Pippi/scenes/vfx/pippi_attack_painting.gd")
-const Chart := preload("res://Pippi/scenes/vfx/pippi_chart_attacks.gd")
-
-enum Accent { FRACTURE = 1, METAL_FLECKS, SHIELD_CHIP, CARD_DRAW, FARM_TICKET,
-	BOUNTY_PAID, UPGRADE_EMBER, COST_TURN }
-
-const BONE := Color("#f9e1b9")
-const SAND := Color("#b9a28a")
-const SOOT := Color("#30272b")
-const ROSE := Color("#ba797d")
-const COPPER := Color("#d39b5e")
-const SLATE := Color("#a4b1b1")
-const ORANGE := Color("#e99157")
-const IVORY := Color("#f9edda")
-const CONTACT_TIME := 0.43
-const RETIRE := 0.57
-
+const BlackWave := preload("res://Pippi/scenes/vfx/pippi_black_wave.gd")
+const AimLock := preload("res://Pippi/scenes/vfx/pippi_aim_lock_fx.gd")
+const Moves := preload("res://Pippi/scenes/creature_visuals/pippi_card_choreography.gd")
+const Special := Painting.Signature
+const Paint := preload("res://Pippi/scenes/vfx/pippi_deck_particles.gd")
+const Impacts := preload("res://Pippi/scenes/vfx/pippi_attack_impacts.gd")
 
 class Hit:
 	var center: Vector2
@@ -29,18 +14,24 @@ class Hit:
 	var source: Vector2
 	var time: float
 	var beat: int
+	var layer: Node2D
+	var opens_wave: bool
 
-	func _init(at: Vector2, feet: Vector2, start: Vector2, age: float, index: int) -> void:
+	func _init(at: Vector2, feet: Vector2, start: Vector2, age: float, index: int,
+			rear: Node2D, starts_wave: bool) -> void:
 		center = at
 		floor = feet
 		source = start
 		time = age
 		beat = index
+		layer = rear
+		opens_wave = starts_wave
+
 
 var strike_count := 0
 var style := 0
-var accent_kind := 0
 var phase := 0
+var accent_kind := 0
 var _age := 0.0
 var _finished := -1.0
 var _caster_floor := Vector2.ZERO
@@ -48,195 +39,230 @@ var _figure: Node2D
 var _centers: Array[Vector2] = []
 var _feet: Array[Vector2] = []
 var _strike_marks: Array[Hit] = []
-var _accent_anchor := Vector2.ZERO
+var _back_points: Array[Vector2] = []
+var _back_emitters: Array[Node2D] = []
+var _black_wave: BlackWave
+var _focus := Vector2.INF
+var _accent_point := Vector2.ZERO
 var _accent_size := 1.0
-var _dust: Texture2D
-var _ground: Texture2D
-var _pigment: Node2D
+var _last_wave := -1
+var _target_hits: Dictionary[int, int] = {}
+var _slider_distance := 0.0
+var _slider_arrival := -1.0
+var _paint := Paint.new()
 
 
 func _ready() -> void:
-	Brush.prepare(self)
-	_dust = Brush.texture(Brush.DUST)
-	_ground = Brush.texture(Brush.GROUND_DUST)
-	_pigment = Pigment.layer(self, _draw_pigment)
+	add_child(_paint)
 
 
 func begin(kind: int, actor_floor: Vector2, centers: Array[Vector2], feet: Array[Vector2], beat: int,
-		figure: Node2D = null) -> void:
+		figure: Node2D = null, focus := Vector2.ZERO, focused := false) -> void:
 	style = kind
 	phase = beat
 	_caster_floor = actor_floor
 	_figure = figure
 	_centers = centers
 	_feet = feet
+	_focus = focus if focused else Vector2.INF
+	if kind == Special.BLACK:
+		_black_wave = BlackWave.new()
+		for at in centers:
+			_black_wave.add_target(at, _rear_for(at))
 
 
-func strike(point: Vector2, beat: int) -> void:
+func attach_targets(positions: Array[Vector2], layers: Array) -> void:
+	for i in range(positions.size()):
+		var layer := layers[i] as CanvasItem
+		if not is_instance_valid(layer):
+			continue
+		var emitter := Paint.new()
+		emitter.name = &"PippiAttackAftershock"
+		layer.add_child(emitter)
+		emitter.draw.connect(_draw_rear.bind(emitter))
+		_back_points.append(positions[i])
+		_back_emitters.append(emitter)
+
+
+func strike(point: Vector2, beat := -1) -> void:
+	if beat < 0:
+		beat = strike_count
 	strike_count += 1
-	_strike_marks.append(Hit.new(point, _floor_for(point), _source_point(), _age, beat))
-	painted_contact.emit(point)
+	var rear := _rear_for(point)
+	# Each wave contacts every target. Count visits to that target so the
+	# return direction stays correct with an even number of enemies.
+	if style in [Moves.Style.REPEAT_SLIDER, Moves.Style.FULL_SCREEN_JUMP]:
+		var target_id := rear.get_instance_id() if is_instance_valid(rear) else hash(point.round())
+		beat = _target_hits.get(target_id, 0)
+		_target_hits[target_id] = beat + 1
+	_strike_marks.append(Hit.new(point, _floor_for(point), _source_point(), _age, beat, rear, beat != _last_wave))
+	_last_wave = beat
+	if _black_wave != null:
+		_black_wave.hit(point, _age)
+	elif style != Moves.Style.AIM_LOCK and style != Moves.Style.OOPARTS:
+		var back := rear as Paint if is_instance_valid(rear) else _paint
+		Impacts.land(_paint, back, style, point, _floor_for(point), beat, phase, strike_count - 1)
 
 
 func finish() -> void:
-	_finished = _age
+	if _finished < 0.0:
+		_finished = _age
 
 
 func accent(kind: int, point: Vector2, size: float) -> void:
 	accent_kind = kind
-	_accent_anchor = point
-	_accent_size = size
-	_finished = 0.0
+	_accent_point = to_local(point)
+	_accent_size = clampf(size, 0.55, 1.52)
+	finish()
 
 
-func _process(delta: float) -> void:
-	_age += delta
-	if _finished >= 0.0 and _age - _finished > RETIRE:
-		queue_free()
-		return
-	while not _strike_marks.is_empty() and _age - _strike_marks[0].time > CONTACT_TIME:
-		_strike_marks.pop_front()
-	queue_redraw()
-	_pigment.queue_redraw()
+func _rear_for(point: Vector2) -> Node2D:
+	var closest: Node2D = null
+	var distance := 132.0 * 132.0
+	for i in range(_back_points.size()):
+		var delta := _back_points[i].distance_squared_to(point)
+		if delta < distance and is_instance_valid(_back_emitters[i]):
+			distance = delta
+			closest = _back_emitters[i]
+	return closest
+
+
+func _source_point() -> Vector2:
+	if is_instance_valid(_figure):
+		if style == Moves.Style.TOUCH and _figure.has_method("tablet_pad"):
+			var pad: Vector2 = _figure.call("tablet_pad", phase)
+			if pad.is_finite():
+				return pad
+		if _figure.has_method("signature_source_point"):
+			var tip: Vector2 = _figure.call("signature_source_point", style)
+			if tip.is_finite():
+				return tip
+		if _figure.has_method("action_hand_position"):
+			return _figure.call("action_hand_position")
+	return _caster_floor + Vector2(36, -128)
 
 
 func _floor_for(point: Vector2) -> Vector2:
-	var distance := 70.0 * 70.0
-	var floor := point + Vector2(0, 63)
+	var distance := 132.0 * 132.0
+	var floor := point + Vector2(0, 62)
 	for i in range(_centers.size()):
-		var difference := _centers[i].distance_squared_to(point)
-		if difference < distance:
-			distance = difference
+		var delta := _centers[i].distance_squared_to(point)
+		if delta < distance and i < _feet.size():
+			distance = delta
 			floor = _feet[i]
 	return floor
 
 
+func _process(delta: float) -> void:
+	_age += delta
+	if style == Moves.Style.REPEAT_SLIDER and _last_wave >= 0:
+		var goal := float(_last_wave + 1)
+		if _slider_distance < goal:
+			var speed := maxf(6.6, (goal - _slider_distance) * 9.5)
+			_slider_distance = move_toward(_slider_distance, goal, delta * speed)
+			_slider_arrival = _age if _slider_distance >= goal else -1.0
+	var recovery := 0.78 if _black_wave != null else 0.66
+	if _finished >= 0.0 and _age - _finished >= recovery:
+		queue_free()
+		return
+	while not _strike_marks.is_empty() and _age - _strike_marks[0].time > 0.48:
+		_strike_marks.pop_front()
+	if _black_wave != null:
+		_black_wave.update(_age, _finished)
+	elif style != Moves.Style.AIM_LOCK and style != Moves.Style.OOPARTS:
+		for layer in _back_emitters:
+			if is_instance_valid(layer):
+				layer.queue_redraw()
+	queue_redraw()
+
+
 func _draw() -> void:
-	if accent_kind > 0:
-		_draw_accent(to_local(_accent_anchor), clampf(_age / RETIRE, 0.0, 1.0))
-
-
-func _draw_pigment(canvas: Node2D) -> void:
-	if accent_kind > 0:
+	if accent_kind != 0:
+		Painting.accent(self, accent_kind, _accent_point, _accent_size, _age / 0.48)
 		return
-	var from := to_local(_source_point())
-	if strike_count == 0 and not _centers.is_empty() and _finished < 0.0:
-		Painting.windup(canvas, style, from, to_local(_centers[0]), _age / 0.38)
-	var last_beat := -100
+	if _black_wave != null:
+		for hit in _strike_marks:
+			BlackWave.contact(self, to_local(hit.center), to_local(hit.source), _age - hit.time, hit.beat)
+		if _finished >= 0.0:
+			_black_wave.draw_release(self, _age - _finished)
+		return
+	if style == Moves.Style.AIM_LOCK:
+		if strike_count == 0 and _finished < 0.0 and not _centers.is_empty():
+			AimLock.acquire(self, to_local(_source_point()), to_local(_centers[0]), _age)
+		for hit in _strike_marks:
+			AimLock.impact(self, to_local(hit.source), to_local(hit.center), _age - hit.time)
+		return
+	if style == 0 or style == Moves.Style.OOPARTS:
+		return
+	if style == Special.FLASHLIGHT:
+		_flashlight()
+	elif strike_count == 0 and _finished < 0.0 and not _centers.is_empty():
+		Painting.windup(self, style, to_local(_source_point()), to_local(_centers[0]), _age / 0.36)
+	if style == Moves.Style.REPEAT_SLIDER and _last_wave >= 0 and not _centers.is_empty():
+		var left := _centers[0]
+		var right := left
+		for point in _centers:
+			if point.x < left.x:
+				left = point
+			if point.x > right.x:
+				right = point
+		var fade := 1.0 if _slider_arrival < 0.0 else 1.0 - smoothstep(0.055, 0.22, _age - _slider_arrival)
+		Painting.Chart.slider_beat(self, to_local(left), to_local(right), _slider_distance, fade)
+	var life := Painting.contact_time(style)
 	for hit in _strike_marks:
-		var t := clampf((_age - hit.time) / CONTACT_TIME, 0.0, 1.0)
-		var start := to_local(hit.source)
-		if hit.beat != last_beat:
-			_group_frame(canvas, start, hit, t)
-			last_beat = hit.beat
-		Painting.contact(canvas, style, to_local(hit.center), to_local(hit.floor) - Vector2(0, 15),
-			start, hit.beat, phase, t)
+		var t := (_age - hit.time) / life
+		if t >= 1.0:
+			continue
+		if hit.opens_wave and _centers.size() > 1 and (style == Moves.Style.FULL_SCREEN_JUMP or
+				(style == Moves.Style.COMBO_X2 and phase == 1)):
+			_group_path(hit, t)
+		Painting.contact(self, style, to_local(hit.center), to_local(hit.floor),
+			to_local(hit.source), hit.beat, phase, t)
 
 
-func _group_frame(canvas: Node2D, from: Vector2, first: Hit, t: float) -> void:
-	if (style not in [Moves.Style.FULL_SCREEN_JUMP, Moves.Style.REPEAT_SLIDER, Moves.Style.COMBO_X2] or
-			(style == Moves.Style.COMBO_X2 and phase == 0)):
+func _draw_rear(layer: Node2D) -> void:
+	if _black_wave != null or style in [0, Moves.Style.AIM_LOCK, Moves.Style.OOPARTS]:
 		return
-	var left: Vector2 = first.center
-	var right: Vector2 = first.center
 	for hit in _strike_marks:
-		if hit.beat == first.beat:
-			if hit.center.x < left.x:
-				left = hit.center
-			if hit.center.x > right.x:
-				right = hit.center
-	match style:
-		Moves.Style.FULL_SCREEN_JUMP:
-			Chart.screen_sweep(canvas, from, to_local(left), to_local(right), first.beat, t)
-		Moves.Style.REPEAT_SLIDER:
-			Chart.slider_beat(canvas, to_local(left), to_local(right), first.beat, t)
-		Moves.Style.COMBO_X2:
-			Chart.combo_sweep(canvas, from, to_local(right), t)
+		if hit.layer == layer:
+			Painting.aftershock(layer, style, layer.to_local(hit.center), layer.to_local(hit.floor),
+				hit.beat, phase, (_age - hit.time) / 0.45)
 
 
-func _source_point() -> Vector2:
-	if style == Moves.Style.OVERAIM_BOUNCE and _centers.size() > 1:
-		return _centers[0]
-	if (style in [Moves.Style.JUMP, Moves.Style.FULL_SCREEN_JUMP, Moves.Style.AIM_LOCK, Moves.Style.COMBO_X2, Moves.Style.COMBO]
-			and is_instance_valid(_figure)):
-		var source: Vector2 = _figure.signature_source_point(style)
-		if source.is_finite():
-			return source
-	return _caster_floor + Vector2(64, -104)
+func _group_path(hit: Hit, t: float) -> void:
+	var left := hit.center
+	var right := hit.center
+	for at in _centers:
+		if at.x < left.x:
+			left = at
+		if at.x > right.x:
+			right = at
+	Painting.group_path(self, style, to_local(left), to_local(right), hit.beat, t)
 
 
-func _metal(at: Vector2, tint: Color, size: float, t: float) -> void:
-	var fade := 1.0 - smoothstep(0.20, 1.0, t)
-	var sweep := at + Vector2(95.0 * ease(t, 0.61) - 40.0, -16)
-	Brush.stamp(self, _ground, sweep, Vector2(231, 94) * size,
-		Color(tint.darkened(0.44), 0.73 * fade), 0.33)
-	for i in range(6):
-		var row := 1.0 if i >= 3 else 0.0
-		var offset := Vector2((float(i % 3) - 1.0) * (32.0 + 61.0 * t), -40.0 + row * 54.0 + 40 * t * t)
-		var length := (24.0 - 5.0 * float(i % 3)) * size * fade
-		_shard(sweep + offset, Vector2.from_angle(-0.5 + i * 0.63 + 5 * t), length, Color(tint, fade * 0.96))
-	_flakes(at, tint, size, t, 7, 0.13)
-
-
-
-
-func _flakes(at: Vector2, tint: Color, size: float, t: float, count: int, angle: float) -> void:
-	var fade := 1.0 - smoothstep(0.19, 1.0, t)
-	for i in range(count):
-		var axis := Vector2.from_angle(angle + TAU * float(i) / count)
-		var flight := (18.0 + ease(t, 0.52) * (62.0 + 34.0 * (i % 4))) * size
-		var position := at + axis * flight + Vector2(0, 39.0 * t * t)
-		_shard(position, axis.rotated(t * 2.5), (6.8 + float(i % 4) * 1.8) * fade * size,
-			Color(tint.lerp(BONE, 0.48 + float(i % 2) * 0.24), fade))
-
-
-
-
-func _shard(at: Vector2, axis: Vector2, length: float, color: Color) -> void:
-	if length < 0.42 or color.a < 0.01:
+func _flashlight() -> void:
+	if _centers.is_empty():
 		return
-	var cross := axis.orthogonal() * length * 0.61
-	draw_colored_polygon(PackedVector2Array([
-		at + axis * length, at + cross, at - axis * length * 0.55, at - cross * 0.76,
-	]), color)
+	var alpha := smoothstep(0.03, 0.17, _age)
+	if _finished >= 0.0:
+		alpha *= 1.0 - smoothstep(0.04, 0.4, _age - _finished)
+	var destination := _focus
+	if not destination.is_finite():
+		var left := _centers[0]
+		var right := _centers[0]
+		for at in _centers:
+			if at.x < left.x:
+				left = at
+			if at.x > right.x:
+				right = at
+		destination = left.lerp(right, 0.5 - cos(_age * 4.8) * 0.5)
+	var flare := 0.0
+	if not _strike_marks.is_empty():
+		flare = 1.0 - smoothstep(0.0, 0.13, _age - _strike_marks[-1].time)
+	Painting.light_beam(self, to_local(_source_point()), to_local(destination), alpha, flare)
 
 
-func _paper(at: Vector2, length: float, angle: float, color: Color) -> void:
-	if length < 0.8 or color.a < 0.01:
-		return
-	draw_set_transform(at, angle)
-	var half := length * 0.5
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-half, -0.28 * length), Vector2(half, -0.23 * length), Vector2(0.43 * length, 0.29 * length),
-		Vector2(-0.37 * length, 0.32 * length), Vector2(-0.44 * length, 0.04 * length),
-	]), color)
-	draw_line(Vector2(-0.28 * length, 0), Vector2(0.27 * length, 0), Color(SOOT, color.a * 0.54), 2.0, true)
-	draw_set_transform(Vector2.ZERO)
-
-
-func _draw_accent(at: Vector2, t: float) -> void:
-	var fade := 1.0 - smoothstep(0.19, 1.0, t)
-	match accent_kind:
-		Accent.FRACTURE:
-			var start := at + Vector2(-28, -35)
-			var split := PackedVector2Array([start, start + Vector2(23,12), start + Vector2(29,28),
-				start + Vector2(59,36), start + Vector2(73,55)])
-			draw_polyline(split, Color(SOOT, 0.83 * fade), 10.0, true)
-			draw_polyline(split, Color(ROSE.lightened(0.21), fade * 0.78), 3.5, true)
-		Accent.METAL_FLECKS:
-			_metal(at + Vector2(0, 16), COPPER.darkened(0.17), 0.77, t)
-		Accent.SHIELD_CHIP:
-			_metal(at + Vector2(28, -7), SLATE, 0.74 * _accent_size, t)
-		Accent.CARD_DRAW, Accent.FARM_TICKET:
-			var part := Vector2(61, -11) + Vector2(t * 38, -38 * sin(PI * t))
-			_paper(at + part, 44.0 if accent_kind == Accent.FARM_TICKET else 28.0, -0.62 + t * 1.7, Color(BONE, fade))
-		Accent.BOUNTY_PAID:
-			_paper(at + Vector2(61.0, -32.0 - 19.0 * t), 52.0, -0.19 + 0.22 * t, Color(COPPER, fade * 0.91))
-			_flakes(at + Vector2(56, -20), BONE, 0.71, t, 7, -0.48)
-		Accent.UPGRADE_EMBER:
-			_flakes(at - Vector2(0, 16), ORANGE, 1.35, t, 14, -0.78)
-			Brush.stamp(self, _dust, at - Vector2(0, 47.0 * t), Vector2(153, 126) * (0.6 + t),
-				Color(ORANGE, 0.56 * fade), t)
-		Accent.COST_TURN:
-			_paper(at + Vector2(0, -9 * sin(PI * t)), 25.0 * absf(cos(PI * t)), -0.64 + t * 1.27,
-				Color(IVORY, fade * 0.96))
+func _exit_tree() -> void:
+	for layer in _back_emitters:
+		if is_instance_valid(layer) and not layer.is_queued_for_deletion():
+			layer.queue_free()

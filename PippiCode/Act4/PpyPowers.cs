@@ -21,7 +21,7 @@ public abstract class PpyPhasePower : PippiPower
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
     public override string CustomPackedIconPath => PippiFourthAct.Images + IconFile + ".png";
-    public override string CustomBigIconPath => CustomPackedIconPath;
+    public override string CustomBigIconPath => PippiFourthAct.Images + "big/" + IconFile + ".png";
     protected abstract string IconFile { get; }
 }
 
@@ -33,7 +33,7 @@ public sealed class PpyLifePower : PpyPhasePower
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
     public override bool ShouldStopCombatFromEnding() => IsMutable && (Boss.Phase < 3 || Boss.Rising);
     public override bool ShouldCreatureBeRemovedFromCombatAfterDeath(Creature creature) =>
-        creature != Owner || Boss.Phase >= 3;
+        creature != Owner; // The final defeat also needs the live actor until the exit finishes.
     public override bool ShouldAllowHitting(Creature creature) => creature != Owner || !Boss.Rising;
     public override bool ShouldDieLate(Creature creature) => creature != Owner || Boss.PhaseActed;
     public override Task AfterPreventingDeath(Creature creature) =>
@@ -56,6 +56,14 @@ public sealed class PpyLifePower : PpyPhasePower
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay cardPlay)
     {
         Boss.RecordPlay(cardPlay);
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeDamageReceived(PlayerChoiceContext context, Creature target, decimal amount,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (dealer == Owner && target.Side != Owner.Side)
+            PpyPresentation.Contact(Boss, target);
         return Task.CompletedTask;
     }
 
@@ -245,7 +253,7 @@ public sealed class PpySpinnerPower : PpyPhasePower
 
 public sealed class PpySpinBonusPower : PpyPhasePower
 {
-    protected override string IconFile => "spin";
+    protected override string IconFile => "bonus";
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) => target == Owner ? 1.5m : 1m;
 }
@@ -274,7 +282,7 @@ public sealed class PpyComboDrainPower : PpyPhasePower
 
 public sealed class PpyDrainEnergyPower : PpyPhasePower
 {
-    protected override string IconFile => "timing";
+    protected override string IconFile => "energy_loss";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -291,7 +299,7 @@ public sealed class PpyScorePenaltyPower : PpyPhasePower
 {
     private ModelId? _card;
     private bool _light;
-    protected override string IconFile => "rank";
+    protected override string IconFile => "score_penalty";
     public override PowerType Type => PowerType.Debuff;
     protected override IEnumerable<DynamicVar> CanonicalVars => [new StringVar("Card", ""), new DynamicVar("Percent", 50)];
     protected override string SmartDescriptionLocKey => _card == null ? Id.Entry + ".description" : base.SmartDescriptionLocKey;

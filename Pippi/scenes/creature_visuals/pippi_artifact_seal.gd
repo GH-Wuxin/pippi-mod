@@ -1,21 +1,24 @@
 extends Node2D
 
-const INK := Color("#4e3b46")
-const COPPER := Color("#c28956")
-const GOLD := Color("#f4bf71")
-const IVORY := Color("#fff1b4")
+const Art := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
+
 const SETTLE := 0.46
+const BRASS := Color("#efbf78")
+const SILVER := Color("#fff2c8")
+const DEEP := Color("#49314a")
 
 var _charges := 0
 var _presence := 0.0
 var _open := SETTLE
 var _chip := SETTLE
+var _from_lock := false
 
 
-func apply(charges: int, added: bool, spent: bool) -> void:
+func apply(charges: int, added: bool, spent: bool, from_lock := false) -> void:
 	_charges = charges
 	if added:
 		_open = 0.0
+		_from_lock = from_lock
 	if spent:
 		_chip = 0.0
 
@@ -33,33 +36,39 @@ func follow(at: Vector2, tilt: float, delta: float, alive: bool) -> void:
 
 func _draw() -> void:
 	if _presence > 0.003:
-		var fold := smoothstep(0.0, 0.20, _open)
-		var size := lerpf(15.0, 10.5, fold)
-		for step in range(clampi(_charges, 1, 3) - 1, -1, -1):
-			var at := Vector2(-2.7 * step, 3.2 * step)
-			var frame := _cut(at, size)
-			draw_colored_polygon(frame, Color(INK, _presence))
-			draw_polyline(frame, Color(GOLD, _presence * (0.94 - 0.17 * step)), 1.4, true)
-			if step == 0:
-				var inset := _cut(at, size * 0.66)
-				draw_colored_polygon(inset, Color(GOLD.lerp(IVORY, 1.0 - fold), _presence))
-				var shade := PackedVector2Array([inset[0], inset[1], inset[2], at + Vector2(0, 3)])
-				draw_colored_polygon(shade, Color(COPPER, 0.8 * _presence))
+		if _from_lock:
+			_fastened_sight()
+		else:
+			var land := smoothstep(0.0, 0.23, _open)
+			for i in range(clampi(_charges, 1, 3) - 1, -1, -1):
+				var at := Vector2(-5.0 * i, 5.0 * i)
+				Art.stamp(self, &"AimLock", at, Vector2(33, 35) * (1.31 - 0.31 * land),
+					0.54 * (1.0 - land), _presence * (1.0 - i * 0.16))
 	if _chip < SETTLE:
 		var t := _chip / SETTLE
-		var a := 1.0 - smoothstep(0.16, 1.0, t)
+		var alpha := 1.0 - smoothstep(0.16, 1.0, t)
 		for i in range(5):
 			var angle := -0.79 + i * 0.43
-			var out := Vector2.from_angle(angle) * (7.0 + (24.0 + 4 * i) * ease(t, 0.45))
-			var at := out + Vector2(0, 10.0 * t * t)
-			var path := _cut(at, (5.7 - i * 0.52) * a)
-			draw_colored_polygon(path, Color(IVORY.lerp(COPPER, i * 0.17), a))
+			var at := Vector2.from_angle(angle) * (7.0 + (24.0 + 4 * i) * ease(t, 0.45)) + Vector2(0, 10.0 * t * t)
+			Art.stamp(self, &"WarmFragment", at, Vector2(13, 10) * (1.0 - 0.56 * t), angle + i * t, alpha)
 
 
-func _cut(at: Vector2, size: float) -> PackedVector2Array:
-	return PackedVector2Array([
-		at + Vector2(-0.12, -1.0) * size, at + Vector2(0.66, -0.42) * size,
-		at + Vector2(0.57, 0.47) * size, at + Vector2(0.11, 1.0) * size,
-		at + Vector2(-0.72, 0.33) * size, at + Vector2(-0.64, -0.53) * size,
-		at + Vector2(-0.12, -1.0) * size,
-	])
+func _fastened_sight() -> void:
+	var t := smoothstep(0.025, 0.36, _open)
+	var light := smoothstep(0.15, 0.29, _open) * (1.0 - smoothstep(0.30, 0.46, _open))
+	var radius := lerpf(39.0, 11.7, t)
+	var center := Vector2(13, -26) * (1.0 - t)
+	for i in range(3):
+		var angle := float(i) * TAU / 3.0 + (t - 1.0) * 1.76 - PI * 0.84
+		var length := lerpf(0.49, TAU / 3.0 - 0.17, t)
+		draw_arc(center, radius, angle, angle + length, 18, Color(DEEP, _presence), 5.3, true)
+		draw_arc(center, radius, angle, angle + length, 18, Color(BRASS.lerp(SILVER, light), _presence), 2.45, true)
+		if light > 0.02:
+			var axis := Vector2.from_angle(angle + length * 0.57)
+			draw_line(center + axis * (radius + 3.0), center + axis * (radius + 19.0 * light),
+				Color(SILVER, light), 1.6, true)
+	var lock_alpha := _presence * smoothstep(0.67, 1.0, t)
+	if lock_alpha <= 0.002:
+		return
+	draw_circle(Vector2.ZERO, 4.6, Color(DEEP, lock_alpha), true, -1.0, true)
+	draw_circle(Vector2.ZERO, 2.7, Color(SILVER, lock_alpha), true, -1.0, true)

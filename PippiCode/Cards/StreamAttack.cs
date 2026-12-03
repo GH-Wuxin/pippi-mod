@@ -46,7 +46,7 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
             return;
 
         const string hit = "vfx/pippi_stream_hit";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Stream, hit, combat.HittableEnemies, source: this);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Stream, hit, combat.HittableEnemies);
         await DamageCmd.Attack(damage)
             .FromCard(this, cardPlay)
             .TargetingRandomOpponents(combat, allowDuplicates: true)

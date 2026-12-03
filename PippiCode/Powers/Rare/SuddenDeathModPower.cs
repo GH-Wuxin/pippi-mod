@@ -4,6 +4,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Powers;
 
@@ -52,6 +53,14 @@ public sealed class SuddenDeathModPower : RareBuff
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
         PippiPowerDisplay.EndSuddenDeathReplay(Owner, play.Card);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
+        ValueProp props, Creature target, CardModel? cardSource)
+    {
+        if (dealer == Owner && result.Receiver.Side != Owner.Side)
+            PippiPowerDisplay.ShowSuddenDeathReplayHit(Owner, cardSource, result.Receiver);
         return Task.CompletedTask;
     }
 

@@ -10,7 +10,7 @@ namespace Pippi.PippiCode.Powers;
 // Visual statuses only. Dedicated combat hooks still enforce the challenge rules.
 public abstract class PippiChallengeIndicatorPower : PippiPower
 {
-    internal virtual string? StableIconCode => null;
+    internal abstract string StableIconCode { get; }
     protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
         && this is (HiddenEnemyChallengePower or DoubleTimeChallengePower or NightcoreChallengePower)
         ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
@@ -18,10 +18,8 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
-    public override string CustomPackedIconPath => StableIconCode is { } code
-        ? DreadModPanel.StableIconPath(code) : $"{MainFile.ResPath}/images/powers/hidden_mod_power.png";
-    public override string CustomBigIconPath => StableIconCode is { } code
-        ? DreadModPanel.StableIconPath(code) : $"{MainFile.ResPath}/images/powers/big/hidden_mod_power.png";
+    public override string CustomPackedIconPath => DreadModPanel.StableIconPath(StableIconCode);
+    public override string CustomBigIconPath => CustomPackedIconPath;
 
     [HarmonyPatch]
     private static class OptionalSkin
@@ -42,12 +40,21 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
     }
 }
 
-public sealed class HiddenChallengePower : PippiChallengeIndicatorPower { }
+public sealed class HiddenChallengePower : PippiChallengeIndicatorPower
+{
+    internal override string StableIconCode => "HD";
+}
 
-public sealed class HiddenEnemyChallengePower : PippiChallengeIndicatorPower { }
+public sealed class HiddenEnemyChallengePower : PippiChallengeIndicatorPower
+{
+    internal override string StableIconCode => "HD";
+}
 
 // Kept registered for compatibility; new encounters use one marker for every form.
-public sealed class HiddenTestSubjectChallengePower : PippiChallengeIndicatorPower { }
+public sealed class HiddenTestSubjectChallengePower : PippiChallengeIndicatorPower
+{
+    internal override string StableIconCode => "HD";
+}
 
 public sealed class DoubleTimeChallengePower : PippiChallengeIndicatorPower
 {

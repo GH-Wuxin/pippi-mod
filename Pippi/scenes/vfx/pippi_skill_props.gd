@@ -49,22 +49,6 @@ static func pen_block(canvas: Node2D, tip: Vector2, direction: float, t: float, 
 		Pigment.tapered_line(canvas, at, at + Vector2.from_angle(angle) * (12 + 18 * t), 3.0, Color(PAPER, a * 0.87))
 
 
-static func receipt(canvas: Node2D, hand: Vector2, t: float, a: float) -> void:
-	var fold := smoothstep(0.04, 0.69, t)
-	canvas.draw_set_transform(hand + Vector2(9 + 11 * t, -25 - 12 * t), -0.24 + 0.17 * fold)
-	var stub := PackedVector2Array([Vector2(-11, -15), Vector2(11, -15), Vector2(13, -3),
-		Vector2(10, 2), Vector2(13, 6), Vector2(11, 15), Vector2(-12, 12), Vector2(-12, 3),
-		Vector2(-9, -2), Vector2(-13, -5)])
-	canvas.draw_colored_polygon(stub, Color(PAPER, a * 0.98))
-	stub.append(stub[0])
-	canvas.draw_polyline(stub, Color(INK, a), 1.55, true)
-	canvas.draw_line(Vector2(-7, -2), Vector2(8, -2), Color(ROSE, a), 2.8, true)
-	for i in range(3):
-		var score := Vector2(-6 + 6 * i, 6)
-		canvas.draw_line(score, score + Vector2(0, -3 - 1.8 * i), Color(INK, a * 0.81), 1.6, true)
-	canvas.draw_set_transform(Vector2.ZERO)
-
-
 static func bookmark(canvas: Node2D, hand: Vector2, t: float, a: float) -> void:
 	var emit := smoothstep(0.19, 0.73, t)
 	var lead := hand + Vector2(7, -3)

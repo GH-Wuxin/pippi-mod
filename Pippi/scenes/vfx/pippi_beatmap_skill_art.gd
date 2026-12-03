@@ -107,28 +107,6 @@ static func eclipse(canvas: Node2D, center: Vector2, opening: float, a: float, r
 		Pigment.tapered_line(canvas, brink, brink + Vector2(-16, 34) * opening, 4.4, Color(EMBER, a))
 
 
-static func love_guard(canvas: Node2D, hand: Vector2, pressed: int, energy: float, a: float) -> void:
-	var expansion := 1.0 - exp(-float(pressed) * 0.17)
-	var ribs := 4
-	var origin := hand + Vector2(21, 4)
-	var lip := origin + Vector2(51 + 40 * expansion + 6 * energy, -6)
-	var casing := PackedVector2Array([origin + Vector2(-4, -10), origin + Vector2(18, -18),
-		lip + Vector2(-8, -39 - 7 * expansion), lip + Vector2(4, -34 - 6 * expansion),
-		lip + Vector2(12, -5), lip + Vector2(7, 25 + 7 * expansion), lip + Vector2(-4, 28 + 7 * expansion),
-		origin + Vector2(11, 14), origin + Vector2(-4, 10)])
-	canvas.draw_colored_polygon(casing, Color("#822e28", a * 0.90))
-	casing.append(casing[0])
-	canvas.draw_polyline(casing, Color(EMBER.lerp(PAPER, energy), a * 0.89), 2.25, true)
-	for i in range(ribs):
-		var body := origin.lerp(lip, 0.27 + 0.19 * i)
-		var height := 10.5 + i * (5.9 + 0.93 * expansion)
-		var rib := PackedVector2Array([body + Vector2(-6, -height), body + Vector2(2, -height * 0.56),
-			body + Vector2(4.7, -1), body + Vector2(4.2, height * 0.52), body + Vector2(-1.4, height * 0.83)])
-		var fire := (1.0 if posmod(pressed, ribs) == i else 0.3) * energy
-		canvas.draw_polyline(rib, Color(INK, a * 0.83), 7.3, true)
-		canvas.draw_polyline(rib, Color(EMBER.lerp(PAPER, 0.35 + fire * 0.59), a * (0.50 + fire * 0.47)), 2.15, true)
-
-
 static func daylight(canvas: Node2D, floor: Vector2, side: float, t: float, a: float) -> void:
 	var cloud := floor + Vector2(66 * side, -145) + Vector2(side * 27, -14) * t
 	var hue := SKY if side < 0 else PAPER

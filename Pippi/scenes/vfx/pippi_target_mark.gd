@@ -80,16 +80,20 @@ func _draw() -> void:
 		draw_arc(Vector2(0, -0.6), 3.6, -2.1, 1.8, 12, Color(PAPER, alpha * 0.91), 1.1, true)
 	elif _style == 3:
 		var ball := Vector2(-8, -10) * (1.0 - align) + Vector2(-24, 30) * (1.0 - fade)
+		ball += Vector2(-17, -21) * _reaction * _reaction
 		var leather := PAPER.lerp(PAPER.darkened(0.28), 1.0 - float(_amount) / _start)
 		draw_circle(ball + Vector2(1, 2), 13, Color(SHADE, alpha), true, -1.0, true)
 		draw_circle(ball, 10.6, Color(leather, alpha), true, -1.0, true)
 		for side: float in [-1.0, 1.0]:
 			var seam := ball + Vector2(9 * side, 0)
-			var angle := PI if side > 0.0 else 0.0
+			var angle := (PI if side > 0.0 else 0.0) + (1.0 - _reaction) * TAU
 			draw_arc(seam, 7.1, angle - 0.92, angle + 0.92, 12, Color(WAX, alpha), 1.25, true)
 			for stitch in range(-1, 2):
 				var thread := seam + Vector2.from_angle(angle + stitch * 0.46) * 7.1
 				draw_line(thread + Vector2(-2, -1), thread + Vector2(2, 1), Color(WAX, alpha), 1.0, true)
+		if _reaction > 0.015:
+			draw_arc(ball, 16.0 + 10.0 * (1.0 - _reaction), -2.87, -0.15, 19,
+				Color(GOLD, alpha * _reaction * 0.84), 2.1, true)
 	elif _style == 4:
 		var crest := WAX.lerp(Color("#e57d8f"), 0.33 + _reaction * 0.59)
 		var bend := sin(_age * 4.7) * 1.6 + 13.0 * _reaction

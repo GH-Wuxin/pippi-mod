@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 96 96">
-  <title>PF</title>
-  <defs><linearGradient id="panel" x2=".35" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9b6830"/><stop offset="1" stop-color="#684322"/></linearGradient></defs>
-  <path d="M16 6h63q10 0 10 10v55L77 87H16Q6 87 6 77V16Q6 6 16 6Z" fill="#191727" stroke="#171724" stroke-width="5"/>
-  <path d="M16 6h64q8 0 8 9v55L76 84H16q-7 0-7-8V16q0-10 7-10Z" fill="url(#panel)" stroke="#ffe6a4" stroke-width="3"/>
-  <path d="m11 60 75-10v12l-10 20H16q-5 0-5-5z" fill="#22182b" opacity=".42"/>
-  <g stroke="#fff5e8" fill="#fff5e8" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.8"><path d="m48 18 6 12 14 2-10 10 3 14-13-7-13 7 2-14-10-10 15-2z" stroke-width="1.6"/><path d="m38 38 7 6 13-13" fill="none" stroke="#9b6830" stroke-width="4"/><path d="M71 19v6m-3-3h6" fill="none" stroke-width="2.5" stroke="#ffe6a4"/></g>
-  <g fill="none" stroke="#fff7e8" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(35 68)" d="M0 14V0h6c8 0 8 8 0 8H0"/><path transform="translate(51 68)" d="M0 14V0h10M0 7h8"/></g>
-</svg>

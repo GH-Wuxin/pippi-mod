@@ -20,10 +20,13 @@ public sealed class FingerlockPower : InstancedPippiPower
     public override async Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
         int before = Owner.GetPowerAmount<StrengthPower>();
-        await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Owner, -Amount, applier, cardSource, silent: true);
+        await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Owner, -Amount, applier, cardSource);
         _strengthLost = Math.Max(0, before - Owner.GetPowerAmount<StrengthPower>());
         if (_strengthLost > 0)
+        {
             _binding = PippiTargetMark.Attach(Owner, TargetMark.Fingerlock, _strengthLost);
+            PippiAttackAccents.Show(Owner, AttackAccent.FingerBind);
+        }
     }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
@@ -44,7 +47,7 @@ public sealed class FingerlockPower : InstancedPippiPower
         int restore = _strengthLost;
         _strengthLost = 0;
         return restore > 0 && oldOwner.IsAlive
-            ? PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), oldOwner, restore, oldOwner, null, silent: true)
+            ? PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), oldOwner, restore, oldOwner, null)
             : Task.CompletedTask;
     }
 }

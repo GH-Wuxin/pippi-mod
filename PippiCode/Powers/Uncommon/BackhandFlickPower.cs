@@ -13,6 +13,7 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class BackhandFlickPower : TurnLimitedPippiPower
 {
+    private CardModel? _pendingFlick;
     internal int VisualRemaining => TriggersThisTurn == 0 ? 1 : 0;
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
@@ -37,9 +38,26 @@ public sealed class BackhandFlickPower : TurnLimitedPippiPower
         if (attacks.Length == 0)
             return;
         var attack = attacks[player.RunState.Rng.CombatCardGeneration.NextInt(attacks.Length)];
-        Flash();
-        PippiPowerDisplay.Signal(Owner, PowerStyle.BackhandFlick);
-        await CardCmd.AutoPlay(context, attack,
-            attack.TargetType == TargetType.AnyEnemy && dealer is { IsHittable: true } && dealer.Side != Owner.Side ? dealer : null);
+        _pendingFlick = attack;
+        try
+        {
+            await CardCmd.AutoPlay(context, attack,
+                attack.TargetType == TargetType.AnyEnemy && dealer is { IsHittable: true } && dealer.Side != Owner.Side ? dealer : null);
+        }
+        finally
+        {
+            _pendingFlick = null;
+        }
+    }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        if (_pendingFlick == play.Card)
+        {
+            _pendingFlick = null;
+            Flash();
+            PippiPowerDisplay.Signal(Owner, PowerStyle.BackhandFlick);
+        }
+        return Task.CompletedTask;
     }
 }

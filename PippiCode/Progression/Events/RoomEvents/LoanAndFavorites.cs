@@ -62,8 +62,33 @@ public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
         if (_candidates.Length == 0)
             _candidates = RoomRelics.Roll(Player, Rng, RelicRarity.Rare, Light ? 2 : 3, HasOngoingEffect);
         var tips = _candidates.SelectMany(r => r.HoverTips).ToArray();
-        return Light ? [Choice("COLLATERAL", ChooseCollateral, tips: WithRules(tips))]
-            : [Choice("BORROW_TWO", Borrow, tips: WithRules(tips))];
+        return [Light ? Choice("COLLATERAL", ChooseCollateral, tips: WithRules(tips))
+                : Choice("BORROW_TWO", Borrow, tips: WithRules(tips)),
+            Choice("RANKED", Ranked, tips: tips)];
+    }
+
+    private async Task Ranked()
+    {
+        var picked = await RelicSelectCmd.FromChooseARelicScreen(Player, _candidates.Select(r => r.ToMutable()).ToArray());
+        if (picked == null)
+        {
+            Show("INTRO", GenerateInitialOptions());
+            return;
+        }
+        if (Light)
+        {
+            var price = await RelicSelectCmd.FromChooseARelicScreen(Player, Collateral(Player, false).ToArray());
+            if (price == null)
+            {
+                Show("INTRO", GenerateInitialOptions());
+                return;
+            }
+            await RelicCmd.Remove(price);
+        }
+        Player.RelicGrabBag.Remove(picked.CanonicalInstance);
+        Player.RunState.SharedRelicGrabBag.Remove(picked.CanonicalInstance);
+        await RelicCmd.Obtain(picked, Player);
+        Finish("RANKED_" + Mode);
     }
 
     private async Task ChooseCollateral()

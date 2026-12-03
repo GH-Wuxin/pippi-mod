@@ -49,16 +49,30 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
     public int ModifyMaxHandSizeLate(Player player, int currentMaxHandSize) =>
         player == Owner.Player ? currentMaxHandSize + (LightMode.For(player) ? 2 : 3) * Amount : currentMaxHandSize;
 
-    public override decimal ModifyHandDraw(Player player, decimal count) =>
-        player == Owner.Player ? count + Amount : count;
-
     private int _drawnThisTurn;
+    private int _normalDraws;
+    private bool _extraDrawApplied;
+
+    public override decimal ModifyHandDraw(Player player, decimal count)
+    {
+        if (player != Owner.Player)
+            return count;
+        _normalDraws = Math.Max(0, (int)count);
+        return count + Amount;
+    }
+
+    public override Task AfterModifyingHandDraw()
+    {
+        _drawnThisTurn = 0;
+        _extraDrawApplied = true;
+        return Task.CompletedTask;
+    }
 
     public override async Task AfterEnergyReset(Player player)
     {
         if (player != Owner.Player)
             return;
-        _drawnThisTurn = 0;
+        _extraDrawApplied = false;
         int before = player.PlayerCombatState!.Energy;
         await PlayerCmd.GainEnergy(Amount, player);
         if (player.PlayerCombatState.Energy > before)
@@ -67,7 +81,8 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 
     public override Task AfterCardDrawn(PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw)
     {
-        if (fromHandDraw && card.Owner == Owner.Player && _drawnThisTurn++ < Amount)
+        if (fromHandDraw && card.Owner == Owner.Player && _extraDrawApplied &&
+            ++_drawnThisTurn > _normalDraws && _drawnThisTurn <= _normalDraws + Amount)
             PippiPowerDisplay.Signal(Owner, PowerStyle.GalaxyCollapse, PowerBeat.Draw);
         return Task.CompletedTask;
     }
@@ -101,7 +116,6 @@ public sealed class AiNoSukimaPower : TurnLimitedPippiPower
             return;
         int before = Owner.GetPowerAmount<BpmPower>();
         int gain = Gain + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
-        using var showOnFigure = PippiPowerDisplay.DuringBodyBuffAnimation(Owner);
         await PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
         if (Owner.GetPowerAmount<BpmPower>() > before)
             PippiPowerDisplay.Signal(Owner, PowerStyle.AiNoSukima);

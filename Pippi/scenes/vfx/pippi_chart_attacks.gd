@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Art := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
 const Pigment := preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
 const SHADE := Color("#243143")
 const GOLD := Color("#ffc664")
@@ -98,27 +99,25 @@ static func screen_hit(canvas: Node2D, at: Vector2, beat: int, t: float, a: floa
 		canvas.draw_polyline(frame, Color(ink, a), 2.6, true)
 
 
-static func slider_beat(canvas: Node2D, left: Vector2, right: Vector2, beat: int, t: float) -> void:
-	var a := smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.49, 1.0, t))
-	if a <= 0.002:
+static func slider_beat(canvas: Node2D, left: Vector2, right: Vector2, distance: float, fade: float) -> void:
+	if fade < 0.003:
 		return
-	var rewind := beat % 2 == 1
-	var start := left + Vector2(-51, 32)
-	var finish := right + Vector2(52, 17)
-	var from := finish if rewind else start
-	var to := start if rewind else finish
-	var middle := start.lerp(finish, 0.49) + Vector2(0, -38)
-	_rail(canvas, from, middle, to, 1.0, 10.5, SLIDER, a * 0.73)
-	var travel := smoothstep(0.01, 0.73, t)
-	var center := Pigment.curve_point(from, middle, to, travel)
-	var ahead := Pigment.curve_point(from, middle, to, clampf(travel + 0.07, 0.0, 1.0))
-	var direction := (ahead - center).normalized()
-	if direction.is_zero_approx():
-		direction = (to - from).normalized()
-	_note(canvas, center, 13.0 + 5.0 * sin(PI * travel), SLIDER, a)
-	var side := direction.orthogonal()
-	canvas.draw_polyline(PackedVector2Array([center - direction * 4 - side * 6, center + direction * 5,
-		center - direction * 4 + side * 6]), Color(WHITE, a), 2.3, true)
+	var start := left + Vector2(-48, 22)
+	var finish := right + Vector2(48, 22)
+	var middle := start.lerp(finish, 0.5) + Vector2(0, -52)
+	var travel := pingpong(distance, 1.0)
+	var reverse := int(floor(distance)) % 2 == 1
+	var center := Pigment.curve_point(start, middle, finish, travel)
+	_rail(canvas, start, middle, finish, 1.0, 10.5, SLIDER, fade * 0.61)
+	var trail_head := 1.0 - travel if reverse else travel
+	Pigment.trail(canvas, finish if reverse else start, middle, start if reverse else finish,
+		trail_head, 0.40, 12.0, Color(SLIDER, fade * 0.92))
+	var bounce := pow(absf(2.0 * travel - 1.0), 5.0)
+	var size := Vector2.ONE * (47.0 + bounce * 18.0)
+	Art.stamp(canvas, &"TouchDeviceMod", center, size, distance * 2.8, fade)
+	Art.stamp(canvas, &"PowerGlint", center, size * 0.76, -distance * 2.1, fade)
+	var tip := finish if not reverse else start
+	Art.stamp(canvas, &"RepeatSlider", tip, Vector2(43, 34), 0, fade * (0.57 + 0.43 * travel), not reverse)
 
 
 static func slider_hit(canvas: Node2D, at: Vector2, beat: int, t: float, a: float) -> void:

@@ -20,7 +20,7 @@ enum { HEAD, BELT, BACK_FOOT, FRONT_FOOT, NIB, CAP }
 enum { LAYER_CEL, LAYER_GRIP, LAYER_AXIS, LAYER_WEIGHT, LAYER_PORTRAIT, LAYER_FINGERS, LAYER_PEN }
 
 # Frame, painted cel, movement of the whole figure in game units.
-# 0..5 are breathing drawings, 6..7 the grip adjustment, 8..15 the chosen action.
+# 0..5 breathe, 6..7 change grip, 8..15 play the action. 16..18 are the flinch, upswing and landing in-betweens.
 const IDLE := [
     Vector4(0,0,0,0), Vector4(23,1,0,0), Vector4(44,2,0,0), Vector4(65,1,0,0),
     Vector4(77,0,0,0), Vector4(84,3,0,0), Vector4(89,0,0,0), Vector4(111,4,0,0),
@@ -32,26 +32,26 @@ const ATTACKS := [
     [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,-2,0), Vector4(12,10,-1,0),
      Vector4(18,11,5,0), Vector4(23,12,7,0), Vector4(31,13,3,0), Vector4(41,14,1,0),
      Vector4(50,15,0,0), Vector4(ATTACK_FRAMES,0,0,0)],
-    [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,-1,0), Vector4(11,10,-1,0),
-     Vector4(15,11,1,0), Vector4(18,12,2,0), Vector4(27,13,2,0), Vector4(38,14,1,0),
+    [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(5,18,0,0), Vector4(8,9,-1,0), Vector4(11,10,-1,0),
+     Vector4(13,17,0,0), Vector4(15,11,1,0), Vector4(18,12,2,0), Vector4(27,13,2,0), Vector4(38,14,1,0),
      Vector4(49,15,0,0), Vector4(ATTACK_FRAMES,0,0,0)],
-    [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,0,0), Vector4(13,10,9,-32),
-     Vector4(18,11,18,0), Vector4(23,12,19,0), Vector4(32,13,11,0), Vector4(43,14,3,0),
+    [Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(5,18,0,0), Vector4(8,9,0,0), Vector4(13,10,9,-32),
+     Vector4(18,11,18,0), Vector4(23,12,19,0), Vector4(32,13,11,0), Vector4(38,18,6,0), Vector4(43,14,3,0),
      Vector4(51,15,0,0), Vector4(ATTACK_FRAMES,0,0,0)],
 ]
 
 # At low health she keeps her weight higher through the windup.
 const WOUNDED_ARC := [
-    Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(7,9,-1,0), Vector4(11,9,-1,0),
-    Vector4(15,11,1,0), Vector4(18,12,2,0), Vector4(27,13,2,0), Vector4(38,14,1,0),
+    Vector4(0,0,0,0), Vector4(2,8,0,0), Vector4(5,18,0,0), Vector4(8,9,-1,0), Vector4(11,9,-1,0),
+    Vector4(13,17,0,0), Vector4(15,11,1,0), Vector4(18,12,2,0), Vector4(27,13,2,0), Vector4(38,14,1,0),
     Vector4(49,15,0,0), Vector4(ATTACK_FRAMES,0,0,0),
 ]
 
 const TRACKS := {
     &"idle": IDLE, &"tap": ATTACKS[0], &"arc": ATTACKS[1], &"hop": ATTACKS[2],
-    &"hurt": [Vector4(0,0,0,0), Vector4(1,8,0,0), Vector4(3,9,-1,0), Vector4(6,10,-5,0),
+    &"hurt": [Vector4(0,0,0,0), Vector4(1,16,0,0), Vector4(2,8,0,0), Vector4(4,9,-1,0), Vector4(6,10,-5,0),
         Vector4(10,11,-9,0), Vector4(15,12,-8,0), Vector4(24,13,-5,0), Vector4(35,14,-2,0),
-        Vector4(44,15,0,0), Vector4(HURT_FRAMES,0,0,0)],
+        Vector4(42,15,0,0), Vector4(47,16,0,0), Vector4(HURT_FRAMES,0,0,0)],
     &"block": [Vector4(0,0,0,0), Vector4(3,8,0,0), Vector4(7,9,0,0), Vector4(13,10,1,0),
         Vector4(19,11,2,0), Vector4(24,12,-1,0), Vector4(33,12,-1,0), Vector4(40,13,1,0),
         Vector4(51,14,0,0), Vector4(60,15,0,0), Vector4(BLOCK_FRAMES,0,0,0)],
@@ -118,7 +118,10 @@ func _ready() -> void:
 static func _cel(code: int, clip: StringName, wounded: bool) -> Cel:
     var name: StringName = &"idle"
     var index := code
-    if code >= 8:
+    if code >= 16:
+        name = &"transition"
+        index -= 16
+    elif code >= 8:
         name = clip
         index -= 8
     elif code >= 6:
@@ -254,6 +257,7 @@ func shown_pose() -> Array[Array]:
 func set_body_ink(ink: ShaderMaterial) -> void:
     _body_ink = ink
     _refresh_material()
+    queue_redraw()
 
 
 func portrait_material() -> Material:
@@ -392,7 +396,32 @@ func portrait_frame() -> Array:
         return _power.portrait_frame()
     return [_source.texture, _source.portrait]
 
+func costume_pose() -> PoseFrame:
+    if _skill_cel != null:
+        return _skill_cel
+    if _playing_power:
+        return _power._pose
+    return _source.surface()
+
+
+func costume_transform() -> Transform2D:
+    return _power._registration if _playing_power and _skill_cel == null else _registration
+
+
+func wrist_frame() -> Transform2D:
+    return costume_transform() * costume_pose().wrist
+
+
+func collar_position() -> Vector2:
+    return costume_transform() * costume_pose().collar
+
+
 func _draw() -> void:
+    if _body_ink != null and (_source != null or _playing_power or _skill_cel != null):
+        var wrist := wrist_frame()
+        var collar := collar_position()
+        _body_ink.set_shader_parameter("wrist_frame", Vector4(wrist.origin.x, wrist.origin.y, wrist.x.x, wrist.x.y))
+        _body_ink.set_shader_parameter("collar_frame", Vector3(collar.x, collar.y, float(costume_pose().collar_exposed)))
     if _skill_cel != null:
         _skill_cel.draw_painting(self, _registration)
         if not _skill_pen.is_empty():

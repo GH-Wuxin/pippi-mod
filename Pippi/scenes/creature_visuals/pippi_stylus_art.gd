@@ -3,7 +3,18 @@ extends RefCounted
 # Each cel stores its atlas rectangle, shoe origin, and registration points in local pixels.
 # Each sheet lists one uniform drawing scale per cel, measured against the idle head size.
 # Registration points are the head, belt, back shoe, front shoe, stylus nib and barrel end.
+const TRANSITIONS := preload("res://Pippi/images/creature_visuals/pippi/stylus/stylus_transitions.png")
 const SHEETS := {
+    &"transition": [TRANSITIONS, [0.518, 0.471, 0.490], [
+        [Rect2i(0, 0, 512, 512), Vector2(264, 502), [Vector2(301, 103), Vector2(298, 269), Vector2(235, 502), Vector2(318, 500), Vector2(417, 138), Vector2(206, 328)]],
+        [Rect2i(512, 0, 512, 512), Vector2(194, 498), [Vector2(278, 110), Vector2(236, 267), Vector2(148, 498), Vector2(294, 495), Vector2(421, 228), Vector2(146, 291)]],
+        [Rect2i(1024, 0, 512, 512), Vector2(218, 501), [Vector2(258, 103), Vector2(224, 270), Vector2(164, 501), Vector2(279, 496), Vector2(386, 151), Vector2(155, 319)]],
+    ]],
+    &"wounded_transition": [TRANSITIONS, [0.505, 0.468, 0.480], [
+        [Rect2i(0, 512, 512, 512), Vector2(264, 502), [Vector2(301, 103), Vector2(298, 269), Vector2(235, 502), Vector2(318, 500), Vector2(417, 138), Vector2(206, 328)]],
+        [Rect2i(512, 512, 512, 512), Vector2(194, 498), [Vector2(278, 110), Vector2(236, 267), Vector2(148, 498), Vector2(294, 495), Vector2(421, 228), Vector2(146, 291)]],
+        [Rect2i(1024, 512, 512, 512), Vector2(218, 501), [Vector2(258, 103), Vector2(224, 270), Vector2(164, 501), Vector2(279, 496), Vector2(386, 151), Vector2(155, 319)]],
+    ]],
     &"arc": [preload("res://Pippi/images/creature_visuals/pippi/stylus/arc.png"), [0.630793, 0.622441, 0.626584, 0.610342, 0.622441, 0.602548, 0.618349, 0.628684], [
         [Rect2i(2, 2, 189, 431), Vector2(87.1, 427), [Vector2(92.5, 78.8), Vector2(94, 234), Vector2(41, 427), Vector2(123.5, 425), Vector2(185, 119), Vector2(10.2, 265.3)]],
         [Rect2i(195, 2, 214, 389), Vector2(96.1, 385), [Vector2(131.5, 87.1), Vector2(75, 200), Vector2(38, 385), Vector2(132.5, 382), Vector2(210, 207), Vector2(-17.2, 225.1)]],

@@ -10,6 +10,8 @@ using MegaCrit.Sts2.Core.Events;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Nodes.Events;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Runs;
 using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Ancients;
@@ -28,6 +30,17 @@ public sealed class Mocha : CustomAncientModel
 
     public override bool IsValidForAct(ActModel act) =>
         act is Hive && CurrentGeneratingRunState.State is { } run && ManiMari.EligibleForPippiAncients(run);
+
+    [HarmonyPatch(typeof(NMapScreen), "GetLineEndpoint")]
+    private static class MapPathAnchor
+    {
+        private static void Postfix(NMapPoint point, IRunState ____runState, ref Vector2 __result)
+        {
+            // Start the dotted branches above the raised drumsticks.
+            if (point is NAncientMapPoint && ____runState.Act.Ancient is Mocha)
+                __result.Y -= point.Size.Y * 0.45f;
+        }
+    }
 
     protected override AncientDialogueSet DefineDialogues() => new()
     {

@@ -29,7 +29,8 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
     {
         if (play.Player != Owner.Player || !play.IsFirstInSeries || LightMode.For(play.Player) && !PippiBalance.IsManual(play))
             return Task.CompletedTask;
-        if (_step == 2 && play.Card.Type == CardType.Attack)
+        bool completes = _step == 2 && play.Card.Type == CardType.Attack;
+        if (completes)
             _pending.Add(play);
         _step = play.Card.Type switch
         {
@@ -37,7 +38,10 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
             CardType.Skill when _step == 1 => 2,
             _ => 0
         };
-        PippiPowerDisplay.Refresh(Owner);
+        if (VisualAvailable && _step > 0)
+            PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Input, value: completes ? 3 : _step);
+        else
+            PippiPowerDisplay.Refresh(Owner);
         return Task.CompletedTask;
     }
 

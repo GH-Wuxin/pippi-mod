@@ -34,9 +34,53 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
         if (_candidates.Count == 0)
             return [Leave()];
         if (!Light)
-            return [Choice("SPREAD", Spread, tips: WithRules())];
+            return [Choice("SPREAD", Spread, tips: WithRules()), Choice("MONEY", Money)];
+        var near = Nearest();
+        var free = Choice("NEAR", () => ListenFree(near),
+            Text("NEAR_RULE", ("Row", near.Row + 1), ("Column", near.Column + 1)));
         return Player.RunState.Players.All(p => p.Gold >= 20)
-            ? Selections() : [Choice("PAY", null), Leave()];
+            ? [free, .. Selections(), Leave()] : [free, Choice("PAY", null), Leave()];
+    }
+
+    private PointChoice Nearest()
+    {
+        var current = Player.RunState.CurrentMapPoint;
+        var reachable = new HashSet<MapPoint>();
+        var queue = new Queue<MapPoint>();
+        if (current != null) queue.Enqueue(current);
+        while (queue.TryDequeue(out var point))
+            if (reachable.Add(point))
+                foreach (var child in point.Children) queue.Enqueue(child);
+        return _candidates.OrderByDescending(c => reachable.Contains(c.Point)).ThenBy(c => c.Row)
+            .ThenBy(c => Math.Abs(c.Column - (current?.coord.col ?? 0))).ThenBy(c => c.Column).First();
+    }
+
+    private Task ListenFree(PointChoice choice)
+    {
+        var heard = RoomEventMap.Reveal(Player.RunState, choice.Point);
+        SetEventFinished(Text("END.NEAR", ("Row", choice.Row + 1), ("Column", choice.Column + 1),
+            ("Room", RoomEventMap.TypeName(heard.Type).GetFormattedText())));
+        return Task.CompletedTask;
+    }
+
+    private Task Money()
+    {
+        var run = Player.RunState;
+        if (Player == run.Players[0])
+        {
+            bool found = false;
+            foreach (var candidate in _candidates)
+            {
+                var type = RoomEventMap.PreviewType(run, candidate.Point);
+                if (type is not (RoomType.Shop or RoomType.Treasure)) continue;
+                RoomEventMap.Reveal(run, candidate.Point, type, paysGold: true);
+                found = true;
+            }
+            if (!found)
+                RoomEventMap.Reveal(run, Nearest().Point, RoomType.Treasure, paysGold: true);
+        }
+        Finish("MONEY");
+        return Task.CompletedTask;
     }
 
     private static IEnumerable<MapPoint> Available(IRunState run, bool all)
@@ -134,11 +178,23 @@ public sealed class PracticeTail() : RoomEvent("PRACTICE_TAIL", 3)
         player.Relics.Where(r => r.Rarity is RelicRarity.Common or RelicRarity.Uncommon or RelicRarity.Rare);
 
     public override bool IsAllowed(IRunState runState) =>
-        base.IsAllowed(runState) && RoomEventMap.BossCamp(runState) != null &&
-        (!Character.LightMode.Active(runState) || runState.Players.All(p => Tradeable(p).Any()));
+        base.IsAllowed(runState) && RoomEventMap.BossCamp(runState) != null;
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() => Light
-        ? [Choice("TRADE", Offer, tips: WithRules()), Leave()] : [Choice("GO", Go, tips: WithRules())];
+        ? [Choice("TRADE", Player.RunState.Players.All(p => Tradeable(p).Any()) ? Offer : null, tips: WithRules()),
+            Choice("FULL", Full), Leave()]
+        : [Choice("GO", Go, tips: WithRules()), Choice("FULL", Full)];
+
+    private Task Full()
+    {
+        var save = RoomEventProgress.Get(Player);
+        save.FullPracticeAct = Player.RunState.CurrentActIndex;
+        save.FullPracticeLight = Light;
+        save.FullPracticeWins = 0;
+        RoomEventProgress.Store(Player);
+        Finish("FULL");
+        return Task.CompletedTask;
+    }
 
     private async Task Offer()
     {
@@ -174,7 +230,18 @@ public sealed class PracticeTail() : RoomEvent("PRACTICE_TAIL", 3)
 
 public sealed class TestPlay() : RoomEvent("TEST_PLAY", 0)
 {
-    protected override IReadOnlyList<EventOption> GenerateInitialOptions() => [Choice("TRY", Try, tips: WithRules())];
+    protected override IReadOnlyList<EventOption> GenerateInitialOptions() =>
+        [Choice("TRY", Try, tips: WithRules()), Choice("SUBMIT", Submit)];
+
+    private Task Submit()
+    {
+        var save = RoomEventProgress.Get(Player);
+        save.SubmitLight = Light;
+        save.SubmitBattles = Light ? 1 : 2;
+        RoomEventProgress.Store(Player);
+        Finish("SUBMIT");
+        return Task.CompletedTask;
+    }
 
     private Task Try()
     {
@@ -187,7 +254,7 @@ public sealed class TestPlay() : RoomEvent("TEST_PLAY", 0)
     }
 }
 
-internal sealed record RevealedRoom(int Act, int Row, int Column, RoomType Type);
+internal sealed record RevealedRoom(int Act, int Row, int Column, RoomType Type, bool PaysGold = false);
 
 internal static class RoomEventMap
 {
@@ -202,13 +269,8 @@ internal static class RoomEventMap
             .OrderBy(p => Math.Abs(p.coord.col - current.col)).ThenBy(p => p.coord.col).FirstOrDefault();
     }
 
-    internal static RevealedRoom Reveal(IRunState run, MapPoint point)
+    internal static RoomType PreviewType(IRunState run, MapPoint point)
     {
-        if (Find(run, point.coord) is { } existing)
-            return existing;
-
-        var owner = run.Players[0];
-        var save = RoomEventProgress.Get(owner);
         var odds = run.Odds.UnknownMapPoint;
         var rng = new Rng(run.Rng.Seed, $"PippiPreview/{run.CurrentActIndex}/{point.coord.row}/{point.coord.col}");
         var copy = new UnknownMapPointOdds(rng)
@@ -218,7 +280,17 @@ internal static class RoomEventMap
         };
         IEnumerable<RoomType> barred = point.Children.Any(child => child.PointType == MapPointType.Shop)
             ? [RoomType.Shop] : [];
-        var revealed = new RevealedRoom(run.CurrentActIndex, point.coord.row, point.coord.col, copy.Roll(barred, run));
+        return copy.Roll(barred, run);
+    }
+
+    internal static RevealedRoom Reveal(IRunState run, MapPoint point, RoomType? known = null, bool paysGold = false)
+    {
+        if (Find(run, point.coord) is { } existing)
+            return existing;
+        var owner = run.Players[0];
+        var save = RoomEventProgress.Get(owner);
+        var revealed = new RevealedRoom(run.CurrentActIndex, point.coord.row, point.coord.col,
+            known ?? PreviewType(run, point), paysGold);
         save.RevealedRooms.Add(revealed);
         RoomEventProgress.Store(owner);
         if (NMapScreen.Instance is { } map)
@@ -246,7 +318,15 @@ internal static class RoomEventMap
             return;
         var owner = run.Players[0];
         var save = RoomEventProgress.Get(owner);
-        if (save.PreviewAct != run.CurrentActIndex || !save.PreviewRelicPending || Find(run, coord) == null)
+        var heard = Find(run, coord);
+        if (heard is { PaysGold: true } && room.RoomType == heard.Type)
+        {
+            save.RevealedRooms[save.RevealedRooms.IndexOf(heard)] = heard with { PaysGold = false };
+            RoomEventProgress.Store(owner);
+            foreach (var player in run.Players)
+                await PlayerCmd.GainGold(150, player);
+        }
+        if (save.PreviewAct != run.CurrentActIndex || !save.PreviewRelicPending || heard == null)
             return;
         save.PreviewRelicPending = false;
         RoomEventProgress.Store(owner);

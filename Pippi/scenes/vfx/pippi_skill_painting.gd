@@ -5,7 +5,6 @@ const Poses := preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd
 const Brush := Pigment.Brush
 const Style := Poses.Style
 const Cue := Poses.Cue
-const INK := Color("#473147")
 const PAPER := Color("#fbe1b9")
 const SILVER := Color("#add3e7")
 const SAGE := Color("#b6d69e")
@@ -29,8 +28,7 @@ static func opening(canvas: Node2D, style: int, floor: Vector2, t: float, alpha:
 					36.0, GOLD, alpha * unfurl * 0.86)
 
 
-static func cue(canvas: Node2D, style: int, event: int, at: Vector2, floor: Vector2,
-		t: float, order: int, tint: Color) -> void:
+static func cue(canvas: Node2D, style: int, event: int, at: Vector2, floor: Vector2, t: float) -> void:
 	var a := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.29, 1.0, t))
 	var arrive := ease(t, 0.61)
 	match event:
@@ -43,30 +41,19 @@ static func cue(canvas: Node2D, style: int, event: int, at: Vector2, floor: Vect
 						GOLD, a * 0.88)
 				Style.BREAK_SECTION:
 					pass
-				_:
-					var front := at + Vector2(95 + (order - 1) % 4 * 9, 12)
-					_shield(canvas, front, arrive, a * 0.95, tint, 1.0, 0.90)
 		Cue.HEAL:
 			if style in [Style.DISCO, Style.HIT_300]:
 				return
 			_stamp(canvas, Brush.HALO, at + Vector2(0, 10 - 21.0 * arrive),
 				Vector2(161, 103) * (0.64 + 0.38 * arrive), SAGE, a * 0.83, -0.34)
 		Cue.PAY:
+			if style in [Style.BONUS_PP, Style.CAMP_OVERTIME]:
+				return
 			_stamp(canvas, Brush.STREAK, at + Vector2(36, -28 - 30.0 * arrive),
 				Vector2(107, 39), GOLD, a * 0.80, -0.20)
 		Cue.RESCUE:
 			_stamp(canvas, Brush.HALO, at + Vector2(55, -13), Vector2(173, 162) * (0.54 + 0.53 * arrive),
 				GOLD, a * 0.93, 0.28 * arrive)
-
-
-static func _shield(canvas: Node2D, at: Vector2, open: float, alpha: float, hue: Color,
-		side: float, size: float) -> void:
-	var center := at + Vector2(side * (20 + 7 * open), -6)
-	var dims := Vector2(79 + open * 26, 144 + open * 32) * size
-	_stamp(canvas, Brush.MICA, center + Vector2(side * 4, 3), dims,
-		INK.lightened(0.55), alpha * 0.79, side * 0.11, side < 0.0)
-	_stamp(canvas, Brush.MICA, center, dims, Color.WHITE.lerp(hue, 0.65),
-		alpha * 0.99, side * 0.11, side < 0.0)
 
 
 static func _lamp(canvas: Node2D, origin: Vector2, at: Vector2, width: float, hue: Color, alpha: float) -> void:

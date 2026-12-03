@@ -18,11 +18,11 @@ public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.R
     {
         var combat = CombatState!;
         const string hit = "vfx/pippi_black_hit";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.BigBlack, hit, combat.HittableEnemies, source: this);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.BigBlack, hit, combat.HittableEnemies);
         var attack = await CreateAttack(play, hit)
             .TargetingAllOpponents(combat).WithHitCount(DynamicVars["Hits"].IntValue)
             .OnlyPlayAnimOnce().Execute(context);
-        if (attack.Results.LastOrDefault() is { } lastHit)
+        if (motion is null && attack.Results.LastOrDefault() is { } lastHit)
             foreach (var target in lastHit.Select(result => result.Receiver).Where(target => target.Side != Owner.Creature.Side).Distinct())
                 VfxCmd.PlayOnCreatureCenter(target, "vfx/pippi_black_end", forceIfDead: true);
     }

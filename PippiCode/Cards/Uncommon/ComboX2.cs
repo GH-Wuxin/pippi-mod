@@ -32,7 +32,6 @@ public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
         }
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
         int beforeBpm = CurrentBpm;
-        using var tempoOnHand = PippiPowerDisplay.DuringBodyBuffAnimation(Owner.Creature);
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         if (CurrentBpm > beforeBpm)
             PippiCombatAnimations.FlashComboTempo(Owner.Creature);

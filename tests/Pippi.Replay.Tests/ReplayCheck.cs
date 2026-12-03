@@ -131,7 +131,9 @@ public static partial class ReplayCheck
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;
             }
-            var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
+            var player = suite == "foreign-ooparts"
+                ? Player.CreateForNewRun<MegaCrit.Sts2.Core.Models.Characters.Ironclad>(UnlockState.all, 1)
+                : Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
             IReadOnlyList<ModifierModel> modifiers = suite == "light-custom-opening"
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
             await game.StartNewSingleplayerRun(player, false,
@@ -171,6 +173,10 @@ public static partial class ReplayCheck
             var fixture = new CombatCheck(player, choices);
             if (suite == "victory")
                 await fixture.VerifyVictory(perfect!, zenith!);
+            else if (suite.EndsWith("-native-feedback", StringComparison.Ordinal))
+                await VerifyNativeFeedback(player);
+            else if (suite.EndsWith("-ooparts", StringComparison.Ordinal))
+                await VerifyOoparts(player, suite);
             else if (suite == "easy-stream")
                 await fixture.VerifyEasyAndStream();
             else if (suite == "light")

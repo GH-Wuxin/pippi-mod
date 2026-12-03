@@ -69,7 +69,10 @@ public sealed class CycleHitPower : InstancedPippiPower
                     continue;
                 hits[i] = hits[i] with { target = allies.Length == 0 ? dealer : allies[rng.NextInt(allies.Length)] };
                 if (applied._baseball is not null)
+                {
+                    PippiTargetMark.React(applied._baseball);
                     PippiSkillDisplay.CycleRedirect(dealer, hits[i].target);
+                }
             }
             targetData = hits;
         }

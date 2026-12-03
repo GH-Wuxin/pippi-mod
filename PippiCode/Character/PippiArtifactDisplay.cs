@@ -9,12 +9,12 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.TestSupport;
+using Pippi.PippiCode.Cards;
 
 namespace Pippi.PippiCode.Character;
 
 internal static class PippiArtifactDisplay
 {
-    private static readonly AsyncLocal<Creature?> Acquiring = new();
     private static readonly ConditionalWeakTable<Creature, Seal> Seals = new();
 
     private sealed class Seal
@@ -27,28 +27,16 @@ internal static class PippiArtifactDisplay
         !TestMode.IsOn && owner.Player?.Character is Pippi &&
         owner.GetCreatureNode()?.Body is Node2D rig && rig.HasMethod("show_artifact_seal") ? rig : null;
 
-    internal static bool ReplacesBuffVfx(PowerModel power) =>
-        power is ArtifactPower && Acquiring.Value == power.Owner && Body(power.Owner) is not null;
-
     internal static async Task Gain(PlayerChoiceContext context, Creature owner, CardModel card, int charges = 1)
     {
         int before = owner.GetPowerAmount<ArtifactPower>();
-        var previous = Acquiring.Value;
-        Acquiring.Value = owner;
-        try
-        {
-            await PowerCmd.Apply<ArtifactPower>(context, owner, charges, owner, card);
-        }
-        finally
-        {
-            Acquiring.Value = previous;
-        }
+        await PowerCmd.Apply<ArtifactPower>(context, owner, charges, owner, card);
         int added = owner.GetPowerAmount<ArtifactPower>() - before;
         if (added <= 0 || Body(owner) is not { } body)
             return;
         var seal = Seals.GetOrCreateValue(owner);
         seal.Charges += added;
-        body.Call("show_artifact_seal", seal.Charges, true, false);
+        body.Call("show_artifact_seal", seal.Charges, true, false, card is AimLock);
     }
 
     [HarmonyPatch(typeof(ArtifactPower), nameof(ArtifactPower.AfterModifyingPowerAmountReceived))]

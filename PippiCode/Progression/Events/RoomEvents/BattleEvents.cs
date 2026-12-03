@@ -211,13 +211,18 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
         var gifts = Eligible(Player, RoomEventProgress.Get(Player).PassedGifts);
         if (_encounter == null || gifts.Length == 0)
             return [Leave()];
-        return [Choice("BET", Bet, Text($"STAKES.{Mode}", ("Enemy", RoomEventBattle.EncounterName(Player, _encounter))),
-                WithRules(gifts.SelectMany(r => r.HoverTips))).ThatDecreasesMaxHp(Stake)];
+        var enemy = RoomEventBattle.EncounterName(Player, _encounter);
+        var tips = gifts.SelectMany(r => r.HoverTips).ToArray();
+        return [Choice("BET", () => Bet(false), Text($"STAKES.{Mode}", ("Enemy", enemy)),
+                WithRules(tips)).ThatDecreasesMaxHp(Stake),
+            Choice("S", () => Bet(true), Text($"S_RULE.{Mode}", ("Enemy", enemy)), tips).ThatDecreasesMaxHp(6)];
     }
 
-    private async Task Bet()
+    private async Task Bet(bool timed)
     {
-        await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Player.Creature, Stake, null);
+        RoomEventProgress.Get(Player).TimedWager = timed;
+        RoomEventProgress.Store(Player);
+        await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Player.Creature, timed ? 6 : Stake, null);
         EnterCombatWithoutExitingEvent(_encounter!, [], shouldResumeAfterCombat: true);
     }
 
@@ -226,6 +231,8 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
         var save = RoomEventProgress.Get(Player);
         string ending = save.BattleEventResult ?? $"{Mode}_HURT";
         var gifts = Eligible(Player, save.BattleChoices);
+        if (ending == "S_LIGHT" && gifts.Length > 0)
+            return GrantRandom(gifts, save);
         if (gifts.Length == 0)
             Finish(ending);
         else
@@ -235,6 +242,16 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
                 Text("GIFT_RULE", ("Count", count)), gifts.SelectMany(r => r.HoverTips))]);
         }
         return Task.CompletedTask;
+    }
+
+    private async Task GrantRandom(RelicModel[] gifts, RoomEventSave save)
+    {
+        var gift = Player.PlayerRng.Rewards.NextItem(gifts)!;
+        await RelicCmd.Obtain(gift, Player);
+        save.PassedGifts.RemoveAll(s => s.Id == gift.Id);
+        save.BattleChoices.Clear();
+        RoomEventProgress.Store(Player);
+        Finish("S_LIGHT");
     }
 
     private async Task TakeGift(string ending, IReadOnlyList<RelicModel> gifts)
@@ -332,6 +349,18 @@ internal static class RoomEventBattle
         }
         else if (Get<FcWager>(player.RunState, player) != null)
         {
+            if (save.TimedWager)
+            {
+                save.TimedWager = false;
+                bool won = room.CombatState.RoundNumber <= 3;
+                save.BattleEventResult = !won ? "S_LATE" : light ? "S_LIGHT" : "S_NORMAL";
+                if (won)
+                {
+                    await CreatureCmd.GainMaxHp(player.Creature, 6);
+                    save.BattleChoices.AddRange(FcWager.Eligible(player, save.PassedGifts).Select(r => r.ToSerializable()));
+                }
+                return;
+            }
             bool clean = !runtime.State(player).LostHp;
             save.BattleEventResult = clean ? "CLEAN" : light ? "LIGHT_HURT" : "NORMAL_HURT";
             if (clean)

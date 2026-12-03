@@ -79,7 +79,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
 
         const string hit = "vfx/pippi_approach_hit";
         using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Approach,
-            hit, [target], phase: _heldEnds, source: this);
+            hit, [target], phase: _heldEnds);
         var attack = PippiCardAttacks.Create(this, cardPlay, 10, hitEffect: hit)
             .Targeting(target);
         var approach = StartApproach(target);

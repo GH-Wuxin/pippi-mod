@@ -25,14 +25,17 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         int before = target.Block;
         int amount = (int)((long)before * DynamicVars["Percent"].IntValue / 100);
         if (amount == 0)
+        {
+            PippiAttackAccents.Show(Owner.Creature, AttackAccent.PryGlance);
             return;
+        }
         await CreatureCmd.LoseBlock(context, target, amount, Owner.Creature);
         int removed = before - target.Block;
         if (removed > 0 && target.IsHittable)
         {
             var attack = DamageCmd.Attack(removed).FromCard(this, play).Targeting(target).WithPippiHitEffect();
             using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.PenPry,
-                PippiCardAttacks.EnemyHitEffect, [target], attack, removed, this);
+                PippiCardAttacks.EnemyHitEffect, [target], attack, removed);
             if (target.Block == 0)
                 VfxCmd.PlayOnCreatureCenter(target, "vfx/vfx_block_broken");
             else if (motion is null)

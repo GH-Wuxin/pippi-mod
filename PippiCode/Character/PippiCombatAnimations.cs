@@ -16,6 +16,8 @@ namespace Pippi.PippiCode.Character;
 [HarmonyPatch]
 internal static class PippiCombatAnimations
 {
+    // A card can already be animating Pippi's body. Only skip the extra
+    // block pose in that case. The game's shield effect still plays.
     private static readonly AsyncLocal<Creature?> CustomBlockOwner = new();
 
     internal static async Task<decimal> GainBlockWithCustomVisual(Creature creature, int amount,
@@ -45,11 +47,6 @@ internal static class PippiCombatAnimations
             body.Call("flash_combo_tempo");
     }
 
-    [HarmonyPatch(typeof(VfxCmd), nameof(VfxCmd.PlayOnCreatureCenter), typeof(Creature), typeof(string), typeof(bool))]
-    [HarmonyPrefix]
-    private static bool UseNativeBlockVfx(Creature target, string path) =>
-        path != "vfx/vfx_block" || CustomBlockOwner.Value != target || target.Player?.Character is not Pippi;
-
     [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.GainBlock),
         typeof(Creature), typeof(decimal), typeof(ValueProp), typeof(CardPlay), typeof(bool))]
     private static class SkillBlock
@@ -57,7 +54,7 @@ internal static class PippiCombatAnimations
         private static void Prefix(Creature creature, CardPlay? cardPlay, out Creature? __state)
         {
             __state = CustomBlockOwner.Value;
-            if (PippiSkillDisplay.ReplacesBlockVfx(creature, cardPlay) || PippiPowerDisplay.ReplacesBlockVfx(creature, cardPlay))
+            if (PippiSkillDisplay.HasBlockMotion(creature, cardPlay) || PippiPowerDisplay.HasBlockMotion(creature, cardPlay))
                 CustomBlockOwner.Value = creature;
         }
 

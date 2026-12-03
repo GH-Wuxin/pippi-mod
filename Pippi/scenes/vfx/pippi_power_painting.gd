@@ -10,7 +10,7 @@ const EMBER := Color("#f4ad76")
 const GREEN := Color("#bce4a6")
 const VIOLET := Color("#ceb5f2")
 
-enum Beat { TRIGGER = 1, SPENT, DRAW, ENERGY, REWARD, RESCUE, SELECT }
+enum Beat { TRIGGER = 1, SPENT, DRAW, ENERGY, REWARD, RESCUE, SELECT, INPUT }
 
 static func opening(canvas: Node2D, kind: int, p: Vector2, floor: Vector2, t: float, a: float, tint: Color) -> void:
 	var tip := p + Vector2(21, 5)

@@ -13,7 +13,7 @@ public sealed class YomiYori() : BeatmapCard(2, CardType.Attack, CardRarity.Rare
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         const string hit = "vfx/vfx_big_slash_impact";
-        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Yomi, hit, [play.Target], source: this);
+        using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Yomi, hit, [play.Target]);
         await AttackTarget(context, play, hitEffect: hit);
     }
 

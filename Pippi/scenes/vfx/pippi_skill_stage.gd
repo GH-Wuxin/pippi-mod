@@ -1,5 +1,8 @@
 extends "res://Pippi/scenes/vfx/pippi_skill_ink.gd"
 
+const BrushLayer := preload("res://Pippi/scenes/vfx/pippi_deck_particles.gd")
+const Accents := preload("res://Pippi/scenes/vfx/pippi_skill_accents.gd")
+const DeckArt := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
 const Poses = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd")
 const Machine = preload("res://Pippi/scenes/vfx/pippi_auto_machine.gd")
 const Pigment = preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
@@ -27,9 +30,9 @@ const MAP_INK := {
 }
 const SELECTORS := [Style.REPLAY, Style.BOX_SELECT, Style.DELETE_BEATMAP, Style.EZ_POWER, Style.SONG_SELECT,
 	Style.COLLECTION, Style.SKIP_INTRO, Style.FURIOSO, Style.COMMUNITY]
-# Guard, tempo, draw, select, exhaust, queue, effect, heal, pay and rescue.
-const PULSE_TIME := [0.0, 0.43, 0.45, 0.53, 0.55, 0.45, 0.47, 0.59, 0.66, 0.62, 0.68]
-const PULSE_SPACING := [0.0, 0.075, 0.06, 0.068, 0.08, 0.08, 0.054, 0.05, 0.08, 0.08, 0.08]
+# Guard, tempo, draw, select, exhaust, queue, effect, heal, pay, rescue and energy.
+const PULSE_TIME := [0.0, 0.43, 0.45, 0.53, 0.55, 0.45, 0.47, 0.59, 0.66, 0.62, 0.68, 0.44]
+const PULSE_SPACING := [0.0, 0.075, 0.06, 0.068, 0.08, 0.08, 0.054, 0.05, 0.08, 0.08, 0.08, 0.065]
 
 var style := 0
 var age := 0.0
@@ -47,7 +50,10 @@ var _machine: Machine
 var _last_visual := 0.0
 var _windowed := false
 var _windup := 0.55
+var _front_paint := BrushLayer.new()
+var _back_paint: BrushLayer
 var _pigment: Node2D
+var _rear_pigment: Node2D
 var _defend_palm := Vector2.INF
 var _input_pads := PackedVector2Array()
 var _pad_times := PackedFloat32Array([-5.0, -5.0])
@@ -65,6 +71,14 @@ func _ready() -> void:
 	super._ready()
 	_pigment = Pigment.layer(self, _draw_pigment)
 	_pigment.show_behind_parent = true
+	add_child(_front_paint)
+
+func set_back_layer(layer: Node) -> void:
+	if layer is Node2D:
+		_rear_pigment = Pigment.layer(layer, _draw_ground)
+		_rear_pigment.global_transform = global_transform
+		_back_paint = BrushLayer.new()
+		_rear_pigment.add_child(_back_paint)
 
 func begin(kind: int, body: Node2D, actor_at: Vector2, bpm := 120) -> void:
 	style = kind
@@ -75,6 +89,8 @@ func begin(kind: int, body: Node2D, actor_at: Vector2, bpm := 120) -> void:
 	_first_cues.resize(Cue.size() + 1)
 	_caster = to_local(actor_at)
 	_floor = to_local(body.global_position)
+	var rear := _back_paint if is_instance_valid(_back_paint) else _front_paint
+	Accents.opening(_front_paint, rear, kind, _floor)
 	_windowed = kind in SELECTORS
 	_windup = Poses.skill_duration(kind)
 	_wheel_bpm = float(bpm if bpm > 0 else 120)
@@ -122,12 +138,13 @@ func pulse(cue: int, point: Vector2, has_point: bool, variant: int) -> void:
 	# A burst keeps its order even when the game settles several effects on the same frame.
 	var spacing := 0.031 if style == Style.MY_LOVE and cue == Cue.GUARD else float(PULSE_SPACING[cue])
 	var ready_at := age if is_accent else maxf(age, Poses.cue_start(style, cue))
-	var beat_at := minf(ready_at + 0.44, maxf(ready_at, _cue_times[cue] + spacing))
+	var window := 0.64 if style == Style.MY_LOVE and cue == Cue.GUARD else 0.44
+	var beat_at := minf(ready_at + window, maxf(ready_at, _cue_times[cue] + spacing))
 	_cue_times[cue] = beat_at
 	if cue_counts[cue] == 1:
 		_first_cues[cue] = beat_at
 	_last_visual = maxf(_last_visual, beat_at + float(PULSE_TIME[cue]))
-	_beats.append([cue, beat_at, origin, cue_counts[cue], variant])
+	_beats.append([cue, beat_at, origin, cue_counts[cue], variant, false])
 	queue_redraw()
 
 func finish() -> void:
@@ -158,7 +175,7 @@ func _process(delta: float) -> void:
 			if _warm_press < 0.0 and _body.striking_key(Style.WARMUP) == 0:
 				_warm_press = age
 		elif style in [Style.SPEED_CHANGE, Style.LOW_AR, Style.SONG_SELECT, Style.DOUBLETAP, Style.REPLAY,
-				Style.EZ_POWER, Style.SKIP_INTRO, Style.COLLECTION, Style.CAMP_OVERTIME, Style.CYCLE_HIT,
+				Style.EZ_POWER, Style.SKIP_INTRO, Style.COLLECTION, Style.CAMP_OVERTIME, Style.CYCLE_HIT, Style.BREAK_SECTION,
 				Style.FURIOSO, Style.MY_LOVE, Style.BONUS_PP, Style.BOOKMARK, Style.RELAX, Style.COMMUNITY]:
 			var hand: Vector2 = _body.skill_hand(style)
 			if hand.is_finite():
@@ -177,15 +194,25 @@ func _process(delta: float) -> void:
 			end = _last_visual + 0.10
 		if is_instance_valid(_machine):
 			end = maxf(end, float(_machine.get("stopped_at")) + 0.86)
-		if age >= end:
+		var painting := _front_paint.is_processing() or (is_instance_valid(_back_paint) and _back_paint.is_processing())
+		if age >= end and not painting:
 			queue_free()
 			return
 	for i in range(_beats.size() - 1, -1, -1):
 		var beat := _beats[i]
+		if not beat[5] and age >= float(beat[1]):
+			beat[5] = true
+			var rear := _back_paint if is_instance_valid(_back_paint) else _front_paint
+			var hand := _defend_palm if style == Style.DEFEND and _defend_palm.is_finite() else _instrument
+			if not is_accent or style == Style.CYCLE_HIT:
+				Accents.on_beat(_front_paint, rear, style, beat[0], beat[3], _floor, hand, beat[2])
 		if float(beat[1]) + float(PULSE_TIME[int(beat[0])]) <= age:
 			_beats.remove_at(i)
 	queue_redraw()
 	_pigment.queue_redraw()
+	if is_instance_valid(_rear_pigment):
+		_rear_pigment.global_transform = global_transform
+		_rear_pigment.queue_redraw()
 
 func _update_tempo(delta: float) -> void:
 	for beat in _beats:
@@ -217,8 +244,28 @@ func _opening_alpha() -> float:
 func _draw_pigment(canvas: Node2D) -> void:
 	if style == 0:
 		return
-	var hue := _tint()
 	if not is_accent:
+		var alpha := _opening_alpha()
+		if alpha > 0.003:
+			var progress := minf(age / _windup, 1.0)
+			if style in [Style.SAVE_ME, Style.DISCO, Style.TSUKINAMI, Style.DOUBLE_TIME]:
+				if not is_instance_valid(_rear_pigment):
+					_draw_ground(canvas)
+			else:
+				Painting.opening(canvas, style, _floor, progress, alpha)
+	for beat in _beats:
+		var event: int = beat[0]
+		var t := (age - float(beat[1])) / float(PULSE_TIME[event])
+		if t < 0.0 or t >= 1.0:
+			continue
+		if style == Style.SIDETRACKED and event == Cue.GUARD:
+			if not is_instance_valid(_rear_pigment):
+				_draw_sidetracked_wave(canvas, int(beat[3]), t)
+		else:
+			Painting.cue(canvas, style, event, beat[2], _floor, t)
+
+func _draw_ground(canvas: Node2D) -> void:
+	if not is_accent and style != 0:
 		var alpha := _opening_alpha()
 		if alpha > 0.003:
 			var progress := minf(age / _windup, 1.0)
@@ -231,19 +278,17 @@ func _draw_pigment(canvas: Node2D) -> void:
 					BeatmapArt.sunrise(canvas, _floor, progress, alpha * 0.68)
 				Style.DOUBLE_TIME:
 					Props.sprint(canvas, _floor, progress, alpha * (0.36 + 0.64 * (1.0 - _windup_fade(Cue.TEMPO))))
-				_:
-					Painting.opening(canvas, style, _floor, progress, alpha)
-	for beat in _beats:
-		var event: int = beat[0]
-		var t := (age - float(beat[1])) / float(PULSE_TIME[event])
-		if t < 0.0 or t >= 1.0:
-			continue
-		if style == Style.SIDETRACKED and event == Cue.GUARD:
-			var side := -1.0 if int(beat[3]) % 2 == 1 else 1.0
-			var a := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.36, 1.0, t))
-			BeatmapArt.daylight(canvas, _floor, side, t, a)
-		else:
-			Painting.cue(canvas, style, event, beat[2], _floor, t, int(beat[3]), hue)
+	if style == Style.SIDETRACKED:
+		for beat in _beats:
+			if int(beat[0]) == Cue.GUARD:
+				var t := (age - float(beat[1])) / float(PULSE_TIME[Cue.GUARD])
+				if t >= 0.0 and t < 1.0:
+					_draw_sidetracked_wave(canvas, int(beat[3]), t)
+
+func _draw_sidetracked_wave(canvas: Node2D, order: int, t: float) -> void:
+	var side := -1.0 if order % 2 == 1 else 1.0
+	var a := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.36, 1.0, t))
+	BeatmapArt.daylight(canvas, _floor, side, t, a)
 
 func _windup_fade(cue: int) -> float:
 	return 1.0 if cue_counts[cue] == 0 else 1.0 - smoothstep(0.0, 0.16, age - _first_cues[cue])
@@ -303,18 +348,21 @@ func _draw_opening(p: Vector2, a: float) -> void:
 			ChoiceProps.tab_folder(self, _instrument + Vector2(8, 0), smoothstep(0.02, 0.62, t) * (1.0 - 0.68 * filed),
 				a * (1.0 - 0.8 * filed))
 		Style.SALVAGE:
-			var settle := ease(t, 0.47)
-			for j in range(6):
-				var heading := -PI * 0.95 + float(j) * 0.37
-				var x := p + Vector2(1, 21) + Vector2.from_angle(heading + 0.40 * t) * lerpf(77.0, 24.0, settle)
-				var hue := TEAL.lerp(SILVER, j / 5.0)
-				_diamond(x, Vector2(8, 18), Color(hue, a * 0.88), heading + 0.50 * settle)
-				_glint(x, Vector2.from_angle(heading) * -20.0, 1.65, Color(hue, a * sin(PI * settle) * 0.69))
-			_arc(p + Vector2(0, 21), 33.0, -2.81, 0.18, Color(TEAL, a * smoothstep(0.50, 1.0, t)), 2.8)
+			var gather := smoothstep(0.12, 0.76, t)
+			for j in range(5):
+				var angle := -PI * 0.95 + float(j) * 0.69
+				var point := p + Vector2(0, 23 + 86 * gather) + Vector2.from_angle(angle + t) * (81 - 67 * gather)
+				DeckArt.stamp(self, &"Frost", point, Vector2(15, 24), angle + t, a * (1.0 - gather * 0.88))
 		Style.SKIP_INTRO:
 			ChoiceProps.skip_reflection(self, _instrument + Vector2(14, 7), t, a)
-		Style.CAMP_OVERTIME:
-			ChoiceProps.fire(self, _floor + Vector2(78, -13), age, a * smoothstep(0.03, 0.36, t))
+		Style.BREAK_SECTION:
+			var hold := a * smoothstep(0.19, 0.34, t) * (1.0 - smoothstep(0.74, 0.87, t))
+			var cup := _instrument + Vector2(0, -14)
+			DeckArt.stamp(self, &"Tea", cup, Vector2(44, 35), -0.11 * sin(PI * t), hold)
+			for i in range(2):
+				var lift := fposmod(age * 1.36 + i * 0.5, 1.0)
+				var steam := cup + Vector2(5 * sin(lift * 5.0 + i), -14 - 37 * lift)
+				DeckArt.stamp(self, &"Steam", steam, Vector2(30, 48) * (0.45 + lift), 0.16 * sin(age * 4), hold * sin(PI * lift) * 0.68)
 		Style.CYCLE_HIT:
 			var turn := lerpf(-2.25, 0.37, smoothstep(0.22, 0.67, t))
 			BeatmapArt.bat(self, _instrument, turn + 0.22 * smoothstep(0.61, 0.87, t), a)
@@ -332,18 +380,6 @@ func _draw_opening(p: Vector2, a: float) -> void:
 			Props.community(self, _instrument, smoothstep(0.06, 0.60, t), a * _windup_fade(Cue.SELECT))
 		Style.CINEMA:
 			_curtain(_floor + Vector2(2, -150), t, a)
-		Style.MY_LOVE:
-			var pressed := cue_counts[Cue.GUARD]
-			var recent := -5.0
-			for beat in _beats:
-				if beat[0] == Cue.GUARD:
-					var at := float(beat[1])
-					if at > age:
-						pressed -= 1
-					else:
-						recent = maxf(recent, at)
-			if pressed > 0:
-				BeatmapArt.love_guard(self, _instrument, pressed, exp(-12.0 * (age - recent)), a)
 
 func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> void:
 	var alpha := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.27, 1.0, t))
@@ -351,8 +387,7 @@ func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> vo
 		Cue.GUARD:
 			match style:
 				Style.DEFEND:
-					if _defend_palm.is_finite():
-						_palm_ward(_defend_palm, 0.81 + 0.19 * smoothstep(0.0, 0.25, t), alpha)
+					pass # The painted guard releases from the palm on this beat.
 				Style.HAND_SPEED:
 					if _input_pads.size() == 2:
 						var midpoint := _input_pads[0].lerp(_input_pads[1], 0.5)
@@ -369,8 +404,8 @@ func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> vo
 					ChoiceProps.tab_folder(self, folio, smoothstep(0.0, 0.3, t), alpha * 0.91)
 				Style.FLOW:
 					_flow_guard(t, alpha)
-				Style.BREAK_SECTION:
-					pass
+				Style.BREAK_SECTION, Style.BOX_SELECT, Style.DELETE_BEATMAP:
+					pass # The cup, selection corners and page respond in the painted layer.
 				Style.STACK, Style.MY_LOVE, Style.SAVE_ME, Style.SIDETRACKED:
 					pass # These guard cues are drawn with their props or ground effects.
 				Style.HIT_300:
@@ -433,18 +468,28 @@ func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> vo
 				_star(x, radius * 0.94, Color(CREAM, alpha * 0.64), 0.08)
 			_chips(at, t, Color(hue, alpha * 0.79), 78.0, 8)
 		Cue.PAY:
-			if style == Style.CAMP_OVERTIME:
-				var slip := _floor + Vector2(21, -74) + Vector2(-4, -18) * sin(PI * t)
-				_ticket(slip, -0.32 + 0.42 * t, alpha, PARCHMENT)
+			if style == Style.CAMP_OVERTIME and not is_accent:
+				var slip := _floor + Vector2(91 + 12 * t, -43 - 49 * ease(t, 0.71))
+				DeckArt.stamp(self, &"Ticket", slip, Vector2(38, 29), -0.29 + 0.53 * t, alpha)
 				return
 			if style == Style.BONUS_PP and not is_accent:
-				Props.receipt(self, _instrument, t, alpha)
+				var slip := _instrument + Vector2(17 + 36 * t, -8 - 22 * t)
+				DeckArt.stamp(self, &"Ticket", slip, Vector2(42, 32), -0.34 + 0.52 * t, alpha)
 				return
 			var ink := TEAL if style == Style.BONUS_PP else PARCHMENT
 			var x := at + Vector2(25 + t * 12, -12 - 41.0 * ease(t, 0.56))
 			_ticket(x, -0.44 + 0.52 * t, alpha, ink)
 			_glint(x + Vector2(26, -10), Vector2(19, -19), 2.8, Color(ink, alpha * 0.82))
 			_chips(at, t, Color(ink, alpha), 78.0, 10)
+		Cue.ENERGY:
+			var lift := _floor + Vector2(65, -66) + Vector2(31, -145) * ease(t, 0.66)
+			var from := lift + Vector2(-15, 38) * (1.0 - t)
+			Pigment.tapered_line(self, from, lift, 5.0, Color(BRASS, alpha))
+			_diamond(lift, Vector2(7, 16), Color(CREAM, alpha), -0.26)
+
+func _exit_tree() -> void:
+	if is_instance_valid(_rear_pigment) and not _rear_pigment.is_queued_for_deletion():
+		_rear_pigment.queue_free()
 
 func _tint() -> Color:
 	if MAP_INK.has(style):
@@ -639,19 +684,10 @@ func _hand_speed_tempo(at: Vector2, t: float, a: float) -> void:
 
 
 func _palm_ward(at: Vector2, opened: float, a: float) -> void:
-	var top := at + Vector2(4, -54) * opened
-	var foot := at + Vector2(4, 52) * opened
-	var lip := PackedVector2Array()
-	for i in range(23):
-		var angle := lerpf(-PI * 0.5, PI * 0.5, i / 22.0)
-		lip.append(at + Vector2(4.0 + 32.0 * cos(angle), 53.0 * sin(angle)) * opened)
-	var pane := lip.duplicate()
-	pane.append(at - Vector2(12.0 * opened, 0.0))
-	_poly(pane, Color(SILVER, a * 0.23))
-	_stroke(lip, Color(SHADOW, a * 0.59), 7.1)
-	_stroke(lip, Color(SILVER.lightened(0.35), a * 0.98), 3.5)
-	_line(top, top + Vector2(3, 13) * opened, Color(CREAM, a * 0.79), 2.0)
-	_line(foot, foot + Vector2(4, -11) * opened, Color(CREAM, a * 0.51), 1.7)
+	if opened <= 0.01:
+		return
+	var point := at + Vector2(11 + 9 * opened, 3)
+	DeckArt.stamp(self, &"DefendPippi", point, Vector2(48, 116 * opened), -0.08, a * opened * 0.79, true)
 
 
 func _pen_tip(fallback: Vector2) -> Vector2:
@@ -665,16 +701,6 @@ func _guard(p: Vector2, t: float, a: float, ink: Color, direction := 1.0) -> voi
 	var open := ease(t, 0.61)
 	var bulge := 24.0 + 18.0 * open
 	var height := 48.0 + 19.0 * open
-	var hue := Color.WHITE.lerp(ink, 0.52)
-	var rim_at := p + Vector2(direction * (2.0 + bulge * 0.50), -2.0)
-	var size := Vector2(39.0 + open * 17.0, height * 2.0)
-	if _paint(Art.MICA, rim_at - Vector2(direction * 7, 2), size * 1.06,
-		Color(SHADOW, a * 0.66), direction * 0.07, direction < 0.0):
-		_paint(Art.MICA, rim_at, size, Color(hue, a * 0.95), direction * 0.07, direction < 0.0)
-		var glint := rim_at + Vector2(direction * (size.x * 0.43 - 7.0 * absf(2 * t - 1)), lerpf(-40, 39, t))
-		_glint(glint, Vector2(direction * 4, 18), 2.35, Color(ink, a * sin(PI * t) * 0.85))
-		_chips(rim_at + Vector2(direction * 19, 8), t, Color(ink, a * 0.82), 56, 7)
-		return
 	var rim := PackedVector2Array()
 	for i in range(19):
 		var angle := lerpf(-PI * 0.50, PI * 0.50, i / 18.0)
@@ -683,7 +709,8 @@ func _guard(p: Vector2, t: float, a: float, ink: Color, direction := 1.0) -> voi
 	veil.append(p - Vector2(direction * 21.0, 0))
 	_poly(veil, Color(ink, a * 0.37))
 	_ribbon(rim, 5.0, Color(ink, a * 0.82), Color(CREAM, a * 0.92))
-	_diamond(p + Vector2(direction * (bulge + 9.0), 0), Vector2(5, 12), Color(CREAM, a))
+	var highlight := _path_point(rim, open)
+	_glint(highlight, Vector2(direction * 9, 21), 2.4, Color(CREAM, a * sin(PI * t) * 0.87))
 	_chips(p + Vector2(direction * bulge, 11), t, Color(ink, a), 65.0, 6)
 
 func _tile(p: Vector2, ink: Color, angle: float) -> void:

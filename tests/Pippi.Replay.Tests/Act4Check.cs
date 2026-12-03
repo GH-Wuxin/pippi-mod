@@ -26,6 +26,10 @@ using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Unlocks;
 using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
+using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
+using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using Pippi.PippiCode.Act4;
 using Pippi.PippiCode.Powers;
 using Environment = System.Environment;
@@ -85,10 +89,25 @@ public static partial class ReplayCheck
         await WaitFor(() => manager.EventSynchronizer.GetLocalEvent() is BanchoBot, "Bancho event initialized");
         var bancho = manager.EventSynchronizer.GetLocalEvent();
         Check("Bancho shows one gift from each of three pools", bancho.CurrentOptions.Count, 3);
-        Check("Bancho HR uses the Hard Rock mod icon",
-            ModelDb.Relic<BanchoHr>().PackedIconPath == ModelDb.Power<HardRockPower>().CustomPackedIconPath ? 1 : 0, 1);
-        Check("Bancho DT and the active DT modifier share their icon",
-            ModelDb.Relic<BanchoDt>().Icon.GetRid() == ModelDb.Power<DoubleTimeChallengePower>().Icon.GetRid() ? 1 : 0, 1);
+        var gifts = ModelDb.All.OfType<BanchoGift>().ToArray();
+        var statuses = ModelDb.All.OfType<PpyPhasePower>().ToArray();
+        Check("Nine distinct Bancho gift sprites", gifts.Select(r => r.PackedIconPath).Distinct().Count(), 9);
+        Check("Nine distinct ppy status sprites", statuses.Select(p => p.CustomPackedIconPath).Distinct().Count(), 9);
+        foreach (var gift in gifts)
+        {
+            Check(gift.Id.Entry + " small art", gift.Icon.GetWidth(), 94);
+            Check(gift.Id.Entry + " matching outline", gift.IconOutline.GetWidth(), 94);
+            Check(gift.Id.Entry + " large art", gift.BigIcon.GetWidth(), 256);
+        }
+        foreach (var status in statuses)
+        {
+            Check(status.Id.Entry + " small art", status.Icon.GetWidth(), 64);
+            Check(status.Id.Entry + " large art", status.BigIcon.GetWidth(), 256);
+        }
+        Check("HR pedal keeps separate art from the standalone mod badge",
+            ModelDb.Relic<BanchoHr>().Icon.GetRid() != ModelDb.Power<HardRockPower>().Icon.GetRid() ? 1 : 0, 1);
+        Check("DT watch keeps its case even with a personal skin",
+            ModelDb.Relic<BanchoDt>().Icon.GetRid() != ModelDb.Power<DoubleTimeChallengePower>().Icon.GetRid() ? 1 : 0, 1);
         Check("Bancho’s screen is visible", NEventRoom.Instance?.FindChild("Terminal", true, false) != null ? 1 : 0, 1);
         await CaptureFourthFrame("03-bancho", delay: 2.7);
         await ChooseFourth(0);
@@ -171,6 +190,15 @@ public static partial class ReplayCheck
         var intent = boss.GetCreatureNode()!.Visuals.GetNode<Marker2D>("%IntentPos");
         Check("The intent anchor clears ppy's head", intent.Position.Y <= -500 ? 1 : 0, 1);
         await CaptureFourthFrame("05-ppy-ready", delay: 1.05);
+        var artwork = boss.GetCreatureNode()!.Visuals.GetNode<Node2D>("%Visuals");
+        foreach (var pile in new[] { PileType.Draw, PileType.Discard, PileType.Exhaust })
+        {
+            NCardPileScreen.ShowScreen(pile.GetPile(player), []);
+            await WaitFor(() => !artwork.Visible, $"{pile} covers ppy");
+            await CaptureFourthFrame("05-pile-" + pile, delay: 0.6);
+            NCapstoneContainer.Instance!.Close();
+            await WaitFor(() => artwork.IsVisibleInTree(), $"{pile} restores ppy");
+        }
         // The Dim and Volume relics can add their own Dexterity during combat setup.
         Check("First Settings stat lands at combat start",
             player.Creature.GetPowerAmount<DexterityPower>() >= (light ? 8 : 10) ? 1 : 0, 1);
@@ -182,9 +210,11 @@ public static partial class ReplayCheck
         Check("The opening phase stays at one HP until ppy moves", boss.CurrentHp, 1);
         await CreatureCmd.Kill(boss);
         Check("An instant kill before the first action also leaves one HP", boss.CurrentHp, 1);
-        var punchFrame = CaptureFourthFrame("06-ppy-strike", "strike_mid");
+        var performance = boss.GetCreatureNode()!.Visuals.GetNode<Node>("Visuals/PpyPerformance");
+        var punchFrame = CaptureFourthFrame("06-ppy-strike", "jab4");
         await MoveTo("CALIBRATE");
         await punchFrame;
+        Check("Opening strike lands once", performance.Get("_contacts").AsInt32(), 1);
         Check("The opening move grants the mode-specific Artifact", boss.GetPowerAmount<ArtifactPower>(), light ? 6 : 24);
         await PowerCmd.Apply<StrengthPower>(context, boss, 7, boss, null);
         double priorSpeed = Engine.TimeScale;
@@ -206,6 +236,8 @@ public static partial class ReplayCheck
         Check("Second bar and clean base Strength", boss.MaxHp, light ? 400 : 1100);
         Check("Strength clears at the phase change", boss.GetPowerAmount<StrengthPower>(), 0);
         await MoveTo("TIMING_STREAM");
+        int contactsBeforeStream = performance.Get("_contacts").AsInt32();
+        int beatsBeforeStream = performance.Get("_beats").AsInt32();
         Check("Timing and !ban appear on the first action", boss.HasPower<PpyTimingPower>() && boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
         var attack = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
         attack.DynamicVars.Damage.BaseValue = decimal.Floor(boss.MaxHp * 0.78m);
@@ -217,6 +249,8 @@ public static partial class ReplayCheck
         await WaitFor(() => player.PlayerCombatState!.TurnNumber > 3 && ppy.NextMove.Id == "REPLAY" &&
             player.PlayerCombatState.Phase == PlayerTurnPhase.Play, "threshold attack resolves and !ban advances once");
         Check("A single attack crosses both lines and leaves the boss alive", boss.CurrentHp * 3 <= boss.MaxHp && boss.IsAlive ? 1 : 0, 1);
+        Check("Every timing hit moves the hands", performance.Get("_beats").AsInt32() - beatsBeforeStream, 12);
+        Check("Every timing hit reaches its target", performance.Get("_contacts").AsInt32() - contactsBeforeStream, 12);
         Check("The intended stream was executed before Replay", ppy.NextMove.Id == "REPLAY" ? 1 : 0, 1);
         await Hurt(100000);
         await MoveTo("SPIN_OPEN");
@@ -263,15 +297,36 @@ public static partial class ReplayCheck
             await MoveTo(null);
         }
         await CreatureCmd.LoseBlock(context, boss, boss.Block, null);
-        await PlayStrike(100000);
-        await WaitFor(() => !CombatManager.Instance.IsInProgress, "final ppy victory");
-        await manager.EnterNextAct();
-        Check("Final victory gives the escape scene", run.CurrentRoom is EventRoom { CanonicalEvent: PpyAfterFourthAct } ? 1 : 0, 1);
-        Check("Post-boss escape also uses the native Architect scene",
-            NEventRoom.Instance?.Layout is NCombatEventLayout { EmbeddedCombatRoom: not null } ? 1 : 0, 1);
-        await CaptureFourthFrame("09-ppy-pivot", "pivot");
-        await WaitFor(FourthOptionVisible, "Next after the escape animation");
-        await ChooseFourth(0);
+        // Watch the same sprite from the killing blow through the exit.
+        var finalBody = artwork.GetNode<Sprite2D>("Body");
+        var exitFrames = new List<string>();
+        var tree = (SceneTree)Engine.GetMainLoop();
+        void ObserveExit()
+        {
+            if (!GodotObject.IsInstanceValid(finalBody) || !finalBody.IsVisibleInTree()) return;
+            var path = finalBody.Texture?.ResourcePath;
+            if (!string.IsNullOrEmpty(path) && exitFrames.LastOrDefault() != path)
+                exitFrames.Add(path);
+        }
+        tree.ProcessFrame += ObserveExit;
+        try
+        {
+            await PlayStrike(100000);
+            await WaitFor(() => !CombatManager.Instance.IsInProgress, "final ppy victory");
+        }
+        finally { tree.ProcessFrame -= ObserveExit; }
+        int last = -1;
+        foreach (string cel in new[] { "fall_10", "rise_10", "pivot", "run_4" })
+        {
+            int next = exitFrames.FindIndex(path => path.EndsWith("/ppy_" + cel + ".png", StringComparison.Ordinal));
+            Check("Same actor reaches " + cel + " in order", next > last ? 1 : 0, 1);
+            last = next;
+        }
+        await WaitFor(() => NOverlayStack.Instance?.Peek() is NRewardsScreen, "final rewards");
+        var rewards = (NRewardsScreen)NOverlayStack.Instance!.Peek()!;
+        var proceed = (NClickableControl)HarmonyLib.AccessTools.Field(typeof(NRewardsScreen), "_proceedButton").GetValue(rewards)!;
+        await WaitFor(() => proceed.IsEnabled, "final proceed enabled");
+        proceed.ForceClick();
         await WaitFor(() => run.CurrentRoom is EventRoom { CanonicalEvent: TheArchitect }, "native Architect after ppy");
         Check("Next opens the original Architect room", 1, 1);
 
@@ -351,9 +406,13 @@ public static partial class ReplayCheck
         if (pose != null)
         {
             string suffix = $"/ppy_{pose}.png";
-            await WaitFor(() => NCombatRoom.Instance?.CreatureNodes.FirstOrDefault(node => node.Entity.Monster is Ppy)
-                    ?.Visuals.GetNodeOrNull<Sprite2D>("Visuals/Body")?.Texture?.ResourcePath.EndsWith(suffix, StringComparison.Ordinal) == true,
-                "capture pose " + pose);
+            await WaitFor(() =>
+            {
+                var texture = NCombatRoom.Instance?.CreatureNodes.FirstOrDefault(node => node.Entity.Monster is Ppy)
+                    ?.Visuals.GetNodeOrNull<Sprite2D>("Visuals/Body")?.Texture;
+                return texture is AtlasTexture ? texture.ResourceName == pose
+                    : texture?.ResourcePath.EndsWith(suffix, StringComparison.Ordinal) == true;
+            }, "capture pose " + pose);
         }
         else
         {

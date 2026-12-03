@@ -50,10 +50,10 @@ public sealed class SayoKeypad : PippiRelic
         var creature = Owner.Creature;
         var context = new ThrowingPlayerChoiceContext();
         int before = creature.GetPowerAmount<StrengthPower>();
-        await PowerCmd.Apply<StrengthPower>(context, creature, 1, creature, null, silent: true);
+        await PowerCmd.Apply<StrengthPower>(context, creature, 1, creature, null);
         _strength += Math.Max(0, creature.GetPowerAmount<StrengthPower>() - before);
         before = creature.GetPowerAmount<DexterityPower>();
-        await PowerCmd.Apply<DexterityPower>(context, creature, 1, creature, null, silent: true);
+        await PowerCmd.Apply<DexterityPower>(context, creature, 1, creature, null);
         _dexterity += Math.Max(0, creature.GetPowerAmount<DexterityPower>() - before);
     }
 
@@ -81,10 +81,10 @@ public sealed class SayoKeypad : PippiRelic
         var creature = Owner.Creature;
         if (creature.GetPower<T>() is not { } power)
         {
-            ModelDb.Power<T>().ToMutable().ApplyInternal(creature, -amount, silent: true);
+            ModelDb.Power<T>().ToMutable().ApplyInternal(creature, -amount, silent: false);
             return;
         }
-        power.SetAmount(power.Amount - amount, silent: true);
+        power.SetAmount(power.Amount - amount, silent: false);
         if (power.Amount == 0)
             await PowerCmd.Remove(power);
     }
