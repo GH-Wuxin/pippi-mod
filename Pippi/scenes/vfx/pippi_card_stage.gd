@@ -154,6 +154,8 @@ func _floor_for(point: Vector2) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	if _finished < 0.0:
+		delta *= float(get_meta("pippi_motion_rate", 1.0))
 	_age += delta
 	if style == Moves.Style.REPEAT_SLIDER and _last_wave >= 0:
 		var goal := float(_last_wave + 1)

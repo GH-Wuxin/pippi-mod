@@ -155,6 +155,8 @@ func finish() -> void:
 		_machine.stop()
 
 func _process(delta: float) -> void:
+	if finished_at < 0.0:
+		delta *= float(get_meta("pippi_motion_rate", 1.0))
 	age += delta
 	if style == 0:
 		return

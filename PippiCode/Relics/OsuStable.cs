@@ -14,7 +14,7 @@ public sealed class OsuStable : PippiRelic
     public override RelicRarity Rarity => RelicRarity.Rare;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    public override Task AfterObtained() => Peppy.Fuse(Owner);
+    public override Task AfterObtained() => Peppy.Fuse(this);
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {

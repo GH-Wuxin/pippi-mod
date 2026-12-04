@@ -20,6 +20,7 @@ public partial class MainFile : Node
     public static void Initialize()
     {
         ModConfigRegistry.Register(ModId, new PippiAudioSettings());
+        Character.FastPresentation.Initialize();
         PpWallet.Initialize();
         Act4.BanchoCombat.Initialize();
         Act4.Act4Settings.Initialize();

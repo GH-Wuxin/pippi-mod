@@ -21,7 +21,7 @@ public sealed class PippiLightRules : ModifierModel
 
 internal static class LightMode
 {
-    private sealed record Choice(bool Light, bool PippiAncientsOnly);
+    private sealed record Choice(bool Light, bool PippiAncientsOnly, bool NormalParty);
     private static readonly ConditionalWeakTable<StartRunLobby, Choice> LobbyChoices = new();
     private static readonly ConditionalWeakTable<Player, Choice> StartingPlayers = new();
     private static readonly AsyncLocal<bool?> Context = new();
@@ -41,6 +41,8 @@ internal static class LightMode
 
     private static void AddConfiguredChoices(StartRunLobby lobby, List<ModifierModel> modifiers)
     {
+        if (lobby.Players.Count > 1 && !PippiAudioSettings.FastParty && !modifiers.Any(m => m is NormalPartyPresentation))
+            modifiers.Add(ModelDb.Modifier<NormalPartyPresentation>().ToMutable());
         if (PippiAudioSettings.LightMode && CanStartWithPippi(lobby) && !modifiers.Any(m => m is PippiLightRules))
             modifiers.Add(ModelDb.Modifier<PippiLightRules>().ToMutable());
         if (PippiAudioSettings.PippiAncientsOnly && !modifiers.Any(m => m is PippiAncientRules))
@@ -68,10 +70,10 @@ internal static class LightMode
                 AddConfiguredChoices(__instance, modifiers);
             }
             LobbyChoices.AddOrUpdate(__instance, new(modifiers.Any(m => m is PippiLightRules),
-                modifiers.Any(m => m is PippiAncientRules)));
+                modifiers.Any(m => m is PippiAncientRules), modifiers.Any(m => m is NormalPartyPresentation)));
             // The standard/Dread screens discard all lobby modifiers. Carry our selection
             // through their generated players, then attach the real marker to the new run.
-            modifiers = modifiers.Where(m => !IsPippiConfig(m)).ToList();
+            modifiers = modifiers.Where(m => !IsPippiConfig(m) && m is not NormalPartyPresentation).ToList();
         }
     }
 
@@ -104,14 +106,19 @@ internal static class LightMode
             var choice = players.Count > 0 && StartingPlayers.TryGetValue(players[0], out var fromLobby)
                 ? fromLobby
                 : new Choice(players.Count == 1 && players[0].Character is Pippi && PippiAudioSettings.LightMode,
-                    players.Count == 1 && PippiAudioSettings.PippiAncientsOnly);
-            if (players.Count > 0) StartingPlayers.Remove(players[0]);
+                    players.Count == 1 && PippiAudioSettings.PippiAncientsOnly, false);
             if (choice.Light && players.Any(p => p.Character is Pippi) && !modifiers.Any(m => m is PippiLightRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiLightRules>().ToMutable()];
             if (choice.PippiAncientsOnly && !isCustom && gameMode is (GameMode.Standard or GameMode.Dread) &&
                 modifiers.All(IsPippiConfig) && !modifiers.Any(m => m is PippiAncientRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiAncientRules>().ToMutable()];
             __state = Enter(modifiers.Any(m => m is PippiLightRules));
+        }
+        private static void Postfix(IReadOnlyList<Player> players, RunState __result)
+        {
+            if (players.Count == 0 || !StartingPlayers.TryGetValue(players[0], out var choice)) return;
+            StartingPlayers.Remove(players[0]);
+            FastPresentation.Start(__result, choice.NormalParty);
         }
         private static void Finalizer(bool? __state) => Context.Value = __state;
     }

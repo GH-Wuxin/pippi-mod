@@ -79,16 +79,30 @@ Equal(PippiChallengeSchedule.HiddenNextLayer(1), 0, "end after one breaks");
 
 Equal(string.Join(",", roundRange.Where(r => PippiChallengeSchedule.DoubleTime(r, true))), "2,3,5,6,8,9,11,12", "Whitecar DT");
 Equal(string.Join(",", roundRange.Where(r => PippiChallengeSchedule.Nightcore(r, true))), "1,2,4,5,7,8,10,11", "Whitecar NC");
-foreach (var (act, expected) in new [] {(0, "0,2,0,2,0,2,0,0,0"), (1, "1,0,0,3,0,5,0,0,0"), (2, "3,0,5,0,7,0,9,0,11")})
-    Equal(string.Join(",", Enumerable.Range(1,9).Select(r => PippiChallengeSchedule.WhitecarStrength(act, r))), expected, $"Whitecar STR act {act+1}");
-Equal(string.Join(",", Enumerable.Range(0,9).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(100,i))), "20,16,12,8,4,2,1,0,0", "Whitecar layers");
-Equal(string.Join(",", Enumerable.Range(0,8).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(7,i))), "1,1,1,1,1,1,1,0", "tiny enemy exhaustion");
-Equal(PippiChallengeSchedule.WhitecarShieldLayer(12000,0), 2400, "large third-act boss opening");
-Equal(PippiChallengeSchedule.WhitecarShieldLayer(int.MaxValue,0), 429496729, "no integer overflow");
-foreach (var (act,normal,wc) in new[] {(0,1.02m,1.03m),(1,1.05m,1.07m),(2,1.08m,1.10m)})
-{
-    Equal(PippiChallengeSchedule.GrowthPerFloor(act,false),normal,"ordinary HR is unchanged");
-    Equal(PippiChallengeSchedule.GrowthPerFloor(act,true),wc,"Whitecar HR");
-}
+foreach (var (act, expected) in new [] {(0, "1,0,1,0,1,0"), (1, "2,0,2,0,2,0"), (2, "3,0,3,0,3,0"), (3, "0,1,1,1,0,0")})
+    Equal(string.Join(",", Enumerable.Range(1,6).Select(r => PippiChallengeSchedule.Strength(act, r))), expected, $"HR STR act {act+1}");
+Equal(string.Join(",", Enumerable.Range(0,4).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(100,i))), "8,4,2,0", "Whitecar layers");
+Equal(string.Join(",", Enumerable.Range(0,4).Select(i => PippiChallengeSchedule.WhitecarShieldLayer(7,i))), "1,1,1,0", "small shields");
+Equal(PippiChallengeSchedule.WhitecarShieldLayer(int.MaxValue,0), 171798691, "no integer overflow");
+string[] whitecarStr = ["0,2,0,2,0,2,0,0,0,0", "1,0,0,3,0,5,0,0,0,0", "3,0,5,0,7,0,9,0,11,0", "0,4,5,6,7,8,9,10,11,12"];
+for (int act=0; act<4; act++)
+    Equal(string.Join(",", Enumerable.Range(1,10).Select(r => PippiChallengeSchedule.Strength(act,r,true))), whitecarStr[act], $"HR + Whitecar STR act {act+1}");
+decimal[,] factors = {{2.25m,3m,6m},{5m,7m,9m},{8m,10m,12m},{1.5m,1.5m,1.5m}};
+for(int act=0;act<4;act++)
+    for(int band=0;band<3;band++)
+        Equal(PippiChallengeSchedule.HealthFactor(act,band,true),act==3?12m:factors[act,band],"Whitecar HR room multiplier");
+for (int act=0; act<4; act++)
+    for (int band=0; band<3; band++)
+        Equal(PippiChallengeSchedule.HealthFactor(act,band),factors[act,band],"fixed room multiplier");
+Equal(PippiChallengeSchedule.BossShield(100,false),5,"ppy HD");
+Equal(PippiChallengeSchedule.BossShield(100,true),8,"ppy HD Whitecar");
+foreach (bool wc in new[]{false,true})
+    for (int hp=1;hp<=101;hp++)
+        Equal(PippiChallengeSchedule.CrossedLines(hp,101,wc),
+            wc ? hp<=25?7:hp<=50?3:hp<=75?1:0 : hp<=33?3:hp<=67?1:0,"!ban thresholds on odd HP");
+Equal(PippiChallengeSchedule.CrossedLines(75,100,true),1,"!ban exact quarter");
+Equal(PippiChallengeSchedule.CrossedLines(50,100,true),3,"!ban exact half");
+Equal(PippiChallengeSchedule.CrossedLines(25,100,true),7,"!ban crossing multiple lines");
+Equal(PippiChallengeSchedule.CrossedLines(200,300,false),1,"!ban exact third");
 
 Console.WriteLine($"PASS: {checks} balance-rule checks. These tests do not execute the game engine.");

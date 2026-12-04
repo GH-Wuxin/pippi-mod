@@ -30,7 +30,9 @@ public sealed class PpyDialogueEncounter() : CustomEncounterModel(RoomType.Monst
 
 public abstract class PpyTransition() : CustomEventModel(autoAdd: false)
 {
-    private const int FinalLine = 3;
+    // The two consecutive Pippi lines keep the Architect aside separate from the reveal.
+    private static readonly int[] PippiLines = [1, 3, 4, 6, 8, 10];
+    private const int FinalLine = 10;
     private int _line;
     private NSpeechBubbleVfx? _bubble;
 
@@ -50,7 +52,7 @@ public abstract class PpyTransition() : CustomEventModel(autoAdd: false)
     {
         LocString title = ReadyToLeave
             ? new("events", "PIPPI_ACT4_NEXT")
-            : new("ancients", _line == 1 ? "THE_ARCHITECT.RESPOND" : "THE_ARCHITECT.CONTINUE");
+            : new("ancients", PippiLines.Contains(_line + 1) ? "THE_ARCHITECT.RESPOND" : "THE_ARCHITECT.CONTINUE");
         return Option(Advance, title, Blank).ThatWontSaveToChoiceHistory();
     }
 
@@ -100,13 +102,13 @@ public abstract class PpyTransition() : CustomEventModel(autoAdd: false)
         var pippi = owner.Character is PippiCharacter ? owner :
             owner.RunState.Players.FirstOrDefault(player => player.Character is PippiCharacter);
         var ppy = FindPpy();
-        var speaker = _line is 0 or 2 ? pippi?.Creature : ppy;
+        var speaker = PippiLines.Contains(_line) ? pippi?.Creature : ppy;
         if (speaker == null)
             return;
 
-        if (_line == 1 && ppy != null)
+        if (_line == 0 && ppy != null)
             PpyPresentation.SetDialoguePose(ppy, "smirk");
-        else if (_line == 2)
+        else if (_line == FinalLine)
         {
             if (speaker.GetCreatureNode()?.Body is { } rig && rig.HasMethod("wind_up_summit_attack"))
                 rig.Call("wind_up_summit_attack");
@@ -128,7 +130,7 @@ public abstract class PpyTransition() : CustomEventModel(autoAdd: false)
         options.Hide();
         if (AfterCombat)
             PpyPresentation.SetDialoguePose(ppy, PpyPresentation.GroundedPose);
-        var timer = options.GetTree().CreateTimer(AfterCombat ? 0.56 : 0.80);
+        var timer = options.GetTree().CreateTimer(AfterCombat ? 0.56 : 1.55);
         await options.ToSignal(timer, SceneTreeTimer.SignalName.Timeout);
         CloseBubble();
         await PpyPresentation.Escape(ppy, AfterCombat);
@@ -147,6 +149,54 @@ public abstract class PpyTransition() : CustomEventModel(autoAdd: false)
     }
 
     protected override void OnEventFinished() => CloseBubble();
+}
+
+internal static class PpyDialogue
+{
+    private static Creature? Speaker(Ppy boss)
+    {
+        if (boss.Creature.CombatState is not { Encounter: PpyEncounter } combat) return null;
+        var local = LocalContext.GetMe(combat);
+        return (local?.Character is PippiCharacter ? local : combat.Players.FirstOrDefault(p => p.Character is PippiCharacter))?.Creature;
+    }
+
+    private static void Say(Creature speaker, string key, double seconds)
+    {
+        if (speaker.GetCreatureNode() is not { } node || speaker.GetVfxContainer() is not { } parent) return;
+        var color = speaker.Player?.Character.SpeechBubbleColor ?? VfxColor.DarkGray;
+        // ppy is already at zero HP on the last line, so TalkCmd would suppress it.
+        string text = new LocString("events", "PIPPI_PPY." + key).GetFormattedText();
+        // Leave the attack and bonus intents above his head readable during the opening exchange.
+        var bubble = speaker.IsMonster && NCombatRoom.Instance is { } room
+            ? NSpeechBubbleVfx.Create(text, DialogueSide.Left,
+                new Vector2(Math.Min(node.VfxSpawnPosition.X + 196, room.GetGlobalRect().End.X - 232),
+                    node.Visuals.TalkPosition?.GlobalPosition.Y ?? node.VfxSpawnPosition.Y - 260), seconds, color)
+            : NSpeechBubbleVfx.Create(text, speaker, seconds, color);
+        if (bubble != null) parent.AddChild(bubble);
+    }
+
+    internal static void Meet(Ppy boss)
+    {
+        if (Speaker(boss) is not { } pippi || boss.Creature.GetCreatureNode() is not { } node) return;
+        var lines = node.CreateTween();
+        lines.TweenInterval(.5);
+        lines.TweenCallback(Callable.From(() => Say(boss.Creature, "FOUND", 2.6)));
+        lines.TweenInterval(1.2);
+        lines.TweenCallback(Callable.From(() => Say(pippi, "WHERE", 2.5)));
+        lines.TweenInterval(1.6);
+        lines.TweenCallback(Callable.From(() => Say(boss.Creature, "SILENCE", 1.7)));
+    }
+
+    internal static async Task Farewell(Ppy boss)
+    {
+        if (Speaker(boss) is not { } pippi || boss.Creature.GetCreatureNode() is not { } node) return;
+        var tree = node.GetTree();
+        Say(boss.Creature, "DEFEAT", 2.15);
+        await tree.ToSignal(tree.CreateTimer(1.12), SceneTreeTimer.SignalName.Timeout);
+        if (!GodotObject.IsInstanceValid(node) || !node.IsInsideTree()) return;
+        Say(pippi, "REPLY", 2.8);
+        await tree.ToSignal(tree.CreateTimer(.85), SceneTreeTimer.SignalName.Timeout);
+    }
 }
 
 public sealed class PpyBeforeFourthAct : PpyTransition;

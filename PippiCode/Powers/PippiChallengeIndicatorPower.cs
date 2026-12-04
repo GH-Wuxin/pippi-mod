@@ -11,7 +11,9 @@ namespace Pippi.PippiCode.Powers;
 public abstract class PippiChallengeIndicatorPower : PippiPower
 {
     internal abstract string StableIconCode { get; }
-    protected override string SmartDescriptionLocKey => IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
+    protected override string SmartDescriptionLocKey => IsMutable && this is HiddenEnemyChallengePower && Owner?.Monster is Act4.Ppy
+        ? Id.Entry + (PippiChallengeModes.Whitecar(Owner.CombatState?.RunState) ? ".bossWhitecar" : ".boss")
+        : IsMutable && PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState)
         && this is (HiddenEnemyChallengePower or DoubleTimeChallengePower or NightcoreChallengePower)
         ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
     internal void Signal() => Flash();

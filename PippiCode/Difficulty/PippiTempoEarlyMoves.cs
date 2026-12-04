@@ -129,7 +129,7 @@ internal static class PippiTempoEarlyMoves
             if (native.Id == "FIRE_MOVE" && candidate.Id == "RELOAD_MOVE")
                 return new(candidate.Intents, async _ =>
                 {
-                    await CreatureCmd.GainBlock(monster.Creature, 3m, ValueProp.Move, null);
+                    await CreatureCmd.GainBlock(monster.Creature, WhitecarRules.Reload, ValueProp.Move, null);
                 });
             if (native.Id == "RELOAD_MOVE" && candidate.Id == "FIRE_MOVE")
                 return new(candidate.Intents, async _ =>

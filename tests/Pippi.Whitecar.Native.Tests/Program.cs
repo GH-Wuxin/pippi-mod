@@ -23,7 +23,7 @@ int checks = 0;
 void Assert(bool condition,string label) { if (!condition) throw new Exception(label); ++checks; Console.WriteLine("PASS "+label); }
 var harmony = new Harmony("pippi.whitecar.native.test");
 void Patch(string type,int expect) => Assert(harmony.CreateClassProcessor(M(type)).Patch()?.Count == expect,type+" patch targets");
-foreach (var (t,c) in new[]{("WhitecarMap+ExtendActiveActs",1),("WhitecarMap+GoldenPath",1),
+foreach (var (t,c) in new[]{
     ("FlashlightDisplay+EnemyTips",1),("FlashlightDisplay+Stats",1),("FlashlightDisplay+PowerPopups",3),
     ("HiddenCombat+EnemyOpeningProtection",1),("HiddenCombat+FinishShieldHit",1),("HiddenBlockHud+RenderBlock",3)})
     Patch(t,c);
@@ -33,7 +33,10 @@ M("PippiTempoCombat").GetMethod("Install",all)!.Invoke(null,[harmony]);
 Assert((bool)M("PippiTempoCombat").GetField("installed",all)!.GetValue(null)!,"DT/NC real move adapters and execution hook installed");
 void VerifyCall(MethodBase target,string name,int expected) => Assert(PatchProcessor.GetCurrentInstructions(target)
     .Count(op=>op.operand is MethodInfo m && m.Name==name)==expected, target.Name+" => "+name+" x"+expected);
-VerifyCall(G("GoldenPathActMap").GetConstructors().Single(),"Extend",1);
+M("WhitecarRules").GetMethod("Install",all)!.Invoke(null,[harmony]);
+foreach (var patch in M("WhitecarRules").GetNestedTypes(all).Where(t=>t.IsDefined(typeof(HarmonyPatch),false)))
+    harmony.CreateClassProcessor(patch).Patch();
+VerifyCall(G("GoldenPathActMap").GetConstructors().Single(),"Extend",0);
 VerifyCall(G("Creature").GetProperty("HoverTips")!.GetMethod!,"ForTips",1);
 VerifyCall(G("NCreature").GetMethod("UpdateIntent",all)!,"Preview",1);
 VerifyCall(G("CreatureCmd").GetMethod("GetDamageResults",all)!,"DisplayedBlock",2);
@@ -90,10 +93,10 @@ void AssertMap(int players,bool wc) {
  var vanillaGraph=GenerateStandard(false);
  if(wc) Configure(testRun,64);
  Assert(IsWhite(testRun)==wc,"saved selection (players="+players+" Whitecar="+wc+")");
- Assert((int)count.Invoke(act,[players>1])! == vanilla+(wc?3:0),"native standard/Spoils/encounter room count");
- Assert(Rows()==baselineRows+(wc?3:0),"real Golden Compass graph rows");
+ Assert((int)count.Invoke(act,[players>1])! == vanilla,"native standard/Spoils/encounter room count");
+ Assert(Rows()==baselineRows,"real Golden Compass graph rows");
  var graph=GenerateStandard(true);
- Assert(NumberOfRows(graph)==NumberOfRows(vanillaGraph)+(wc?3:0),"real standard map row count");
+ Assert(NumberOfRows(graph)==NumberOfRows(vanillaGraph),"real standard map row count");
  var boss=standard.GetProperty("BossMapPoint")!.GetValue(graph)!;
  var second=standard.GetProperty("SecondBossMapPoint")!.GetValue(graph)!;
  int Row(object point) {var coord=point.GetType().GetField("coord")!.GetValue(point)!;return (int)coord.GetType().GetField("row")!.GetValue(coord)!;}
@@ -110,8 +113,8 @@ if(export!=null && import!=null){
  import.Invoke(saved,[restored,properties]);
  Assert(IsWhite(restored)&&Convert.ToInt32(indexer.GetValue(saved,[restored]))==65,"BaseLib save export/import retains HD+Whitecar");
 }
-foreach(int players in new[]{1,2})foreach(bool wc in new[]{false,true}) AssertMap(players,wc);
-// Follow a 100-HP enemy through a penetrating hit, then six independent hits. Calling
+foreach(int players in new[]{1,2,3,4})foreach(bool wc in new[]{false,true}) AssertMap(players,wc);
+// Follow a 100-HP enemy through a penetrating hit, then two independent hits. Calling
 // the installed HD debit/promotion hooks separately verifies the actual-hit boundary.
 var enemy=RuntimeHelpers.GetUninitializedObject(G("Creature"));var combat=RuntimeHelpers.GetUninitializedObject(G("CombatState"));
 void F(object obj,string field,object v)=>AccessTools.Field(obj.GetType(),field).SetValue(obj,v);
@@ -119,7 +122,7 @@ F(combat,"<RunState>k__BackingField",run); F(combat,"<RoundNumber>k__BackingFiel
 F(enemy,"<CombatState>k__BackingField",combat); F(enemy,"_currentHp",100); F(enemy,"_maxHp",100);
 F(enemy,"<Side>k__BackingField",Enum.Parse(G("CombatSide"),"Enemy"));
 var hc=M("HiddenCombat");var layer=Activator.CreateInstance(hc.GetNestedType("Layer",all)!,true)!;
-F(layer,"Size",20);F(layer,"Remaining",20);F(layer,"Round",1);F(layer,"Whitecar",true);
+F(layer,"Size",8);F(layer,"Remaining",8);F(layer,"Round",1);F(layer,"Whitecar",true);
 var table=hc.GetField("Layers",all)!.GetValue(null)!;table.GetType().GetMethod("Add")!.Invoke(table,[enemy,layer]);
 int Remaining()=>(int)hc.GetMethod("VisibleLayer",all)!.Invoke(null,[enemy])!;
 var slot=hc.GetField("CurrentHit",all)!.GetValue(null)!;
@@ -128,7 +131,7 @@ var empty=Array.CreateInstance(G("DamageResult"),0);
 var finished=typeof(Task).GetMethod("FromResult")!.MakeGenericMethod(damageResults).Invoke(null,[empty])!;
 var promote=hc.GetNestedType("FinishShieldHit",all)!.GetMethod("PromoteAfterHit",all)!;
 var debit=hc.GetMethod("AfterDamageBlock",all)!;
-var percentages=new[]{20,16,12,8,4,2,1,0};
+var percentages=new[]{8,4,2,0};
 for(int i=0;i<percentages.Length-1;i++) {
  var original=percentages[i];var scope=Activator.CreateInstance(hc.GetNestedType("HitScope",all)!,true)!;
  slot.GetType().GetProperty("Value")!.SetValue(slot,scope);

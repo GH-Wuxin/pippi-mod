@@ -15,6 +15,12 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     [ConfigHoverTip(true)]
     public static bool PippiAncientsOnly { get; set; }
 
+    [ConfigHoverTip(true)]
+    public static bool FastSolo { get; set; }
+
+    [ConfigHoverTip(true)]
+    public static bool FastParty { get; set; } = true;
+
     private static int _beatmapVolume = 72;
     internal static event Action<int>? BeatmapVolumeChanged;
 

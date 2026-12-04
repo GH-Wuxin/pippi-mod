@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Character;
@@ -14,7 +15,10 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(10, ValueProp.Move),
-        new DynamicVar("StrengthLoss", 4), new DynamicVar("DexterityLoss", 5), new DynamicVar("Times", 5)];
+        new DynamicVar("Times", 5)];
+
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        HoverTipFactory.FromPowerWithPowerHoverTips<OopartPower>(Light ? 3 : 7);
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
@@ -30,8 +34,9 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
             // Decide from this target's starting debuffs. The first pair from
             // this play must never switch the rest of its stream into a batch.
             bool alreadyMarked = enemy.GetPowerAmount<VulnerablePower>() > 0 && enemy.GetPowerAmount<WeakPower>() > 0;
-            await PowerCmd.Apply<StrengthPower>(context, enemy, -DynamicVars["StrengthLoss"].IntValue, Owner.Creature, this);
-            await PowerCmd.Apply<DexterityPower>(context, enemy, -DynamicVars["DexterityLoss"].IntValue, Owner.Creature, this);
+            int loss = OopartPower.Loss(Light, enemy.GetPowerAmount<OopartPower>());
+            if (loss > 0)
+                await PowerCmd.Apply<OopartPower>(context, enemy, loss, Owner.Creature, this);
             // Resolve stat loss first. Remaining Artifact must still intercept
             // each individual application, in the original alternating order.
             int times = DynamicVars["Times"].IntValue;
@@ -44,18 +49,13 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
         }
     }
 
-    // This hook reports the amount after Artifact and all power modifiers, including a loss that reaches zero.
-    // Measuring the requested amount (or testing the returned power for null) would incorrectly grant Strength later.
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
         decimal amount, Creature? applier, CardModel? cardSource)
     {
         if (cardSource != this || power.Owner.Side == Owner.Creature.Side)
             return Task.CompletedTask;
 
-        if (power is StrengthPower && amount < 0)
-            RareCombatState.RecordTemporaryStrength(power.Owner, (int)-amount);
-        if ((power is StrengthPower or DexterityPower && amount < 0) ||
-            (power is VulnerablePower or WeakPower && amount > 0))
+        if (amount > 0 && power is OopartPower or VulnerablePower or WeakPower)
             PippiOopartsBurst.Queue(power.Owner);
         return Task.CompletedTask;
     }
@@ -63,8 +63,6 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
     protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(10);
-        DynamicVars["StrengthLoss"].UpgradeValueBy(2);
-        DynamicVars["DexterityLoss"].UpgradeValueBy(2);
         DynamicVars["Times"].UpgradeValueBy(2);
     }
 }

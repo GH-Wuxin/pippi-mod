@@ -88,6 +88,13 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if (suite.EndsWith("-lazer-story", StringComparison.Ordinal))
+            {
+                await VerifyLazerStory(game, light);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.EndsWith("-act4", StringComparison.Ordinal))
             {
                 await VerifyFourthAct(game, light);
@@ -140,6 +147,13 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 twins && !light ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite.StartsWith("wc-"))
+            {
+                await VerifyWhitecar(player, suite[3..]);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (twins)
             {
                 await VerifyTwins(player, light);

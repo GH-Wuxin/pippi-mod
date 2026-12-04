@@ -16,8 +16,6 @@ internal static class PpyPresentation
 {
     private const string SoundRoot = MainFile.ResPath + "/audio/act4/";
     private const string StagePath = MainFile.ResPath + "/scenes/act4/ppy_performance.tscn";
-    private const string Glow = "Pippi300Glow";
-    private static readonly Color Blue = new("80dfff");
     private static WeakReference<ShaderMaterial>? _settings;
     private static readonly Dictionary<string, AudioStream> Sounds = [];
     private static readonly double[] RiseTimes = [0.072, 0.087, 0.075, 0.066, 0.061, 0.062, 0.057, 0.064, 0.075, 0.105];
@@ -211,31 +209,6 @@ internal static class PpyPresentation
             }
         }
         Play(cue switch { "loud" => "loud", "quiet" => "quiet", "streams" => "stream", "save" => "save", _ => "select" });
-    }
-
-    internal static void MarkCard(CardModel card, bool enabled)
-    {
-        if (NCard.FindOnTable(card, MegaCrit.Sts2.Core.Entities.Cards.PileType.Hand) is not { } face)
-            return;
-        var old = face.GetNodeOrNull<Panel>(Glow);
-        if (!enabled)
-        {
-            old?.QueueFree();
-            return;
-        }
-        if (old != null)
-            return;
-        var panel = new Panel { Name = Glow, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 2 };
-        var shell = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = Blue,
-            ShadowColor = new Color(Blue, 0.48f), ShadowSize = 14 };
-        shell.SetBorderWidthAll(4);
-        shell.SetCornerRadiusAll(16);
-        panel.AddThemeStyleboxOverride("panel", shell);
-        face.AddChild(panel);
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var tween = panel.CreateTween().SetLoops();
-        tween.TweenProperty(panel, "modulate:a", 0.51f, 0.43).SetTrans(Tween.TransitionType.Sine);
-        tween.TweenProperty(panel, "modulate:a", 1.0f, 0.43).SetTrans(Tween.TransitionType.Sine);
     }
 
     private static void Pose(Sprite2D figure, string frame, bool right = false)

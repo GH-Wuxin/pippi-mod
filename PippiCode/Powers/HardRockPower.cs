@@ -22,43 +22,23 @@ public sealed class HardRockPower : PippiPower
     public override string CustomPackedIconPath => $"{MainFile.ResPath}/images/ui/hard_rock.png";
     public override string CustomBigIconPath => CustomPackedIconPath;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<StrengthPower>()];
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("FirstRound", 0), new DynamicVar("FirstStrength", 0),
-         new DynamicVar("SecondRound", 0), new DynamicVar("SecondStrength", 0)];
-
+    private int _phase = -1;
+    private int _phaseRound;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Gain", 1)];
     protected override string SmartDescriptionLocKey
     {
         get
         {
-            var run = IsMutable ? Owner?.CombatState?.RunState : null;
-            if (IsMutable && Owner?.Monster is Act4.Ppy)
-                return Id.Entry + (PippiChallengeModes.Whitecar(run) ? ".fourthWhitecar" : ".fourth");
-            if (run == null || !PippiChallengeModes.Whitecar(run))
-                return base.SmartDescriptionLocKey;
-
-            return run.CurrentActIndex switch
-            {
-                0 => Id.Entry + ".whitecarAct1",
-                1 => Id.Entry + ".whitecarAct2",
-                2 => Id.Entry + ".whitecarAct3",
-                _ => base.SmartDescriptionLocKey
-            };
+            if (!IsMutable || Owner?.CombatState?.RunState is not { } run) return base.SmartDescriptionLocKey;
+            bool whitecar = PippiChallengeModes.Whitecar(run);
+            if (Owner.Monster is Act4.Ppy) return Id.Entry + (whitecar ? ".fourthWhitecar" : ".fourth");
+            return whitecar ? $"{Id.Entry}.whitecarAct{run.CurrentActIndex + 1}" : base.SmartDescriptionLocKey;
         }
     }
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
-        var (firstRound, firstStrength, secondRound, secondStrength) = Owner.CombatState!.RunState.CurrentActIndex switch
-        {
-            0 => (2, 1, 4, 1),
-            1 => (1, 1, 4, 2),
-            2 => (2, 3, 5, 6),
-            _ => (0, 0, 0, 0)
-        };
-        DynamicVars["FirstRound"].BaseValue = firstRound;
-        DynamicVars["FirstStrength"].BaseValue = firstStrength;
-        DynamicVars["SecondRound"].BaseValue = secondRound;
-        DynamicVars["SecondStrength"].BaseValue = secondStrength;
+        DynamicVars["Gain"].BaseValue = Owner.CombatState!.RunState.CurrentActIndex + 1;
         return Task.CompletedTask;
     }
 
@@ -68,22 +48,21 @@ public sealed class HardRockPower : PippiPower
         int round = combatState.RoundNumber;
         if (side != CombatSide.Player || round <= _lastGrantRound || !Owner.IsAlive) return;
 
-        int strength;
-        if (Owner.Monster is Act4.Ppy)
-        {
-            strength = PippiChallengeSchedule.FourthStrength(round, PippiChallengeModes.Whitecar(combatState.RunState));
-            if (strength == 0) return;
-        }
-        else if (PippiChallengeModes.Whitecar(combatState.RunState))
-        {
-            strength = PippiChallengeSchedule.WhitecarStrength(combatState.RunState.CurrentActIndex, round);
-            if (strength == 0) return;
-        }
-        else if (round == DynamicVars["FirstRound"].IntValue) strength = DynamicVars["FirstStrength"].IntValue;
-        else if (round == DynamicVars["SecondRound"].IntValue) strength = DynamicVars["SecondStrength"].IntValue;
-        else return;
-
         _lastGrantRound = round;
+        int act = combatState.RunState.CurrentActIndex;
+        bool whitecar = PippiChallengeModes.Whitecar(combatState.RunState);
+        if (Owner.Monster is Act4.Ppy boss)
+        {
+            if (boss.Rising) return;
+            if (!whitecar)
+            {
+                if (_phase != boss.Phase) { _phase = boss.Phase; _phaseRound = 0; }
+                round = ++_phaseRound;
+            }
+            act = 3;
+        }
+        int strength = PippiChallengeSchedule.Strength(act, round, whitecar);
+        if (strength == 0) return;
         Flash();
         await PowerCmd.Apply<StrengthPower>(choiceContext, Owner, strength, Owner, null);
     }

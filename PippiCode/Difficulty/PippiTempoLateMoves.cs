@@ -166,7 +166,7 @@ internal static class PippiTempoLateMoves
                 .WithHitCount(repeater ? 1 : 2).WithNoAttackerAnim()
                 .WithHitFx("vfx/vfx_attack_blunt", null, "blunt_attack.mp3").Execute(null);
             if (repeater)
-                await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), monster.Creature, 2m, monster.Creature, null);
+                await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), monster.Creature, WhitecarRules.Repeater, monster.Creature, null);
         });
     }
 

@@ -30,6 +30,7 @@ internal static class PippiOopartsBurst
             canvas.AddChild(burst);
             burst.Call("attach_backdrop", backdrop, actor.Hitbox);
         }
+        burst.SetMeta("pippi_spacing", FastPresentation.OopartSpacing);
         burst.Call("enqueue", actor.VfxSpawnPosition, groupHit);
     }
 }

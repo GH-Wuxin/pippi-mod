@@ -7,16 +7,21 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.MonsterMoves.Intents;
+using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Powers;
 
 public static partial class ReplayCheck
 {
     private static async Task VerifyOoparts(Player player, string suite)
     {
         Engine.TimeScale = 1;
+        if (suite.Contains("-quick-"))
+            ModType("Settings.PippiAudioSettings").GetProperty("FastSolo")!.SetValue(null, true);
         SaveManager.Instance.PrefsSave.FastMode = suite.Contains("-instant-", StringComparison.Ordinal)
             ? FastModeType.Instant : FastModeType.Fast;
         var combat = ((CombatRoom)player.RunState.CurrentRoom!).CombatState;
@@ -46,7 +51,7 @@ public static partial class ReplayCheck
                 if (artifact || i == 0)
                     await PowerCmd.Apply<WeakPower>(setup, enemy, 3, player.Creature, null);
                 if (artifact)
-                    await PowerCmd.Apply<ArtifactPower>(setup, enemy, i == 0 ? 3 : 2, enemy, null);
+                    await PowerCmd.Apply<ArtifactPower>(setup, enemy, i == 0 ? 2 : 1, enemy, null);
             }
         }
         var initial = enemies.Select(e => (Vulnerable: e.GetPowerAmount<VulnerablePower>(),
@@ -97,8 +102,7 @@ public static partial class ReplayCheck
             var enemy = enemies[i];
             var prior = initial[i];
             var shown = native.Applied.Where(x => x.Target == enemy).Select(x => x.Power).ToArray();
-            // With three Artifact, two charges intercept the stat losses and
-            // the third intercepts only the first individual Vulnerable.
+            // Artifact blocks OOPART once. A second charge stops only the first Vulnerable.
             int vulnerable = resisted ? 0 : times - (artifact && i == 0 ? 1 : 0);
             int weak = resisted ? 0 : times;
             bool batch = mixed && i == 0 || artifact && i != 0;
@@ -108,13 +112,34 @@ public static partial class ReplayCheck
             Check("Final Vulnerable stacks", enemy.GetPowerAmount<VulnerablePower>(), prior.Vulnerable + vulnerable);
             Check("Final Weak stacks", enemy.GetPowerAmount<WeakPower>(), prior.Weak + weak);
             Check("Artifact consumed once per blocked application", enemy.GetPowerAmount<ArtifactPower>(),
-                Math.Max(0, prior.Artifact - 2 - 2 * times));
+                Math.Max(0, prior.Artifact - 1 - 2 * times));
             Check("Native Vulnerable applications", shown.Count(t => t == typeof(VulnerablePower)), vfxVulnerable);
             Check("Native Weak applications", shown.Count(t => t == typeof(WeakPower)), vfxWeak);
-            Check("Native Strength loss", shown.Count(t => t == typeof(StrengthPower)), stats);
-            Check("Native Dexterity loss", shown.Count(t => t == typeof(DexterityPower)), stats);
+            Check("OOPART applications", shown.Count(t => t == typeof(OopartPower)), stats);
+            Check("OOPART amount", enemy.GetPowerAmount<OopartPower>(), stats * (suite.StartsWith("light") ? 3 : 7));
             Check($"Enemy {i + 1} gets the group hit and one burst per successful application",
-                bursts[i].Values.Sum(), 1 + stats * 2 + vfxVulnerable + vfxWeak);
+                bursts[i].Values.Sum(), 1 + stats + vfxVulnerable + vfxWeak);
+        }
+
+        if (!suite.Contains("-stack-")) return;
+        await CaptureOopartsFrame("settled", .25);
+        int expected = suite.StartsWith("light") ? 3 : 8;
+        await PlayTestCard(player, combat.CreateCard<Ooparts>(player), null);
+        await CaptureOopartsFrame("second-application", .45);
+        foreach (var enemy in enemies)
+        {
+            Check("second OOPART amount", enemy.GetPowerAmount<OopartPower>(), expected);
+            var attack = new SingleAttackIntent(100);
+            int preview = attack.GetSingleDamage([player.Creature], enemy);
+            int strength = enemy.GetPowerAmount<StrengthPower>();
+            int dexterity = enemy.GetPowerAmount<DexterityPower>();
+            decimal reduced = await CreatureCmd.GainBlock(enemy, 100m, ValueProp.Move, null);
+            await PowerCmd.Remove<OopartPower>(enemy);
+            decimal restored = await CreatureCmd.GainBlock(enemy, 100m, ValueProp.Move, null);
+            Check("OOPART reduces actual block", (int)(restored - reduced), expected);
+            Check("attack preview recovers after cleanse", attack.GetSingleDamage([player.Creature], enemy) > preview ? 1 : 0, 1);
+            Check("no extra Strength on cleanse", enemy.GetPowerAmount<StrengthPower>(), strength);
+            Check("no extra Dexterity on cleanse", enemy.GetPowerAmount<DexterityPower>(), dexterity);
         }
     }
 

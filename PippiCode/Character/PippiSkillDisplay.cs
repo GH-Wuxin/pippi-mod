@@ -102,6 +102,7 @@ internal sealed class PippiSkillDisplay
         _motion = body.Call("begin_skill", (int)style).AsInt32();
         if (Owner.GetBackVfxContainer() is { } backLayer)
             stage.Call("set_back_layer", backLayer);
+        FastPresentation.Pace(stage);
         stage.Call("begin", (int)style, body, creature.VfxSpawnPosition, Owner.GetPowerAmount<BpmPower>());
         Current.Value = this;
     }

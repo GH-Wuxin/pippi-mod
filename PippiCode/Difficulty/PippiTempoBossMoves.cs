@@ -214,14 +214,14 @@ internal static class PippiTempoBossMoves
                 var (damage, hits, animation) = candidate.Id switch
                 {
                     "SWIPE_MOVE" => (swipe!(monster), 1, "Attack"),
-                    "SPEW_COINS_MOVE" => (2, 8, "spew"),
+                    "SPEW_COINS_MOVE" => (2, WhitecarRules.MerchantHits, "spew"),
                     _ => (relic!(monster), 1, "throw")
                 };
                 await DamageCmd.Attack(damage).FromMonster(monster).WithHitCount(hits).OnlyPlayAnimOnce()
                     .WithAttackerAnim(animation, .15f).WithAttackerFx(null, AttackSfx?.Invoke(monster))
                     .WithHitFx("vfx/vfx_attack_slash").Execute(null);
                 if (candidate.Id == "THROW_RELIC_MOVE")
-                    await PowerCmd.Apply<FrailPower>(new ThrowingPlayerChoiceContext(), targets, 1m, monster.Creature, null);
+                    await PowerCmd.Apply<FrailPower>(new ThrowingPlayerChoiceContext(), targets, WhitecarRules.MerchantFrail, monster.Creature, null);
             });
         });
     }

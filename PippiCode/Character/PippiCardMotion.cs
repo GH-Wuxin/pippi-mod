@@ -25,7 +25,7 @@ internal static class PippiCardMotion
         using var motion = style == SignatureAttack.None ? null : PippiSignatureAttack.Begin(
             owner, style, PippiCardAttacks.EnemyHitEffect, anchors, attack, phase);
         if (style == SignatureAttack.AimLock && motion is not null)
-            await Cmd.CustomScaledWait(0.24f, 0.34f);
+            await FastPresentation.Windup(0.24f, 0.34f);
         return await attack.Execute(context);
     }
 

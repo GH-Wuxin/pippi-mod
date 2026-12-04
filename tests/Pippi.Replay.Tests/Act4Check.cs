@@ -39,6 +39,7 @@ public static partial class ReplayCheck
 {
     private static async Task VerifyFourthAct(NGame game, bool light)
     {
+        bool wc = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.Contains("-whitecar-") == true;
         var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
         MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("rest_site_ftue");
         if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is { Length: > 0 })
@@ -48,6 +49,7 @@ public static partial class ReplayCheck
             "PPY4CHECK", light ? GameMode.Dread : GameMode.Standard, false, 10, null);
         var manager = RunManager.Instance;
         var run = player.RunState;
+        if (wc) SetChallenges((RunState)run, 64);
         bool hadDoubleBoss = run.Acts[2].HasSecondBoss;
         Check("Native third act keeps Double Boss before the transition", hadDoubleBoss ? 1 : 0, 1);
         await manager.EnterAct(2, doTransition: false);
@@ -57,7 +59,8 @@ public static partial class ReplayCheck
         Check("The two actors share the native Architect scene",
             NCombatRoom.Instance!.CreatureNodes.Any(n => n.Entity.Player == player) &&
             NCombatRoom.Instance.CreatureNodes.Any(n => n.Entity.Monster is Ppy) ? 1 : 0, 1);
-        string[] lines = ["你怎么来这当boss了？", "mocha都能当先古之民，我怎么不能当boss?", "接招吧！", "先别急"];
+        string[] lines = Enumerable.Range(0, 11).Select(i =>
+            new MegaCrit.Sts2.Core.Localization.LocString("events", "PIPPI-PPY_BEFORE_FOURTH_ACT.dialogue." + i).GetFormattedText()).ToArray();
         for (int line = 0; line < lines.Length; line++)
         {
             string expectedLine = lines[line];
@@ -181,6 +184,13 @@ public static partial class ReplayCheck
 
         await manager.EnterMapCoord(points[3].coord);
         await manager.EnterMapCoord(points[4].coord);
+        var spoken = new List<string>();
+        void RecordLine(Node node)
+        {
+            if (node is NSpeechBubbleVfx bubble && HarmonyLib.AccessTools.Field(typeof(NSpeechBubbleVfx), "_text").GetValue(bubble) is string line)
+                spoken.Add(line);
+        }
+        ((SceneTree)Engine.GetMainLoop()).NodeAdded += RecordLine;
         await manager.EnterMapCoord(points[5].coord);
         await WaitFor(() => CombatManager.Instance.IsInProgress && player.PlayerCombatState is { Phase: PlayerTurnPhase.Play }, "ppy combat");
         var combat = player.Creature.CombatState!;
@@ -203,19 +213,70 @@ public static partial class ReplayCheck
         Check("First Settings stat lands at combat start",
             player.Creature.GetPowerAmount<DexterityPower>() >= (light ? 8 : 10) ? 1 : 0, 1);
         Check("The first bar has its mode-specific base health", boss.MaxHp, light ? 300 : 800);
-        await CreatureCmd.SetMaxHp(player.Creature, 4000);
-        await CreatureCmd.Heal(player.Creature, 4000);
+        await CreatureCmd.SetMaxHp(player.Creature, 50_000_000);
+        await CreatureCmd.Heal(player.Creature, 50_000_000);
 
+        Check("Opening !ban scope", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
+        if (wc) Check("Whitecar opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 108);
         await Hurt(100000);
-        Check("The opening phase stays at one HP until ppy moves", boss.CurrentHp, 1);
+        Check("Opening HP floor", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : 1);
         await CreatureCmd.Kill(boss);
-        Check("An instant kill before the first action also leaves one HP", boss.CurrentHp, 1);
+        Check("Instant kill respects Ready", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : 1);
         var performance = boss.GetCreatureNode()!.Visuals.GetNode<Node>("Visuals/PpyPerformance");
         var punchFrame = CaptureFourthFrame("06-ppy-strike", "jab4");
         await MoveTo("CALIBRATE");
         await punchFrame;
         Check("Opening strike lands once", performance.Get("_contacts").AsInt32(), 1);
-        Check("The opening move grants the mode-specific Artifact", boss.GetPowerAmount<ArtifactPower>(), light ? 6 : 24);
+        Check("The opening move grants the mode-specific Artifact", boss.GetPowerAmount<ArtifactPower>(), wc ? 128 : light ? 6 : 24);
+        if (wc)
+        {
+            async Task Opening(string id)
+            {
+                var move = ppy.MoveStateMachine!.States[id];
+                var play = (Func<IReadOnlyList<Creature>, Task>)HarmonyLib.AccessTools.Field(move.GetType(), "_onPerform").GetValue(move)!;
+                await play([player.Creature]);
+            }
+            await PowerCmd.Remove<ArtifactPower>(player.Creature);
+            var first = (MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine.MoveState)ppy.MoveStateMachine!.States["CALIBRATE"];
+            var extra = (MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine.MoveState)ppy.MoveStateMachine.States["WARMUP_FINISH"];
+            var raw = extra.Intents.OfType<AttackIntent>().Single();
+            int Predicted() => ((AttackIntent)HarmonyLib.AccessTools.Method(ModType("Difficulty.TempoForecast"), "Next")
+                .Invoke(null, [boss, first, extra, raw])!).GetSingleDamage([player.Creature], boss);
+            await PowerCmd.Apply<ArtifactPower>(context, player.Creature, 14, player.Creature, null);
+            int protectedDamage = Predicted();
+            await PowerCmd.Decrement(player.Creature.GetPower<ArtifactPower>()!);
+            Check("Thirteen Artifact charges leave Vulnerable exposed", Predicted() > protectedDamage ? 1 : 0, 1);
+            await PowerCmd.Remove<ArtifactPower>(player.Creature);
+            int predicted = Predicted();
+            var before = player.Creature.Powers.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Amount);
+            await Opening("CALIBRATE");
+            Check("Forecast matches the next attack after the buff and Vulnerable", raw.GetSingleDamage([player.Creature],boss), predicted);
+            foreach (var power in new PowerModel[] { ModelDb.Power<WeakPower>(), ModelDb.Power<VulnerablePower>(),
+                ModelDb.Power<FrailPower>(), ModelDb.Power<PoisonPower>(), ModelDb.Power<DoomPower>(),
+                ModelDb.Power<StrengthPower>(), ModelDb.Power<DexterityPower>() })
+            {
+                Check("Calibrate " + power.Id, (player.Creature.GetPower(power.Id)?.Amount ?? 0) - before.GetValueOrDefault(power.Id),
+                    power is StrengthPower or DexterityPower ? -6 : 5);
+                if (player.Creature.GetPower(power.Id) is { } applied) await PowerCmd.Remove(applied);
+            }
+            Check("Calibrate block", boss.Block, 1000);
+            Check("Calibrate Strength", boss.GetPowerAmount<StrengthPower>(), 12);
+            int contacts = performance.Get("_contacts").AsInt32();
+            await Opening("WARMUP_STREAM");
+            Check("Opening stream", performance.Get("_contacts").AsInt32() - contacts, 18);
+            await CreatureCmd.SetCurrentHp(boss, boss.MaxHp / 2);
+            await PrepareCleanseTest(player, context);
+            await Opening("CLEAR_WARMUP");
+            Check("First cleanse removes all Intangible", player.Creature.GetPowerAmount<IntangiblePower>(), 0);
+            Check("Three layers removed, not the entire ability", player.Creature.GetPowerAmount<HalfTimeModPower>(), 9);
+            Check("BPM and Combo survive", player.Creature.HasPower<BpmPower>() && player.Creature.HasPower<ComboPower>() ? 1 : 0, 1);
+            await PowerCmd.Remove<HalfTimeModPower>(player.Creature);
+            Check("Opening heal", boss.CurrentHp, boss.MaxHp * 65 / 100);
+            await Opening("WARMUP_FINISH");
+            Check("Opening Ritual", boss.GetPowerAmount<RitualPower>(), 4);
+            Check("!ban is active on the first bar", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+            await PowerCmd.Decrement(boss.GetPower<ArtifactPower>()!);
+        }
         await PowerCmd.Apply<StrengthPower>(context, boss, 7, boss, null);
         double priorSpeed = Engine.TimeScale;
         if (Environment.GetEnvironmentVariable("PIPPI_ACT4_FRAME_DIR") is { Length: > 0 })
@@ -235,10 +296,35 @@ public static partial class ReplayCheck
         Engine.TimeScale = priorSpeed;
         Check("Second bar and clean base Strength", boss.MaxHp, light ? 400 : 1100);
         Check("Strength clears at the phase change", boss.GetPowerAmount<StrengthPower>(), 0);
+        if (wc)
+        {
+            await Hurt(100000);
+            Check("Second Ready floor", boss.CurrentHp, boss.MaxHp * 9 / 10);
+            Check("Only unspent Artifact survives", boss.GetPowerAmount<ArtifactPower>(), 127);
+            Check("Ritual persists into bar two", boss.GetPowerAmount<RitualPower>(), 4);
+            await CreatureCmd.Heal(boss, boss.MaxHp);
+        }
         await MoveTo("TIMING_STREAM");
+        if (wc)
+        {
+            Check("Opening drain has expired", player.Creature.HasPower<PpyDrainEnergyPower>() ? 1 : 0, 0);
+            var drain = await PowerCmd.Apply<PpyDrainEnergyPower>(context, player.Creature, 2, boss, null);
+            Check("Whitecar opening draw reduction", (int)drain!.ModifyHandDraw(player, 8), 5);
+            await PowerCmd.Remove(drain);
+        }
         int contactsBeforeStream = performance.Get("_contacts").AsInt32();
         int beatsBeforeStream = performance.Get("_beats").AsInt32();
         Check("Timing and !ban appear on the first action", boss.HasPower<PpyTimingPower>() && boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        // NCard itself is zero-sized. Check the visible cue, not only the power on ppy.
+        var hand = NCombatRoom.Instance!.Ui.Hand;
+        await WaitFor(() => hand.FindChild("Pippi300Target", true, false) is Node2D { Visible: true },
+            "300 places its number over the local hand");
+        var targetMarker = hand.GetNode<Node2D>("Pippi300Target");
+        Check("300 displays the requested play number",
+            targetMarker.GetNode<Label>("Beat").Text == boss.GetPower<PpyTimingPower>()!.DisplayAmount.ToString() ? 1 : 0, 1);
+        Check("The approach circle has a drawable area",
+            targetMarker.GetNode<Control>("Approach").Size.X > 0 && targetMarker.GetNode<Control>("Approach").Size.Y > 0 ? 1 : 0, 1);
+        Check("Only one card has the pink rim", hand.FindChildren("Pippi300Rim", "TextureRect", true, false).Count, 1);
         var attack = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
         attack.DynamicVars.Damage.BaseValue = decimal.Floor(boss.MaxHp * 0.78m);
         await CardPileCmd.AddGeneratedCardToCombat(attack, PileType.Hand, player);
@@ -249,32 +335,58 @@ public static partial class ReplayCheck
         await WaitFor(() => player.PlayerCombatState!.TurnNumber > 3 && ppy.NextMove.Id == "REPLAY" &&
             player.PlayerCombatState.Phase == PlayerTurnPhase.Play, "threshold attack resolves and !ban advances once");
         Check("A single attack crosses both lines and leaves the boss alive", boss.CurrentHp * 3 <= boss.MaxHp && boss.IsAlive ? 1 : 0, 1);
-        Check("Every timing hit moves the hands", performance.Get("_beats").AsInt32() - beatsBeforeStream, 12);
-        Check("Every timing hit reaches its target", performance.Get("_contacts").AsInt32() - contactsBeforeStream, 12);
+        Check("Every timing hit moves the hands", performance.Get("_beats").AsInt32() - beatsBeforeStream, wc ? 16 : 12);
+        Check("Every timing hit reaches its target", performance.Get("_contacts").AsInt32() - contactsBeforeStream, wc ? 16 : 12);
         Check("The intended stream was executed before Replay", ppy.NextMove.Id == "REPLAY" ? 1 : 0, 1);
         await Hurt(100000);
         await MoveTo("SPIN_OPEN");
+        await WaitFor(() => hand.FindChild("Pippi300Target", true, false) == null &&
+            hand.FindChild("Pippi300Rim", true, false) == null, "300 clears the marker and rim after the phase change");
         Check("Third bar has the approved HP", boss.MaxHp, light ? 500 : 1400);
+        Check("!ban survives into the spinner", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        int inherited = boss.GetPowerAmount<RitualPower>();
+        if (wc) Check("A missed beat grants persistent Ritual", inherited >= 14 ? 1 : 0, 1);
         await MoveTo("SPIN_ACCELERATE");
-        int unit = (int)Math.Ceiling(boss.MaxHp * (light ? 0.12m : 0.15m));
-        await Hurt(2 * unit);
-        await MoveTo("SPIN_FINISH");
+        if (wc) Check("Spinner acceleration attack", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 100);
+        int unit = (int)Math.Ceiling(boss.MaxHp * (wc || light ? 0.12m : 0.15m));
+        if (wc)
+        {
+            await PlayStrike((int)Math.Ceiling(boss.MaxHp * .31m));
+            await WaitFor(() => ppy.NextMove.Id == "SPIN_FINISH" && player.PlayerCombatState?.Phase == PlayerTurnPhase.Play,
+                "third bar has fresh !ban thresholds");
+            Check("Third-bar !ban executes acceleration", 1, 1);
+        }
+        else
+        {
+            await Hurt(2 * unit);
+            await MoveTo("SPIN_FINISH");
+        }
+        if (wc) Check("Spinner Ritual", boss.GetPowerAmount<RitualPower>(), inherited + 25);
         await Hurt(2 * unit);
         Check("Two sections at two rotations forecast a stun", ppy.NextMove.Intents.Single() is StunIntent ? 1 : 0, 1);
         await MoveTo("SPIN_HEAVY");
+        if (wc) Check("Whitecar spinner finisher", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 180);
         Check("Spinner awards the next-round bonus", boss.HasPower<PpySpinBonusPower>() ? 1 : 0, 1);
         await Hurt(100000);
         await MoveTo("RANK_OPEN");
         int expectedFinal = light ? 600 : 1700;
+        if (wc) Check("Spinner Ritual survives", boss.GetPowerAmount<RitualPower>(), inherited + 25);
+        Check("!ban persists into the final bar", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
         Check("Final bar has the approved HP", boss.MaxHp, expectedFinal);
         if (player.GetRelic<BanchoKick>() == null)
             await RelicCmd.Obtain<BanchoKick>(player);
         await MoveTo("RANK_STREAM");
-        Check("Kick doubles the Hardened Shell limit", boss.GetPowerAmount<HardenedShellPower>(), (int)(expectedFinal * 0.4m));
-        Check("Kick halves the Combo drain", boss.GetPowerAmount<PpyComboDrainPower>(), light ? 25 : 50);
+        Check("Kick doubles the Hardened Shell limit", boss.GetPowerAmount<HardenedShellPower>(), (int)(expectedFinal * (wc ? .16m : .4m)));
+        Check("Kick halves the Combo drain", boss.GetPowerAmount<PpyComboDrainPower>(), wc ? 75 : light ? 25 : 50);
         await PlayStrike(11);
         Check("Attack damage is recorded during the final phase", boss.CurrentHp < boss.MaxHp ? 1 : 0, 1);
+        if (wc) await PowerCmd.Apply<ArtifactPower>(context, player.Creature, 20, player.Creature, null);
         await MoveTo("UNBAN");
+        if (wc)
+        {
+            Check("Rank stream strips Artifact", player.Creature.GetPowerAmount<ArtifactPower>(), 0);
+            Check("Rank stream gives Vulnerable", player.Creature.GetPowerAmount<VulnerablePower>() > 0 ? 1 : 0, 1);
+        }
         await MoveTo("RANK_HEAVY");
         var penalty = player.Creature.GetPower<PpyScorePenaltyPower>();
         var penaltyPreview = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
@@ -285,11 +397,26 @@ public static partial class ReplayCheck
         if (penaltyText != null)
             penalty!.DynamicVars.AddTo(penaltyText);
         Check("!unban names the affected card", penaltyText?.GetFormattedText().Contains(penaltyPreview.Title) == true ? 1 : 0, 1);
+        if (wc)
+        {
+            Check("Penalty percentage", penalty!.DynamicVars["Percent"].IntValue, 30);
+            int strength = boss.GetPowerAmount<StrengthPower>();
+            Check("Heavy base plus native Strength", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!() + strength,
+                strength * boss.GetPowerAmount<RitualPower>() * 10);
+        }
         await MoveTo("RANK_CLEANSE");
         Check("!unban expires at the end of its player turn", player.Creature.HasPower<PpyScorePenaltyPower>() ? 1 : 0, 0);
         await MoveTo("RANK_SHIELD");
         await MoveTo("RANK_REPEAT");
-        Check("The final shield obeys the Kick reduction", boss.Block, (expectedFinal + 1) / 2);
+        Check("The final shield obeys the Kick reduction", boss.Block, wc ? 50 : (expectedFinal + 1) / 2);
+        if (wc)
+        {
+            Check("Final shield grants Intangible", boss.HasPower<IntangiblePower>() ? 1 : 0, 1);
+            await MoveTo("RANK_STREAM");
+            Check("Intangible expires after protecting one player turn", boss.HasPower<IntangiblePower>() ? 1 : 0, 0);
+            Check("Repeated Ritual with Kick", boss.GetPowerAmount<RitualPower>(), inherited + 27);
+            await VerifyFinalExtras(ppy, player, context);
+        }
         int shell = boss.GetPowerAmount<HardenedShellPower>();
         while (boss.CurrentHp > shell)
         {
@@ -301,8 +428,13 @@ public static partial class ReplayCheck
         var finalBody = artwork.GetNode<Sprite2D>("Body");
         var exitFrames = new List<string>();
         var tree = (SceneTree)Engine.GetMainLoop();
+        bool complaint = false, reply = false;
+        string lastQuestion = new MegaCrit.Sts2.Core.Localization.LocString("events", "PIPPI_PPY.DEFEAT").GetFormattedText();
+        string lastReply = new MegaCrit.Sts2.Core.Localization.LocString("events", "PIPPI_PPY.REPLY").GetFormattedText();
         void ObserveExit()
         {
+            complaint |= ContainsBubble(tree, lastQuestion);
+            reply |= ContainsBubble(tree, lastReply);
             if (!GodotObject.IsInstanceValid(finalBody) || !finalBody.IsVisibleInTree()) return;
             var path = finalBody.Texture?.ResourcePath;
             if (!string.IsNullOrEmpty(path) && exitFrames.LastOrDefault() != path)
@@ -315,6 +447,7 @@ public static partial class ReplayCheck
             await WaitFor(() => !CombatManager.Instance.IsInProgress, "final ppy victory");
         }
         finally { tree.ProcessFrame -= ObserveExit; }
+        Check("Both farewell lines appear before the escape ends", complaint && reply ? 1 : 0, 1);
         int last = -1;
         foreach (string cel in new[] { "fall_10", "rise_10", "pivot", "run_4" })
         {
@@ -329,6 +462,20 @@ public static partial class ReplayCheck
         proceed.ForceClick();
         await WaitFor(() => run.CurrentRoom is EventRoom { CanonicalEvent: TheArchitect }, "native Architect after ppy");
         Check("Next opens the original Architect room", 1, 1);
+        tree.NodeAdded -= RecordLine;
+        foreach (var key in new[]{"FOUND","WHERE","SILENCE","DEFEAT","REPLY"})
+            Check("Story line "+key, spoken.Contains(new MegaCrit.Sts2.Core.Localization.LocString("events","PIPPI_PPY."+key).GetFormattedText()) ? 1 : 0, 1);
+        if (Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.Contains("-intro-") == true)
+        {
+            foreach (var key in new[]{"0.ancient","1.char","2.ancient","3.char","4.ancient"})
+            {
+                var line = new MegaCrit.Sts2.Core.Localization.LocString("ancients","THE_ARCHITECT.talk.PIPPI-PIPPI.0-"+key).GetFormattedText();
+                await WaitFor(() => ContainsBubble(tree,line), "first Architect conversation "+key);
+                Check("Architect line "+key, 1, 1);
+                if (key != "4.ancient") await ChooseFourth(0);
+            }
+            await CaptureFourthFrame("09-architect",delay:.9);
+        }
 
         Task Hurt(int damage) => CreatureCmd.Damage(context, new[] { boss }, damage,
             ValueProp.Unpowered | ValueProp.Unblockable, player.Creature, null, null);

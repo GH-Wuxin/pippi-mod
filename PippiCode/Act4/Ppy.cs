@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -19,6 +20,7 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Difficulty;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Act4;
 
@@ -36,6 +38,7 @@ public sealed class Ppy : CustomMonsterModel
     private AttackRecord[] _lastTurn = [];
     private int _banLines;
     private bool _banPending;
+    private GameAction? _banAction;
     private bool _forcedTurn;
     private int _spinWindow;
     private int _spinBank;
@@ -51,8 +54,33 @@ public sealed class Ppy : CustomMonsterModel
     internal bool ForcedTurn => _forcedTurn;
     internal int SpinCircles => _spinBank + Math.Min(2, (int)(_spinDamage / SpinUnit));
     internal bool Light => LightMode.Current;
-    private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * (Light ? 0.12m : 0.15m)));
-    private decimal HeavyBase => Math.Max(0, Creature.GetPowerAmount<StrengthPower>() * (Light ? 9m : 6m));
+    internal int SpinPercent => Whitecar || Light ? 12 : 15;
+    private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * SpinPercent / 100m));
+    internal bool Whitecar => PippiChallengeModes.Whitecar(RunManager.Instance.DebugOnlyGetState());
+    internal int ReadyFloor => Whitecar ? Creature.MaxHp - Creature.MaxHp / 10 : 1;
+    private int OpeningDamage => Whitecar ? 108 : Light ? 18 : 32;
+    private int FinishDamage => Whitecar ? 72 : Light ? 12 : 20;
+    private int SpinHeavy => Whitecar ? 180 : Light ? 58 : 100;
+    internal const int CalibrateStrength = 12;
+    internal const int StatDrains = 6;
+    private int WarmupHits => Whitecar ? 18 : Light ? 10 : 12;
+    private int TimingDamage => Whitecar ? 6 : Light ? 3 : 4;
+    private int TimingHits => Whitecar ? 16 : 12;
+    private int TimingHeavy => Whitecar ? 160 : Light ? 50 : 80;
+    private int StatusCount => Whitecar ? 10 : 5;
+    private int AccelerateDamage => Whitecar ? 100 : Light ? 38 : 70;
+    private int RankDamage => Whitecar ? 5 : Light ? 6 : 4;
+    private int RankHits => Whitecar ? 16 : Light ? 8 : 12;
+    private decimal HeavyBase
+    {
+        get
+        {
+            decimal strength = Creature.GetPowerAmount<StrengthPower>() - Creature.GetPowerAmount<OopartPower>();
+            decimal multiplier = Whitecar ? 10m * Creature.GetPowerAmount<RitualPower>() : Light ? 10 : 7;
+            // The native attack and intent both apply effective Strength once after this base.
+            return Math.Max(0, strength) * multiplier - strength;
+        }
+    }
 
     public override int MinInitialHp => BaseHealth(0, Light);
     public override int MaxInitialHp => MinInitialHp;
@@ -83,6 +111,7 @@ public sealed class Ppy : CustomMonsterModel
         _executor = RunManager.Instance.ActionExecutor;
         _executor.AfterActionExecuted += FinishBannedTurn;
         await Grant<PpyLifePower>(1);
+        if (Whitecar) await StartBan();
         await Act4Settings.ApplyOpeningStats(CombatState);
         PpyPresentation.Initialize(this);
     }
@@ -99,21 +128,21 @@ public sealed class Ppy : CustomMonsterModel
     {
         var phase1 = new[]
         {
-            Move("WARMUP", async targets => { await Attack(targets, Light ? 18 : 32); await Grant<ArtifactPower>(Light ? 6 : 24); },
-                new SingleAttackIntent(Light ? 18 : 32), new BuffIntent()),
+            Move("WARMUP", async targets => { await Attack(targets, OpeningDamage); await Grant<ArtifactPower>(Whitecar ? 128 : Light ? 6 : 24); },
+                new SingleAttackIntent(OpeningDamage), new BuffIntent()),
             Move("CALIBRATE", Calibrate, new DebuffIntent(), new BuffIntent(), new DefendIntent()),
-            Move("WARMUP_STREAM", targets => Attack(targets, 1, Light ? 10 : 12), new MultiAttackIntent(1, () => Light ? 10 : 12)),
-            Move("CLEAR_WARMUP", _ => Cleanse(), new BuffIntent()),
-            Move("WARMUP_FINISH", async targets => { await Attack(targets, Light ? 12 : 20, gesture: "drive"); await Grant<StrengthPower>(Light ? 1 : 2); },
-                new SingleAttackIntent(Light ? 12 : 20), new BuffIntent())
+            Move("WARMUP_STREAM", targets => Attack(targets, 1, WarmupHits), new MultiAttackIntent(1, () => WarmupHits)),
+            Move("CLEAR_WARMUP", ClearWarmup, Whitecar ? [new BuffIntent(), new HealIntent(), new DebuffIntent()] : [new BuffIntent()]),
+            Move("WARMUP_FINISH", async targets => { await Attack(targets, FinishDamage, gesture: "drive"); await FinishBuff(); },
+                new SingleAttackIntent(FinishDamage), new BuffIntent())
         };
         var phase2 = new[]
         {
             Move("ENERGY_DOWN", targets => TapSetup(targets, false), new DebuffIntent()),
-            Move("TIMING_STREAM", targets => Attack(targets, Light ? 3 : 4, 12), new MultiAttackIntent(Light ? 3 : 4, () => 12)),
+            Move("TIMING_STREAM", targets => Attack(targets, TimingDamage, TimingHits), new MultiAttackIntent(TimingDamage, () => TimingHits)),
             Move("REPLAY", PlayReplay, new UnknownIntent()),
-            Move("TIMING_HEAVY", targets => Attack(targets, Light ? 50 : 80, heavy: true), new SingleAttackIntent(Light ? 50 : 80)),
-            Move("TIMING_STATUS", targets => AddStatuses(targets, 5), new StatusIntent(5))
+            Move("TIMING_HEAVY", targets => Attack(targets, TimingHeavy, heavy: true), new SingleAttackIntent(TimingHeavy)),
+            Move("TIMING_STATUS", targets => AddStatuses(targets, StatusCount), new StatusIntent(StatusCount))
         };
         var timingOpening = Move("TIMING_OPEN", targets => TapSetup(targets, true), new BuffIntent(), new DebuffIntent());
         timingOpening.FollowUpState = phase2[1];
@@ -121,19 +150,22 @@ public sealed class Ppy : CustomMonsterModel
         _spinFinish = Move("SPIN_FINISH", FinishSpin, new SingleAttackIntent(Light ? 34 : 60), new HealIntent());
         var phase3 = new[]
         {
-            Move("SPIN_OPEN", SpinStart, new BuffIntent(), new StatusIntent(4)),
-            Move("SPIN_ACCELERATE", SpinAccelerate, new SingleAttackIntent(Light ? 38 : 70)),
+            Move("SPIN_OPEN", SpinStart, new BuffIntent(), new ShuffleIntent(Whitecar ? 6 : 4, Whitecar ? "SPIN_WHITE" : "SPIN")),
+            Move("SPIN_ACCELERATE", SpinAccelerate, Whitecar
+                ? [new SingleAttackIntent(AccelerateDamage), new BuffIntent()] : [new SingleAttackIntent(AccelerateDamage)]),
             _spinFinish,
-            Move("SPIN_HEAVY", targets => Attack(targets, Light ? 58 : 100, heavy: true), new SingleAttackIntent(Light ? 58 : 100))
+            Move("SPIN_HEAVY", targets => Attack(targets, SpinHeavy, heavy: true), new SingleAttackIntent(SpinHeavy))
         };
         var phase4 = new[]
         {
-            Move("RANK_REPEAT", async _ => { await PpyPresentation.Move(this, "boost"); await Grant<StrengthPower>(2); }, new BuffIntent()),
-            Move("RANK_STREAM", RankStream, new MultiAttackIntent(Light ? 6 : 4, () => Light ? 8 : 12), new DebuffIntent()),
+            Move("RANK_REPEAT", async _ => { await PpyPresentation.Move(this, "boost"); await RankBuff(2); }, new BuffIntent()),
+            Move("RANK_STREAM", RankStream, new MultiAttackIntent(RankDamage, () => RankHits), new DebuffIntent()),
             Move("UNBAN", Unban, new DebuffIntent()),
-            Move("RANK_HEAVY", targets => Attack(targets, HeavyBase, heavy: true), new SingleAttackIntent(() => HeavyBase)),
+            Move("RANK_HEAVY", RankHeavy, Whitecar
+                ? [new SingleAttackIntent(() => HeavyBase), new DebuffIntent()]
+                : [new SingleAttackIntent(() => HeavyBase)]),
             Move("RANK_CLEANSE", Transfer, new DebuffIntent(), new BuffIntent()),
-            Move("RANK_SHIELD", _ => Block(Creature.MaxHp), new DefendIntent())
+            Move("RANK_SHIELD", RankShield, Whitecar ? [new DefendIntent(), new BuffIntent()] : [new DefendIntent()])
         };
         var rankOpening = Move("RANK_OPEN", OpenRanking, new BuffIntent());
         rankOpening.FollowUpState = phase4[1];
@@ -161,13 +193,16 @@ public sealed class Ppy : CustomMonsterModel
         new(id, async targets =>
         {
             await perform(targets);
+            bool unlock = !PhaseActed;
             PhaseActed = true;
+            if (unlock) HiddenBlockHud.Refresh(Creature);
             _forcedTurn = false;
         }, intents);
 
     internal async Task Fallen()
     {
         _banPending = false;
+        _banAction = null;
         if (Phase >= 3)
         {
             // Keep the same sprite through the last hit, kneel, recovery and exit.
@@ -180,6 +215,7 @@ public sealed class Ppy : CustomMonsterModel
             {
                 node?.AnimHideIntent();
                 await PpyPresentation.Move(this, "fall");
+                await PpyDialogue.Farewell(this);
                 await PpyPresentation.Move(this, "escape");
             }
             finally
@@ -213,7 +249,9 @@ public sealed class Ppy : CustomMonsterModel
     {
         Phase++;
         PhaseActed = false;
-        BanActive = false;
+        _banLines = 0;
+        _banPending = false;
+        _banAction = null;
         _forcedTurn = false;
         _spinWindow = 0;
         SpinBonus = false;
@@ -226,8 +264,73 @@ public sealed class Ppy : CustomMonsterModel
         decimal hp = HardRockCombat.PhaseHealth(multiplayerHp, this);
         await CreatureCmd.SetMaxHp(Creature, hp);
         await CreatureCmd.Heal(Creature, hp);
+        // The rise is a separate enemy turn. Keep the stacks, but start their
+        // next Strength tick after the first real move of the new phase.
+        if (Whitecar && Creature.GetPower<RitualPower>() is { } ritual)
+            await ritual.AfterApplied(Creature, null);
         Rising = false;
         await PpyPresentation.Move(this, "rise");
+    }
+
+    private async Task ClearWarmup(IReadOnlyList<Creature> targets)
+    {
+        await Cleanse();
+        if (!Whitecar) return;
+        await CreatureCmd.Heal(Creature, Math.Ceiling(Creature.MaxHp * .15m));
+        foreach (var target in targets.Where(t => t.IsAlive))
+        {
+            if (target.GetPower<IntangiblePower>() is { } intangible) await PowerCmd.Remove(intangible);
+            await StripBuffs(target, 3);
+        }
+    }
+
+    private async Task RankHeavy(IReadOnlyList<Creature> targets)
+    {
+        await Attack(targets, HeavyBase, heavy: true);
+        if (Whitecar)
+            foreach (var target in targets.Where(t => t.IsAlive))
+                await StripBuffs(target, 2);
+    }
+
+    // IsVisible depends on the local player. Use the model's own visibility flag
+    // so every peer rolls from the same list, including in mixed parties.
+    private static readonly Func<PowerModel, bool> VisibleBuff =
+        AccessTools.PropertyGetter(typeof(PowerModel), "IsVisibleInternal").CreateDelegate<Func<PowerModel, bool>>();
+
+    private async Task StripBuffs(Creature target, int count)
+    {
+        var context = new ThrowingPlayerChoiceContext();
+        for (int i = 0; i < count && target.IsAlive; i++)
+        {
+            var choices = target.Powers.Where(p => p is not (BpmPower or ComboPower)
+                && p.TypeForCurrentAmount == PowerType.Buff && VisibleBuff(p)).ToArray();
+            if (choices.Length == 0) return;
+            var power = choices[RunRng.MonsterAi.NextInt(choices.Length)];
+            if (power.StackType != PowerStackType.Counter || power.Amount <= 1)
+            {
+                await PowerCmd.Remove(power);
+                continue;
+            }
+
+            // Remove an existing layer directly. Applying negative Strength as a
+            // new power would spend Artifact instead of removing that layer.
+            power.SetAmount(power.Amount - 1);
+            await Hook.AfterPowerAmountChanged(CombatState, context, power, -1, null, null);
+        }
+    }
+
+    private Task FinishBuff() => Whitecar ? Grant<RitualPower>(4) : Grant<StrengthPower>(Light ? 1 : 2);
+
+    private Task RankBuff(int strength) => Whitecar ? Grant<RitualPower>(2) : Grant<StrengthPower>(strength);
+
+    private async Task RankShield(IReadOnlyList<Creature> targets)
+    {
+        if (Whitecar)
+        {
+            await Grant<IntangiblePower>(1);
+            if (Creature.GetPower<IntangiblePower>() is { } power) power.SkipNextDurationTick = true;
+        }
+        await Block(Whitecar ? 100 : Creature.MaxHp);
     }
 
     private async Task Calibrate(IReadOnlyList<Creature> targets)
@@ -235,14 +338,39 @@ public sealed class Ppy : CustomMonsterModel
         await PpyPresentation.Move(this, "buff");
         foreach (var target in targets)
         {
-            await Give<WeakPower>(target, 3);
-            await Give<VulnerablePower>(target, 3);
-            await Give<FrailPower>(target, 3);
-            await Give<StrengthPower>(target, Light ? -1 : -3);
-            await Give<DexterityPower>(target, Light ? -1 : -3);
+            if (Whitecar)
+            {
+                for (int i = 0; i < StatDrains; i++)
+                {
+                    await Give<StrengthPower>(target, -1);
+                    await Give<DexterityPower>(target, -1);
+                }
+            }
+            int count = Whitecar ? 5 : 3;
+            await Give<WeakPower>(target, count);
+            await Give<VulnerablePower>(target, count);
+            if (Whitecar)
+            {
+                await Give<PoisonPower>(target, count);
+                await Give<DoomPower>(target, count);
+            }
+            await Give<FrailPower>(target, count);
+            if (!Whitecar)
+            {
+                await Give<StrengthPower>(target, Light ? -1 : -3);
+                await Give<DexterityPower>(target, Light ? -1 : -3);
+            }
         }
-        await Grant<VigorPower>(Light ? 4 : 8);
-        await Block(Light ? 180 : 500);
+        if (Whitecar) await Grant<StrengthPower>(CalibrateStrength);
+        else await Grant<VigorPower>(Light ? 4 : 8);
+        await Block(Whitecar ? 1000 : Light ? 180 : 500);
+    }
+
+    private async Task StartBan()
+    {
+        BanActive = true;
+        _banLines = PippiChallengeSchedule.CrossedLines(Creature.CurrentHp, Creature.MaxHp, Whitecar);
+        await Grant<PpyBanPower>(1);
     }
 
     private async Task TapSetup(IReadOnlyList<Creature> targets, bool opening)
@@ -250,12 +378,11 @@ public sealed class Ppy : CustomMonsterModel
         await PpyPresentation.Move(this, opening ? "timing" : "drain_energy");
         if (opening)
         {
-            BanActive = true;
             await Grant<PpyTimingPower>(1);
-            await Grant<PpyBanPower>(1);
+            if (!BanActive) await StartBan();
         }
         foreach (var target in targets)
-            await Give<PpyDrainEnergyPower>(1, target);
+            await Give<PpyDrainEnergyPower>(Whitecar ? 2 : 1, target);
     }
 
     private async Task PlayReplay(IReadOnlyList<Creature> targets)
@@ -273,7 +400,7 @@ public sealed class Ppy : CustomMonsterModel
             {
                 PpyPresentation.Beat(this, i, recording.Hits.Length);
                 await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), targets.Where(t => t.IsAlive).ToArray(),
-                    recording.Hits[i] / 10, ValueProp.Unpowered, Creature, null, null);
+                    recording.Hits[i] / (Whitecar ? 5 : 10), ValueProp.Unpowered, Creature, null, null);
             }
         }
         finally
@@ -284,12 +411,14 @@ public sealed class Ppy : CustomMonsterModel
 
     private void FinishBannedTurn(GameAction action)
     {
-        if (!_banPending || CombatState.CurrentSide != CombatSide.Player || Creature.IsDead ||
+        if (!_banPending || (_banAction != null && _banAction != action) || CombatState.CurrentSide != CombatSide.Player || Creature.IsDead ||
             !CombatManager.Instance.IsInProgress)
             return;
         _banPending = false;
+        _banAction = null;
         _forcedTurn = true;
         PpyPresentation.Cue(this, "ban");
+        _ = RefreshIntent();
         foreach (var player in CombatState.Players.Where(p => p.Creature.IsAlive))
             CombatManager.Instance.SetReadyToEndTurn(player, canBackOut: false);
     }
@@ -304,8 +433,8 @@ public sealed class Ppy : CustomMonsterModel
         foreach (var target in targets)
         {
             if (target.Player is not { } player) continue;
-            await AddCards(player, CardType.Curse, 1);
-            await AddCards(player, CardType.Status, 3);
+            await AddCards(player, CardType.Curse, Whitecar ? 2 : 1);
+            await AddCards(player, CardType.Status, Whitecar ? 4 : 3);
         }
     }
 
@@ -316,7 +445,8 @@ public sealed class Ppy : CustomMonsterModel
         _spinDamage = 0;
         _spinWindow = 2;
         SetIntents(_spinFinish, SpinIntents());
-        await Attack(targets, Light ? 38 : 70, gesture: "accelerate");
+        await Attack(targets, AccelerateDamage, gesture: "accelerate");
+        if (Whitecar) await Grant<RitualPower>(25);
     }
 
     private AbstractIntent[] SpinIntents() => SpinCircles switch
@@ -352,16 +482,25 @@ public sealed class Ppy : CustomMonsterModel
     {
         RankingActive = true;
         await PpyPresentation.Move(this, "shell");
-        int shell = Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * 0.2m));
+        int shell = Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * (Whitecar ? 0.08m : 0.2m)));
         await Grant<HardenedShellPower>(shell * (BanchoCombat.HasKick(CombatState) ? 2 : 1));
         await Grant<PpyRankingPower>(1);
-        await Grant<PpyComboDrainPower>(Light ? 50 : 100);
-        await Grant<StrengthPower>(2);
+        await Grant<PpyComboDrainPower>(Whitecar ? 150 : Light ? 50 : 100);
+        await RankBuff(2);
     }
 
     private async Task RankStream(IReadOnlyList<Creature> targets)
     {
-        await Attack(targets, Light ? 6 : 4, Light ? 8 : 12);
+        await Attack(targets, RankDamage, RankHits);
+        if (Whitecar)
+        {
+            foreach (var target in targets.Where(t => t.IsAlive))
+            {
+                if (target.GetPower<ArtifactPower>() is { } artifact) await PowerCmd.Remove(artifact);
+                await Give<VulnerablePower>(target, 6, fracture: true);
+            }
+            return;
+        }
         for (int hit = 0; hit < 6; hit++)
         {
             foreach (var target in targets.Where(t => t.IsAlive))
@@ -380,7 +519,7 @@ public sealed class Ppy : CustomMonsterModel
             await Give<PpyScorePenaltyPower>(target, 1);
             if (target.GetPower<PpyScorePenaltyPower>() is { } penalty)
             {
-                penalty.Mark(card, Light);
+                penalty.Mark(card, Whitecar ? 30 : Light ? 75 : 50);
                 PpyPresentation.Penalize(this, player, card);
             }
         }
@@ -405,6 +544,12 @@ public sealed class Ppy : CustomMonsterModel
             await PowerCmd.Remove(power);
     }
 
+    private sealed class ShuffleIntent(int count, string key) : StatusIntent(count)
+    {
+        protected override LocString GetIntentDescription(IEnumerable<Creature> targets, Creature owner) =>
+            new("events", "PIPPI_PPY.INTENT." + key);
+    }
+
     private async Task AddStatuses(IReadOnlyList<Creature> targets, int count)
     {
         await PpyPresentation.Move(this, "cards");
@@ -415,7 +560,7 @@ public sealed class Ppy : CustomMonsterModel
         }
     }
 
-    private async Task AddCards(Player player, CardType type, int count)
+    private async Task AddCards(Player player, CardType type, int count, PileType pile = PileType.Draw)
     {
         var source = type == CardType.Curse ? (CardPoolModel)ModelDb.CardPool<CurseCardPool>() : ModelDb.CardPool<StatusCardPool>();
         var pool = source.AllCards.Where(card => card.Type == type && card.CanBeGeneratedInCombat &&
@@ -425,7 +570,8 @@ public sealed class Ppy : CustomMonsterModel
         {
             var card = CombatState.CreateCard(pool[RunRng.MonsterAi.NextInt(pool.Length)], player);
             PpyPresentation.Send(this, player.Creature, type == CardType.Curse ? "curse" : "status", i);
-            await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Draw, player, CardPilePosition.Random);
+            await CardPileCmd.AddGeneratedCardToCombat(card, pile, player,
+                pile == PileType.Draw ? CardPilePosition.Random : CardPilePosition.Bottom);
         }
     }
 
@@ -450,15 +596,15 @@ public sealed class Ppy : CustomMonsterModel
 
         long lost = Math.Max(0, result.UnblockedDamage);
         if (lost == 0) return;
-        if (BanActive && Phase == 1 && Creature.IsAlive && CombatState.CurrentSide == CombatSide.Player)
+        if (BanActive && Creature.IsAlive)
         {
-            int lines = ((long)Creature.CurrentHp * 3 <= (long)Creature.MaxHp * 2 ? 1 : 0) |
-                        ((long)Creature.CurrentHp * 3 <= Creature.MaxHp ? 2 : 0);
-            if ((lines & ~_banLines) != 0)
+            int lines = PippiChallengeSchedule.CrossedLines(Creature.CurrentHp, Creature.MaxHp, Whitecar);
+            if ((lines & ~_banLines) != 0 && CombatState.CurrentSide == CombatSide.Player)
             {
-                _banLines |= lines;
+                if (!_banPending) _banAction = _executor?.CurrentlyRunningAction;
                 _banPending = true;
             }
+            _banLines |= lines;
         }
 
         if (_spinWindow != 0 && Phase == 2 && CombatState.CurrentSide == CombatSide.Player)
@@ -487,6 +633,8 @@ public sealed class Ppy : CustomMonsterModel
 
     internal async Task EnemyTurn()
     {
+        _banPending = false;
+        _banAction = null;
         _lastTurn = _thisTurn.ToArray();
         _thisTurn.Clear();
         if (SpinBonus)
@@ -499,24 +647,62 @@ public sealed class Ppy : CustomMonsterModel
     internal Task RefreshIntent() => Creature.GetCreatureNode()?.UpdateIntent(CombatState.Players.Select(p => p.Creature)) ??
         Task.CompletedTask;
 
+    // These are independent DT/NC actions. Keeping them out of the normal state
+    // machine prevents both advancing the six moves and rolling the heavy hit.
+    internal PippiTempoCombat.BonusMove? FinalBonus(int roll)
+    {
+        if (!Whitecar || Phase != 3 || Rising || _forcedTurn) return null;
+        static PippiTempoCombat.BonusMove Bonus(string key, Func<IReadOnlyList<Creature>, Task> action, AbstractIntent intent)
+            => new(new MoveState(key, action, intent), new([intent], action));
+        return roll switch
+        {
+            0 => Bonus("EXTRA_BOOST", async _ =>
+            {
+                await PpyPresentation.Move(this, "boost");
+                await Grant<ArtifactPower>(10);
+                await Grant<StrengthPower>(10);
+            }, new BuffIntent()),
+            1 => Bonus("EXTRA_STREAM", targets => Attack(targets, 2, 10), new MultiAttackIntent(2, () => 10)),
+            2 => Bonus("EXTRA_CHAINS", async targets =>
+            {
+                await PpyPresentation.Move(this, "transfer");
+                foreach (var target in targets.Where(t => t.IsAlive))
+                    await Give<ChainsOfBindingPower>(target, 1);
+            }, new DebuffIntent()),
+            3 => Bonus("EXTRA_CURSES", async targets =>
+            {
+                await PpyPresentation.Move(this, "cards");
+                foreach (var target in targets.Where(t => t.IsAlive))
+                {
+                    if (target.Player is not { } player) continue;
+                    await AddCards(player, CardType.Curse, 1, PileType.Hand);
+                    await AddCards(player, CardType.Curse, 1);
+                    await AddCards(player, CardType.Curse, 1, PileType.Discard);
+                }
+            }, new ShuffleIntent(3, "CURSES")),
+            4 => Bonus("EXTRA_STATUS", targets => AddStatuses(targets.Where(t => t.IsAlive).ToArray(), 5), new StatusIntent(5)),
+            _ => throw new ArgumentOutOfRangeException(nameof(roll))
+        };
+    }
+
     internal PippiTempoCombat.AdaptedMove? TempoMove(MoveState native, MoveState candidate)
     {
-        if (Rising || _forcedTurn || native == _rise)
+        if (Rising || _forcedTurn || native == _rise || (Phase == 3 && Whitecar))
             return null;
         (decimal damage, int hits) = (Phase, candidate.Id) switch
         {
-            (0, "WARMUP") => (Light ? 18 : 32, 1),
-            (0, "WARMUP_FINISH") => (Light ? 12 : 20, 1),
-            (1, "TIMING_STREAM") => (Light ? 3 : 4, 12),
-            (1, "TIMING_HEAVY") => (Light ? 50 : 80, 1),
-            (2, "SPIN_HEAVY") => (Light ? 58 : 100, 1),
-            (3, "RANK_STREAM") => (Light ? 6 : 4, Light ? 8 : 12),
+            (0, "WARMUP") => (OpeningDamage, 1),
+            (0, "WARMUP_FINISH") => (FinishDamage, 1),
+            (1, "TIMING_STREAM") => (TimingDamage, TimingHits),
+            (1, "TIMING_HEAVY") => (TimingHeavy, 1),
+            (2, "SPIN_HEAVY") => (SpinHeavy, 1),
+            (3, "RANK_STREAM") => (RankDamage, RankHits),
             (3, "RANK_HEAVY") => (HeavyBase, 1),
             _ => (0m, 0)
         };
         if (hits == 0)
             return null;
-        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, damage, hits));
+        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits));
     }
 
     private async Task Attack(IReadOnlyList<Creature> _, decimal amount, int hits = 1, bool heavy = false,
@@ -566,7 +752,7 @@ public sealed class Ppy : CustomMonsterModel
             if (applied is HardenedShellPower shell) PpyPresentation.WatchShell(this, shell);
             else if (applied is VigorPower) PpyPresentation.Cue(this, "vigor");
             else if (applied is ArtifactPower) PpyPresentation.Cue(this, "artifact");
-            else if (applied is StrengthPower) PpyPresentation.Cue(this, "strength");
+            else if (applied is StrengthPower or RitualPower) PpyPresentation.Cue(this, "strength");
             return;
         }
         string? effect = applied switch

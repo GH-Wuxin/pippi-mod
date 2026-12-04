@@ -30,7 +30,7 @@ internal static class PippiTempoSpecialMoves
                 // The two Acid Goop states use the same damage; use one candidate to avoid doubling its odds.
                 "ACID_GOOP" => new(candidate.Intents, _ => Attack(monster, Deadly(6, 4),
                     "vfx/vfx_attack_slash", AttackSfx?.Invoke(monster))),
-                "INHALE" => new(candidate.Intents, _ => Buff<StrengthPower>(monster, 7)),
+                "INHALE" => new(candidate.Intents, _ => Buff<StrengthPower>(monster, WhitecarRules.Inhale)),
                 _ => null,
             });
 
@@ -53,7 +53,7 @@ internal static class PippiTempoSpecialMoves
                     when candidate.Id == "BURNING_GROWL_MOVE" => new(candidate.Intents, async targets =>
                     {
                         // Do not change its body color, play the growth/burn animation, or touch its form.
-                        await CardPileCmd.AddToCombatAndPreview<Burn>(targets, PileType.Discard, Deadly(5, 3), null);
+                        await CardPileCmd.AddToCombatAndPreview<Burn>(targets, PileType.Discard, Deadly(5, 3) + (WhitecarRules.Active ? 1 : 0), null);
                         await Buff<StrengthPower>(monster, Deadly(3, 2) + (AscensionHelper.IsDread() ? 3 : 0));
                     }),
                 _ => null,
@@ -75,7 +75,8 @@ internal static class PippiTempoSpecialMoves
                 await Attack(monster, Deadly(20, 18), "vfx/vfx_attack_blunt",
                     "event:/sfx/enemy/enemy_attacks/ceremonial_beast/ceremonial_beast_plow");
                 if (monster.Creature.HasPower<PlowPower>())
-                    await Buff<StrengthPower>(monster, AscensionHelper.IsDread() ? 3 : 2);
+                    await Buff<StrengthPower>(monster, (AscensionHelper.IsDread() ? 3 : 2) + (WhitecarRules.Active ? 2 : 0));
+                await WhitecarRules.PlowRitual(monster);
             });
         });
 
@@ -92,12 +93,12 @@ internal static class PippiTempoSpecialMoves
             return candidate.Id switch
             {
                 "WRITHE_MOVE" => new(candidate.Intents, _ => Attack(monster, Deadly(6, 5),
-                    "vfx/vfx_attack_blunt", "event:/sfx/enemy/enemy_attacks/decimillipede/decimillipede_attack_triple", hits: 2)),
+                    "vfx/vfx_attack_blunt", "event:/sfx/enemy/enemy_attacks/decimillipede/decimillipede_attack_triple", hits: WhitecarRules.Active ? 3 : 2)),
                 "BULK_MOVE" => new(candidate.Intents, async _ =>
                 {
                     await Attack(monster, Deadly(7, 6), "vfx/vfx_attack_blunt",
                         "event:/sfx/enemy/enemy_attacks/decimillipede/decimillipede_attack_buff");
-                    await Buff<StrengthPower>(monster, 2);
+                    await WhitecarRules.GroupStrength(new ThrowingPlayerChoiceContext(), monster.Creature, 2, monster.Creature, null);
                 }),
                 "CONSTRICT_MOVE" => new(candidate.Intents, async targets =>
                 {

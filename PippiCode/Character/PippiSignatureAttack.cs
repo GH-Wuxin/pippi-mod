@@ -49,6 +49,7 @@ internal sealed class PippiSignatureAttack : IDisposable
         if (style == SignatureAttack.Overaim && centers.Count > 0 && rig.HasMethod("aim_signature"))
             rig.Call("aim_signature", _motion, centers[0]);
         _phase = style == SignatureAttack.Strike ? rig.Call("signature_variant").AsInt32() : phase;
+        FastPresentation.Pace(stage);
         stage.Call("begin", (int)style, rig.GlobalPosition, centers, feet, _phase, rig,
             focus ?? Vector2.Zero, focus.HasValue);
         _previous = Current.Value;

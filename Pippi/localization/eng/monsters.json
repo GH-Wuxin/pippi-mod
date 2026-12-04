@@ -1,4 +1,9 @@
 {
+  "PIPPI-PPY.moves.EXTRA_STATUS.title": "Status Cards",
+  "PIPPI-PPY.moves.EXTRA_CURSES.title": "Curses",
+  "PIPPI-PPY.moves.EXTRA_CHAINS.title": "Binding",
+  "PIPPI-PPY.moves.EXTRA_STREAM.title": "Stream",
+  "PIPPI-PPY.moves.EXTRA_BOOST.title": "Boost",
   "PIPPI-PPY.name": "ppy",
   "PIPPI-PPY.moves.WARMUP.title": "Warm-up",
   "PIPPI-PPY.moves.CALIBRATE.title": "Calibrate",

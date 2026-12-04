@@ -95,7 +95,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(TheUnforgiving)] = new(2, 1),
         [typeof(YomiYori)] = new(2, 2, ("Damage", 52, 75)),
         [typeof(GalaxyCollapse)] = new(3, 2),
-        [typeof(Ooparts)] = new(2, 2, ("Damage", 9, 13), ("StrengthLoss", 1, 2), ("DexterityLoss", 1, 2), ("Times", 2, 3)),
+        [typeof(Ooparts)] = new(2, 2, ("Damage", 9, 13), ("Times", 2, 3)),
         [typeof(DiscoPrince)] = new(0, 0, ("Heal", 5, 8)),
         [typeof(SidetrackedDay)] = new(1, 1, ("Block", 6, 8), ("Artifact", 1, 2)),
         [typeof(MyLove)] = new(1, 1, ("Block", 2, 2), ("Times", 8, 10)),

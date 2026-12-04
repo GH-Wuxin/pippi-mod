@@ -38,7 +38,7 @@ public sealed class ComboPower : PippiPower
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
         dealer == Owner && (target is null || target.Side != Owner.Side) && PippiFight.For(Owner) is { } fight
-            ? LightMode.For(Owner.Player) ? fight.FullComboUnlocked ? 1.5m : 1m + Math.Min(20, fight.Combo / 25) / 100m
+            ? LightMode.For(Owner.Player) ? Owner.HasPower<FullComboPower>() ? 1.5m : 1m + Math.Min(20, fight.Combo / 25) / 100m
                 : PippiBalanceRules.ComboMultiplier(fight.Combo) : 1m;
 
     internal Task GainFromCard(PlayerChoiceContext choiceContext, CardPlay cardPlay, int amount) =>

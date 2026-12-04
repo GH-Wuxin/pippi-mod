@@ -151,7 +151,7 @@ internal static class HiddenCombat
             {
                 if (!Layers.TryGetValue(target, out var current) || !ReferenceEquals(current, old))
                     continue;
-                if (!target.IsAlive || result.Any(d => d.Receiver == target && d.WasTargetKilled) ||
+                if (target.Monster is Act4.Ppy || !target.IsAlive || result.Any(d => d.Receiver == target && d.WasTargetKilled) ||
                     target.CombatState?.RoundNumber != old.Round || IsThirdForm(target) != old.ThirdForm)
                 {
                     InvalidateLayer(target);
@@ -278,9 +278,10 @@ internal static class HiddenCombat
                             continue;
                         var third = IsThirdForm(enemy);
                         bool whitecar = PippiChallengeModes.Whitecar(combat.RunState);
-                        if (!whitecar && !PippiChallengeSchedule.HiddenShield(combat.RoundNumber, third))
+                        bool boss = enemy.Monster is Act4.Ppy;
+                        if (!whitecar && !PippiChallengeSchedule.HiddenShield(combat.RoundNumber, boss || third))
                             continue;
-                        var size = AdjustLayer(enemy, whitecar ? PippiChallengeSchedule.WhitecarShieldLayer(enemy.MaxHp, 0) : PippiChallengeSchedule.HiddenLayer(enemy.MaxHp));
+                        var size = AdjustLayer(enemy, boss ? PippiChallengeSchedule.BossShield(enemy.MaxHp, whitecar) : whitecar ? PippiChallengeSchedule.WhitecarShieldLayer(enemy.MaxHp, 0) : PippiChallengeSchedule.HiddenLayer(enemy.MaxHp));
                         Layers.Add(enemy, new Layer { Round = combat.RoundNumber, ThirdForm = third,
                             Whitecar = whitecar, Size = size, Remaining = size });
                         Refresh(enemy);

@@ -104,7 +104,8 @@ func enqueue(center: Vector2, group_hit: bool) -> void:
 			body = current
 	_bursts.append(Burst.new(center, body, start, _sequence, group_hit))
 	_sequence += 1
-	_next_start = start + (0.146 if group_hit else SPACING)
+	var spacing := float(get_meta("pippi_spacing", 0.0))
+	_next_start = start + (0.146 if group_hit else (spacing if spacing > 0.0 else SPACING))
 
 
 func _process(delta: float) -> void:

@@ -1,4 +1,9 @@
 {
+  "PIPPI.mod_title": "Pippi",
+  "PIPPI-FAST_PARTY.hover.desc": "Shorten the wait between card plays. The host chooses before starting a run.",
+  "PIPPI-FAST_SOLO.hover.desc": "Shorten the wait between card plays.",
+  "PIPPI-FAST_PARTY.title": "Fast card animations (multiplayer)",
+  "PIPPI-FAST_SOLO.title": "Fast card animations (solo)",
   "PIPPI-PIPPI_ANCIENTS_ONLY.title": "Pippi Ancients Only",
   "PIPPI-PIPPI_ANCIENTS_ONLY.hover.desc": "In new Standard and Dread runs, always meet the twins in Act 1, mocha in Act 2, and Yuzu in Act 3 with any party. In multiplayer, the host decides.",
   "PIPPI-BEATMAP_VOLUME.title": "Beatmap Volume",

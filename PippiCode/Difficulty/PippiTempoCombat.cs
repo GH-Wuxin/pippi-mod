@@ -18,7 +18,7 @@ namespace Pippi.PippiCode.Difficulty;
 internal static class PippiTempoCombat
 {
     internal sealed record AdaptedMove(IReadOnlyList<AbstractIntent> Intents, Func<IReadOnlyList<Creature>, Task> Perform);
-    private readonly record struct BonusMove(MoveState Move, AdaptedMove Adaptation);
+    internal readonly record struct BonusMove(MoveState Move, AdaptedMove Adaptation);
     private readonly record struct ExtraMove(MoveState Native, BonusMove Bonus, ICombatState Combat);
     private sealed class BonusAnimation(Creature actor)
     {
@@ -170,6 +170,16 @@ internal static class PippiTempoCombat
             monster.MoveStateMachine is not { } machine ||
             !Adapters.TryGetValue(monster.GetType(), out var tryBind)) return null;
 
+        // Derive a separate roll from shared combat identifiers. Previewing the intent must
+        // not advance game RNG or differ between host, client, and replay.
+        ulong seed = unchecked((ulong)combat.RunState.Rng.Seed
+            ^ ((ulong)combat.RunState.TotalFloor * 11400714819323198485UL)
+            ^ ((ulong)(uint)combat.RoundNumber * 14029467366897019727UL)
+            ^ ((ulong)(enemy.CombatId ?? 0U) * 1609587929392839161UL));
+        var rng = new Rng(seed, "PippiTempoIntent");
+        if (monster is Ppy { Whitecar: true, Phase: 3 } ppy)
+            return ppy.FinalBonus(rng.NextInt(5));
+
         var candidates = new List<BonusMove>();
         foreach (var candidate in machine.States.Values.OfType<MoveState>()
             .Where(IsRepeatable).OrderBy(m => m.Id, StringComparer.Ordinal))
@@ -179,13 +189,7 @@ internal static class PippiTempoCombat
         }
         if (candidates.Count == 0) return null;
 
-        // Derive a separate roll from shared combat identifiers. Previewing the intent must
-        // not advance game RNG or differ between host, client, and replay.
-        ulong seed = unchecked((ulong)combat.RunState.Rng.Seed
-            ^ ((ulong)combat.RunState.TotalFloor * 11400714819323198485UL)
-            ^ ((ulong)(uint)combat.RoundNumber * 14029467366897019727UL)
-            ^ ((ulong)(enemy.CombatId ?? 0U) * 1609587929392839161UL));
-        return candidates[new Rng(seed, "PippiTempoIntent").NextInt(candidates.Count)];
+        return candidates[rng.NextInt(candidates.Count)];
     }
 
     private static void Capture(MonsterModel __instance, out ExtraMove? __state)
@@ -241,7 +245,9 @@ internal static class PippiTempoCombat
         var extra = Pick(node.Entity, move);
         if (FlashlightDisplay.MaskIntent(node.Entity))
             return FlashlightDisplay.UnknownActions(extra.HasValue);
-        return extra is { } bonus ? move.Intents.Concat(bonus.Adaptation.Intents).ToArray() : move.Intents;
+        return extra is { } bonus
+            ? move.Intents.Concat(bonus.Adaptation.Intents.Select(i => TempoForecast.Next(node.Entity, move, bonus.Move, i))).ToArray()
+            : move.Intents;
     }
 
     private static IEnumerable<CodeInstruction> ShowBothIntents(IEnumerable<CodeInstruction> body)

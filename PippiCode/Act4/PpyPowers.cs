@@ -23,25 +23,35 @@ public abstract class PpyPhasePower : PippiPower
     public override string CustomPackedIconPath => PippiFourthAct.Images + IconFile + ".png";
     public override string CustomBigIconPath => PippiFourthAct.Images + "big/" + IconFile + ".png";
     protected abstract string IconFile { get; }
+    protected bool Whitecar => IsMutable && Owner?.Monster is Ppy { Whitecar: true };
 }
 
 public sealed class PpyLifePower : PpyPhasePower
 {
     protected override string IconFile => "ready";
+    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
     private Ppy Boss => (Ppy)Owner.Monster!;
 
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
+    public override Task BeforeCombatStartLate()
+    {
+        if (Owner.CombatState?.Encounter is PpyEncounter) PpyDialogue.Meet(Boss);
+        return Task.CompletedTask;
+    }
+
     public override bool ShouldStopCombatFromEnding() => IsMutable && (Boss.Phase < 3 || Boss.Rising);
+    public override bool ShouldPowerBeRemovedOnDeath(PowerModel power) =>
+        !(power.Owner == Owner && Whitecar && Boss.Phase < 3 && power is ArtifactPower or RitualPower);
     public override bool ShouldCreatureBeRemovedFromCombatAfterDeath(Creature creature) =>
         creature != Owner; // The final defeat also needs the live actor until the exit finishes.
     public override bool ShouldAllowHitting(Creature creature) => creature != Owner || !Boss.Rising;
     public override bool ShouldDieLate(Creature creature) => creature != Owner || Boss.PhaseActed;
     public override Task AfterPreventingDeath(Creature creature) =>
-        creature == Owner && creature.IsDead ? CreatureCmd.SetCurrentHp(creature, 1) : Task.CompletedTask;
+        creature == Owner && creature.IsDead ? CreatureCmd.SetCurrentHp(creature, Boss.ReadyFloor) : Task.CompletedTask;
 
     public override decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource) =>
-        target == Owner && !Boss.PhaseActed ? Math.Min(amount, Math.Max(0, Owner.CurrentHp - 1)) : amount;
+        target == Owner && !Boss.PhaseActed ? Math.Min(amount, Math.Max(0, Owner.CurrentHp - Boss.ReadyFloor)) : amount;
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength) =>
@@ -87,6 +97,30 @@ public sealed class PpyLifePower : PpyPhasePower
         return true;
     }
 
+    // Native Intangible decrements unconditionally at enemy turn end. Protect
+    // only the turn of the grant so one stack covers exactly the next player turn.
+    [HarmonyPatch(typeof(IntangiblePower), nameof(IntangiblePower.AfterSideTurnEnd))]
+    private static class KeepFreshIntangible
+    {
+        private static bool Prefix(IntangiblePower __instance, CombatSide side, ref Task __result)
+        {
+            if (side != CombatSide.Enemy || __instance.Owner.Monster is not Ppy || !__instance.SkipNextDurationTick)
+                return true;
+            __instance.SkipNextDurationTick = false;
+            __result = Task.CompletedTask;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ArtifactPower), nameof(ArtifactPower.GetScaledAmountForMultiplayer))]
+    private static class FixedOpeningArtifact
+    {
+        private static void Postfix(Creature target, decimal amount, ref decimal __result)
+        {
+            if (target.Monster is Ppy { Whitecar: true }) __result = amount;
+        }
+    }
+
     [HarmonyPatch(typeof(PowerModel), nameof(PowerModel.GetScaledAmountForMultiplayer))]
     private static class ScaleShellOnce
     {
@@ -107,6 +141,7 @@ public sealed class PpyTimingPower : PpyPhasePower
     {
         internal CardModel Card { get; } = card;
         internal int Beat { get; } = beat;
+        internal PpyTimingMarker? Marker { get; } = PpyTimingMarker.Begin(card, beat);
         internal int Plays { get; set; }
         internal bool Resolved { get; set; }
         internal bool Failed { get; set; }
@@ -127,9 +162,9 @@ public sealed class PpyTimingPower : PpyPhasePower
             if (LocalMark is { Resolved: false } local)
             {
                 DynamicVars["Beat"].BaseValue = local.Beat;
-                return base.SmartDescriptionLocKey;
+                return Whitecar ? Id.Entry + ".whitecarBeat" : base.SmartDescriptionLocKey;
             }
-            return Id.Entry + ".description";
+            return Id.Entry + (Whitecar ? ".whitecar" : ".description");
         }
     }
 
@@ -149,9 +184,8 @@ public sealed class PpyTimingPower : PpyPhasePower
         if (eligible is not { Length: > 0 })
             return;
         var rng = player.RunState.Rng.MonsterAi;
-        var mark = new Mark(eligible[rng.NextInt(eligible.Length)], rng.NextInt(3) + 1);
+        var mark = new Mark(eligible[rng.NextInt(eligible.Length)], rng.NextInt(Whitecar ? 5 : 3) + 1);
         _marks[player] = mark;
-        PpyPresentation.MarkCard(mark.Card, true);
         InvokeDisplayAmountChanged();
     }
 
@@ -175,8 +209,12 @@ public sealed class PpyTimingPower : PpyPhasePower
 
         if (mark.Resolved)
         {
-            PpyPresentation.MarkCard(mark.Card, false);
+            mark.Marker?.Judge(!mark.Failed);
             InvokeDisplayAmountChanged();
+        }
+        else
+        {
+            mark.Marker?.Advance(mark.Plays);
         }
         return Task.CompletedTask;
     }
@@ -206,11 +244,12 @@ public sealed class PpyTimingPower : PpyPhasePower
     private async Task Miss(PlayerChoiceContext context, Mark mark)
     {
         mark.Resolved = true;
-        PpyPresentation.MarkCard(mark.Card, false);
+        mark.Marker?.Judge(false);
         if (!Owner.IsAlive)
             return;
         Flash();
-        await PowerCmd.Apply<StrengthPower>(context, Owner, 5, Owner, null);
+        if (Whitecar) await PowerCmd.Apply<RitualPower>(context, Owner, 10, Owner, null);
+        else await PowerCmd.Apply<StrengthPower>(context, Owner, 5, Owner, null);
         InvokeDisplayAmountChanged();
     }
 
@@ -228,7 +267,7 @@ public sealed class PpyTimingPower : PpyPhasePower
     public override Task AfterRemoved(Creature oldOwner)
     {
         foreach (var mark in _marks.Values)
-            PpyPresentation.MarkCard(mark.Card, false);
+            mark.Marker?.Cancel();
         return Task.CompletedTask;
     }
 }
@@ -236,6 +275,8 @@ public sealed class PpyTimingPower : PpyPhasePower
 public sealed class PpyBanPower : PpyPhasePower
 {
     protected override string IconFile => "ban";
+    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
+    public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
 }
 
 public sealed class PpySpinnerPower : PpyPhasePower
@@ -245,7 +286,7 @@ public sealed class PpySpinnerPower : PpyPhasePower
     public override int DisplayAmount => IsMutable && Owner.Monster is Ppy ppy ? ppy.SpinCircles : 0;
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
-        DynamicVars["Per"].BaseValue = ((Ppy)Owner.Monster!).Light ? 12 : 15;
+        DynamicVars["Per"].BaseValue = ((Ppy)Owner.Monster!).SpinPercent;
         return Task.CompletedTask;
     }
     internal void Refresh() => InvokeDisplayAmountChanged();
@@ -286,30 +327,38 @@ public sealed class PpyDrainEnergyPower : PpyPhasePower
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
+    private bool ReducesDraw => IsMutable && Pippi.PippiCode.Difficulty.PippiChallengeModes.Whitecar(Owner?.CombatState?.RunState);
+    protected override string SmartDescriptionLocKey => ReducesDraw ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
+
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
-        if (player.Creature != Owner)
-            return;
+        if (player.Creature != Owner) return;
         await PlayerCmd.LoseEnergy(Amount, player);
-        await PowerCmd.Remove(this);
+        if (!ReducesDraw) await PowerCmd.Remove(this);
     }
+
+    public override decimal ModifyHandDraw(Player player, decimal count) =>
+        player.Creature == Owner && ReducesDraw ? count - 3 : count;
+
+    public override Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player) =>
+        player.Creature == Owner ? PowerCmd.Remove(this) : Task.CompletedTask;
 }
 
 public sealed class PpyScorePenaltyPower : PpyPhasePower
 {
     private ModelId? _card;
-    private bool _light;
+    private int _percent = 100;
     protected override string IconFile => "score_penalty";
     public override PowerType Type => PowerType.Debuff;
     protected override IEnumerable<DynamicVar> CanonicalVars => [new StringVar("Card", ""), new DynamicVar("Percent", 50)];
     protected override string SmartDescriptionLocKey => _card == null ? Id.Entry + ".description" : base.SmartDescriptionLocKey;
 
-    internal void Mark(ModelId id, bool light)
+    internal void Mark(ModelId id, int percent)
     {
         _card = id;
-        _light = light;
+        _percent = percent;
         ((StringVar)DynamicVars["Card"]).StringValue = ModelDb.GetById<CardModel>(id).Title;
-        DynamicVars["Percent"].BaseValue = light ? 75 : 50;
+        DynamicVars["Percent"].BaseValue = percent;
         InvokeDisplayAmountChanged();
     }
 
@@ -326,7 +375,7 @@ public sealed class PpyScorePenaltyPower : PpyPhasePower
         Affects(card) && card.EnergyCost.CostsX ? originalValue / 2 : originalValue;
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) => Affects(cardSource) ? (_light ? 0.75m : 0.5m) : 1m;
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) => Affects(cardSource) ? _percent / 100m : 1m;
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants) =>
         side == CombatSide.Player && participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;

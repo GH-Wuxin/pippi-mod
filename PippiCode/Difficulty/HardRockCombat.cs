@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Rooms;
 using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Difficulty;
@@ -47,23 +47,10 @@ internal static class HardRockCombat
     private static HarmonyMethod Own(string name) => new(typeof(HardRockCombat), name);
     private static MethodInfo Method(string name) => AccessTools.Method(typeof(HardRockCombat), name);
 
-    private static decimal HealthFactor(IRunState run)
-    {
-        // This is the same history the game uses for TotalFloor, including the current map point.
-        var history = run.MapPointHistory;
-        var whitecar = PippiChallengeModes.Whitecar(run);
-        decimal factor = 1m;
-        for (int act = 0; act < Math.Min(history.Count, 3); act++)
-        {
-            var growth = PippiChallengeSchedule.GrowthPerFloor(act, whitecar);
-            for (int floor = 0; floor < history[act].Count; floor++)
-            {
-                factor *= growth;
-                if (factor >= MaxHealth) return MaxHealth;
-            }
-        }
-        return factor;
-    }
+    private static decimal HealthFactor(ICombatState combat) =>
+        PippiChallengeSchedule.HealthFactor(combat.Encounter is Act4.PpyEncounter ? 3 : combat.RunState.CurrentActIndex,
+            combat.Encounter?.RoomType switch { RoomType.Boss => 2, RoomType.Elite => 1, _ => 0 },
+            PippiChallengeModes.Whitecar(combat.RunState));
 
     private static int ScaleHealth(decimal amount, decimal factor) =>
         (int)Math.Clamp(decimal.Round(amount * factor, MidpointRounding.AwayFromZero), 0m, MaxHealth);
@@ -78,7 +65,7 @@ internal static class HardRockCombat
     private static void OnSpawn(CombatState __instance, Creature __result)
     {
         if (!__result.IsEnemy || !HardRockLobby.Active(__instance.RunState) || SpawnRolls.TryGetValue(__result, out _)) return;
-        decimal factor = HealthFactor(__instance.RunState);
+        decimal factor = HealthFactor(__instance);
         int current = ScaleHealth(__result.CurrentHp, factor);
         __result.SetMaxHpInternal(RecordHealth(__result, __result.MaxHp, factor));
         __result.SetCurrentHpInternal(current);
@@ -132,7 +119,7 @@ internal static class HardRockCombat
     {
         var creature = monster.Creature;
         return creature.CombatState is { } state && creature.IsEnemy && HardRockLobby.Active(state.RunState)
-            ? RecordHealth(creature, (int)native, HealthFactor(state.RunState)) : native;
+            ? RecordHealth(creature, (int)native, HealthFactor(state)) : native;
     }
 
     private static IEnumerable<CodeInstruction> ScalePhaseHealth(IEnumerable<CodeInstruction> code, MethodBase original)

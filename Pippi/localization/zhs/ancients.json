@@ -1,4 +1,6 @@
 {
+  "THE_ARCHITECT.talk.PIPPI-PIPPI.0-4.ancient": "我说的是音乐游戏",
+  "THE_ARCHITECT.talk.PIPPI-PIPPI.0-3.next": "继续",
   "PIPPI-BANCHO_BOT.title": "BanchoBot",
   "PIPPI-BANCHO_BOT.epithet": "Bancho 终端",
   "PIPPI-BANCHO_BOT.talk.firstVisitEver.0-0.ancient": "return Act4.BossRoom;",
@@ -84,7 +86,7 @@
   "THE_ARCHITECT.talk.PIPPI-PIPPI.0-1.next": "继续",
   "THE_ARCHITECT.talk.PIPPI-PIPPI.0-2.ancient": "音乐游戏，不感兴趣，离开",
   "THE_ARCHITECT.talk.PIPPI-PIPPI.0-2.next": "回答",
-  "THE_ARCHITECT.talk.PIPPI-PIPPI.0-3.char": "那我该让你知道osu的乐趣！",
+  "THE_ARCHITECT.talk.PIPPI-PIPPI.0-3.char": "你先试试嘛，我帮你装stable！",
   "THE_ARCHITECT.talk.PIPPI-PIPPI.1-visit": "1",
   "THE_ARCHITECT.talk.PIPPI-PIPPI.1-endattack": "Both",
   "THE_ARCHITECT.talk.PIPPI-PIPPI.1-0.ancient": "离开",

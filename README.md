@@ -1,12 +1,18 @@
-# Pippi Mod
+# Pippi Mod · Beta 0.9.0
 
 Pippi 是一名偶然路过尖塔、想让大家试试 osu! 的音游少女。
+
+## Beta 0.9.0
+
+Pippi 接下了推广 osu!lazer 的差事。路过商店和休息处时，你可以听听她和商人聊得怎么样。
+
+这一版调整了 Hard Rock 的生命与力量成长、白车下的怪物和恐惧支配，并重做了白车 ppy 的四个阶段。联机增加了快速演出，OOPARTS 的减益和 300 的手牌标记也有调整。修复了获得 Lazer 或 osu! 时融合可能中断奖励领取的问题。
 
 ## 游玩
 
 在游戏的 Beta 分支中启用 Pippi 和 BaseLib。可以直接从 Steam 创意工坊订阅。[Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)
 
-[下载 Beta 0.8.0](https://github.com/GH-Wuxin/pippi-mod/releases/tag/v0.8.0-Beta) · [查看更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269)
+[查看已发布版本](https://github.com/GH-Wuxin/pippi-mod/releases) · [查看更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269)
 
 新开局默认使用 Light。可以在模组设置里切换，联机由房主选择，新局会把规则写进存档，升级前开的局沿用普通规则。
 
@@ -30,7 +36,7 @@ Pippi 是一名偶然路过尖塔、想让大家试试 osu! 的音游少女。
 - **受伤仍能继续构筑。**每轮首次敌方或状态来源实际失血损失 20% Combo，最多 120，并有最高 Combo 一半、最多 500 的受伤保底。主动支付 Combo 不受该保底保护，也不会因受伤被退款。
 - **卡牌重放。**攻击增益、技能资源和能力逐次结算。手动出牌效果按实际手动出牌次数触发，一次性胜利奖励按原牌计。
 
-[完整实施规格与全部 93 张牌的数值表](docs/Balance-v0.4.md)包含普通／升级效果、pp 收益、资源规则和实机回归清单。Hard Rock 的构筑要求接近原版 A10 是调参目标，仍需真实战斗日志和多局试玩验证。
+[早期设计记录](docs/Balance-v0.4.md)保留了当时的卡牌与资源数值。当前效果以游戏内说明为准。
 
 ## 从源码构建
 

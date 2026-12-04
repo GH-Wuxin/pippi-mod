@@ -1,4 +1,9 @@
 {
+  "PIPPI-PPY.moves.EXTRA_STATUS.title": "塞牌",
+  "PIPPI-PPY.moves.EXTRA_CURSES.title": "诅咒",
+  "PIPPI-PPY.moves.EXTRA_CHAINS.title": "魂缚",
+  "PIPPI-PPY.moves.EXTRA_STREAM.title": "连打",
+  "PIPPI-PPY.moves.EXTRA_BOOST.title": "加力",
   "PIPPI-PPY.name": "ppy",
   "PIPPI-PPY.moves.WARMUP.title": "试手",
   "PIPPI-PPY.moves.CALIBRATE.title": "校准",

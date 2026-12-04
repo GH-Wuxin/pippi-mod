@@ -46,6 +46,32 @@ internal static class HiddenBlockHud
         }
     }
 
+    [HarmonyPatch(typeof(NHealthBar), "RefreshText")]
+    private static class ReadyLock
+    {
+        private static void Postfix(NHealthBar __instance, Creature ____creature)
+        {
+            if (____creature?.Monster is not Act4.Ppy boss) return;
+            var mark = __instance.GetNodeOrNull<TextureRect>("PippiReadyLock");
+            bool show = !boss.PhaseActed && !boss.Rising && ____creature.IsAlive &&
+                ____creature.CurrentHp <= boss.ReadyFloor && !(boss.Whitecar && FlashlightDisplay.MaskIntent(____creature));
+            if (show && mark == null)
+            {
+                mark = new TextureRect
+                {
+                    Name = "PippiReadyLock", Texture = GD.Load<Texture2D>("res://images/ui/top_panel/reminder_lock.png"),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                    AnchorLeft = 1, AnchorRight = 1, AnchorTop = .5f, AnchorBottom = .5f,
+                    OffsetLeft = 4, OffsetRight = 30, OffsetTop = -13, OffsetBottom = 13
+                };
+                __instance.AddChild(mark);
+            }
+            if (mark != null) mark.Visible = show;
+        }
+    }
+
     private static int DisplayedBlock(Creature creature) =>
         (int)Math.Min(int.MaxValue, (long)creature.Block + HiddenCombat.VisibleLayer(creature));
 

@@ -930,6 +930,11 @@ func _apply_drawing() -> void:
 
 
 func _process(delta: float) -> void:
+	# Advance the original pose clips and footwork together. Worn powers and
+	# ambient effects keep their own clock after the card motion finishes.
+	var real_delta := delta
+	if _signature.kind != 0 or _skill.kind != 0 or _power_card.kind != 0:
+		delta *= float(get_meta("pippi_motion_rate", 1.0))
 	_combo_guard = maxf(0.0, _combo_guard - delta)
 	_combo_tempo = maxf(0.0, _combo_tempo - delta)
 	_motion_entry.advance(delta)
@@ -967,6 +972,7 @@ func _process(delta: float) -> void:
 			play_motion(&"idle")
 	elif _skill.kind == 0 and _power_card.kind == 0 and prior_position != _footwork.offset:
 		_apply_drawing()
+	delta = real_delta
 	if drawn_pose == &"defeat" and _painted_pose.visible:
 		_sob_time += delta
 		var beat := fmod(_sob_time, 1.16)

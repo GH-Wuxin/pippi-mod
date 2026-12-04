@@ -1,4 +1,9 @@
 {
+  "PIPPI.mod_title": "Pippi",
+  "PIPPI-FAST_PARTY.hover.desc": "缩短出牌间隔，联机时由房主在开局前设置。",
+  "PIPPI-FAST_SOLO.hover.desc": "缩短出牌间隔。",
+  "PIPPI-FAST_PARTY.title": "快速战斗演出（联机）",
+  "PIPPI-FAST_SOLO.title": "快速战斗演出（单人）",
   "PIPPI-PIPPI_ANCIENTS_ONLY.title": "只出现 Pippi 模组的先古之民",
   "PIPPI-PIPPI_ANCIENTS_ONLY.hover.desc": "开启后，标准和恐惧新局的第一幕固定遇见双子，第二幕遇见 mocha，第三幕遇见 Yuzu。适用于所有队伍。联机时使用房主的设置。",
   "PIPPI-BEATMAP_VOLUME.title": "谱面音量",

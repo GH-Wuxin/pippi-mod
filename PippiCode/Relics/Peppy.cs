@@ -1,4 +1,8 @@
+using System.Runtime.CompilerServices;
 using BaseLib.Utils;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Nodes.Relics;
+using Pippi.PippiCode.Progression;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
@@ -17,19 +21,51 @@ public sealed class Peppy : PippiRelic
 
     internal static bool Active(Player? player) => player?.GetRelic<Peppy>() is { IsMelted: false };
 
-    internal static async Task Fuse(Player player)
+    // The reward keeps the original instance and requests a second animation
+    // after AfterObtained has returned. Redirect just those two consumed objects.
+    private static readonly ConditionalWeakTable<RelicModel, RelicModel> FusedInto = new();
+
+    [HarmonyPatch(typeof(NRelicInventory), nameof(NRelicInventory.AnimateRelic))]
+    private static class AnimateFusion
     {
-        if (Fusing[player] || player.GetRelic<OsuStable>() is not { IsMelted: false } stable ||
+        private static bool Prefix(NRelicInventory __instance, ref RelicModel relic)
+        {
+            if (relic is not (OsuStable or Lazer) || !FusedInto.TryGetValue(relic, out var result)) return true;
+            relic = result;
+            return __instance.RelicNodes.Any(node => ReferenceEquals(node.Relic.Model, result));
+        }
+    }
+
+    public override Task AfterObtained()
+    {
+        LazerStory.Relic(Owner, "PEPPY");
+        return Task.CompletedTask;
+    }
+
+    internal static async Task Fuse(RelicModel acquired)
+    {
+        var player = acquired.Owner;
+        if (Fusing[player]) return;
+        if (player.GetRelic<OsuStable>() is not { IsMelted: false } stable ||
             player.GetRelic<Lazer>() is not { IsMelted: false } lazer)
+        {
+            LazerStory.Relic(player, acquired is Lazer ? "LAZER" : "STABLE");
             return;
+        }
         Fusing[player] = true;
         try
         {
-            if (!Active(player))
-                await RelicCmd.Replace(stable, ModelDb.Relic<Peppy>().ToMutable());
+            var result = player.GetRelic<Peppy>();
+            if (result is not { IsMelted: false })
+            {
+                result = (Peppy)ModelDb.Relic<Peppy>().ToMutable();
+                await RelicCmd.Replace(stable, result);
+            }
             else
                 await RelicCmd.Remove(stable);
             await RelicCmd.Remove(lazer);
+            FusedInto.AddOrUpdate(stable, result);
+            FusedInto.AddOrUpdate(lazer, result);
         }
         finally
         {
