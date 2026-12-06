@@ -55,7 +55,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(BackhandFlick)] = new(2, 1),
         [typeof(MapBounty)] = new(1, 1, ("Damage", 15, 20), ("Turns", 3, 4), ("Pp", 20, 30)),
         [typeof(Fingerlock)] = new(1, 1, ("Damage", 8, 11), ("StrengthLoss", 3, 4)),
-        [typeof(WaitForApproach)] = new(2, 2, ("Damage", 16, 20), ("Charge", 8, 8), ("Turns", 3, 2)),
+        [typeof(WaitForApproach)] = new(2, 2, ("Damage", 16, 20), ("Charge", 8, 12), ("Turns", 3, 2)),
         [typeof(Supporter)] = new(1, 1, ("Percent", 15, 25)),
         [typeof(CampOvertime)] = new(1, 1, ("Cards", 2, 3), ("Discount", 20, 30)),
         [typeof(HitThreeHundred)] = new(1, 1, ("Block", 9, 12), ("Cards", 1, 1), ("Heal", 3, 5)),
@@ -80,7 +80,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(CinemaMod)] = new(2, 1, ("Block", 14, 14)),
         [typeof(SpunOutMod)] = new(2, 2),
         [typeof(ScoreV2Mod)] = new(1, 1, ("Cards", 2, 2)),
-        [typeof(TouchDeviceMod)] = new(2, 2, ("Taps", 4, 4), ("Damage", 12, 15)),
+        [typeof(TouchDeviceMod)] = new(2, 2, ("Taps", 4, 4), ("Damage", 10, 12)),
         [typeof(ModForm)] = new(3, 2),
         [typeof(CommunityRhythmGame)] = new(3, 2),
         [typeof(PpRework)] = new(1, 1, ("Picks", 2, 3)),
@@ -98,7 +98,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(Ooparts)] = new(2, 2, ("Damage", 9, 13), ("Times", 2, 3)),
         [typeof(DiscoPrince)] = new(0, 0, ("Heal", 5, 8)),
         [typeof(SidetrackedDay)] = new(1, 1, ("Block", 6, 8), ("Artifact", 1, 2)),
-        [typeof(MyLove)] = new(1, 1, ("Block", 2, 2), ("Times", 8, 10)),
+        [typeof(MyLove)] = new(1, 1, ("Block", 3, 3), ("Times", 5, 7)),
         [typeof(FuriosoMelodia)] = new(3, 3, ("Cards", 3, 4), ("Plays", 2, 2)),
         [typeof(StreamAttack)] = new(1, 1, ("Divisor", 20, 20), ("HitDamage", 10, 13)),
         [typeof(Vibro)] = new(1, 1),
@@ -122,10 +122,14 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
 
     internal void Upgrade(PippiCard card)
     {
+        int heldDamage = (card as WaitForApproach)?.HeldDamage ?? 0;
         if (upgradedCost != cost) card.EnergyCost.UpgradeBy(upgradedCost - cost);
         foreach (var (name, amount, upgraded) in values)
             if (upgraded != amount) card.DynamicVars[name].UpgradeValueBy(upgraded - amount);
         if (card is BreakSection or DoubleTimeMod or Tsukinami or Vibro) card.AddKeyword(CardKeyword.Innate);
+        if (card is WaitForApproach approach && approach.HeldDamage != heldDamage)
+            card.DynamicVars.Damage.UpgradeValueBy(approach.HeldDamage - heldDamage);
+        if (card is Miss) card.RemovePrintedExhaust();
         if (card is HiddenMod { GeneratedByModForm: false }) card.RemoveKeyword(CardKeyword.Ethereal);
     }
 }

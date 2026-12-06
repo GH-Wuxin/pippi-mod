@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+resource_name = "Pippi · Hive"
+metadata/stock = "Local review only. Some fruit, keyboard and update sounds use the player's osu!stable interface and gameplay samples. Check permission before redistribution."
+metadata/recordings = "Versilian Community Sample Library and Kenney Impact Sounds, CC0. Sample identities and edits in art_source/monsters/act2."
+metadata/taiko = "accent, boom, lift, drumfall, beat, grow and hide adapt SCC Taiko Drums by S. Christian Collins (programming) and Subaqueous (samples), converted by Floe Ports. Trimmed, pitched, filtered and layered. These adaptations are CC BY-SA 4.0. https://github.com/floe-audio/Taiko-Drums https://creativecommons.org/licenses/by-sa/4.0/"

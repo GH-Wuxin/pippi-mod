@@ -7,13 +7,18 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Runs;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Monsters;
+using Pippi.PippiCode.Act4;
 using Pippi.PippiCode.Settings;
 
 namespace Pippi.PippiCode.Character;
@@ -145,12 +150,37 @@ internal static class FastPresentation
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             int index = 0;
+            // Use the dealer of this specific damage command. Reflections and
+            // other actors still get their own timing and native text layout.
+            var dealer = Roles[original] == "impact" ? original.DeclaringType?.GetField("dealer",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) : null;
+            if (dealer?.FieldType != typeof(Creature)) dealer = null;
             foreach (var op in instructions)
             {
+                if (dealer != null && op.opcode == OpCodes.Call && op.operand is MethodInfo { Name: "Create" } create &&
+                    (create.DeclaringType == typeof(NDamageNumVfx) || create.DeclaringType == typeof(NDamageBlockedVfx)) &&
+                    create.ReturnType == create.DeclaringType)
+                {
+                    // Leave the original effect on the stack for the engine.
+                    yield return op;
+                    yield return new CodeInstruction(OpCodes.Dup);
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(OpCodes.Ldfld, dealer);
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(FastPresentation), nameof(PlaceHit)));
+                    continue;
+                }
                 if (op.operand is MethodInfo m && m.DeclaringType == typeof(Cmd) && m.Name == nameof(Cmd.CustomScaledWait))
                 {
                     string role = Roles[original];
                     if (role == "card" && index++ == 1) role = "tail";
+                    if (dealer != null)
+                    {
+                        yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(op);
+                        yield return new CodeInstruction(OpCodes.Ldfld, dealer);
+                        op.operand = AccessTools.Method(typeof(FastPresentation), nameof(DamageInterval));
+                        yield return op;
+                        continue;
+                    }
                     yield return new CodeInstruction(OpCodes.Ldstr, role).MoveLabelsFrom(op);
                     op.operand = AccessTools.Method(typeof(FastPresentation), nameof(Interval));
                 }
@@ -161,6 +191,31 @@ internal static class FastPresentation
 
     private static Task Short(float fast, float normal, float cap, bool end, CancellationToken token) =>
         Cmd.CustomScaledWait(Math.Min(fast, cap), Math.Min(normal, cap), end, token);
+
+    private static bool Rapid(Creature? dealer) => dealer?.Monster is
+        RhythmMonster { InSequence:true } or DrumBeast { InSequence:true };
+
+    private static void PlaceHit(Node2D? effect, Creature? dealer)
+    {
+        if (effect != null && dealer?.Monster is Ppy { InSeries:true } &&
+            dealer.GetCreatureNode()?.Visuals?.GetNodeOrNull<Node2D>("%Visuals/PpyPerformance") is {} performance)
+            performance.Call("spread_hit",effect,effect is NDamageBlockedVfx);
+        if (effect != null && Rapid(dealer) && dealer!.GetCreatureNode()?.Visuals?.GetNodeOrNull<Node2D>("%Visuals") is {} stage &&
+            stage.HasMethod("spread_hit"))
+            stage.Call("spread_hit", effect, effect is NDamageBlockedVfx);
+    }
+
+    private static Task DamageInterval(float fast, float normal, bool end, CancellationToken token, Creature? dealer)
+    {
+        if (dealer?.Monster is Ppy { InSeries:true } ppy)
+        {
+            float beat=ppy.Phase switch { 1=>.075f,3=>.060f,_=>.083f };
+            return Cmd.CustomScaledWait(beat*.72f,beat,end,token);
+        }
+        if (Rapid(dealer))
+            return token.IsCancellationRequested ? Task.FromCanceled(token) : Task.CompletedTask;
+        return Interval(fast, normal, end, token, "impact");
+    }
 
     private static Task Interval(float fast, float normal, bool end, CancellationToken token, string role)
     {

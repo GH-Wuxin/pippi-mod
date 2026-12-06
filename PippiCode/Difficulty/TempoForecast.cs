@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using Pippi.PippiCode.Act4;
+using Pippi.PippiCode.Monsters;
 using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Difficulty;
@@ -19,10 +20,32 @@ internal static class TempoForecast
         AccessTools.PropertySetter(typeof(AttackIntent), nameof(AttackIntent.DamageCalc))
             .CreateDelegate<Action<AttackIntent, Func<decimal>>>();
 
+    internal static MultiAttackIntent Counted(Func<decimal> damage, Func<int> hits)
+    {
+        var intent = new MultiAttackIntent(0, hits);
+        SetDamage(intent, damage);
+        return intent;
+    }
+
     internal static AbstractIntent Next(Creature actor, MoveState first, MoveState next, AbstractIntent intent)
     {
-        if (intent is not AttackIntent { DamageCalc: { } damage } attack ||
-            !PippiChallengeModes.Whitecar(actor.CombatState?.RunState)) return intent;
+        if (intent is not AttackIntent { DamageCalc: { } damage } attack) return intent;
+        if (actor.Monster is RhythmMonster)
+        {
+            // Vigor is spent by the main attack. Strength and roll length
+            // gained by that move affect the bonus before the next AI roll.
+            var hive=actor.Monster as HiveActor;
+            decimal AfterMain()=>damage()-actor.GetPowerAmount<VigorPower>()+
+                (actor.Monster switch {
+                    HiveActor h=>h.GainAfter(first.Id),
+                    RhythmMonster m=>m.GainBeforeBonus(first.Id),
+                    _=>0 });
+            if (actor.Monster is GhostCursor cursor && first.Id=="FINALE_MOVE") return cursor.EchoForecast();
+            if(attack is MultiAttackIntent multi)
+                return Counted(AfterMain,()=>hive?.BonusHits(first.Id,multi.Repeats)??multi.Repeats);
+            return new SingleAttackIntent(AfterMain);
+        }
+        if (!PippiChallengeModes.Whitecar(actor.CombatState?.RunState)) return intent;
         decimal Forecast() => Project(actor, first, next.Id, damage());
         if (attack is SingleAttackIntent) return new SingleAttackIntent(Forecast);
         if (attack is MultiAttackIntent)
@@ -44,6 +67,7 @@ internal static class TempoForecast
         int delta = move.Intents.Any(i => i is AttackIntent) ? -vigor : 0;
         delta += (m, move.Id) switch
         {
+            (RedDrumBeast red, DrumRules.BigDon) => red.Gain,
             (FuzzyWurmCrawler, "INHALE") => WhitecarRules.Inhale,
             (Nibbit, "HISS_MOVE") => Stat("HissStrengthGain"),
             (CubexConstruct, "CHARGE_UP_MOVE" or "REPEATER_BLAST_MOVE" or "REPEATER_BLAST_MOVE_2") => WhitecarRules.Repeater,

@@ -1,0 +1,109 @@
+extends "res://Pippi/scenes/monsters/ensemble/puppet.gd"
+
+const HEAD := [Vector2(57,28),Vector2(764,28),Vector2(764,192),Vector2(655,193),Vector2(628,443),Vector2(57,443)]
+
+func paint() -> void:
+    if n.species=="serpent": serpent()
+    else: louse()
+
+func serpent() -> void:
+    var biting:=kind in ["bite","snap"]
+    var flip: float=n.reverse
+    var turn:=pulse(u,.0,.70,.94,1.93) if kind=="reverse" else 0.0
+    var glide:=beat if kind=="slide" else 0.0
+    var thrust:=Strike.strike(u,.68,1.83,.10,.98) if biting else 0.0
+    var rear:=recoil if biting else 0.0
+    if biting and n.beat_count>1:
+        var held:=Strike.strike(n.body_phase(n.phase()),.73,1.66,.18,.96)
+        thrust=maxf(thrust,.62*held)
+        rear*=1-.85*held
+    var drop:=soft(dying/.46)
+    var head:=Vector2(-25+6*sin(clock*2.2)+42*rear-153*thrust-34*glide+18*turn,
+        -151+5*breath-21*rear+(45 if kind=="bite" else lerpf(45,19,n.transfer(n.phase())))*thrust+19*glide+22*turn+64*drop)
+    var bend:=Vector2(16+14*sin(clock*2.2-.58)-43*thrust-14*Strike.settle(u)*float(biting),-89-15*turn+27*drop)
+    var tail:=Vector2(66+9*sin(clock*2.2-1.1),-39+6*sin(clock*2.2-.72)-37*turn-12*glide)
+    var path:=PackedVector2Array()
+    for i in 45:
+        var t:=float(i)/44
+        path.append((head+Vector2(-22,-6)).bezier_interpolate(head+Vector2(125+thrust*72,-4-18*turn),bend+Vector2(95,-4),bend,t))
+    for i in range(1,45):
+        var t:=float(i)/44
+        path.append(bend.bezier_interpolate(bend+Vector2(-135,6),Vector2(-104,11),tail,t))
+    n.draw_set_transform_matrix(root)
+    n.draw_polyline(path,INK,44,true)
+    strip(path,Rect2(16,492,1218,247),21)
+    # The ball and tick marks use arc distance, including while the spine stretches.
+    var lengths:=PackedFloat32Array([0])
+    for i in range(1,path.size()): lengths.append(lengths[-1]+path[i].distance_to(path[i-1]))
+    for f in [.21,.38,.56,.73]:
+        dot(_along(path,lengths,f),3.6,IVORY)
+    part(Rect2(354,772,548,482),Vector2(571,1033),pose_at(tail,-7*breath),.151)
+    if not n.masked_intent:
+        var arrow:=pose_at(tail,180*soft(flip))
+        for w in [12,7]:
+            var col:=INK if w==12 else IVORY
+            line(arrow*Vector2(-12,0),arrow*Vector2(12,0),col,w)
+            line(arrow*Vector2(-12,0),arrow*Vector2(2,-13),col,w)
+            line(arrow*Vector2(-12,0),arrow*Vector2(2,13),col,w)
+    var ball:=_along(path,lengths,lerpf(.15,.99,n.orb))
+    ring(ball,25+2*breath,Color(AQUA,.8),2)
+    dot(ball,14,INK)
+    dot(ball,11.5,IVORY)
+    dot(ball+Vector2(-3,-3),4,WHITE)
+    var jaw:=.08+.035*breath+hit*.48+drop*.2
+    if biting: jaw+=.94*smoothstep(.01,.53,u)*(1-Strike.drive(u,.80,1.7))+.22*pulse(u,1.08,1.26,1.31,1.87)
+    if kind=="slide": jaw+=.23*glide
+    var skull:=pose_at(head,3*breath+10*rear-17*thrust+6*turn+21*drop)
+    var hinge:=skull*Vector2(-5,4)
+    var lower:=skull*pose_at(Vector2(-5,4),-6-37*jaw)
+    var mouth:=PackedVector2Array([hinge,skull*Vector2(-69,0),lower*Vector2(-69,2)])
+    n.draw_set_transform_matrix(root)
+    n.draw_colored_polygon(mouth,Color("48182f"))
+    part(Rect2(679,201,518,134),Vector2(1164,249),lower,.147)
+    var flick:=pulse(fmod(clock,3.7),.26,.40,.51,.69)
+    if not biting and flick>.02:
+        part(Rect2(638,360,543,80),Vector2(1159,394),skull*pose_at(Vector2(-65,9),-6+5*breath,flick,1),.082)
+    part(Rect2(),Vector2(465,308),skull,.174,WHITE,PackedVector2Array(HEAD))
+    anchor=tail if kind=="reverse" else skull*Vector2(-74,5)
+
+func _along(path: PackedVector2Array,dist: PackedFloat32Array,f: float) -> Vector2:
+    var s:=dist[-1]*f
+    var i:=clampi(dist.bsearch(s),1,path.size()-1)
+    return path[i-1].lerp(path[i],inverse_lerp(dist[i-1],dist[i],s))
+
+func louse() -> void:
+    var visit: bool=kind=="polish" and not n.targets.is_empty()
+    var assist:=kind in ["shine","polish"]
+    var t:=soft(u/.89) if u<1 else 1.0-soft((u-1.24)/.76)
+    var dest:=Vector2.ZERO
+    if visit: dest=n.targets[0]+Vector2(67,64)
+    var sign_x: float=1.0 if dest.x<=0 else -1.0
+    if visit:
+        travel=(dest+Vector2(68*sign_x,34))*t+Vector2(0,-93*arc(t))
+    elif kind=="bounce":
+        var leap:=Strike.strike(u,.67,1.52,.08,1.0)
+        travel=Vector2(36*recoil-138*beat,-52*arc(leap)+11*recoil+6*Strike.settle(u))
+    var old:=root
+    root=root*pose_at(travel)
+    var lift:=5*breath+5*recoil-5*beat
+    var body:=Vector2(9,-53+lift)
+    var roll: float=360*t*sign_x if visit else (-32*beat if kind=="bounce" else 0.0)
+    for i in 4:
+        var x: float=-26+i*19
+        var a:=body+Vector2(x,-2)
+        var foot:=Vector2(x*1.32+6,-6-16*arc(t)-3*maxf(0,sin(clock*6+i*PI)))
+        var knee:=a.lerp(foot,.4)+Vector2(-12 if i<2 else 12,-6)
+        bone(Rect2(584,886,166,298),Vector2(697,932),Vector2(642,1134),a,knee,.122)
+        bone(Rect2(766,913,193,279),Vector2(893,971),Vector2(788,1181),knee,foot,.16)
+    part(Rect2(0,52,764,763),Vector2(377,433),pose_at(body,roll+3*breath),.115)
+    var head:=body+Vector2(-36+10*arc(t),14-8*beat)
+    part(Rect2(774,230,480,422),Vector2(1060,494),pose_at(head,-6*breath+14*hit),.114)
+    if assist:
+        var show:=pulse(u,.0,.40,1.48,1.93)
+        if show>.015:
+            var brush_at:=Vector2(-16*sign_x,-43) if visit else Vector2(27,-74)
+            var wipe:=sin((u-.88)*23)*pulse(u,.78,.91,1.25,1.47)
+            var brush:=pose_at(brush_at,sign_x*(20*wipe-12*recoil)+(0 if visit else 12),sign_x*show,show)
+            part(Rect2(5,855,575,361),Vector2(534,1035),brush,.119)
+    root=old
+    anchor=travel+Vector2(-65*sign_x,-43) if visit else travel+Vector2(-8,-86 if assist else -48)

@@ -5,9 +5,11 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Encounters;
+using MegaCrit.Sts2.Core.Models.Orbs;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Rooms;
@@ -23,10 +25,19 @@ using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 public static partial class ReplayCheck
 {
-    private static async Task VerifyCardViewReuse()
+    private static async Task VerifyPlayerVisuals()
     {
         var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
         _ = RunState.CreateForTest(players: [player]);
+        var plasma = ModelDb.Orb<PlasmaOrb>().ToMutable();
+        plasma.Owner = player;
+        string text = plasma.HoverTips.OfType<HoverTip>().Single(t => t.Id == plasma.Id.ToString()).Description;
+        string icon = ModelDb.CardPool<PippiCardPool>().TextEnergyIconPath;
+        Check("Plasma uses the Pippi icon once for passive and twice for evoke",
+            text.Split($"[img]{icon}[/img]").Length - 1, 3);
+        Check("Plasma has no missing vanilla Pippi sprite", text.Contains("Pippi_energy_icon.png") ? 1 : 0, 0);
+        Check("Inline Pippi energy texture loads", ResourceLoader.Load<Texture2D>(icon) != null ? 1 : 0, 1);
+
         var defends = player.Deck.Cards.OfType<DefendPippi>().Take(2).ToArray();
         var tree = (SceneTree)Engine.GetMainLoop();
         var holder = new Control();
@@ -120,7 +131,7 @@ public static partial class ReplayCheck
 
     private sealed partial class CombatCheck
     {
-        internal void VerifyLightCatalog()
+        internal void VerifyLightCatalog(bool textOnly=false)
         {
             var forms=new List<object>();
             foreach(var source in ModelDb.All.OfType<PippiCard>().OrderBy(c=>c.Id.Entry))
@@ -140,6 +151,7 @@ public static partial class ReplayCheck
             }
             Check("All 93 Light cards in base and upgraded forms",forms.Count,186);
             File.WriteAllText(Report+".catalog.json",System.Text.Json.JsonSerializer.Serialize(forms));
+            if(textOnly)return;
             var lm=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
             lm.SetValue(null,false);
             var save=RunManager.Instance.ToSave(null);
@@ -196,10 +208,10 @@ public static partial class ReplayCheck
             Check("miss gives real Energy",State.Energy-start,1);
             Check("miss gives BPM",Bpm-before,15);
             var fight=AccessTools.Method(typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Character.PippiFight")!,"For").Invoke(null,[Owner]);
-            AccessTools.Property(fight!.GetType(),"Combo").SetValue(fight,200);
+            AccessTools.Property(fight!.GetType(),"Combo").SetValue(fight,250);
             await PlayerCmd.GainEnergy(6,player);start=State.Energy;
             await Manual(await Add<Combo>());
-            Check("First Light attack over 200 Combo",State.Energy-start,1);
+            Check("First Light attack at 250 Combo",State.Energy-start,1);
             await Play<KeySequence>();await Manual(await Add<StrikePippi>());await Manual(await Add<DefendPippi>());
             start=State.Energy;await Manual(await Add<Combo>());Check("Z X Z earns two Energy",State.Energy-start,2);
             await Play<GalaxyCollapse>();

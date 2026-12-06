@@ -36,7 +36,9 @@ internal static class FlashlightDisplay
         // Ordinary FL keeps all native power tips. Remove only the list of intents
         // at its presentation callsite rather than removing arbitrary tooltip positions.
         private static IReadOnlyList<AbstractIntent> ForTips(MoveState move, Creature owner) =>
-            MaskIntent(owner) ? Array.Empty<AbstractIntent>() : move.Intents;
+            MaskIntent(owner) ? Array.Empty<AbstractIntent>() :
+                owner.Monster is Monsters.RattleOni or Monsters.MainMenuBoss or Monsters.HiveEliteActor or Monsters.LaneGuard or Monsters.Ippongi or Monsters.AgentJay or Monsters.Chirou or Monsters.Taikonator
+                    ? PippiTempoCombat.ForecastFor(move,owner) : move.Intents;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> body)
         {

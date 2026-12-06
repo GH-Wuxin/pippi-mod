@@ -16,9 +16,9 @@ static func rest(phase: int, tired: bool) -> String:
 static func prepare(move: String, phase: int) -> Array:
 	match move:
 		"strike":
-			return [["ward2", .066], ["jab1", .077, 2], ["jab2", .093, 4, 2], ["jab3", .042, -2, -1]]
+			return [["ward2", .066], ["jab1", .077, 2], ["jab2", .155, 8, 3], ["jab3", .024, -2, -1]]
 		"drive":
-			return [["ward2", .060], ["ward3", .063], ["jab2", .084, 4, 3], ["jab3", .037, -4, -2], ["jab4", .029, -9, -3]]
+			return [["ward2", .060], ["ward3", .063], ["jab2", .155, 9, 4], ["jab3", .022, -4, -2], ["jab4", .018, -12, -3]]
 		"stream":
 			if phase == 1:
 				return [["throw2", .066], ["aim1", .091], ["aim2", .078], ["aim4", .042]]
@@ -26,20 +26,20 @@ static func prepare(move: String, phase: int) -> Array:
 				return [["ward4", .060], ["cross1", .121], ["cross4", .055], ["cross2", .078, 1, 1]]
 			return [["ward2", .056], ["throw1", .050], ["keys1", .092], ["keys2", .078], ["keys4", .051]]
 		"drop":
-			return [["aim1", .066], ["downbeat1", .079], ["downbeat2", .076], ["downbeat3", .17, 2, 1],
-				["downbeat4", .059], ["downbeat5", .046, -2, -1]]
+			return [["aim1", .066], ["downbeat1", .079], ["downbeat2", .076], ["downbeat3", .24, 5, 2],
+				["downbeat4", .026], ["downbeat5", .022, -4, -1]]
 		"collapse":
 			return [["ward4", .063], ["ward5", .12, 2], ["slam1", .076], ["arc1", .068],
-				["arc2", .072], ["slam2", .065], ["slam3", .23, 4, 2.2], ["arc3", .050],
-				["arc4", .033, -3, -2], ["slam4", .030, -5, -2], ["arc5", .023, -6, -2]]
+				["arc2", .072], ["slam2", .065], ["slam3", .29, 6, 2.2], ["arc3", .028],
+				["arc4", .021, -3, -2], ["slam4", .018, -7, -2], ["arc5", .016, -10, -2]]
 		"accelerate":
 			return [["conduct1", .047], ["conduct2", .058, -2], ["conduct3", .065, -1],
 				["conduct4", .070, 2, 1], ["conduct5", .036]]
 		"cash_out":
 			return [["conduct1", .05], ["conduct2", .07], ["conduct5", .08], ["throw3", .07, 2], ["throw4", .054, 1]]
 		"orbit":
-			return [["turn1", .078], ["turn2", .081, 3, 1], ["turn3", .085, 5, 1],
-				["turn4", .057, 1, -1]]
+			return [["turn1", .078], ["turn2", .081, 3, 1], ["turn3", .135, 7, 1],
+				["turn4", .027, 1, -1]]
 		"replay":
 			return [["throw1", .087], ["throw2", .095], ["throw3", .118], ["throw4", .131, 3, 2]]
 		"empty":

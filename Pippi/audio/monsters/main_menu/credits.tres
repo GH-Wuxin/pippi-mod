@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+resource_name = "Main Menu · osu!stable"
+metadata/source = "Stock menu art, skin elements, interface sounds, welcome and seeya voices from the user's local osu!stable client, osu!ui.dll and osu!gameplay.dll. Original material belongs to its respective creators."
+metadata/usage = "Local preview. Recheck permission or replace licensed assets before distribution."
+metadata/changes = "Original PNGs, time-based animation, trimmed and level-adjusted stereo audio. Voice speed and pitch are unchanged."

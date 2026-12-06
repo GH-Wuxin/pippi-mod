@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -22,7 +24,6 @@ public sealed class BpmPower : PippiPower
     internal const int MaximumBpm = 600;
     private const int MilestoneInterval = 25;
     private enum NextCardDiscount { None, Reduced, DoubleReduction, Free }
-    private static readonly SpireField<CardPlay, bool> BonusDraw = new(() => false);
     private static int Cap(Creature? owner) => LightMode.For(owner?.Player) ? 400 : MaximumBpm;
 
     private static readonly SpireField<ICombatState, Dictionary<Creature, int>> AwardedMilestones = new(() => []);
@@ -38,6 +39,17 @@ public sealed class BpmPower : PippiPower
         [new DynamicVar("Step", MilestoneInterval), new DynamicVar("Drain200", PippiBalanceRules.BpmCost200),
          new DynamicVar("Drain300", PippiBalanceRules.BpmCost300)];
 
+    protected override IEnumerable<IHoverTip> ExtraHoverTips
+    {
+        get
+        {
+            if (!IsMutable || Owner?.Player is not { } player || !LightMode.For(player)) yield break;
+            var text = new LocString("gameplay_ui", "PIPPI_LIGHT_TEMPO.description");
+            text.Add("Step", Step);
+            yield return new HoverTip(new LocString("gameplay_ui", "PIPPI_LIGHT_TEMPO.title"), text, null);
+        }
+    }
+
     protected override string SmartDescriptionLocKey
     {
         get
@@ -50,6 +62,11 @@ public sealed class BpmPower : PippiPower
                 DynamicVars["Drain300"].BaseValue = LightMode.For(player)
                     ? Peppy.Active(player) ? 0 : Math.Max(0, 30 - DrainReduction)
                     : PippiBalanceRules.BpmPlayCost(PippiBalanceRules.BpmFreeThreshold, DrainReduction, Peppy.Active(player));
+                if (LightMode.For(player) && player.PlayerCombatState is { } state)
+                {
+                    if (PendingDiscount[state] == NextCardDiscount.Reduced) return Id.Entry + ".pending200.light";
+                    if (PendingDiscount[state] == NextCardDiscount.DoubleReduction) return Id.Entry + ".pending300.light";
+                }
             }
             return base.SmartDescriptionLocKey;
         }
@@ -113,7 +130,6 @@ public sealed class BpmPower : PippiPower
             {
                 turn.LightBpmTriggered = true;
                 PendingDiscount[combat] = bpm >= 300 ? NextCardDiscount.DoubleReduction : NextCardDiscount.Reduced;
-                BonusDraw[cardPlay] = bpm >= 300;
             }
             else return Task.CompletedTask;
             PippiFight.RefreshHandCosts(cardPlay.Player);
@@ -136,12 +152,6 @@ public sealed class BpmPower : PippiPower
     public override async Task AfterCardPlayedLate(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Player != Owner.Player) return;
-        if (BonusDraw[play])
-        {
-            BonusDraw[play] = false;
-            if (!CombatManager.Instance.IsOverOrEnding && Owner.IsAlive)
-                await CardPileCmd.Draw(context, 1, play.Player);
-        }
         if (PendingBpmCost[play] <= 0)
             return;
         // Lock the tier at play time and let the card resolve before charging its BPM cost.

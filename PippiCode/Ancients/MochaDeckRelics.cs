@@ -135,5 +135,5 @@ public sealed class FirstPick : MochaRelic
     }
 
     public override decimal ModifyHandDraw(Player player, decimal count) =>
-        player == Owner && Turn == 1 ? count + (Light ? 2 : 3) : count;
+        player == Owner && Turn == 1 && !Light ? count + 3 : count;
 }

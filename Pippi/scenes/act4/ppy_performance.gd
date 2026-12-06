@@ -1,4 +1,4 @@
-extends Node2D
+extends "res://Pippi/scenes/monsters/series_actor.gd"
 
 signal sound(cue: String)
 signal tap_sound(phase: int, beat_index: int)
@@ -215,8 +215,13 @@ func _finish_phrase() -> void:
 func beat(index: int, total: int) -> void:
 	if not _attack or _grounded:
 		return
+	beat_no=index+1
+	beat_count=total
 	_beats += 1
-	_play(Moves.hit(_move, _phase, index, index == total - 1))
+	var strokes:=Moves.hit(_move, _phase, index, index == total - 1)
+	if index+1<total:
+		for frame in strokes:frame[1]*=.34
+	_play(strokes)
 	_fx.beat(_move, index, total, _hand())
 	match _move:
 		"stream":

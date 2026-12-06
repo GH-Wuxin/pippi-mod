@@ -8,5 +8,12 @@
   <ItemGroup>
     <Compile Include="../../PippiCode/Character/PippiBalanceRules.cs" Link="PippiBalanceRules.cs" />
     <Compile Include="../../PippiCode/Difficulty/PippiChallengeSchedule.cs" Link="PippiChallengeSchedule.cs" />
+    <Compile Include="../../PippiCode/Monsters/ApproachBugRules.cs" Link="ApproachBugRules.cs" />
+    <Compile Include="../../PippiCode/Monsters/DrumRules.cs" Link="DrumRules.cs" />
+    <Compile Include="../../PippiCode/Monsters/FirstActRules.cs" Link="FirstActRules.cs" />
+    <Compile Include="../../PippiCode/Monsters/RattlePattern.cs" Link="RattlePattern.cs" />
+    <Compile Include="../../PippiCode/Monsters/MenuRules.cs" Link="MenuRules.cs" />
+    <Compile Include="../../PippiCode/Monsters/SecondActRules.cs" Link="SecondActRules.cs" />
+    <Compile Include="../../PippiCode/Monsters/HiveEliteRules.cs" Link="HiveEliteRules.cs" />
   </ItemGroup>
 </Project>

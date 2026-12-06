@@ -199,7 +199,7 @@ public sealed class BanchoStart : BanchoGift
     {
         if (player != Owner || !BossFight)
             return Task.CompletedTask;
-        _remaining = Turn <= (Light ? 1 : 2) ? (Light ? 8 : 12) : 0;
+        _remaining = Turn <= (Light ? 1 : 2) ? (Light ? 4 : 12) : 0;
         return _remaining == 0 ? Task.CompletedTask : PlayerCmd.GainEnergy(_remaining, player);
     }
 

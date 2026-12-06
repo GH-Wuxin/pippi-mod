@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using Pippi.PippiCode.Ancients;
 using Pippi.PippiCode.Settings;
+using Pippi.PippiCode.Monsters;
 
 namespace Pippi.PippiCode.Character;
 
@@ -21,12 +22,12 @@ public sealed class PippiLightRules : ModifierModel
 
 internal static class LightMode
 {
-    private sealed record Choice(bool Light, bool PippiAncientsOnly, bool NormalParty);
+    private sealed record Choice(bool Light, bool PippiAncientsOnly, bool PippiBossesOnly, bool NormalParty);
     private static readonly ConditionalWeakTable<StartRunLobby, Choice> LobbyChoices = new();
     private static readonly ConditionalWeakTable<Player, Choice> StartingPlayers = new();
     private static readonly AsyncLocal<bool?> Context = new();
     internal static bool Active(IRunState? run) => run?.Modifiers.Any(m => m is PippiLightRules) == true;
-    internal static bool IsPippiConfig(ModifierModel modifier) => modifier is PippiLightRules or PippiAncientRules;
+    internal static bool IsPippiConfig(ModifierModel modifier) => modifier is PippiLightRules or PippiAncientRules or PippiBossRules;
     private static bool CanStartWithPippi(StartRunLobby lobby) =>
         lobby.Players.Any(p => p.character is Pippi or RandomCharacter or RotatingCharacter);
     internal static bool For(Player? player) => player?.RunState is RunState run ? Active(run) : Current;
@@ -47,6 +48,8 @@ internal static class LightMode
             modifiers.Add(ModelDb.Modifier<PippiLightRules>().ToMutable());
         if (PippiAudioSettings.PippiAncientsOnly && !modifiers.Any(m => m is PippiAncientRules))
             modifiers.Add(ModelDb.Modifier<PippiAncientRules>().ToMutable());
+        if (PippiAudioSettings.PippiBossesOnly && !modifiers.Any(m => m is PippiBossRules))
+            modifiers.Add(ModelDb.Modifier<PippiBossRules>().ToMutable());
     }
 
     [HarmonyPatch(typeof(StartRunLobby), "BeginRunForAllPlayers")]
@@ -70,7 +73,8 @@ internal static class LightMode
                 AddConfiguredChoices(__instance, modifiers);
             }
             LobbyChoices.AddOrUpdate(__instance, new(modifiers.Any(m => m is PippiLightRules),
-                modifiers.Any(m => m is PippiAncientRules), modifiers.Any(m => m is NormalPartyPresentation)));
+                modifiers.Any(m => m is PippiAncientRules), modifiers.Any(m => m is PippiBossRules),
+                modifiers.Any(m => m is NormalPartyPresentation)));
             // The standard/Dread screens discard all lobby modifiers. Carry our selection
             // through their generated players, then attach the real marker to the new run.
             modifiers = modifiers.Where(m => !IsPippiConfig(m) && m is not NormalPartyPresentation).ToList();
@@ -106,12 +110,16 @@ internal static class LightMode
             var choice = players.Count > 0 && StartingPlayers.TryGetValue(players[0], out var fromLobby)
                 ? fromLobby
                 : new Choice(players.Count == 1 && players[0].Character is Pippi && PippiAudioSettings.LightMode,
-                    players.Count == 1 && PippiAudioSettings.PippiAncientsOnly, false);
+                    players.Count == 1 && PippiAudioSettings.PippiAncientsOnly,
+                    players.Count == 1 && PippiAudioSettings.PippiBossesOnly, false);
             if (choice.Light && players.Any(p => p.Character is Pippi) && !modifiers.Any(m => m is PippiLightRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiLightRules>().ToMutable()];
             if (choice.PippiAncientsOnly && !isCustom && gameMode is (GameMode.Standard or GameMode.Dread) &&
                 modifiers.All(IsPippiConfig) && !modifiers.Any(m => m is PippiAncientRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiAncientRules>().ToMutable()];
+            if (choice.PippiBossesOnly && !isCustom && gameMode is (GameMode.Standard or GameMode.Dread) &&
+                !modifiers.Any(m => m is PippiBossRules))
+                modifiers = [.. modifiers, ModelDb.Modifier<PippiBossRules>().ToMutable()];
             __state = Enter(modifiers.Any(m => m is PippiLightRules));
         }
         private static void Postfix(IReadOnlyList<Player> players, RunState __result)

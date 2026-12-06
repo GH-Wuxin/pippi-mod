@@ -74,7 +74,9 @@ public static partial class ReplayCheck
         Check("The native save retains the run's ancient setting", restored.Modifiers.OfType<PippiAncientRules>().Count(),
             forced ? 1 : 0);
         Check("mocha map ink loads", mocha.MapIcon.GetWidth(), 200);
-        var ancientGifts = ModelDb.All.OfType<RelicModel>().Where(relic => relic is MochaRelic or TwinRelic).ToArray();
+        // Bancho's nine Act 4 gifts also inherit TwinRelic. They have their own art test.
+        var ancientGifts = ModelDb.All.OfType<RelicModel>().Where(relic => relic is MochaRelic ||
+            relic is TwinRelic and not Pippi.PippiCode.Act4.BanchoGift).ToArray();
         Check("All twenty-two relic textures load at the normal Pippi size",
             ancientGifts.Count(relic => GD.Load<Texture2D>(relic.PackedIconPath)?.GetWidth() == 94), 22);
         Check("First Pick uses the confirmed spelling", ModelDb.Relic<FirstPick>().Title.GetFormattedText() == "First Pick" ? 1 : 0, 1);
@@ -167,7 +169,7 @@ public static partial class ReplayCheck
 
         await manager.EnterRoomDebug(RoomType.Monster, MapPointType.Monster, ModelDb.Encounter<BowlbugsWeak>().ToMutable(), false);
         await WaitFor(() => CombatManager.Instance.IsInProgress && player.PlayerCombatState?.Hand.Cards.Count > 0, "mocha combat");
-        Check("First Pick gives the opening hand extra cards", (int)firstPick.ModifyHandDraw(player, 5), light ? 7 : 8);
+        Check("First Pick opening draw by mode", (int)firstPick.ModifyHandDraw(player, 5), light ? 5 : 8);
         var rewards = new RewardsSet(player).EmptyForRoom(run.CurrentRoom!)
             .WithCustomRewards([new GoldReward(41, player), new GoldReward(10, player, true)]);
         await rewards.GenerateWithoutOffering();
@@ -178,6 +180,12 @@ public static partial class ReplayCheck
             rewards.Rewards.OfType<GoldReward>().Sum(reward => reward.Amount), light ? 10 : 30);
 
         var context = new BlockingPlayerChoiceContext();
+        // Isolate the five-card relic sequence from Knowledge Demon's play limit.
+        if (player.Creature.HasPower<SlothPower>())
+        {
+            ReportLine("QA removed Sloth after the Dread lobby and gift checks");
+            await PowerCmd.Remove<SlothPower>(player.Creature);
+        }
         async Task Auto<T>(int replay = 0) where T : CardModel
         {
             var combat = player.Creature.CombatState!;
@@ -185,6 +193,8 @@ public static partial class ReplayCheck
             card.BaseReplayCount = replay;
             await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Draw, player);
             await CardCmd.AutoPlay(context, card, card.Type == CardType.Attack ? combat.HittableEnemies.First() : null);
+            Check("Relic probe card resolved "+card.Id.Entry,
+                CombatManager.Instance.History.CardPlaysStarted.Any(e=>e.CardPlay.Card==card)?1:0,1);
         }
 
         await Auto<DefendIronclad>(replay: 1);

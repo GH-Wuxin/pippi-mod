@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Random;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Act4;
+using Pippi.PippiCode.Monsters;
 
 namespace Pippi.PippiCode.Difficulty;
 
@@ -157,7 +158,7 @@ internal static class PippiTempoCombat
     private static bool CannotAct(MoveState move) =>
         move.Intents.Any(i => i.IntentType is IntentType.Stun or IntentType.Sleep or IntentType.Escape);
 
-    private static BonusMove? Pick(Creature enemy, MoveState native)
+    private static BonusMove? Pick(Creature enemy, MoveState native, bool preview = false)
     {
         if (!installed || !previewVerified || enemy.CombatState is not { } combat ||
             !PippiChallengeModes.ExtraIntent(combat.RunState, combat.RoundNumber) ||
@@ -165,8 +166,11 @@ internal static class PippiTempoCombat
             enemy.Monster is not { } monster ||
             // Real enemies only; the three timed practice targets intentionally never attack.
             monster is BattleFriendV1 or BattleFriendV2 or BattleFriendV3 ||
-            // Native Creature.TakeTurn skips enemies spawned this turn.
-            !enemy.IsEnemy || enemy.IsDead || monster.SpawnedThisTurn || CannotAct(native) ||
+            !enemy.IsEnemy || enemy.IsDead || CannotAct(native) ||
+            // OnSideSwitch clears the flag before enemies act. The opening NC
+            // preview must include that attack. A summon arriving during the
+            // enemy turn still skips its turn, and execution keeps the native gate.
+            (monster.SpawnedThisTurn && !(preview && combat.CurrentSide == CombatSide.Player)) ||
             monster.MoveStateMachine is not { } machine ||
             !Adapters.TryGetValue(monster.GetType(), out var tryBind)) return null;
 
@@ -210,7 +214,7 @@ internal static class PippiTempoCombat
         await normal;
         var enemy = monster.Creature;
         var combat = extra.Combat;
-        if (enemy.IsDead || !ReferenceEquals(combat, enemy.CombatState) ||
+        if (monster is RhythmMonster { SkipBonus: true } || enemy.IsDead || !ReferenceEquals(combat, enemy.CombatState) ||
             !combat.Enemies.Contains(enemy) ||
             !ReferenceEquals(monster.NextMove, extra.Native) ||
             !combat.PlayerCreatures.Any(c => c.IsAlive))
@@ -240,14 +244,21 @@ internal static class PippiTempoCombat
         }
     }
 
-    private static IReadOnlyList<AbstractIntent> Preview(MoveState move, NCreature node)
+    private static IReadOnlyList<AbstractIntent> Preview(MoveState move, NCreature node) =>
+        ForecastFor(move,node.Entity);
+
+    internal static IReadOnlyList<AbstractIntent> ForecastFor(MoveState move, Creature actor)
     {
-        var extra = Pick(node.Entity, move);
-        if (FlashlightDisplay.MaskIntent(node.Entity))
+        move = MainMenuAim.Display(actor,move);
+        var extra = Pick(actor, move, preview: true);
+        if (FlashlightDisplay.MaskIntent(actor))
             return FlashlightDisplay.UnknownActions(extra.HasValue);
+        var main = actor.Monster is HungryPlatter { HasFruit: false } && move.Id == "CATCH_MOVE"
+            ? move.Intents.Where(i => i is not BuffIntent).ToArray()
+            : actor.Monster is RhythmMonster rhythm ? rhythm.DisplayIntents(move) : move.Intents;
         return extra is { } bonus
-            ? move.Intents.Concat(bonus.Adaptation.Intents.Select(i => TempoForecast.Next(node.Entity, move, bonus.Move, i))).ToArray()
-            : move.Intents;
+            ? main.Concat(bonus.Adaptation.Intents.Select(i => TempoForecast.Next(actor,move,bonus.Move,i))).ToArray()
+            : main;
     }
 
     private static IEnumerable<CodeInstruction> ShowBothIntents(IEnumerable<CodeInstruction> body)

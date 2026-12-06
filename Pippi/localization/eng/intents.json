@@ -1,0 +1,6 @@
+{
+  "PIPPI-FALLING_CHERRY.title": "Falling",
+  "PIPPI-FALLING_CHERRY.description": "This cherry takes no action this turn.",
+  "PIPPI-CURSOR_ECHO.label": "{Miss}/{Hit}",
+  "PIPPI-CURSOR_ECHO.description": "The extra [gold]Single Tap[/gold] deals [blue]{Miss}[/blue] damage if [gold]Finale[/gold] triggers [gold]MISS[/gold], or [blue]{Hit}[/blue] otherwise."
+}

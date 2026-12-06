@@ -1,73 +1,85 @@
-# Pippi Mod · Beta 0.9.0
+<img align="right" src="Pippi/images/charui/char_select_char_name.png" width="124" alt="pippi">
 
-Pippi 是一名偶然路过尖塔、想让大家试试 osu! 的音游少女。
+# Pippi Mod · 1.0.0
 
-## Beta 0.9.0
+*自从 pippi 来到尖塔，连商人都开始收 pp 了。*
 
-Pippi 接下了推广 osu!lazer 的差事。路过商店和休息处时，你可以听听她和商人聊得怎么样。
+把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-这一版调整了 Hard Rock 的生命与力量成长、白车下的怪物和恐惧支配，并重做了白车 ppy 的四个阶段。联机增加了快速演出，OOPARTS 的减益和 300 的手牌标记也有调整。修复了获得 Lazer 或 osu! 时融合可能中断奖励领取的问题。
+[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.0.0](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.0.0/Pippi-1.0.0.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
-## 游玩
+## 安装
 
-在游戏的 Beta 分支中启用 Pippi 和 BaseLib。可以直接从 Steam 创意工坊订阅。[Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)
+模组 **1.0.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.114.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.8 或更高版本**。支持简体中文、英文、单人和多人联机。
 
-[查看已发布版本](https://github.com/GH-Wuxin/pippi-mod/releases) · [查看更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269)
+- **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
+- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.0.0.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
 
-新开局默认使用 Light。可以在模组设置里切换，联机由房主选择，新局会把规则写进存档，升级前开的局沿用普通规则。
+同一模组只保留一份。用过早期 1.0.0 试玩包的玩家，请统一换成正式包，尤其是联机队伍。部分试玩包的版本号也叫 1.0.0。
 
-- Light 每场战斗首次达到或超过 200 BPM，立即获得 1 点能量。
-- Light 的 **miss** 可以消耗另一张手牌换 1 点能量，**Z X Z** 每回合首次手动按攻击、技能、攻击的顺序出牌获得 2 点能量，**Galaxy Collapse** 从下一回合开始增加 1 点能量和 1 张抽牌。
-- 手动安装时，将发行压缩包中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录，并启用 BaseLib 3.4.8 或更高版本。
+## 这一局怎么打
 
-### 普通规则
+pippi 有 **93 张角色卡牌**，其中 **17 张谱面牌**会播放对应曲目。打出另一张谱面可以切歌，同一首会接着放。沿途还有 **51 件遗物**和 **16 个新事件**。
 
-- **BPM** 的峰值每跨 25 点交替获得敏捷或力量。在 200／300 档出牌会为下一张牌提供减费／免费，300 档每次抽牌多抽一张。
-- 每有 10 **Combo**，对敌伤害提高 1%，基础倍率最高 ×2。200 Combo 时每回合首次达标出牌获得 1 能量。首次达到 1000 Combo 解锁 FC，本场额外 ×3 伤害、能量上限 +2，并在解锁时获得 30 格挡。
-- 战斗评级会奖励 **pp**，可在商店抵付金币、在火堆追加行动，也可用于部分事件。
+- **BPM** 决定下一张牌能省多少能量。本场达到过的最高 BPM 还会带来敏捷和力量。
+- **Combo** 随攻击累积，提供增伤、抽牌和能量。受伤会掉连击，首次达到 **1000 Combo** 解锁 **FC**。
+- **pp** 来自战斗评级。打了多少回合、损失多少生命都会影响评级。pp 可以在商店抵扣金币，在休息处追加行动，也能用来支付部分事件选项。
 
-17 张谱面卡按打出的谱面切换歌曲，同一首曲子继续播放，歌曲放完或战斗结束时停止。
+例如，默认规则下，直接打出「等缩圈」能造成 16 点基础伤害。保留一至三回合，伤害依次升至 24、32、40。蓄满后还会先施加虚弱和易伤。升级后只需等两回合。
 
-## 0.4 平衡改动
+### Light 和普通模式
 
-- **白蓝牌随战斗成长。**本战最高 BPM 决定成长档 `q`，明确标记的攻击与防牌使用该成长；降低当前 BPM 不会倒扣成长。成长格挡 `G = 已通关幕数 × 6 + q × 3`，每份原牌与复制品每个自己的回合共享一次，仅加在首段，不重复放大多段格挡。
-- **缓解起手和坏手。**一／二／三幕基础抽牌为 5／6／7，首个自己回合获得 8／16／24 无加成格挡。
-- **高 BPM 交替优惠。**上限 600。出牌按 200／300 档扣 15／35 BPM。每张牌轮流触发或消耗优惠，0 费牌也会消耗下一张牌的优惠。
-- **受伤仍能继续构筑。**每轮首次敌方或状态来源实际失血损失 20% Combo，最多 120，并有最高 Combo 一半、最多 500 的受伤保底。主动支付 Combo 不受该保底保护，也不会因受伤被退款。
-- **卡牌重放。**攻击增益、技能资源和能力逐次结算。手动出牌效果按实际手动出牌次数触发，一次性胜利奖励按原牌计。
+新局默认开启 **Pippi Light**。关闭后使用普通模式，成长更快。两种规则下的部分卡牌、遗物、事件和敌人也有差异。
 
-[早期设计记录](docs/Balance-v0.4.md)保留了当时的卡牌与资源数值。当前效果以游戏内说明为准。
+| 规则 | Light（默认） | 普通 |
+| --- | --- | --- |
+| BPM 上限 | 400 | 600 |
+| 峰值成长 | 从 120 起，每升 60 交替获得 1 敏捷或 1 力量 | 每升 25 交替获得 1 敏捷或 1 力量 |
+| 200 BPM | 本场首次达到时获得 1 能量。每回合首次达标的手动出牌使本回合下一张手动牌减 1 费 | 出牌交替触发和使用减 1 费 |
+| 300 BPM | 上述减费改为减 2 费 | 上述减费改为免费，每次抽牌多抽 1 张 |
+| 手动打出攻击牌 | 获得 10 Combo | 获得 20 Combo |
+| Combo 抽牌 | 手动攻击前达到 100／500，抽 1／2 张，每回合一次 | 攻击累积到 100／500 后，抽 1／2 张，每回合一次 |
+| Combo 回能 | 手动攻击前达到 250，每回合一次 | 出牌前达到 200，每回合一次 |
+| FC | 立即获得 12 格挡，本场能量上限 +1，Combo 增伤固定为 50% | 立即获得 30 格挡，本场能量上限 +2，伤害额外 ×3 |
 
-## 从源码构建
+Light 的两档减费共用每回合一次的机会。用掉减费的牌结算后，200 档扣 15 BPM，300 档扣 30 BPM。比如本回合第一次在 300 BPM 出牌，接着手动打出一张 2 费牌，这张牌就免费。若没有其他变速效果，结算后剩 270 BPM。
 
-项目使用 C#，目标框架为 `.NET 9`。构建需要本机安装的《杀戮尖塔 2》Beta、支持该目标框架的 .NET SDK，以及带 C# 支持的 MegaDot 4.5.1.m.14 和对应导出模板。
+恐惧模式还可以选择 HR、HD、DT、NC、FL、SD、PF 和白车等挑战。Light 也可以搭配挑战游玩。
 
-在项目根目录创建 `Directory.Build.props`，把下面的示例路径换成本机的游戏目录和 MegaDot 控制台程序。
+## 1.0.0 的前三幕
 
-```xml
-<Project>
-  <PropertyGroup>
-    <Sts2Path>PATH_TO_YOUR_STS2_INSTALL</Sts2Path>
-    <GodotPath>PATH_TO_YOUR_MEGADOT_CONSOLE_EXE</GodotPath>
-  </PropertyGroup>
-</Project>
-```
+在标准或恐惧模式的非自定义对局中，只要队伍里有 pippi，**18 场普通遭遇、6 场精英战和 3 位首领**就会加入原有的遭遇池。同一场遭遇也可能有不同阵容。
 
-首次构建时，先用 MegaDot 打开 `project.godot` 并等待资源导入完成。关闭游戏后，在项目根目录运行以下命令。
+| 幕 | 普通遭遇 | 精英 | 首领 |
+| --- | --- | --- | --- |
+| 第一幕 | 8 场，包括缩圈虫、奏乐小队、春待四叶草 | 拨浪鼓妖 | <img src="Pippi/images/monsters/main_menu/map.png" width="42" alt=""> 主菜单 |
+| 第二幕 | 6 场，包括果怪群、巨鼓兽与同伴、两只旧谱幽灵 | 贪食果盘、幽灵光标 | <img src="Pippi/images/monsters/finale/map_chirou.png" width="42" alt=""> Chirou |
+| 第三幕 | 4 场，包括音符虫群、校时术士、节奏兽群 | 四键守卫、一本木龙太、Agent J | <img src="Pippi/images/monsters/finale/map_taiko.png" width="42" alt=""> Taikonator 3000 |
 
-```powershell
-dotnet publish Pippi.csproj -c Debug
-```
+模组设置里还有两个独立开关，标准和恐惧新局的所有角色都可以使用。
 
-构建会把模组程序集、资源包和清单复制到游戏的 `mods/Pippi` 目录。玩法代码在 `PippiCode/`，游戏加载的场景、图片、音频和中英文文本在 `Pippi/`。
+- **只出现 Pippi 模组的先古之民**　前三幕依次遇到 Mani 和 Mari、mocha、Yuzu。
+- **必定遇到 Pippi Mod Boss**　前三幕固定遇到表中的首领。A10 第三幕第一战照常抽取，第二战固定为 Taikonator 3000。队伍中没有 pippi 时，这个开关只加入三位首领。
 
-### 无游戏安装的编译检查
+联机可以和其他角色组队。Light 和这两个开关由房主决定，开局后随存档保留。
 
-只检查 C# 和 API 兼容性时，可以使用固定版本的公开引用程序集，无需配置游戏或 MegaDot 路径：
+### 第四幕
 
-```bash
-dotnet build Pippi.csproj -p:UseReferenceAssemblies=true
-dotnet run --project tests/Pippi.Balance.Tests/Pippi.Balance.Tests.csproj
-```
+在上述非自定义对局中，队伍里有 pippi 就能在第三幕后进入独立的第四幕。**与建筑师 Mod 等添加额外幕的模组不兼容。**
 
-引用模式使用 `Book.StS2.RefLib 0.113.1-beta`、`BaseLib 3.4.8` 和 `.NET 9`，跳过游戏目录检查、模组复制和 PCK 导出。它不提供可运行的游戏，也不验证 Harmony 运行时挂钩、Godot 界面、多人同步或实际胜率。回归程序直接测试生产代码中的 Combo、受伤保底、成长与出牌 BPM 消耗公式及边界；可游玩资源包仍须按上面的本机流程构建并完成实机检查。
+<details>
+<summary>展开查看第四幕路线和最终首领</summary>
+
+BanchoBot → 休息处 → Settings → 商店 → 休息处 → **ppy**。
+
+Settings 的选择会影响最后一战。ppy 有多个阶段，白车有单独的战斗规则。
+
+</details>
+
+## 反馈与开发
+
+[提交问题](https://github.com/GH-Wuxin/pippi-mod/issues)时，请附游戏和模组版本、模式、当时的操作。遇到联机不同步，尽量保留房主和出错一端的同局日志，以及首次不同步报告。公开前请隐去个人信息。
+
+[构建与测试](docs/BUILD.md) · [角色、美术和声音来源](art_source/monsters/README.md)
+
+模组作者 **Wuxin**。本作为玩家创作，相关游戏、角色、音乐和商标归各自权利人所有。

@@ -1,6 +1,8 @@
 {
   "PIPPI_ANCIENT_RULES.title": "Pippi 模组先古",
   "PIPPI_ANCIENT_RULES.description": "第一幕遇见双子，第二幕遇见 mocha，第三幕遇见 Yuzu。",
+  "PIPPI_BOSS_RULES.title": "必定遇到 Pippi Mod Boss",
+  "PIPPI_BOSS_RULES.description": "前三幕固定遇到主菜单、Chirou 和 Taikonator 3000。双首领时太鼓压轴。",
   "PIPPI_LIGHT_RULES.title": "Pippi Light",
   "PIPPI_LIGHT_RULES.description": "更平衡的pippi"
 }

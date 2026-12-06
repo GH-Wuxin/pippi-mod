@@ -28,13 +28,19 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
 
     private int _heldEnds;
     private int DamagePerTurn => DynamicVars["Charge"].IntValue;
+    // Keep the real number of retained turns for a mid-hand downgrade. Light
+    // caps both damage and the ring at the same point as the debuffs.
+    private int Charge => Light ? Math.Min(_heldEnds, DynamicVars["Turns"].IntValue) : _heldEnds;
+    internal int HeldDamage => Charge * DamagePerTurn;
 
     public override Task AfterAutoPostPlayPhaseEntered(PlayerChoiceContext choiceContext, Player player)
     {
         if (player == Owner && Pile?.Type == PileType.Hand && _heldEnds < 3)
         {
+            int before = HeldDamage;
             _heldEnds++;
-            DynamicVars.Damage.BaseValue += DamagePerTurn;
+            int gain = HeldDamage - before;
+            if (gain != 0) DynamicVars.Damage.BaseValue += gain;
         }
         return Task.CompletedTask;
     }
@@ -57,21 +63,21 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
     {
         if (_heldEnds == 0)
             return;
-        DynamicVars.Damage.BaseValue -= _heldEnds * DamagePerTurn;
+        DynamicVars.Damage.BaseValue -= HeldDamage;
         _heldEnds = 0;
     }
 
     protected override void AfterDowngraded()
     {
         base.AfterDowngraded();
-        DynamicVars.Damage.BaseValue += _heldEnds * DamagePerTurn;
+        DynamicVars.Damage.BaseValue += HeldDamage;
     }
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         var target = cardPlay.Target;
-        if (_heldEnds >= DynamicVars["Turns"].IntValue)
+        if (Charge >= DynamicVars["Turns"].IntValue)
         {
             await PowerCmd.Apply<WeakPower>(choiceContext, target, 1, Owner.Creature, this);
             await PowerCmd.Apply<VulnerablePower>(choiceContext, target, 1, Owner.Creature, this);
@@ -79,7 +85,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
 
         const string hit = "vfx/pippi_approach_hit";
         using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Approach,
-            hit, [target], phase: _heldEnds);
+            hit, [target], phase: Charge);
         var attack = PippiCardAttacks.Create(this, cardPlay, 10, hitEffect: hit)
             .Targeting(target);
         var approach = StartApproach(target);
@@ -111,7 +117,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
             return null;
 
         var ring = GD.Load<PackedScene>("res://scenes/vfx/pippi_approach_prepare.tscn").Instantiate<Node2D>();
-        ring.Set("charge", _heldEnds);
+        ring.Set("charge", Charge);
         ring.Set("threshold", DynamicVars["Turns"].IntValue);
         container.AddChildSafely(ring);
         ring.GlobalPosition = creature.VfxSpawnPosition;

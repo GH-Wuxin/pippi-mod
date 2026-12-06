@@ -1,5 +1,6 @@
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Difficulty;
+using Pippi.PippiCode.Monsters;
 
 int checks = 0;
 void Equal<T>(T actual, T expected, string scenario) where T : IEquatable<T>
@@ -7,6 +8,167 @@ void Equal<T>(T actual, T expected, string scenario) where T : IEquatable<T>
     checks++;
     if (!actual.Equals(expected))
         throw new InvalidOperationException($"{scenario}: expected {expected}, got {actual}");
+}
+
+foreach (bool light in new[] { true, false })
+foreach (bool whitecar in new[] { true, false })
+foreach (int ascension in new[] { 0, 8, 9, 10 })
+{
+    string mode = $"Approach Bug light={light}, whitecar={whitecar}, A{ascension}";
+    int hp = light ? 43 : 49;
+    int bonus = ascension >= 9 ? 1 : 0;
+    var rules = new FirstActRules(light,whitecar,ascension>=8,ascension>=9);
+    var elite = new HiveEliteRules(rules);
+    int EliteHp(int n) => (int)Math.Round(n*(ascension>=8?1.08m:1m));
+    Equal(elite.PlateHp,EliteHp(light?159:292),"platter "+mode);
+    Equal(elite.CherryHp,EliteHp(light?34:55),"fruit "+mode);
+    Equal(elite.CursorHp,EliteHp(light?184:325),"cursor "+mode);
+    Equal(elite.Pounce(false)*elite.Bites(false),((light?14:20)+(whitecar?1:0)+bonus)*2,"denied meal");
+    Equal((elite.Pounce(true)+elite.MealGain)*elite.Bites(true),
+        (light?(whitecar?56:42):(whitecar?80:60))+bonus*(whitecar?4:3),"first fed pounce");
+    Equal(elite.Guard,light?15:21,"toss block");
+    Equal(elite.TossGain,light?2:3,"toss gain");
+    Equal(elite.Catch,(light?16:22)+bonus,"catch");
+    Equal(elite.Point,(light?20:27)+bonus,"point and echo");
+    Equal(elite.StreamHits,whitecar?4:3,"stream hits");
+    Equal(elite.FinaleGain,light?3:5,"finale strength");
+    int fire=elite.Add(elite.Add(0));
+    Equal(fire,whitecar?(light?3:4):2,"first finale flames");
+    Equal(elite.Tap*fire+2*elite.Jump,(light?(whitecar?62:52):(whitecar?102:74))+bonus*(fire+2),"first finale");
+    Equal(elite.Resolve(fire,false).Strength,-fire,"MISS can turn strength negative");
+    Equal(elite.Resolve(fire,false).Fire,0,"MISS clears");
+    Equal(elite.Resolve(fire,true).Fire,Math.Min(elite.Limit,fire+elite.Step),"repeat with more fire");
+    Equal(elite.Resolve(elite.Limit,true).Strength,light?3:5,"strength even at cap");
+    var oni = new RattleRules(rules);
+    var hive = new SecondActRules(rules);
+    Equal(hive.LinkedHits(false),1,"broken fruit link / lone drum");
+    Equal(hive.LinkedHits(true),whitecar?3:2,"partner bonus");
+    Equal(hive.BananaBlock,light?13:17,"each catcher");
+    Equal(hive.RollHit,(light?3:4)+bonus,"per beat");
+    Equal(hive.KeyBlock,light?9:13,"X release");
+    Equal(hive.KeyVigor,whitecar?2:1,"Z release");
+    Equal(hive.SoloHit(true),(light?7:9)+bonus,"X solo");
+    Equal(hive.SoloHit(false),(light?5:7)+bonus,"Z solo");
+    Equal(hive.DrumTap(true),(light?9:12)+bonus,"opening rim");
+    Equal(hive.DrumTap(false),(light?8:11)+bonus,"opening don");
+    Equal(hive.DrumBlock,light?7:9,"blue guard");
+    Equal(hive.ReturnStrength,whitecar?(light?3:4):0,"fresh ghost strength");
+    int length=3;
+    foreach(int expected in whitecar?new[]{5,7,7,7,7}:new[]{4,5,6,7,7})
+    {
+        length=hive.Longer(length);
+        Equal(length,expected,"drumroll progression");
+    }
+    foreach(int max in new[]{1,57,98,61,106,136,235,499,1175})
+        Equal(hive.ReturnHealth(max),(max*(whitecar?55:35)+99)/100,"round up existing maximum once");
+    if(ascension==0)
+    {
+        int linked=(hive.Hit(6,8)+hive.Tier(2,3))*hive.LinkedHits(true);
+        Equal(linked+hive.Hit(11,15),light?(whitecar?35:27):(whitecar?48:37),"pair round 2");
+        Equal(linked+hive.Hit(11,15)+hive.Hit(7,10)+hive.Climb*(whitecar?2:1),
+            light?(whitecar?48:37):(whitecar?66:51),"pack round 2");
+        Equal((hive.Hit(11,16)+hive.Tier(3,5))*hive.Beats+hive.Hit(11,16),
+            light?(whitecar?53:39):(whitecar?79:58),"giant and grub round 2");
+    }
+    foreach(bool dread in new[]{false,true})
+    {
+        var menu=new MenuRules(rules,dread);
+        Equal(menu.Health,ascension>=8?(light?254:330):(light?235:306),"menu HP");
+        Equal(menu.First,dread?"EDIT_MOVE":"PLAY_MOVE","opening button");
+        Equal(MenuRules.Next(MenuRules.Next(MenuRules.Next(menu.First))),menu.First,"wrap before Exit");
+        Equal(menu.Play*menu.Hits,((light?8:10)+bonus)*(whitecar?3:2),"Play total");
+        Equal(menu.Edit,(light?12:16)+bonus,"Edit");
+        Equal(menu.Click,(light?9:12)+bonus,"single click");
+        Equal(menu.Wounds,whitecar?2:1,"wound count");
+        Equal(menu.Block,light?14:18,"Options block");
+        Equal(menu.Strength,(light?2:3)+(dread?1:0),"Exit strength");
+        Equal(menu.Vigor,(whitecar?2:0)+(light?5:7),"Dread does not increase Vigor");
+        var field=new DominionRules(light,whitecar);
+        Equal(field.Regen,whitecar?18:light?8:15,"regen");
+        Equal(field.Plating,whitecar?5:light?2:3,"plating");
+        Equal(field.TextKey,whitecar?"dominionWhite":light?"dominionLight":"dominion","field tooltip tier");
+        for(int round=0;round<=12;round++)
+            Equal(field.Ritual(round),round>=1&&(whitecar||round==1||round==3||(!light&&round==2)),"ritual schedule");
+        int enhanced=light?(whitecar?48:35):(whitecar?62:46);
+        Equal((menu.Exit+menu.Vigor)*menu.ExitHits,enhanced+menu.ExitHits*bonus,"Exit after Options");
+    }
+    Equal(oni.Health,ascension>=8?(light?134:171):(light?124:158),"rattle HP");
+    Equal(oni.Opening,(light?13:16)+bonus,"opening");
+    Equal(oni.Roll*oni.Strikes,((light?5:6)+bonus)*(whitecar?4:3),"drum roll");
+    Equal(oni.Finish(false),(light?29:37)+bonus,"full finish");
+    Equal(oni.Finish(true),(light?18:24)+bonus,"tangled finish");
+    Equal(oni.Gain,light?2:3,"gain");
+    Equal(oni.Goal,(light?4:5)+(whitecar?1:0),"goal");
+    foreach(int seats in new[]{1,2,3,4})
+    {
+        var ids=Enumerable.Range(1,seats).Select(i=>(ulong)i).ToArray();
+        var r=new RattlePattern(oni.Goal,ids);
+        Equal(r.Goal,oni.Goal*seats,"per-player target");
+        for(int beat=0;beat<oni.Goal;beat++)
+        foreach(var id in ids)
+        {
+            var color=(beat+(int)id)%2==0?DrumSide.Blue:DrumSide.Red;
+            Equal(r.Next(id)==(beat==0?DrumSide.Either:color),true,"individual next color");
+            Equal(r.Tap(id,color),true,"independent alternating play");
+            Equal(r.Tap(id,DrumSide.Either),false,"ignore other card types");
+
+        }
+        Equal(r.Tangled,true,"lock on final beat");
+        var repeat=r.Next(1)==DrumSide.Red?DrumSide.Blue:DrumSide.Red;
+        Equal(r.Preview(1,repeat).Pins,r.Goal-1,"hover shows loose");
+        Equal(r.Tangled,true,"preview not committed");
+        r.Tap(1,repeat);
+        Equal(r.Tangled,false,"reopen");
+        Equal(r.Extra(1),1,"personal extra");Equal(r.Extra(2),0,"no teammate hit");
+        r.Tap(1,r.Next(1));
+        Equal(r.Extra(1),1,"retie retains echo");
+        for(int i=0;i<5;i++)r.Tap(1,repeat);
+        Equal(r.Extra(1),2,"cap");
+        r.NewTurn();Equal(r.Extra(1),0,"new turn");
+        while(!r.Tangled)r.Tap(1,r.Next(1));
+        Equal(r.Left,0,"no overfill");
+    }
+    var shared=new RattlePattern(oni.Goal,new ulong[]{1,2,3});
+    shared.Tap(1,DrumSide.Red);
+    shared.Tap(2,DrumSide.Red);
+    shared.LostPlayer(2);
+    Equal(shared.Left,oni.Goal*2-2,"death lowers target and preserves progress");
+    Equal(shared.Tap(2,DrumSide.Blue),true,"revived player can contribute");
+    Equal(shared.LostPlayer(2),false,"no double discount");
+    while(shared.Count<oni.Goal)shared.Tap(1,shared.Next(1));
+    shared.LostPlayer(3);
+    Equal(shared.Tangled,true,"party reduction can lock the finish");
+    foreach (var (l,n) in new[] { (47,54),(11,13),(67,80),(22,26),(20,24),(23,27),(25,29),(68,81) })
+        Equal(rules.Hp(l,n),(int)Math.Round((light?l:n)*(ascension>=8?1.08m:1m)), "first act HP");
+    Equal(rules.DoubleHits,whitecar?3:2,"bite and clap hits");
+    Equal(rules.Layers,whitecar?6:4,"stack height");
+    Equal(rules.Support,whitecar?2:1,"whistle and polish");
+    Equal((rules.Finale+rules.CloverStrength)*rules.FinaleHits,
+        (light?(whitecar?32:26):(whitecar?40:32))+bonus*(whitecar?2:1),"survival finale");
+    int bite = rules.Hit(6,7)+rules.Tier(1,2)+rules.Support*3;
+    Equal(bite*rules.DoubleHits+rules.Hit(3,3),
+        (light?(whitecar?42:23):(whitecar?48:27))+bonus*(whitecar?4:3),"nest turn three");
+    int strength = ApproachBugRules.Strength(whitecar);
+    Equal(ApproachBugRules.Health(light, ascension >= 8),
+        ascension >= 8 ? (int)Math.Round(hp * 1.08m) : hp, mode + " max HP");
+    Equal(ApproachBugRules.TapDamage(light, ascension >= 9), (light ? 6 : 7) + bonus, mode + " tap");
+    Equal(strength, whitecar ? 4 : 2, mode + " strength");
+    Equal(ApproachBugRules.PerfectDamage(light, ascension >= 9) + strength,
+        (light ? (whitecar ? 16 : 14) : (whitecar ? 18 : 16)) + bonus, mode + " first 300");
+
+    string drums = $"Drums light={light}, whitecar={whitecar}, A{ascension}";
+    foreach (bool blue in new[] { false, true })
+    {
+        int baseHp = blue ? (light ? 20 : 23) : (light ? 23 : 26);
+        Equal(DrumRules.Health(blue, light, ascension >= 8),
+            (int)Math.Round(baseHp * (ascension >= 8 ? 1.08m : 1m)), drums + " health");
+    }
+    Equal(DrumRules.Single(light, ascension >= 9), (light ? 5 : 6) + bonus, drums + " Don and Rim");
+    Equal(DrumRules.KatDamage(ascension >= 9) * DrumRules.KatCount(whitecar),
+        (3 + bonus) * (whitecar ? 3 : 2), drums + " Kat Kat");
+    Equal(DrumRules.Block(light), light ? 4 : 5, drums + " brace per ally");
+    Equal(DrumRules.Heavy(light, ascension >= 9) + DrumRules.Strength + DrumRules.Single(light, ascension >= 9),
+        (light ? 16 : 19) + 2 * bonus, drums + " third round before post-hit Strength");
 }
 
 foreach (var (combo, expected) in new (int, decimal)[]

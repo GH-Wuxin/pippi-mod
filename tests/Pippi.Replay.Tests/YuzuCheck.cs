@@ -157,10 +157,10 @@ public static partial class ReplayCheck
         Check("Finish Line gives Strength", creature.GetPowerAmount<StrengthPower>(), light ? 2 : 4);
         Check("Finish Line gives Dexterity", creature.GetPowerAmount<DexterityPower>(), light ? 2 : 4);
         Check("Finish Line gives opening Energy", state.Energy, light ? 5 : 6);
-        Check("Catcher Platter picks extra actual cards for opening hand", hand.Cards.Count, light ? 7 : 8);
+        Check("Catcher Platter picks extra actual cards for opening hand", hand.Cards.Count, light ? 6 : 8);
         Check("Catcher Platter cards are free", hand.Cards.Count(card =>
             card.EnergyCost.GetWithModifiers(CostModifiers.Local) == 0 &&
-            card.EnergyCost.GetWithModifiers(CostModifiers.None) > 0), light ? 2 : 3);
+            card.EnergyCost.GetWithModifiers(CostModifiers.None) > 0), light ? 1 : 3);
         var hyperdash = player.Relics.OfType<Hyperdash>().Single();
         Check("Hyperdash counts only the five native cards drawn", hyperdash.DisplayAmount, 5);
         if (!light)

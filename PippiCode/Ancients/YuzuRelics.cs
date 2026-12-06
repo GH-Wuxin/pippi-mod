@@ -39,7 +39,7 @@ public sealed class CatcherPlatter : YuzuRelic
         var draw = PileType.Draw.GetPile(player);
         var hand = PileType.Hand.GetPile(player);
         var candidates = draw.Cards.ToArray();
-        int count = Math.Min(Light ? 2 : 3, Math.Min(candidates.Length, CardPile.MaxCardsInHand - hand.Cards.Count));
+        int count = Math.Min(Light ? 1 : 3, Math.Min(candidates.Length, CardPile.MaxCardsInHand - hand.Cards.Count));
         if (count <= 0)
             return;
 

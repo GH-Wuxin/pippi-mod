@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Monsters;
 
 namespace Pippi.PippiCode.Difficulty;
 
@@ -16,8 +17,58 @@ namespace Pippi.PippiCode.Difficulty;
 /// </summary>
 internal static class PippiTempoEarlyMoves
 {
+    private static PippiTempoCombat.AdaptedMove? KeyBonus(Keycap _, MoveState main, MoveState candidate) =>
+        main.Id is "PRESS_MOVE" or "SOLO_MOVE" && candidate.Id==main.Id &&
+        PippiTempoCombat.NativeAction(candidate) is {} action
+            ? new PippiTempoCombat.AdaptedMove(candidate.Intents,action) : null;
+
+    private static void RegisterLane<T>() where T:LaneGuard => PippiTempoCombat.RegisterAdapter<T>((_,main,next)=>
+        next.Id=="TICK_MOVE" && main.Intents.Any(i=>i is MegaCrit.Sts2.Core.MonsterMoves.Intents.AttackIntent) &&
+        PippiTempoCombat.NativeAction(next) is {} action ? new PippiTempoCombat.AdaptedMove(next.Intents,action) : null);
+
     internal static void Register()
     {
+        PippiTempoCombat.RegisterNativePool<ShortNote>(true,"DROP_MOVE");
+        PippiTempoCombat.RegisterNativePool<LongNote>(["LIFT_MOVE"],true,"TAIL_MOVE");
+        PippiTempoCombat.RegisterNativePool<OffsetMage>(["EARLY_MOVE","EARLY_AGAIN_MOVE","LATE_MOVE","LATE_AGAIN_MOVE"],false,"TICK_MOVE");
+        RegisterLane<GuardD>();RegisterLane<GuardF>();RegisterLane<GuardJ>();RegisterLane<GuardK>();
+        PippiTempoCombat.RegisterNativePool<Ippongi>(["STOMP_MOVE","CLAP_MOVE","SHOUT_MOVE","THREE_MOVE","THREE_MORE_MOVE","SEVEN_MOVE","LAST_MOVE"],false,"ECHO_MOVE");
+        PippiTempoCombat.RegisterNativePool<AgentJay>(["POINT_MOVE","DANCE_MOVE"],false,"ECHO_MOVE");
+        PippiTempoCombat.RegisterNativePool<Chirou>(["DON_MOVE","RIM_MOVE","FACET_MOVE"],false,"ECHO_MOVE");
+        PippiTempoCombat.RegisterNativePool<Taikonator>(["PAIR_MOVE","ROLL_MOVE","CRUSH_MOVE","BASS_MOVE"],false,"ECHO_MOVE");
+
+        // Both attacks may be followed by a tap. Closing the circle is always a rest.
+        PippiTempoCombat.RegisterNativePool<ApproachBug>([ApproachBugRules.Perfect], true, ApproachBugRules.Tap);
+        PippiTempoCombat.RegisterNativePool<RattleOni>([RattleOni.Opening,RattleOni.Roll,RattleOni.Finish],false,"EXTRA_MOVE");
+        PippiTempoCombat.RegisterNativePool<MainMenuBoss>([MenuRules.PlayId,MenuRules.EditId],false,MenuRules.ClickId);
+        PippiTempoCombat.RegisterNativePool<RedDrumBeast>([DrumRules.BigDon], true, DrumRules.Don);
+        // Only attacks can add a brace. A bonus brace never enters the blue drum's move log.
+        PippiTempoCombat.RegisterNativePool<BlueDrumBeast>([DrumRules.Kats, DrumRules.Rim], false, DrumRules.Brace);
+
+        PippiTempoCombat.RegisterNativePool<DashCherry>(["DIVE_MOVE"], true, "RUN_MOVE");
+        PippiTempoCombat.RegisterNativePool<RollingOrange>(["DROP_MOVE"], true, "ROLL_MOVE");
+        PippiTempoCombat.RegisterNativePool<BananaBunch>(["RAIN_MOVE"], false, "ONE_MOVE");
+        PippiTempoCombat.RegisterNativePool<FestivalDrum>(["ACCENT_MOVE"], true, "BOOM_MOVE");
+        PippiTempoCombat.RegisterNativePool<RollGrub>(["GROW_MOVE"], true, "DRUMROLL_MOVE");
+        PippiTempoCombat.RegisterNativePool<OldMapGhost>(["DIG_MOVE"], true, "RISE_MOVE");
+        PippiTempoCombat.RegisterAdapter<ZKey>(KeyBonus);
+        PippiTempoCombat.RegisterAdapter<XKey>(KeyBonus);
+        PippiTempoCombat.RegisterNativePool<HungryPlatter>(["CATCH_MOVE","POUNCE_MOVE"],false,"GRAZE_MOVE");
+        PippiTempoCombat.RegisterNativePool<GhostCursor>(["POINT_MOVE","STREAM_MOVE","FINALE_MOVE"],false,"ECHO_MOVE");
+
+        // An assist-only turn stays quiet even on a DT/NC round. Attacks
+        // that also give Block still qualify. Bonus actions do not roll AI.
+        PippiTempoCombat.RegisterNativePool<ReturnSerpent>(["BITE_MOVE"], true, "SLIDE_MOVE");
+        PippiTempoCombat.RegisterNativePool<SliderLouse>("BOUNCE_MOVE");
+        PippiTempoCombat.RegisterNativePool<StackedBug>(["JUMP_MOVE"], true, "BASE_MOVE");
+        PippiTempoCombat.RegisterNativePool<BeatMouse>(["KEEP_MOVE"], true, "STAMP_MOVE");
+        PippiTempoCombat.RegisterNativePool<WhistleBird>("PECK_MOVE");
+        PippiTempoCombat.RegisterNativePool<ClapMonkey>(["DOUBLE_MOVE"], true, "CLAP_MOVE");
+        PippiTempoCombat.RegisterNativePool<CymbalClam>("CRASH_MOVE");
+        PippiTempoCombat.RegisterAdapter<SpringClover>(static (plant, main, candidate) =>
+            main.Id is "LEAP_MOVE" or "HOPS_MOVE" && candidate.Id == "LEAP_MOVE"
+                ? new PippiTempoCombat.AdaptedMove(candidate.Intents,plant.ExtraLeap) : null);
+
         // Independent attacks/actions: no spawn, phase, timer, or persistent pose mutation.
         PippiTempoCombat.RegisterNativePool<AssassinRubyRaider>("KILLSHOT_MOVE");
         PippiTempoCombat.RegisterNativePool<BruteRubyRaider>(false, "BEAT_MOVE", "ROAR_MOVE");

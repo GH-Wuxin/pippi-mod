@@ -1,0 +1,29 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/finale/actor.gd" id="1"]
+
+[node name="FinaleActor" type="Node2D"]
+
+[node name="Visuals" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("1")
+species = "agent"
+
+[node name="Bounds" type="Control" parent="."]
+unique_name_in_owner = true
+offset_left = -169.5
+offset_top = -353
+offset_right = 169.5
+mouse_filter = 2
+
+[node name="CenterPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, -176.5)
+
+[node name="IntentPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, -407)
+
+[node name="TalkPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(-50, -381)

@@ -18,7 +18,7 @@ public abstract partial class PippiCard
     protected sealed override IEnumerable<DynamicVar> CanonicalVars => LightValues?.Create(StandardVars) ?? StandardVars;
     protected virtual IEnumerable<CardKeyword> StandardKeywords => base.CanonicalKeywords;
     public sealed override IEnumerable<CardKeyword> CanonicalKeywords =>
-        Light && this is (Opener or HitThreeHundred or Ooparts) ? [.. StandardKeywords, CardKeyword.Exhaust] : StandardKeywords;
+        Light && this is (Opener or HitThreeHundred or Ooparts or Miss) ? [.. StandardKeywords, CardKeyword.Exhaust] : StandardKeywords;
     protected virtual void UpgradeStandard() => base.OnUpgrade();
     protected sealed override void OnUpgrade()
     {
@@ -31,6 +31,17 @@ public abstract partial class PippiCard
     private static readonly AccessTools.FieldRef<CardModel, DynamicVarSet?> TemplateVars = AccessTools.FieldRefAccess<CardModel, DynamicVarSet?>("_dynamicVars");
     private static readonly AccessTools.FieldRef<CardModel, CardEnergyCost?> TemplateCost = AccessTools.FieldRefAccess<CardModel, CardEnergyCost?>("_energyCost");
     private static readonly AccessTools.FieldRef<CardModel, HashSet<CardKeyword>?> TemplateKeywords = AccessTools.FieldRefAccess<CardModel, HashSet<CardKeyword>?>("_keywords");
+
+    // A card can also receive Exhaust from best pp or another effect. The game
+    // records that source even if the card already has its own Exhaust keyword.
+    private static readonly AccessTools.FieldRef<CardModel, HashSet<CardKeyword>> ExternalKeywords =
+        AccessTools.FieldRefAccess<CardModel, HashSet<CardKeyword>>("_keywordsAddedFromOutside");
+
+    internal void RemovePrintedExhaust()
+    {
+        if (!ExternalKeywords(this).Contains(CardKeyword.Exhaust))
+            RemoveKeyword(CardKeyword.Exhaust);
+    }
     [HarmonyPatch]
     private static class SelectTemplate
     {

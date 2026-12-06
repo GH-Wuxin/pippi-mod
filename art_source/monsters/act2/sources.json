@@ -1,0 +1,178 @@
+{
+  "snap": [
+    "Kenney CC0",
+    "0602a7b3eab5f53484f10fe775ee4204e7a2ba9703c886b302e012f7f6fab8de"
+  ],
+  "w": [
+    "VCSL CC0",
+    "cfb04b07ceb70b6056ab1849cbbba53f658b4453982a6f44b4a05e19676361dd"
+  ],
+  "sh": [
+    "VCSL CC0",
+    "0df7c271e1dba4de7304f7df81886390dd9ae698bfdd6df570026af4f2223574"
+  ],
+  "twig": [
+    "Kenney CC0",
+    "73a520139f5be716a403bfe9c80e0e94d1e61d8e9de04a354b336392164b53dc"
+  ],
+  "soft-hitnormal": [
+    "osu!stable",
+    "67ddd85be838217c26525d61be66bb41df700a5a14dcab000a59c4b47b262efa"
+  ],
+  "hi": [
+    "VCSL CC0",
+    "d04aed26222822d14435fa61b88cdcce95606a5e94bb5e7167d266875343a39c"
+  ],
+  "normal-hitnormal": [
+    "osu!stable",
+    "4ea26f94b4d0918309f0788214c79d26e412ee42bc8cb9518c661412e711c7f7"
+  ],
+  "c2": [
+    "VCSL CC0",
+    "5ae64e838b76d0658cc541f07c3c7dcfd4b08815a915f32843a8279bf2c33b9a"
+  ],
+  "normal-slidertick": [
+    "osu!stable",
+    "c2b9e60c1088b954dd6d6b657c682f7fabfabfe5bb47d8f5411eb9f0da2af45c"
+  ],
+  "lo": [
+    "VCSL CC0",
+    "4d0ffc47858d0c4545191eef3240d470c40df1c090841c0fb2ae2f47900794ee"
+  ],
+  "kn": [
+    "VCSL CC0",
+    "e7d4bf1c28521e3410d710688a576f2fe5f6c5339e754417ae3c1a46a386cf42"
+  ],
+  "tap": [
+    "Kenney CC0",
+    "b183cf7a5bd783817e0e4b82af34ac6658fa1927049089dadc8b15c2ecc771dc"
+  ],
+  "thud": [
+    "Kenney CC0",
+    "7993dd4c156b9979ad69f17be5ebe31850b16039a3857f8477141be54dfee1b3"
+  ],
+  "c1": [
+    "VCSL CC0",
+    "4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f"
+  ],
+  "spinnerbonus": [
+    "osu!stable",
+    "0c54b23642a4abf3faf18c02d7a3a41cc6c3a0fb042a740dd6a9b30d26ce17e9"
+  ],
+  "bell": [
+    "VCSL CC0",
+    "6d39abaeff2a09fc8dcd366664ebad47f570c95b0e0440fde1bb6b7dbd33be32"
+  ],
+  "c3": [
+    "VCSL CC0",
+    "e8c13dc41f31b479f8e3ec49e9dfc49c17d299cce36eedb657fe170f0e6fcb44"
+  ],
+  "soft-hitclap": [
+    "osu!stable",
+    "c5f771bd04099ee4472c402ff811e81d3ea83c7b9884755117ffc00018557597"
+  ],
+  "taiko_gather": [
+    "existing taiko",
+    "f4359f605fe9d3c44396e5fd4c900fd5c7615b851ff379427dc24033ae052ac9"
+  ],
+  "wood": [
+    "Kenney CC0",
+    "3f3f1917428b828f733a963167833c707bf88296ff158e1559c57c5cb813d799"
+  ],
+  "taiko_big_don": [
+    "existing taiko",
+    "8d733f135f9da9a981403c52f3b3802fc18bb6c06d253c073784718720f95cbb"
+  ],
+  "taiko_don_1": [
+    "existing taiko",
+    "9ba81ee8d079763d18748ad5006a99eab36b229aa433911ab4a0f911ad7b5e6c"
+  ],
+  "dark": [
+    "VCSL CC0",
+    "e0e398f4102ffd451d203d94312c9576df92cd6cac014dcee962afe3cf119f68"
+  ],
+  "step": [
+    "Kenney CC0",
+    "e4f68e1c9fd55b4dc8ca89ed2bbab6f200171bc54bdc18aa96b80d8e7336f462"
+  ],
+  "taiko_fall": [
+    "existing taiko",
+    "f5e29ba96fd9ff66d5834d75abbcdae7721d6b69edbd1f2c3cb4e0a80b395bbb"
+  ],
+  "taiko_kat_right": [
+    "existing taiko",
+    "b90f6a8eeb0aed91d51addb8f470c65c77e26db78be70b7245b3feeb238561ef"
+  ],
+  "k": [
+    "VCSL CC0",
+    "86b690a393ad62d65dc6832948adb0cc164fe22f544a8065809f000c65d615fc"
+  ],
+  "scr": [
+    "VCSL CC0",
+    "fb601ba7bf1decb62c6cbe38f4f74807e4067dcdcc967e028bd0ec75053c2c28"
+  ],
+  "taiko_don_2": [
+    "existing taiko",
+    "b8ab64935ecfdb9b12cae724a16b70ffbf79799844601f405b105d1bd3096ed8"
+  ],
+  "taiko_hurt": [
+    "existing taiko",
+    "cab8581405800c113ab3c8e60080fffa583a34df1d49c32254e46beed3016853"
+  ],
+  "key-press-1": [
+    "osu!stable",
+    "07dc0a9adee1e71ece09203103a8b68a60ccf91827be056d19d74e2724745a71"
+  ],
+  "key-caps": [
+    "osu!stable",
+    "e2b875c79d9476a649526b2ce68a64ac932c12bb4ed9ba894b6c53e43d7a1edb"
+  ],
+  "key-press-4": [
+    "osu!stable",
+    "cde615a1184303600e4f225cd98c5048aed4f74f045db2edd639b6a7c0d38145"
+  ],
+  "key-press-2": [
+    "osu!stable",
+    "fce213554c731a804e5bcdf030a6d495cffcfbea146a8b6f77567a6ab6a3bb20"
+  ],
+  "tin": [
+    "Kenney CC0",
+    "9b1c35820fba507081261f19ab5f461f69a5e2627a7d91acdb73ca3cfc997979"
+  ],
+  "key-press-3": [
+    "osu!stable",
+    "74246cdfe312ed30d3fafaba11041f31b627fd5886b51eb0d3fae5340376e24f"
+  ],
+  "key-movement": [
+    "osu!stable",
+    "a325b48669f4b1dc93b7411077a0f8525bc0ef4b592673003cf7adebca5b7127"
+  ],
+  "check-on": [
+    "osu!stable",
+    "66c6ebb7495bf9669d8c9b7fc67282873606a14ecb184ea4df7555753028c03a"
+  ],
+  "key-delete": [
+    "osu!stable",
+    "ac4d7f7211a4fe82bded30df3905be811f4061dc47fddd22ec1700b8c60a353a"
+  ],
+  "chime": [
+    "VCSL CC0",
+    "43604b3b049f3d7c60c6e5c8601d7027045ded1f124debcd65c2ccef723daaa1"
+  ],
+  "glass": [
+    "Kenney CC0",
+    "765290ce32fa108c939a0dbd6fbacbcd05abde622b57b708eb8a64058ef4225a"
+  ],
+  "gl": [
+    "VCSL CC0",
+    "b28baea01b6028e061e5cc978fca70f9062af6a59d155b0fe55e54ec89f42c07"
+  ],
+  "select-expand": [
+    "osu!stable",
+    "b34761e65bb8a8b3d4c444118af7de96bcf727802d6a7bc4278a54dfe80a2c55"
+  ],
+  "key-confirm": [
+    "osu!stable",
+    "8552be4e8dd623b3fd5fe6e9c8477e948d31334d7030a8cb60721cb647a4ae17"
+  ]
+}

@@ -88,6 +88,101 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if(suite.StartsWith("bossoption-")){
+                await VerifyBossOption(game,suite);
+                ReportLine("DONE failures="+failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if(suite.Contains("-finale-"))
+            {
+                await VerifyFinale(game,light,suite.Split("-finale-")[1]);
+                ReportLine("DONE failures="+failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if(suite.Contains("-elite2-"))
+            {
+                await VerifyHiveElites(game,light,suite.Split("-elite2-")[1]);
+                ReportLine("DONE failures="+failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if(suite.Contains("-hive-"))
+            {
+                await VerifyHive(game,light,suite.Split("-hive-")[1]);
+                ReportLine("DONE failures="+failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if (suite.Contains("-card-view-"))
+            {
+                await VerifyChoiceCardView(game, light, suite);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.Contains("-menu-"))
+            {
+                await VerifyMenu(game,light,suite.Split("-menu-")[1]);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if (suite.Contains("-rattle-"))
+            {
+                await VerifyRattle(game,light,suite.Split("-rattle-")[1]);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
+            if (suite.Contains("-ensemble-"))
+            {
+                if (suite=="light-ensemble-spring-both")
+                {
+                    await VerifyEnsemble(game,true,"spring-base");
+                    await game.ReturnToMainMenu();
+                    lightSetting.SetValue(null,false);
+                    await VerifyEnsemble(game,false,"spring");
+                }
+                else await VerifyEnsemble(game, light, suite.Split("-ensemble-")[1]);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite == "light-drum-reference")
+            {
+                await RecordDrumReference(game);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite is "light-drums" or "normal-drums" or "light-drums-both")
+            {
+                await VerifyDrums(game, light);
+                if (suite == "light-drums-both")
+                {
+                    await game.ReturnToMainMenu();
+                    lightSetting.SetValue(null, false);
+                    await VerifyDrums(game, false);
+                }
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite is "light-approach-bug" or "normal-approach-bug" or "light-approach-bug-both")
+            {
+                await VerifyApproachBugs(game, light);
+                if (suite == "light-approach-bug-both")
+                {
+                    await game.ReturnToMainMenu();
+                    lightSetting.SetValue(null, false);
+                    await VerifyApproachBugs(game, false);
+                }
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.EndsWith("-lazer-story", StringComparison.Ordinal))
             {
                 await VerifyLazerStory(game, light);
@@ -133,7 +228,7 @@ public static partial class ReplayCheck
             if (suite is "assets" or "assets-skin")
             {
                 VerifyPortableAssets(suite == "assets-skin");
-                await VerifyCardViewReuse();
+                await VerifyPlayerVisuals();
                 ReportLine("DONE failures=" + failures);
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;
@@ -146,7 +241,7 @@ public static partial class ReplayCheck
             await game.StartNewSingleplayerRun(player, false,
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
-                twins && !light ? GameMode.Standard : GameMode.Dread, false, 10, null);
+                (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
             if (suite.StartsWith("wc-"))
             {
                 await VerifyWhitecar(player, suite[3..]);
@@ -193,6 +288,8 @@ public static partial class ReplayCheck
                 await VerifyOoparts(player, suite);
             else if (suite == "easy-stream")
                 await fixture.VerifyEasyAndStream();
+            else if (suite.EndsWith("-balance",StringComparison.Ordinal))
+                await fixture.VerifyBalance(light,suite.Contains("english"));
             else if (suite == "light")
                 await fixture.VerifyLight();
             else if (suite == "light-rules")
@@ -218,10 +315,12 @@ public static partial class ReplayCheck
         internal CardModel? Preferred;
         internal int? Count;
         internal int Requests { get; private set; }
+        internal int LastPool,LastLimit;
         public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> cards, int min, int max)
         {
             Requests++;
             var available = cards.ToArray();
+            LastPool=available.Length;LastLimit=max;
             if (Preferred is { } wanted && available.Contains(wanted))
             {
                 Preferred = null;

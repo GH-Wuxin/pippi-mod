@@ -16,6 +16,7 @@ public sealed class BlueZenith() : BeatmapCard(120, CardType.Power, CardRarity.R
 {
     private static readonly SavedSpireField<CardModel, bool> ContractClaimed = new(() => false, "PippiBlueZenithClaimed");
     internal static void Initialize() => _ = ContractClaimed.Name;
+    internal bool AlreadyClaimed => IsMutable && Owner != null && ContractClaimed[PippiBalance.OriginalCard(this)];
     internal const int NormalPp = 7;
     internal const int ElitePp = 72;
     internal const int BossPp = 727;

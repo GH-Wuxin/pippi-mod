@@ -6,17 +6,21 @@ using MegaCrit.Sts2.Core.Runs;
 
 namespace Pippi.PippiCode.Character;
 
-// With a holder for every card there is no off-screen row to recycle. Let the
-// scroll container move, but keep the short final row attached to its own cards.
+// With a holder for every card there is no off-screen row to recycle. A moving
+// selection screen can look far outside the viewport for one frame. Recycling
+// then detaches visible cards, and ReallocateAbove assumes there is a second
+// row even for one-row choices. Keep scrolling, but leave these holders bound.
 [HarmonyPatch(typeof(NCardGrid), "AllocateCardHolders")]
 internal static class CompleteCardGrid
 {
     private static bool Prefix(List<List<NGridCardHolder>> ____cardRows, List<CardModel> ____cards, int ____slidingWindowCardIndex)
     {
-        if (____slidingWindowCardIndex != 0 || ____cardRows.Count < 2 || ____cardRows[^1].Count >= ____cardRows[0].Count)
+        if (____slidingWindowCardIndex != 0 || ____cardRows.Count == 0)
             return true;
-        return ____cardRows.Sum(row => row.Count) < ____cards.Count ||
-            RunManager.Instance.DebugOnlyGetState()?.Players.Any(p => p.Character is Pippi) != true;
+        int count = 0;
+        foreach (var row in ____cardRows) count += row.Count;
+        return count != ____cards.Count ||
+            RunManager.Instance?.DebugOnlyGetState()?.Players.Any(p => p.Character is Pippi) != true;
     }
 }
 

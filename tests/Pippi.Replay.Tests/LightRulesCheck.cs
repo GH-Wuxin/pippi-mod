@@ -32,8 +32,28 @@ public static partial class ReplayCheck
     private sealed class PacketCaptured : Exception { }
     private static void VerifyHostMode()
     {
+        // Check the installed hooks on the actual game methods in this one process.
+        // This suite never establishes an external connection.
+        var assembly=typeof(PippiCharacter).Assembly;
+        var active=HarmonyLib.Harmony.GetAllPatchedMethods().SelectMany(m=>{
+            var info=HarmonyLib.Harmony.GetPatchInfo(m)!;
+            return info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)
+                .Where(p=>p.PatchMethod.DeclaringType?.Assembly==assembly)
+                .Select(p=>p.PatchMethod.DeclaringType!.FullName+" -> "+m.Name);
+        }).ToArray();
+        foreach(string hook in new[]{
+            "PartyTurnChoices+TrackChoice -> GenerateHookAction",
+            "PartyTurnChoices+WaitAtTurnEnd -> AreAnyPlayerDrivenActionsBeingExecuted",
+            "RemoteCardPlay+DiscardStalePreview -> UpdateCardBeforeExecution",
+            "RemoteCardPlay+RefreshPreview -> UpdateCardVisuals",
+            "RemoteCardPlay+Observe -> ExecuteAction",
+            "CompleteCardGrid -> AllocateCardHolders"})
+            Check("Loaded multiplayer fix "+hook,active.Any(n=>n.EndsWith(hook,StringComparison.Ordinal))?1:0,1);
+        Check("Shared slot ordering loaded",AccessTools.Method(assembly.GetType("Pippi.PippiCode.Character.PippiFight"),"SlotOrder")!=null?1:0,1);
         var pref=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
         var ancientPref = pref.DeclaringType!.GetProperty("PippiAncientsOnly")!;
+        var bossPref=pref.DeclaringType!.GetProperty("PippiBossesOnly")!;
+        var bossMarker=ModelDb.Modifier<Pippi.PippiCode.Monsters.PippiBossRules>();
         var ancientMarker = ModelDb.Modifier<Pippi.PippiCode.Ancients.PippiAncientRules>();
         var ancientConfigLabel = "PIPPI-" + MegaCrit.Sts2.Core.Helpers.StringHelper.Slugify(ancientPref.Name) + ".title";
         Check("Ancient switch has a localized title",
@@ -46,6 +66,7 @@ public static partial class ReplayCheck
             (true, false, GameMode.Standard,ModelDb.Character<RandomCharacter>(),ironclad,true),
             (true, true, GameMode.Standard,ironclad,ironclad,false)
         ];
+        foreach(bool onlyBosses in new[]{false,true})
         foreach(var (hostChoice,onlyAncients,mode,first,second,possible) in lobbies)
         {
             var service=DispatchProxy.Create<INetHostGameService,LightLobbyProxy>();
@@ -64,16 +85,19 @@ public static partial class ReplayCheck
                 host.Players.Add(new StartRunLobbyPlayer {id=id,character=character,unlockState=UnlockState.all.ToSerializable()});
             pref.SetValue(null,hostChoice);
             ancientPref.SetValue(null, onlyAncients);
+            bossPref.SetValue(null,onlyBosses);
             try {AccessTools.Method(typeof(StartRunLobby),"BeginRunForAllPlayers").Invoke(host,["PIPPILIGHTNET",new List<ModifierModel>()]);}
             catch(TargetInvocationException e) when(e.InnerException is PacketCaptured){}
             var wire=sent ?? throw new InvalidOperationException("Host did not send a begin-run packet");
             Check("Host advertises Light for "+first.Id.Entry,wire.modifiers.Count(m=>m.Id==ModelDb.Modifier<PippiLightRules>().Id),hostChoice && possible ? 1 : 0);
             Check("Host advertises its ancient setting", wire.modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
+            Check("Host sends boss choice",wire.modifiers.Count(m=>m.Id==bossMarker.Id),onlyBosses?1:0);
             var writer=new PacketWriter();wire.Serialize(writer);
             var reader=new PacketReader();reader.Reset(writer.Buffer);
             var incoming=new LobbyBeginRunMessage();incoming.Deserialize(reader);
             role=NetGameType.Client;pref.SetValue(null,!hostChoice);
             ancientPref.SetValue(null, !onlyAncients);
+            bossPref.SetValue(null,!onlyBosses);
             var clientService=DispatchProxy.Create<INetClientGameService,LightLobbyProxy>();
             ((LightLobbyProxy)(object)clientService).OnCall=net.OnCall;
             var client=new StartRunLobby(mode,false,clientService,listener,4);
@@ -91,10 +115,12 @@ public static partial class ReplayCheck
             var pippis=peer!.Players.Where(p=>p.Character is PippiCharacter).ToArray();
             Check("Peer applies host choice to final party",peer.Modifiers.OfType<PippiLightRules>().Count(),hostChoice && pippis.Length>0?1:0);
             Check("Peer keeps the host's ancient setting", peer.Modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
+            Check("Client honors host boss choice",peer.Modifiers.Count(m=>m.Id==bossMarker.Id),onlyBosses?1:0);
             foreach(var p in pippis) Check("Synchronized starter "+p.NetId, p.Deck.Cards.OfType<Combo>().First().DynamicVars["Combo"].IntValue,hostChoice?50:60);
         }
         pref.SetValue(null,true);
         ancientPref.SetValue(null, false);
+        bossPref.SetValue(null,false);
     }
 
     private sealed partial class CombatCheck

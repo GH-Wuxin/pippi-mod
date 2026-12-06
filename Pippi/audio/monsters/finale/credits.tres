@@ -1,0 +1,8 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+resource_name = "Festival audio credits"
+metadata/source = "SCC Taiko Drums v1.0. Programming by S. Christian Collins, samples by Subaqueous, conversion by Floe Ports. https://www.schristiancollins.com/percussion and https://github.com/floe-audio/Taiko-Drums"
+metadata/changes = "Drum layers trimmed, pitched, combined and levelled for Pippi. Adapted SCC material is provided under CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/"
+metadata/foley = "Kenney Impact Sounds and Versilian Community Sample Library, CC0. https://kenney.nl/assets/impact-sounds and https://github.com/sgossner/VCSL"
+metadata/rights = "Other game recordings and characters retain their respective rights. The drum licence does not cover them. See art_source/monsters/finale for the layer breakdown."

@@ -1,0 +1,6 @@
+{
+  "PIPPI-FALLING_CHERRY.title": "下落",
+  "PIPPI-FALLING_CHERRY.description": "悬空樱桃本回合不行动。",
+  "PIPPI-CURSOR_ECHO.label": "{Miss}/{Hit}",
+  "PIPPI-CURSOR_ECHO.description": "若[gold]终曲[/gold]触发[gold]MISS[/gold]，追加的[gold]单点[/gold]造成[blue]{Miss}[/blue]点伤害，否则造成[blue]{Hit}[/blue]点。"
+}

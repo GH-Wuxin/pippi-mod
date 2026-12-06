@@ -1,0 +1,126 @@
+{
+  "scr": [
+    "VCSL CC0",
+    "fb601ba7bf1decb62c6cbe38f4f74807e4067dcdcc967e028bd0ec75053c2c28"
+  ],
+  "twig": [
+    "Kenney Impact Sounds CC0",
+    "73a520139f5be716a403bfe9c80e0e94d1e61d8e9de04a354b336392164b53dc"
+  ],
+  "plate": [
+    "Kenney Impact Sounds CC0",
+    "dbfb7c1d002576696df3e9a43d6639ee3f342068398b5e7b55bc2389d20508a9"
+  ],
+  "thud": [
+    "Kenney Impact Sounds CC0",
+    "7993dd4c156b9979ad69f17be5ebe31850b16039a3857f8477141be54dfee1b3"
+  ],
+  "c1": [
+    "VCSL CC0",
+    "4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f"
+  ],
+  "lo": [
+    "VCSL CC0",
+    "4d0ffc47858d0c4545191eef3240d470c40df1c090841c0fb2ae2f47900794ee"
+  ],
+  "sh": [
+    "VCSL CC0",
+    "0df7c271e1dba4de7304f7df81886390dd9ae698bfdd6df570026af4f2223574"
+  ],
+  "wood": [
+    "Kenney Impact Sounds CC0",
+    "3f3f1917428b828f733a963167833c707bf88296ff158e1559c57c5cb813d799"
+  ],
+  "soft-hitnormal": [
+    "osu!stable",
+    "67ddd85be838217c26525d61be66bb41df700a5a14dcab000a59c4b47b262efa"
+  ],
+  "kn": [
+    "VCSL CC0",
+    "e7d4bf1c28521e3410d710688a576f2fe5f6c5339e754417ae3c1a46a386cf42"
+  ],
+  "tap": [
+    "Kenney Impact Sounds CC0",
+    "b183cf7a5bd783817e0e4b82af34ac6658fa1927049089dadc8b15c2ecc771dc"
+  ],
+  "normal-slidertick": [
+    "osu!stable",
+    "c2b9e60c1088b954dd6d6b657c682f7fabfabfe5bb47d8f5411eb9f0da2af45c"
+  ],
+  "k": [
+    "VCSL CC0",
+    "86b690a393ad62d65dc6832948adb0cc164fe22f544a8065809f000c65d615fc"
+  ],
+  "snap": [
+    "Kenney Impact Sounds CC0",
+    "0602a7b3eab5f53484f10fe775ee4204e7a2ba9703c886b302e012f7f6fab8de"
+  ],
+  "c3": [
+    "VCSL CC0",
+    "e8c13dc41f31b479f8e3ec49e9dfc49c17d299cce36eedb657fe170f0e6fcb44"
+  ],
+  "drum-hitnormal": [
+    "osu!stable",
+    "7f49bacb51a0d576eea7358354656f5319caa401de75ea6bcae3fdd7c18352f8"
+  ],
+  "bell": [
+    "VCSL CC0",
+    "6d39abaeff2a09fc8dcd366664ebad47f570c95b0e0440fde1bb6b7dbd33be32"
+  ],
+  "soft-hitclap": [
+    "osu!stable",
+    "c5f771bd04099ee4472c402ff811e81d3ea83c7b9884755117ffc00018557597"
+  ],
+  "hi": [
+    "VCSL CC0",
+    "d04aed26222822d14435fa61b88cdcce95606a5e94bb5e7167d266875343a39c"
+  ],
+  "tin": [
+    "Kenney Impact Sounds CC0",
+    "9b1c35820fba507081261f19ab5f461f69a5e2627a7d91acdb73ca3cfc997979"
+  ],
+  "glass": [
+    "Kenney Impact Sounds CC0",
+    "765290ce32fa108c939a0dbd6fbacbcd05abde622b57b708eb8a64058ef4225a"
+  ],
+  "chime": [
+    "VCSL CC0",
+    "43604b3b049f3d7c60c6e5c8601d7027045ded1f124debcd65c2ccef723daaa1"
+  ],
+  "normal-hitnormal": [
+    "osu!stable",
+    "4ea26f94b4d0918309f0788214c79d26e412ee42bc8cb9518c661412e711c7f7"
+  ],
+  "normal-hitclap": [
+    "osu!stable",
+    "8eff6fd6927593de7ff964480d4aeabdf2647924d3cc4c15045ebfaa83e3dfc2"
+  ],
+  "w": [
+    "VCSL CC0",
+    "cfb04b07ceb70b6056ab1849cbbba53f658b4453982a6f44b4a05e19676361dd"
+  ],
+  "normal-hitwhistle": [
+    "osu!stable",
+    "ce3a0f97152855dd9ba9fa3a9454892956f8618c79cf8f49fc37b315fb792433"
+  ],
+  "normal-hitfinish": [
+    "osu!stable",
+    "a723b41585f71d5ad0bec53a585fbe8c09497dbcd54683a05495b66a5f4ff43c"
+  ],
+  "drum-hitfinish": [
+    "osu!stable",
+    "d03a9204720519dd6b2efd3607ae2858f6ca157ebee00ae8a99e3911d12fa7ab"
+  ],
+  "gl": [
+    "VCSL CC0",
+    "b28baea01b6028e061e5cc978fca70f9062af6a59d155b0fe55e54ec89f42c07"
+  ],
+  "combobreak": [
+    "osu!stable",
+    "6399731b7eac8bf80de4121e0257f1e4416e871b3ed9c3523da236dbbe8ffddc"
+  ],
+  "soft-hitfinish": [
+    "osu!stable",
+    "1ac4cf399a5d598444c258ffb74fd5655b3396d804ed2f4571dd52f7658d631c"
+  ]
+}

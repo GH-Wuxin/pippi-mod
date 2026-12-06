@@ -4,6 +4,8 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
@@ -15,6 +17,7 @@ public sealed class ComboPower : PippiPower
 {
     public const int DiscountThreshold = 100; // Retained name for external mod compatibility; this tier now draws.
     public const int BlockThreshold = 200;
+    public const int LightEnergyThreshold = 250;
     public const int FasterDiscountThreshold = 500;
     public const int FullComboThreshold = 1000;
     private const int AttackCombo = 20;
@@ -22,6 +25,21 @@ public sealed class ComboPower : PippiPower
 
     protected override string SmartDescriptionLocKey => IsMutable && Peppy.Active(Owner?.Player) ? Id.Entry + ".peppyDescription" :
         IsMutable && Owner?.Player?.GetRelic<Lazer>() is { IsMelted: false } ? Id.Entry + ".lazerDescription" : base.SmartDescriptionLocKey;
+
+    protected override IEnumerable<IHoverTip> ExtraHoverTips
+    {
+        get
+        {
+            if (!IsMutable || Owner?.Player is not { } player || !LightMode.For(player)) yield break;
+            string damage = Owner.HasPower<FullComboPower>() ? "fc" : "damage";
+            string injury = Peppy.Active(player) ? "peppy" :
+                player.GetRelic<Lazer>() is { IsMelted: false } ? "lazer" : "injury";
+            var text = new LocString("gameplay_ui", "PIPPI_LIGHT_COMBO.detail");
+            text.Add("Damage", new LocString("gameplay_ui", "PIPPI_LIGHT_COMBO." + damage).GetFormattedText());
+            text.Add("Injury", new LocString("gameplay_ui", "PIPPI_LIGHT_COMBO." + injury).GetFormattedText());
+            yield return new HoverTip(new LocString("gameplay_ui", "PIPPI_LIGHT_COMBO.title"), text, null);
+        }
+    }
 
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
@@ -73,7 +91,7 @@ public sealed class ComboPower : PippiPower
                 bonuses.ComboDrawUsed = true;
                 LightDraw[cardPlay] = fight.Combo >= FasterDiscountThreshold ? 2 : 1;
             }
-            if (fight.Combo >= BlockThreshold && !bonuses.ComboEnergyUsed)
+            if (fight.Combo >= LightEnergyThreshold && !bonuses.ComboEnergyUsed)
             {
                 bonuses.ComboEnergyUsed = true;
                 await PlayerCmd.GainEnergy(1, cardPlay.Player);

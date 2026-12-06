@@ -1,0 +1,122 @@
+[
+  {
+    "key": "menu-osu",
+    "file": "images/monsters/main_menu/cookie.png",
+    "sha256": "52108713bacd8a15b555dd79eb429b5c26373cc9d2b79494b5b6f6192c29ae3b"
+  },
+  {
+    "key": "menu-osu-shockwave",
+    "file": "images/monsters/main_menu/wave.png",
+    "sha256": "8857a057f4e0b9e93b81d731f6b6a81436a2d506c396fedc76df461742aabdf5"
+  },
+  {
+    "key": "cursor",
+    "file": "images/monsters/main_menu/cursor.png",
+    "sha256": "2ff447ea8f894454c8284d1e2b37dba9d21750f23fea046db57cdc6bd672d979"
+  },
+  {
+    "key": "approachcircle",
+    "file": "images/monsters/main_menu/approach.png",
+    "sha256": "f034863c37c042e0acea538c555a5acea156fb39cdafbe0aee79175e957194df"
+  },
+  {
+    "key": "hitcircle",
+    "file": "images/monsters/main_menu/circle.png",
+    "sha256": "80ae080f6c12eb99c9d5fa6c0f92e19be4dea7b9b3893fd59e1dc9c9553e9ee8"
+  },
+  {
+    "key": "hitcircleoverlay",
+    "file": "images/monsters/main_menu/overlay.png",
+    "sha256": "47398bc1c615b26e5a978c1621ab5c6e6932fbd156eae72876a7fe069278dcf3"
+  },
+  {
+    "key": "menu-button-play",
+    "file": "images/monsters/main_menu/play.png",
+    "sha256": "dc51b577464550b9bf36238b24e2375e700cd63105adfd897a5d79aacf4905bb"
+  },
+  {
+    "key": "menu-button-edit",
+    "file": "images/monsters/main_menu/edit.png",
+    "sha256": "4fbbae1781ba015f123be26e0799dbf2b6463a15a6c7dc80cdb14dbdff04db63"
+  },
+  {
+    "key": "menu-button-options",
+    "file": "images/monsters/main_menu/options.png",
+    "sha256": "4b4b212d7a37f17285ab8df9113eef92a1704b3b5464941327093f849f503aed"
+  },
+  {
+    "key": "menu-button-exit",
+    "file": "images/monsters/main_menu/exit.png",
+    "sha256": "f3842912886e43f23be01967140a9fa25f06d2b0d582ec4f23d070b97620abd3"
+  },
+  {
+    "key": "welcome",
+    "file": "audio/monsters/main_menu/welcome.wav",
+    "sha256": "07a9a541931b19291d84419e60e80bd3b2f2d7b534694128267b154b227da402"
+  },
+  {
+    "key": "seeya",
+    "file": "audio/monsters/main_menu/seeya.wav",
+    "sha256": "ce8d0b70ee5e80d5eaee4be0d2e1eb5e9e8dc4ba425c37ba285cfe443f563ae2"
+  },
+  {
+    "key": "click-short",
+    "file": "audio/monsters/main_menu/hover.wav",
+    "sha256": "abf5e1a35d27d32d3030b5fad064d36aa8c7b477224d35d7315d1e8123af5627"
+  },
+  {
+    "key": "click-short-confirm",
+    "file": "audio/monsters/main_menu/select.wav",
+    "sha256": "26b5112a352cd2fef933aa2531d8c1f5f436a99ab7f78e3eb135484ee1174b5f"
+  },
+  {
+    "key": "select-expand",
+    "file": "audio/monsters/main_menu/slide.wav",
+    "sha256": "7fad58c30e34b414473e8079d2b7afcf2340858f665d8be05a18f77034fdbcea"
+  },
+  {
+    "key": "menu-play-click",
+    "file": "audio/monsters/main_menu/play.wav",
+    "sha256": "983f972817daf91a6f20066371c38579bf065b460ad5300d50992ae6dd7d3f9b"
+  },
+  {
+    "key": "menu-edit-click",
+    "file": "audio/monsters/main_menu/edit.wav",
+    "sha256": "ba6098c128663b882326d81d0366be9f1cdd82ab82e8b73932406560d6422730"
+  },
+  {
+    "key": "normal-hitnormal",
+    "file": "audio/monsters/main_menu/tick.wav",
+    "sha256": "e8117f3f75fa2f9d89fa0c42badf28c5801f738a993ec42be06c3411c9dd862b"
+  },
+  {
+    "key": "normal-hitclap",
+    "file": "audio/monsters/main_menu/clap.wav",
+    "sha256": "cdb39508a333efe56f8c16ac7319c3d6497274b72d2cb6477e2cedf1e258c073"
+  },
+  {
+    "key": "normal-hitfinish",
+    "file": "audio/monsters/main_menu/finish.wav",
+    "sha256": "9d63570073bf4b0a78f2942a14f1b5ade139d45be35b80dcbdd8289869164b48"
+  },
+  {
+    "key": "check-on",
+    "file": "audio/monsters/main_menu/on.wav",
+    "sha256": "9436662e8e773312855b68d81aeebf43e60bdc808129bb40fb05c2af3e9eb721"
+  },
+  {
+    "key": "check-off",
+    "file": "audio/monsters/main_menu/off.wav",
+    "sha256": "e3ed2ab00c51d0ee888f0a9565f43cd9072bd9f8a7254c549fa81c18b14ec8b2"
+  },
+  {
+    "key": "click-close",
+    "file": "audio/monsters/main_menu/close.wav",
+    "sha256": "d3ff43c4c53b37b95f22a05c2d0bbd5c66d37f2c891cf138e103a9d24d9039f9"
+  },
+  {
+    "key": "menuhit",
+    "file": "audio/monsters/main_menu/tap.wav",
+    "sha256": "c76fd33c538a6db50389f7f789683d9deff5e00d0aa653b498f57cd249ff977f"
+  }
+]

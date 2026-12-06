@@ -394,6 +394,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         var recording = _lastTurn[RunRng.MonsterAi.NextInt(_lastTurn.Length)];
         await PpyPresentation.Replay(this, recording.Card);
+        InSeries=recording.Hits.Length>1;
         try
         {
             for (int i = 0; i < recording.Hits.Length; i++)
@@ -405,6 +406,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
+            InSeries=false;
             PpyPresentation.ReleaseStrike(this);
         }
     }
@@ -705,6 +707,8 @@ public sealed class Ppy : CustomMonsterModel
         return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits));
     }
 
+    internal bool InSeries {get;private set;}
+
     private async Task Attack(IReadOnlyList<Creature> _, decimal amount, int hits = 1, bool heavy = false,
         string? gesture = null)
     {
@@ -712,6 +716,7 @@ public sealed class Ppy : CustomMonsterModel
             : hits > 1 ? "stream" : "strike");
         bool custom = PpyPresentation.HasStage(this);
         await PpyPresentation.Move(this, motion);
+        InSeries=hits>1;
         try
         {
             // The native command calls BeforeDamage once per hit, even in a party.
@@ -730,6 +735,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
+            InSeries=false;
             PpyPresentation.ReleaseStrike(this);
         }
     }

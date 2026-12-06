@@ -96,7 +96,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     private async Task LargeMapping()
     {
-        await PlayerCmd.GainGold(1000, Player);
+        await PlayerCmd.GainGold(Light ? 400 : 1000, Player);
         if (Player.GetRelic<TheCourier>() == null)
             await RelicCmd.Obtain(ModelDb.Relic<TheCourier>().ToMutable(), Player);
         await Advance(Page.Volume, "map_large");
@@ -104,7 +104,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     private async Task SmallMapping()
     {
-        int count = Math.Min(4, Player.Deck.Cards.Count(card => card.IsRemovable));
+        int count = Math.Min(Light ? 2 : 4, Player.Deck.Cards.Count(card => card.IsRemovable));
         if (count > 0)
         {
             var cards = (await CardSelectCmd.FromDeckForRemoval(Player,
@@ -147,13 +147,14 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
             .ThenBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
         var rng = PageRng("dim_cards");
         List<CardModel> offers = [];
-        while (offers.Count < 30 && pool.Count > 0)
+        int limit = Light ? 15 : 30;
+        while (offers.Count < limit && pool.Count > 0)
         {
             int index = rng.NextInt(pool.Count);
             offers.Add(Player.RunState.CreateCard(pool[index], Player));
             pool.RemoveAt(index);
         }
-        var chosen = await PickCards(offers, 0, 5, Text("PROMPT"));
+        var chosen = await PickCards(offers, 0, Light ? 2 : 5, Text(Light ? "PROMPT.LIGHT" : "PROMPT"));
         if (chosen.Length > 0)
             await CardPileCmd.Add(chosen, PileType.Deck);
         RemoveUnused(offers);
@@ -162,7 +163,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     private async Task DimRelics()
     {
-        var relics = RoomRelics.Roll(Player, PageRng("dim_relics"), RelicRarity.Rare, 4);
+        var relics = RoomRelics.Roll(Player, PageRng("dim_relics"), RelicRarity.Rare, Light ? 2 : 4);
         foreach (var relic in relics)
             await RelicCmd.Obtain(relic.ToMutable(), Player);
         await Advance(Page.Chart, "bright");

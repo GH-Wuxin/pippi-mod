@@ -16,6 +16,9 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     public static bool PippiAncientsOnly { get; set; }
 
     [ConfigHoverTip(true)]
+    public static bool PippiBossesOnly { get; set; }
+
+    [ConfigHoverTip(true)]
     public static bool FastSolo { get; set; }
 
     [ConfigHoverTip(true)]

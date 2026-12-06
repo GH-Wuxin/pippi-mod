@@ -1,0 +1,29 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/ensemble/actor.gd" id="1"]
+
+[node name="CymbalClam" type="Node2D"]
+
+[node name="Visuals" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("1")
+species = "clam"
+
+[node name="Bounds" type="Control" parent="."]
+unique_name_in_owner = true
+offset_left = -91.0
+offset_top = -179.0
+offset_right = 91.0
+mouse_filter = 2
+
+[node name="CenterPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0,-81)
+
+[node name="IntentPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0,-207)
+
+[node name="TalkPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(-50,-206)

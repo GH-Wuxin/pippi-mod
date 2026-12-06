@@ -1,0 +1,29 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/drum_beast.gd" id="1_drum"]
+
+[node name="BlueDrumBeast" type="Node2D"]
+
+[node name="Visuals" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("1_drum")
+blue = true
+
+[node name="Bounds" type="Control" parent="."]
+unique_name_in_owner = true
+offset_left = -88.0
+offset_top = -202.0
+offset_right = 88.0
+mouse_filter = 2
+
+[node name="CenterPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(-7, -92)
+
+[node name="IntentPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(0, -232)
+
+[node name="TalkPos" type="Marker2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(-55, -235)

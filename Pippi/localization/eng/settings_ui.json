@@ -6,6 +6,8 @@
   "PIPPI-FAST_SOLO.title": "Fast card animations (solo)",
   "PIPPI-PIPPI_ANCIENTS_ONLY.title": "Pippi Ancients Only",
   "PIPPI-PIPPI_ANCIENTS_ONLY.hover.desc": "In new Standard and Dread runs, always meet the twins in Act 1, mocha in Act 2, and Yuzu in Act 3 with any party. In multiplayer, the host decides.",
+  "PIPPI-PIPPI_BOSSES_ONLY.title": "Always Encounter Pippi Mod Bosses",
+  "PIPPI-PIPPI_BOSSES_ONLY.hover.desc": "In new Standard and Dread runs, every character faces Main Menu, Chirou and Taikonator 3000. At A10 the first Act 3 boss is rolled normally and Taikonator fights second. The host decides in multiplayer.",
   "PIPPI-BEATMAP_VOLUME.title": "Beatmap Volume",
   "PIPPI-LIGHT_MODE.title": "Pippi Light",
   "PIPPI-LIGHT_MODE.hover.desc": "A more balanced pippi"

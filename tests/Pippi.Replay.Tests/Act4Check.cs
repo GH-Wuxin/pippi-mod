@@ -129,30 +129,42 @@ public static partial class ReplayCheck
         await CaptureFourthFrame("04-settings", delay: 1.06);
         int oldGold = player.Gold;
         int oldCards = player.Deck.Cards.Count;
-        if (light)
+        Check("Large mapping description matches mode",settings.CurrentOptions[0].Description.GetFormattedText().Contains(light?"400":"1000")?1:0,1);
+        Check("Small mapping description matches mode",settings.CurrentOptions[1].Description.GetFormattedText().Contains(light?"2":"4")?1:0,1);
+        bool alternate = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.Contains("-alternate-") == true;
+        bool large = light != alternate;
+        if (large)
         {
             await ChooseFourth(0);
-            Check("Large mapping grants gold", player.Gold, oldGold + 1000);
+            Check("Large mapping grants gold by mode", player.Gold, oldGold + (light ? 400 : 1000));
             Check("Large mapping grants the native courier", player.GetRelic<TheCourier>() != null ? 1 : 0, 1);
         }
         else
         {
             await ChooseFourth(1);
-            Check("Small mapping removes four before asking to copy", player.Deck.Cards.Count, oldCards - 4);
+            int remaining = oldCards - (light ? 2 : 4);
+            Check("Small mapping removes cards before asking to copy", player.Deck.Cards.Count, remaining);
             Check("Copying is the next page in the same event", settings.CurrentOptions.Count, 2);
             await ChooseFourth(0);
-            Check("Copying duplicates the remaining deck", player.Deck.Cards.Count, (oldCards - 4) * 2);
+            Check("Copying duplicates the remaining deck", player.Deck.Cards.Count, remaining * 2);
         }
         int relicCount = player.Relics.Count;
         await ChooseFourth(light ? 0 : 1);
         Check("Volume grants one Ancient relic", player.Relics.Count, relicCount + 1);
         int previousCards = player.Deck.Cards.Count;
         int previousRelics = player.Relics.Count;
-        await ChooseFourth(light ? 1 : 0);
-        if (light)
-            Check("Dim 0 percent grants four Rare relics", player.Relics.Count, previousRelics + 4);
+        string dimCards=settings.CurrentOptions[0].Description.GetFormattedText();
+        Check("Dim card description matches both limits",dimCards.Contains(light?"15":"30")&&dimCards.Contains(light?"2":"5")?1:0,1);
+        Check("Dim relic description matches mode",settings.CurrentOptions[1].Description.GetFormattedText().Contains(light?"2":"4")?1:0,1);
+        await ChooseFourth(large ? 1 : 0);
+        if (large)
+            Check("Dim 0 percent grants Rare relics", player.Relics.Count, previousRelics + (light ? 2 : 4));
         else
-            Check("Dim 100 percent grants the five chosen Rare cards", player.Deck.Cards.Count, previousCards + 5);
+        {
+            Check("Dim 100 offer count", choices.LastPool, light ? 15 : 30);
+            Check("Dim 100 selection limit", choices.LastLimit, light ? 2 : 5);
+            Check("Dim 100 grants chosen Rare cards", player.Deck.Cards.Count, previousCards + (light ? 2 : 5));
+        }
         var wallet = typeof(Ppy).Assembly.GetType("Pippi.PippiCode.Progression.PpWallet")!;
         wallet.GetMethod("Refund")!.Invoke(null, [player, 879]);
         await ChooseFourth(0);
@@ -169,6 +181,7 @@ public static partial class ReplayCheck
         Check("The finished personal settings page survives native serialization",
             (int)savedPage.GetType().GetProperty("Item")!.GetValue(savedPage, [loaded.Players[0]])!, 5);
 
+        if (alternate) return;
         var encounter = ModelDb.Encounter<PpyEncounter>();
         var architect = ModelDb.Encounter<TheArchitectEventEncounter>();
         int baseHp = light ? 300 : 800;
@@ -500,6 +513,17 @@ public static partial class ReplayCheck
             CombatManager.Instance.SetReadyToEndTurn(player, canBackOut: false);
             await WaitFor(() => player.PlayerCombatState is { Phase: PlayerTurnPhase.Play } playerTurn &&
                 playerTurn.TurnNumber > turn, "ppy turn " + (move ?? ppy.NextMove.Id));
+            if (Environment.GetEnvironmentVariable("PIPPI_QA_COMPARE_HAND") == "1")
+            {
+                // Test observation only. Let the draw tweens finish before this script
+                // immediately forces another turn. Compare identities, including duplicates.
+                var scene = (SceneTree)Engine.GetMainLoop();
+                await scene.ToSignal(scene.CreateTimer(.55, ignoreTimeScale: true), SceneTreeTimer.SignalName.Timeout);
+                var models = player.PlayerCombatState!.Hand.Cards;
+                var shown = NCombatRoom.Instance!.Ui.Hand.ActiveHolders.Select(h => h.CardNode?.Model).ToArray();
+                bool same = shown.Length == models.Count && models.All(c => shown.Count(x => ReferenceEquals(x,c)) == 1);
+                Check("Settled hand matches every card at turn " + (turn + 1), same ? 1 : 0, 1);
+            }
             if (move != null)
             {
                 ReportLine("NEXT " + ppy.NextMove.Id);

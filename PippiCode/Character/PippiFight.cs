@@ -48,6 +48,9 @@ internal sealed class PippiFight
     private readonly List<CardModel> _perfectRewards = [];
     private decimal _ppMultiplier = 1;
     private int _scoreV2Multiplier;
+    internal int ScoreV2Bonus(int prospectiveMultiplier = 0) =>
+        (Math.Min(5, HighestCombo / 100) * 14 + (HealthLost == 0 ? 30 : 0)) *
+        Math.Max(_scoreV2Multiplier, prospectiveMultiplier);
     internal bool SilverGrade { get; set; }
 
     internal void EnablePerfectReward(CardModel card)
@@ -148,9 +151,39 @@ internal sealed class PippiFight
             card.InvokeEnergyCostChanged();
     }
 
+    // These base-game rooms either omit Slots or declare the summoner first.
+    // The order here follows the room markers. The multiplayer regression
+    // checks this table against the installed encounter scenes.
+    private static readonly Dictionary<string, string[]> RoomSlots = new(StringComparer.Ordinal)
+    {
+        ["PHROG_PARASITE_ELITE"] = ["wriggler1", "wriggler2", "phrog", "wriggler3", "wriggler4"],
+        ["LIVING_FOG_NORMAL"] = ["bomb1", "bomb2", "livingFog", "bomb3", "bomb4", "bomb5"],
+        ["GREMLIN_MERC_NORMAL"] = ["merc", "sneaky", "fat"],
+        ["BOWLBUGS_NORMAL"] = ["first", "middle", "last"],
+        ["BOWLBUGS_WEAK"] = ["odd", "even"],
+        ["SLUMBERING_BEETLE_NORMAL"] = ["first", "second", "third"],
+        ["KNIGHTS_ELITE"] = ["first", "second", "third"]
+    };
+
+    internal static IReadOnlyList<string>? SlotOrder(EncounterModel? encounter) =>
+        encounter != null && RoomSlots.TryGetValue(encounter.Id.Entry, out var slots) ? slots : encounter?.Slots;
+
     internal static IEnumerable<Creature> EnemiesFromLeft(ICombatState combat)
     {
         var enemies = combat.HittableEnemies;
+        if (combat.Players.Count > 1)
+        {
+            // Never aim using a peer's animated node positions. Free layouts
+            // use the combat list, including its synchronized summon order.
+            var slots = SlotOrder(combat.Encounter);
+            if (slots is not { Count: > 0 }) return enemies;
+            return enemies.OrderBy(enemy =>
+            {
+                for (int i = 0; i < slots.Count; i++)
+                    if (slots[i] == enemy.SlotName) return i;
+                return slots.Count;
+            });
+        }
         return NCombatRoom.Instance is { } room
             ? enemies.OrderBy(enemy => room.GetCreatureNode(enemy)?.GlobalPosition.X ?? float.MaxValue)
             : enemies;
@@ -222,7 +255,7 @@ internal sealed class PippiFight
                 bool light = LightMode.For(player);
                 var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost, light);
                 int gradeBonus = result.Points > 0 ? fight._gradePpBonus : 0;
-                int scoreBonus = (Math.Min(5, fight.HighestCombo / 100) * 14 + (fight.HealthLost == 0 ? 30 : 0)) * fight._scoreV2Multiplier;
+                int scoreBonus = fight.ScoreV2Bonus();
                 int bonus = fight._cardPp + zenith + gradeBonus + scoreBonus;
                 var grade = fight.SilverGrade && result.Grade is "SS" or "S" ? result.Grade + "H" : result.Grade;
                 if (grade is "SS" or "SSH" && fight._perfectRewards.Count > 0)

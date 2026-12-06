@@ -194,7 +194,14 @@ public static partial class ReplayCheck
         int chains = self.GetPowerAmount<ChainsOfBindingPower>();
         await Extra(2,"CHAINS");
         Check("One layer of the Queen's chains", self.GetPowerAmount<ChainsOfBindingPower>()-chains,1);
-        if (pc.Hand.Cards.Count>0) await CardPileCmd.Add(pc.Hand.Cards.ToArray(),PileType.Discard,skipVisuals:true);
+        // This is a live hand. A silent pile change leaves the old holders in
+        // the scene, so later draws try to display the same cards twice.
+        if (pc.Hand.Cards.Count>0)
+        {
+            ReportLine("QA discard before curses " + string.Join(",",pc.Hand.Cards.Select(c=>c.Id.Entry)));
+            await CardPileCmd.Add(pc.Hand.Cards.ToArray(),PileType.Discard);
+            Check("Test discard releases every hand holder",NCombatRoom.Instance!.Ui.Hand.ActiveHolders.Count,0);
+        }
         int Count(PileType pile, CardType type) => pile.GetPile(player).Cards.Count(c=>c.Type==type);
         int draw=Count(PileType.Draw,CardType.Curse), discard=Count(PileType.Discard,CardType.Curse);
         await Extra(3,"CURSES");
