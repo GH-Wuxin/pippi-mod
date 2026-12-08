@@ -128,29 +128,11 @@ public sealed class HarumachiCloverPower : InstancedPippiPower
 {
     private int _playedOn;
 
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new EnergyVar(2), new CardsVar(2)];
-    internal int Energy
-    {
-        get => DynamicVars.Energy.IntValue;
-        set => DynamicVars.Energy.BaseValue = value;
-    }
-    internal int Cards
-    {
-        get => DynamicVars.Cards.IntValue;
-        set => DynamicVars.Cards.BaseValue = value;
-    }
-
     public override Task AfterApplied(Creature? applier, CardModel? source)
     {
         _playedOn = Owner.Player!.PlayerCombatState!.TurnNumber;
         return Task.CompletedTask;
     }
-
-    public override decimal ModifyMaxEnergy(Player player, decimal energy) =>
-        player == Owner.Player ? energy + Energy : energy;
-
-    public override decimal ModifyHandDraw(Player player, decimal count) =>
-        player == Owner.Player ? count + Cards : count;
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
     {

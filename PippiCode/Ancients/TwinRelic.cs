@@ -3,14 +3,17 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Relics;
+using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Ancients;
 
@@ -24,24 +27,25 @@ public abstract class TwinRelic : PippiRelic
         new(SelectionScreenPrompt, min, max) { Cancelable = min == 0, RequireManualConfirmation = true };
 
     protected Task GainBpm(PlayerChoiceContext context, int amount) =>
-        Owner.Creature.HasPower<BpmPower>()
+        Owner.Character is PippiCharacter && Owner.Creature.HasPower<BpmPower>()
             ? PowerCmd.Apply<BpmPower>(context, Owner.Creature, amount, Owner.Creature, null)
             : Task.CompletedTask;
 
     protected Task GainCombo(PlayerChoiceContext context, int amount, CardModel card) =>
-        Owner.Creature.GetPower<ComboPower>() is { } combo
+        Owner.Character is PippiCharacter && Owner.Creature.GetPower<ComboPower>() is { } combo
             ? combo.GainCombo(context, amount, card)
             : Task.CompletedTask;
 
     protected Task LoseHp(int amount) =>
         CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), Owner.Creature, amount, ValueProp.Unpowered, null, null);
 
-    protected List<CardModel> RollCards(Rng rng, CardType type, int count, Func<CardModel, bool>? filter = null)
+    protected static IEnumerable<CardModel> GiftCards(Player player, CardType type) =>
+        player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)
+            .Where(card => card.Type == type && card.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare);
+
+    protected List<CardModel> RollCards(Rng rng, IEnumerable<CardModel> pool, int count)
     {
-        var available = ModelDb.CardPool<PippiCardPool>().AllCards
-            .Where(card => card.Type == type && card.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
-            .Where(card => filter?.Invoke(card) ?? true)
-            .OrderBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
+        var available = pool.OrderBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
         List<CardModel> cards = [];
         while (cards.Count < count && available.Count > 0)
         {
@@ -54,6 +58,23 @@ public abstract class TwinRelic : PippiRelic
 
     protected static bool IsBasic(CardModel card, CardTag tag) =>
         card.Rarity == CardRarity.Basic && card.Tags.Contains(tag);
+}
+
+// RelicOption sets the recipient before building the preview. Use the same owner
+// for the offer and the acquired relic, including when inspecting a teammate.
+[HarmonyPatch(typeof(RelicModel), "Description", MethodType.Getter)]
+internal static class TwinGiftText
+{
+    private static void Postfix(RelicModel __instance, ref LocString __result)
+    {
+        if (__instance is not (MagneticSwitch or Stacking or JudgmentLine or PracticeTicket) ||
+            !__instance.IsMutable || __instance.Owner is not { } owner || owner.Character is PippiCharacter)
+            return;
+
+        bool light = LightMode.For(owner);
+        if (light || __instance is JudgmentLine or PracticeTicket)
+            __result = new LocString("relics", __instance.Id.Entry + (light ? ".description.other.light" : ".description.other"));
+    }
 }
 
 // Permanent card changes belong to the deck card, and are put back after native

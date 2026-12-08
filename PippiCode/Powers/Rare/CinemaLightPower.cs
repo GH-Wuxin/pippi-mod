@@ -8,6 +8,7 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class CinemaLightPower : RareBuff
 {
+    internal const int Limit = 30;
     public override PowerStackType StackType => PowerStackType.Single;
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.ShouldClearBlock))]
@@ -17,7 +18,7 @@ public sealed class CinemaLightPower : RareBuff
         private static void Postfix(Creature __1, ref AbstractModel __2, ref bool __result)
         {
             if (!__result || __1.Block <= 0 || __1.GetPower<CinemaLightPower>() is not { } power) return;
-            __1.LoseBlockInternal(Math.Max(0, __1.Block - power.Amount));
+            __1.LoseBlockInternal(Math.Max(0, __1.Block - Limit));
             __2 = power;
             __result = false;
         }

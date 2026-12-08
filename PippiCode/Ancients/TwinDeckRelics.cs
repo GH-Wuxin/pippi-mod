@@ -3,6 +3,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Random;
@@ -20,10 +21,19 @@ public sealed class FourKey : TwinRelic
 {
     public override bool HasUponPickupEffect => true;
 
+    private static IEnumerable<CardModel> Candidates(Player player)
+    {
+        bool light = LightMode.For(player);
+        return GiftCards(player, CardType.Attack)
+            .Where(card => (!light || card.Rarity == CardRarity.Common) && card.IsUpgradable);
+    }
+
+    public override bool IsAllowedAtNeow(Player player) =>
+        base.IsAllowedAtNeow(player) && Candidates(player).Count() >= 4;
+
     public override async Task AfterObtained()
     {
-        var offers = RollCards(new Rng(Owner, Id), CardType.Attack, 4,
-            card => (!Light || card.Rarity == CardRarity.Common) && card.IsUpgradable);
+        var offers = RollCards(new Rng(Owner, Id), Candidates(Owner), 4);
         foreach (var card in offers)
         {
             CardCmd.Upgrade(card, CardPreviewStyle.None);
@@ -33,13 +43,9 @@ public sealed class FourKey : TwinRelic
 
         var selected = (await CardSelectCmd.FromSimpleGrid(new BlockingPlayerChoiceContext(), offers, Owner,
             Light ? Choose(1, 1) : Choose(0, 2))).ToHashSet(ReferenceEqualityComparer.Instance);
-        foreach (var card in offers)
-        {
-            if (selected.Contains(card))
-                await CardPileCmd.Add(card, PileType.Deck);
-            else
-                Owner.RunState.RemoveCard(card);
-        }
+        var chosen = offers.Where(selected.Contains).ToArray();
+        foreach (var card in offers.Where(c => !selected.Contains(c))) Owner.RunState.RemoveCard(card);
+        if (chosen.Length > 0) await DeckPreview.Add(chosen);
     }
 }
 
@@ -47,16 +53,25 @@ public sealed class Rice : TwinRelic
 {
     public override bool HasUponPickupEffect => true;
 
-    public override bool IsAllowedAtNeow(Player player) =>
-        base.IsAllowedAtNeow(player) && player.Deck.Cards.Count(card => IsBasic(card, CardTag.Strike) && card.IsRemovable)
-            >= (LightMode.For(player) ? 1 : 2);
+    private static IEnumerable<CardModel> Candidates(Player player)
+    {
+        var rarity = LightMode.For(player) ? CardRarity.Uncommon : CardRarity.Rare;
+        return GiftCards(player, CardType.Attack).Where(card => card.Rarity == rarity);
+    }
+
+    public override bool IsAllowedAtNeow(Player player)
+    {
+        int count = LightMode.For(player) ? 1 : 2;
+        return base.IsAllowedAtNeow(player) &&
+            player.Deck.Cards.Count(card => IsBasic(card, CardTag.Strike) && card.IsRemovable) >= count &&
+            Candidates(player).Count() >= count;
+    }
 
     public override async Task AfterObtained()
     {
         int count = Light ? 1 : 2;
         var strikes = Owner.Deck.Cards.Where(card => IsBasic(card, CardTag.Strike) && card.IsRemovable).Take(count).ToArray();
-        var attacks = RollCards(new Rng(Owner, Id), CardType.Attack, strikes.Length,
-            card => card.Rarity == (Light ? CardRarity.Uncommon : CardRarity.Rare));
+        var attacks = RollCards(new Rng(Owner, Id), Candidates(Owner), strikes.Length);
         if (Light && strikes.Length == 1 && attacks.Count == 1)
         {
             await CardCmd.Transform(strikes[0], attacks[0], CardPreviewStyle.EventLayout);
@@ -64,7 +79,7 @@ public sealed class Rice : TwinRelic
         }
 
         await CardPileCmd.RemoveFromDeck(strikes.Take(attacks.Count).ToArray());
-        await CardPileCmd.Add(attacks, PileType.Deck);
+        await DeckPreview.Add(attacks);
     }
 }
 
@@ -93,6 +108,13 @@ public sealed class LongNote : TwinRelic
     protected override bool IsAllowedInternal(IRunState runState) =>
         !LightMode.Active(runState) || runState.Players.Count == 1;
 
+    private static IEnumerable<CardModel> Candidates(Player player) =>
+        GiftCards(player, CardType.Skill)
+            .Where(card => card.Rarity is CardRarity.Uncommon or CardRarity.Rare && !card.EnergyCost.CostsX);
+
+    public override bool IsAllowedAtNeow(Player player) =>
+        base.IsAllowedAtNeow(player) && (LightMode.For(player) || Candidates(player).Any());
+
     public override async Task AfterObtained()
     {
         if (Light)
@@ -101,10 +123,10 @@ public sealed class LongNote : TwinRelic
             return;
         }
 
-        var skill = RollCards(new Rng(Owner, Id), CardType.Skill, 1,
-            card => card.Rarity is CardRarity.Uncommon or CardRarity.Rare && !card.EnergyCost.CostsX).Single();
+        var skill = RollCards(new Rng(Owner, Id), Candidates(Owner), 1).SingleOrDefault();
+        if (skill is null) return;
         TwinDeckMarks.MakeFree(skill);
-        await CardPileCmd.Add(skill, PileType.Deck);
+        await DeckPreview.Add(skill);
     }
 
     public override bool ShouldAllowFreeTravel() => Light && !Used && Owner.RunState.Players.Count == 1;
@@ -125,12 +147,16 @@ public sealed class PracticeTicket : TwinRelic
 {
     public override bool HasUponPickupEffect => true;
 
+    private static bool CanUpgrade(CardModel card) => IsBasic(card, CardTag.Defend) && card.IsUpgradable;
+
+    public override bool IsAllowedAtNeow(Player player) =>
+        base.IsAllowedAtNeow(player) && (player.Character is PippiCharacter || player.Deck.Cards.Any(CanUpgrade));
+
     public override Task AfterObtained()
     {
         if (Owner.Character is PippiCharacter)
             PpWallet.Grant(Owner, Light ? 120 : 300);
-        var defends = Owner.Deck.Cards.Where(card => IsBasic(card, CardTag.Defend) && card.IsUpgradable)
-            .Take(Light ? 1 : 2);
+        var defends = Owner.Deck.Cards.Where(CanUpgrade).Take(Light ? 1 : 2);
         CardCmd.Upgrade(defends, CardPreviewStyle.EventLayout);
         return Task.CompletedTask;
     }
@@ -142,9 +168,10 @@ public sealed class MissingKeys : TwinRelic
 
     public override bool IsAllowedAtNeow(Player player)
     {
-        bool light = LightMode.For(player);
-        return base.IsAllowedAtNeow(player) &&
-            (light ? player.Creature.CurrentHp > 12 : player.Creature.MaxHp > 31);
+        if (!base.IsAllowedAtNeow(player)) return false;
+        if (LightMode.For(player)) return player.Creature.CurrentHp > 12;
+        return player.Creature.MaxHp > 31 && GiftCards(player, CardType.Attack).Count() >= 3 &&
+            GiftCards(player, CardType.Skill).Count() >= 3;
     }
 
     public override async Task AfterObtained()
@@ -163,8 +190,8 @@ public sealed class MissingKeys : TwinRelic
         await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, 31, null);
         await CardPileCmd.RemoveFromDeck(basics);
         var rng = new Rng(Owner, Id);
-        var additions = RollCards(rng, CardType.Attack, 3);
-        additions.AddRange(RollCards(rng, CardType.Skill, 3));
-        await CardPileCmd.Add(additions, PileType.Deck);
+        var additions = RollCards(rng, GiftCards(Owner, CardType.Attack), 3);
+        additions.AddRange(RollCards(rng, GiftCards(Owner, CardType.Skill), 3));
+        await DeckPreview.Add(additions);
     }
 }

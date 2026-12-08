@@ -18,7 +18,7 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {

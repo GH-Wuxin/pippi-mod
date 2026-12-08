@@ -37,11 +37,13 @@ public abstract partial class PippiCard
     private static readonly AccessTools.FieldRef<CardModel, HashSet<CardKeyword>> ExternalKeywords =
         AccessTools.FieldRefAccess<CardModel, HashSet<CardKeyword>>("_keywordsAddedFromOutside");
 
-    internal void RemovePrintedExhaust()
+    protected void RemovePrintedKeyword(CardKeyword keyword)
     {
-        if (!ExternalKeywords(this).Contains(CardKeyword.Exhaust))
-            RemoveKeyword(CardKeyword.Exhaust);
+        if (!ExternalKeywords(this).Contains(keyword))
+            RemoveKeyword(keyword);
     }
+
+    internal void RemovePrintedExhaust() => RemovePrintedKeyword(CardKeyword.Exhaust);
     [HarmonyPatch]
     private static class SelectTemplate
     {

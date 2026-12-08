@@ -36,17 +36,20 @@ public sealed class CollectionPower : InstancedPippiPower
         return Cards.Count == 0 ? PowerCmd.Remove(this) : Task.CompletedTask;
     }
 
+    public override Task AfterFlush(PlayerChoiceContext context, Player player,
+        IReadOnlyCollection<CardModel> flushedCards, IReadOnlyCollection<CardModel> retainedCards)
+    {
+        if (player == Owner.Player) Cards = Cards.Where(retainedCards.Contains).ToArray();
+        return Task.CompletedTask;
+    }
+
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {
         if (player != Owner.Player)
             return;
-        if (Cards.FirstOrDefault(card => card.Pile?.Type == PileType.Hand) is { } retained)
-        {
-            int bpm = Owner.GetPowerAmount<BpmPower>();
-            await PowerCmd.Apply<BpmPower>(choiceContext, Owner, Amount, Owner, retained);
-            if (Owner.GetPowerAmount<BpmPower>() > bpm)
-                PippiSkillDisplay.Accent(SkillStyle.Collection, SkillCue.Tempo, Owner);
-        }
+        foreach (var card in Cards.Where(c => c.Pile?.Type == PileType.Hand && !c.EnergyCost.CostsX))
+            card.EnergyCost.AddThisTurn(-1);
+        if (Cards.Count > 0) PippiSkillDisplay.Accent(SkillStyle.Collection, SkillCue.Tempo, Owner);
         await PowerCmd.Remove(this);
     }
 }

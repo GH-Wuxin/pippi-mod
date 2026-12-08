@@ -18,8 +18,10 @@ public sealed class CinemaMod() : PippiModCard(3, CardType.Skill, TargetType.Sel
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
-        if (Light) await PowerCmd.Apply<CinemaLightPower>(choiceContext, Owner.Creature, 12, Owner.Creature, this);
-        else await PowerCmd.Apply<BarricadePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        if (!Light)
+            await PowerCmd.Apply<BarricadePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        else if (!Owner.Creature.HasPower<CinemaLightPower>())
+            await PowerCmd.Apply<CinemaLightPower>(choiceContext, Owner.Creature, CinemaLightPower.Limit, Owner.Creature, this);
     }
 
     protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(20);

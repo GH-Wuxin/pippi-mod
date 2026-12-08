@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Doubletap() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     public override bool GainsBlock => true;
 

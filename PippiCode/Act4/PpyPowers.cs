@@ -55,10 +55,11 @@ public sealed class PpyLifePower : PpyPhasePower
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength) =>
-        creature == Owner && !wasRemovalPrevented ? Boss.Fallen() : Task.CompletedTask;
+        creature == Owner && !wasRemovalPrevented ? Boss.Fallen(source) : Task.CompletedTask;
 
     public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
+        Boss.Banter.Played(cardPlay.Card);
         Boss.CapturePlay(cardPlay);
         return Task.CompletedTask;
     }
@@ -78,8 +79,12 @@ public sealed class PpyLifePower : PpyPhasePower
     }
 
     public override Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
-        ValueProp props, Creature? dealer, CardModel? cardSource) =>
-        target == Owner ? Boss.RecordHit(result, cardSource, dealer) : Task.CompletedTask;
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target == Owner) return Boss.RecordHit(result, cardSource, dealer);
+        if (dealer == Owner) Boss.Banter.HitPlayer(target, result);
+        return Task.CompletedTask;
+    }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>

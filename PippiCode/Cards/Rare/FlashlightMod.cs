@@ -12,7 +12,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FlashlightMod() : PippiModCard(3, CardType.Attack, TargetType.AllEnemies)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(1, ValueProp.Move), new DynamicVar("Hits", 10), new DynamicVar("Bpm", 100)];

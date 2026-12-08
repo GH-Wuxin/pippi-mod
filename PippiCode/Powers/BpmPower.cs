@@ -91,7 +91,7 @@ public sealed class BpmPower : PippiPower
         if (cost <= 0 || Owner.Player?.PlayerCombatState is not { } combat)
             return cost;
         var pending = PendingDiscount[combat];
-        if (LightMode.For(Owner.Player) && !PippiTurnBonuses.For(combat).LightBpmTriggered)
+        if (LightMode.For(Owner.Player) && PippiTurnBonuses.For(combat).LightBpmTriggers == 0)
             return cost;
         return pending switch
         {
@@ -119,16 +119,16 @@ public sealed class BpmPower : PippiPower
         {
             if (!PippiBalance.IsManual(cardPlay)) return Task.CompletedTask;
             var turn = PippiTurnBonuses.For(combat);
-            var pending = turn.LightBpmTriggered ? PendingDiscount[combat] : NextCardDiscount.None;
+            var pending = turn.LightBpmTriggers > 0 ? PendingDiscount[combat] : NextCardDiscount.None;
             if (pending != NextCardDiscount.None)
             {
                 int cost = pending == NextCardDiscount.DoubleReduction ? 30 : 15;
                 PendingBpmCost[cardPlay] = Peppy.Active(cardPlay.Player) ? 0 : Math.Max(0, cost - DrainReduction);
                 PendingDiscount[combat] = NextCardDiscount.None;
             }
-            else if (!turn.LightBpmTriggered && bpm >= 200)
+            else if (bpm >= 200 && turn.LightBpmTriggers < (Owner.HasPower<FreedomDivePower>() ? 2 : 1))
             {
-                turn.LightBpmTriggered = true;
+                turn.LightBpmTriggers++;
                 PendingDiscount[combat] = bpm >= 300 ? NextCardDiscount.DoubleReduction : NextCardDiscount.Reduced;
             }
             else return Task.CompletedTask;

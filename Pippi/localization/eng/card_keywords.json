@@ -1,4 +1,8 @@
 {
+  "PIPPI-UNUPGRADABLE.title": "Unupgradable",
+  "PIPPI-UNUPGRADABLE.description": "This card cannot be upgraded.",
   "PIPPI-BEATMAP.title": "Beatmap",
-  "PIPPI-BEATMAP.description": "Play music"
+  "PIPPI-BEATMAP.description": "Play music",
+  "PIPPI-DELETE.title": "Delete",
+  "PIPPI-DELETE.description": "Exhaust this card after playing it."
 }

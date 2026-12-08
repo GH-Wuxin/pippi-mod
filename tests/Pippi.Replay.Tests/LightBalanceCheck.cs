@@ -39,52 +39,28 @@ public static partial class ReplayCheck
         }
         private async Task VerifyApproach(bool light)
         {
-            var card=(WaitForApproach)await Add<WaitForApproach>();
-            int Damage()=>card.DynamicVars.Damage.IntValue;
-            Task Hold()=>card.AfterAutoPostPlayPhaseEntered(_context,player);
-            Check("Approach starting damage",Damage(),light?16:40);
-            await Hold();
-            Check("One hold",Damage(),light?24:80);
+            var card = (WaitForApproach)await Add<WaitForApproach>();
+            int unit = light ? 16 : 40, upgraded = light ? 22 : 60;
+            int Damage() => card.DynamicVars.Damage.IntValue;
+            Check("Approach base", Damage(), unit);
+            for (int i = 0; i < 20; i++) await card.AfterFlush(_context, player, [], [card]);
+            Check("No retention cap", Damage(), 21 * unit);
             CardCmd.Upgrade(card);
-            Check("Upgrade while held recalculates first charge",Damage(),light?32:120);
-            await Hold();
-            Check("Upgraded second charge",Damage(),light?44:180);
-            await Hold();await Hold();
-            Check("Upgraded cap",Damage(),light?44:240);
-            Check("Upgrade preview has no unresolved braces",card.GetDescriptionForPile(PileType.Hand,Enemy).Contains('{')?1:0,0);
-            await CardPileCmd.Add(card,PileType.Discard);
-            Check("Leaving hand clears all charge",Damage(),light?20:60);
-            await CardPileCmd.Add(card,PileType.Hand);
+            Check("Upgrade recomputes all retained turns", Damage(), 21 * upgraded);
+            await CardPileCmd.Add(card, PileType.Discard);
+            Check("Discard keeps charge", Damage(), 21 * upgraded);
+            await CardPileCmd.Add(card, PileType.Hand);
             card.DowngradeInternal();
-            Check("Downgraded base",Damage(),light?16:40);
-            await Hold();await Hold();
-            Check("Two holds before upgrade",Damage(),light?32:120);
-            CardCmd.Upgrade(card);
-            Check("Two holds after upgrade",Damage(),light?44:180);
-            card.DowngradeInternal();
-            Check("Downgrade restores two holds",Damage(),light?32:120);
-            await Hold();await Hold();
-            Check("Base cap",Damage(),light?40:160);
-            CardCmd.Upgrade(card);
-            Check("Upgrade at full charge",Damage(),light?44:240);
-            var foe=Enemy;
-            if(foe.HasPower<ArtifactPower>())await PowerCmd.Remove<ArtifactPower>(foe);
-            int weak=foe.GetPowerAmount<WeakPower>(),vul=foe.GetPowerAmount<VulnerablePower>();
-            await Play(card);
-            Check("Full hit gives Weak",foe.GetPowerAmount<WeakPower>()-weak,1);
-            Check("Full hit gives Vulnerable",foe.GetPowerAmount<VulnerablePower>()-vul,1);
-            Check("Attack clears charge on resolution",Damage(),light?20:60);
-            if(!light)return;
-            var early=(WaitForApproach)await Add<WaitForApproach>(upgrade:true);
-            await early.AfterAutoPostPlayPhaseEntered(_context,player);
-            weak=foe.GetPowerAmount<WeakPower>();
-            await Play(early);
-            Check("One turn is not full",foe.GetPowerAmount<WeakPower>(),weak);
-            var exact=(WaitForApproach)await Add<WaitForApproach>(upgrade:true);
-            for(int i=0;i<2;i++)await exact.AfterAutoPostPlayPhaseEntered(_context,player);
-            await Play(exact);
-            Check("Two-turn upgraded attack applies Weak",foe.GetPowerAmount<WeakPower>()-weak,1);
+            Check("Downgrade retains charge", Damage(), 21 * unit);
+            var foe = Enemy;
+            int weak = foe.GetPowerAmount<WeakPower>(), vuln = foe.GetPowerAmount<VulnerablePower>();
+            await Play(card, extra: 1);
+            Check("Replay finishes before reset", Plays(card), 2);
+            Check("Playing resets damage", Damage(), unit);
+            Check("No Weak", foe.GetPowerAmount<WeakPower>(), weak);
+            Check("No Vulnerable", foe.GetPowerAmount<VulnerablePower>(), vuln);
         }
+
         internal async Task VerifyBalance(bool light,bool english)
         {
             await WaitFor(()=>State.Phase==PlayerTurnPhase.Play,"initial turn");
@@ -154,6 +130,7 @@ public static partial class ReplayCheck
             if(!light){
                 Contains("Classic Combo tier",Tips(combo.HoverTips),"200");
                 Contains("Classic BPM cap",ModelDb.Power<BpmPower>().Description.GetFormattedText(),"600");
+                await VerifyCardUpdate(false);
                 return;
             }
             var marked=await Add<Miss>();
@@ -176,11 +153,12 @@ public static partial class ReplayCheck
             Contains("Standalone BPM includes cap",ModelDb.Power<BpmPower>().Description.GetFormattedText(),"400");
             Contains("Standalone Combo includes loss",ModelDb.Power<ComboPower>().Description.GetFormattedText(),"25%");
             var score=await Add<ScoreV2Mod>();
-            Contains("ScoreV2 live projection",Tips(score.HoverTips),"pp");
+            Check("Score V2 is a skill",score.Type==CardType.Skill?1:0,1);
+            Check("Score V2 starts Ethereal",score.Keywords.Contains(CardKeyword.Ethereal)?1:0,1);
             var reset=await Add<WaitForApproach>();
-            Contains("Approach reset detail",Tips(reset.HoverTips),english?"resets":"重置");
+            Contains("Approach reset",reset.GetDescriptionForPile(PileType.Hand,Enemy),english?"Reset":"重置");
             var blue=await Add<BlueZenith>();
-            Contains("Blue Zenith claim detail",Tips(blue.HoverTips),english?"once":"一次");
+            Contains("Blue Zenith threshold",blue.GetDescriptionForPile(PileType.Hand,null),"1000");
             await EmptyHand();
             for(int i=0;i<28;i++)await Add<DefendPippi>(PileType.Draw);
             await AdvanceBalance();await EmptyHand();
@@ -224,23 +202,71 @@ public static partial class ReplayCheck
             Contains("Lazer detail",Tips(combo.HoverTips),english?"Halve":"减半");
             await EmptyHand();
             var held=await Add<WaitForApproach>(upgrade:true);
-            foreach(int expected in new[]{32,44,44}){
+            foreach(int expected in new[]{44,66,88}){
                 await AdvanceBalance();
                 Check("Real retained turn damage",held.DynamicVars.Damage.IntValue,expected);
                 var ring=(Node2D)AccessTools.Method(typeof(WaitForApproach),"StartApproach").Invoke(held,[Enemy])!;
-                Check("Ring charge",ring.Get("charge").AsInt32(),expected==32?1:2);
-                Check("Ring threshold",ring.Get("threshold").AsInt32(),2);
+                Check("Ring charge",ring.Get("charge").AsInt32(),expected/22-1);
+                Check("Ring threshold",ring.Get("threshold").AsInt32(),3);
                 ring.QueueFree();
             }
             await CardPileCmd.Add(held,PileType.Discard);
-            Check("Real discard clears charge",held.DynamicVars.Damage.IntValue,20);
+            Check("Real discard retains charge",held.DynamicVars.Damage.IntValue,88);
             await RelicCmd.Obtain<Peppy>(player);
             Contains("peppy removes injury loss",Tips(combo.HoverTips),english?"does not cost":"不损失");
             Contains("peppy removes BPM cost",Tips(bpm.HoverTips),english?"Lose 0 BPM":"扣0 BPM");
             await PowerCmd.Apply<FullComboPower>(_context,Owner,1,Owner,null);
             Contains("FC shows fixed multiplier",Tips(combo.HoverTips),"50%");
+            await VerifyCardUpdate(true);
             await VerifyStartGift();
         }
+        private async Task VerifyCardUpdate(bool light)
+        {
+            await EmptyHand();
+            var saved = await Add<SaveMe>();
+            Check("Delete appears on the card", saved.Keywords.Contains(PippiCard.Delete) ? 1 : 0, 1);
+            Check("Delete has no printed Exhaust", saved.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, 0);
+            await Play(saved);
+            Check("Delete goes to the exhaust pile", saved.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
+            await EmptyHand();
+
+            // Put enough attacks above all other cards to cover the initial draw
+            // and one independent Hard Rock follow-up per resolution.
+            for (int i = 0; i < 12; i++)
+            {
+                var strike = await Add<StrikePippi>(PileType.Draw);
+                await CardPileCmd.Add(strike, PileType.Draw, CardPilePosition.Top);
+            }
+            var rock = await Add<HardRockMod>();
+            var song = await Add<FuriosoMelodia>();
+            choices.Preferred = rock;
+            await PlayerCmd.SetEnergy(10, player);
+            int strikes = CombatManager.Instance.History.CardPlaysStarted.Count(e => e.CardPlay.Card is StrikePippi);
+            await ManualBalance(song);
+            Check("Furioso repeats Hard Rock", Plays(rock), light ? 2 : 3);
+            Check("Each Hard Rock can launch a nested attack",
+                CombatManager.Instance.History.CardPlaysStarted.Count(e => e.CardPlay.Card is StrikePippi) - strikes,
+                light ? 2 : 3);
+            await EmptyHand();
+
+            await Play<SeeYouNextTime>(extra: 1);
+            Check("Both healing plays stack", light ? Owner.GetPowerAmount<RegenPower>() : Owner.GetPowerAmount<SeeYouNextTimePower>(), light ? 12 : 16);
+            var nc = await Add<NightcoreMod>(upgrade: true);
+            Check("Nightcore is a skill", nc.Type == CardType.Skill ? 1 : 0, 1);
+            Check("Nightcore+ keeps Exhaust only in Light", nc.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 1 : 0);
+            Owner.GetPower<BpmPower>()!.SetAmount(210);
+            await PlayerCmd.SetEnergy(3, player);
+            await Play(nc);
+            Check("Nightcore doubles remaining energy", State.Energy, 6);
+            Check("Nightcore respects the BPM cap", Bpm, light ? 400 : 420);
+
+            await EmptyHand();
+            var fodder = await Add<DefendPippi>();
+            await Play<ScoreV2Mod>(extra: 1);
+            Check("Score V2 exhausts the hand", fodder.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
+            Check("Score V2 banks both extra turns", Owner.GetPowerAmount<ScoreV2Power>(), 2);
+        }
+
         private async Task VerifyStartGift()
         {
             await CreatureCmd.Kill(Combat.Enemies.Where(e=>e.IsAlive).ToArray(),force:true);

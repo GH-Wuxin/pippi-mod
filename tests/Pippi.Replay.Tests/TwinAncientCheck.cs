@@ -54,6 +54,22 @@ public static partial class ReplayCheck
         {
             var e = manager.EventSynchronizer.GetEventForPlayer(player);
             Check("Mixed player sees three twin gifts", e is ManiMari ? e.CurrentOptions.Count(o => o.Relic is TwinRelic) : 0, 3);
+            bool usesRhythm = player == pippi;
+            Check("7k eligibility follows the recipient",
+                ModelDb.Relic<SevenKey>().IsAllowedAtNeow(player) == usesRhythm ? 1 : 0, 1);
+            var offer = AccessTools.Method(typeof(EventModel), "RelicOption", [typeof(RelicModel), typeof(Func<Task>), typeof(string)]);
+            foreach (var (relic, word) in new (RelicModel, string)[]
+            {
+                (ModelDb.Relic<MagneticSwitch>(), "Combo"), (ModelDb.Relic<Stacking>(), "Combo"),
+                (ModelDb.Relic<JudgmentLine>(), "BPM"), (ModelDb.Relic<PracticeTicket>(), "pp")
+            })
+            {
+                var option = (MegaCrit.Sts2.Core.Events.EventOption)offer.Invoke(e, [relic.ToMutable(), null, "INITIAL"])!;
+                string preview = option.Description.GetFormattedText();
+                Check($"{relic.Id} preview for {player.Character.Id}", preview.Contains(word) == usesRhythm ? 1 : 0, 1);
+                Check($"{relic.Id} tooltip agrees with the offer",
+                    option.Relic!.DynamicDescription.GetFormattedText() == preview ? 1 : 0, 1);
+            }
         }
         var mixedPartner = (ManiMari)manager.EventSynchronizer.GetEventForPlayer(ironclad);
         Check("Mixed partner retains a repeat greeting",

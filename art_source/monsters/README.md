@@ -1,4 +1,4 @@
-# Pippi 1.0.0 · 角色、美术和声音
+# Pippi · 角色、美术和声音
 
 Pippi 是 Wuxin 为《杀戮尖塔 2》制作的玩家模组。角色演出、战斗和对白包含模组自己的改编。相关角色、商标、图像、音乐和录音归各自权利人所有。
 
@@ -6,8 +6,10 @@ Pippi 是 Wuxin 为《杀戮尖塔 2》制作的玩家模组。角色演出、�
 
 - pippi 和多位登场角色来自 [osu! 吉祥物](https://osu.ppy.sh/wiki/en/Mascots)。Chirou 由 pyun 设计，Taikonator 3000 由 Lemia-Chan 设计。
 - 一本木龙太（Ryūta Ippongi）参考任天堂[《押忍！战斗！应援团》角色名簿](https://www.nintendo.co.jp/ds/aosj/character/index.html)。Agent J 参考任天堂[《Elite Beat Agents》说明书](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/DS_Elite_Beat_Agents)。
+- 1.0.1 修正了选角立绘的左手，使用 ImageGen 局部重绘，保留原画的角色和背景。七张新增卡牌的图像及声音见[联机卡牌素材](../party_cards/README.md)。
 - 部分新增角色插画使用 ImageGen 制作。战斗中的动作、轨迹和命中效果由游戏内动画与代码控制。
 - 主菜单的图像、皮肤元素、界面音效、欢迎和退出语音来自 osu!stable。模组重新编排了动画和声音时机，保留原语音音高。部分判定、光标、断连和其他混合音效也使用了 osu!stable 的素材。见[主菜单素材清单](main_menu/media.json)。
+- 第三幕结束时的 Skip 按钮使用 osu!stable 的 `osu!ui.dll` 内置图像 `play-skip@2x`。投票人数由模组单独绘制。
 
 ## 采样与改编
 

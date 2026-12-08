@@ -1,3 +1,6 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using System.Reflection;
 using Godot;
 using HarmonyLib;
@@ -45,6 +48,23 @@ public abstract class PippiChallengeIndicatorPower : PippiPower
 public sealed class HiddenChallengePower : PippiChallengeIndicatorPower
 {
     internal override string StableIconCode => "HD";
+    public override PowerStackType StackType => PowerStackType.Counter;
+    public override int DisplayAmount => IsMutable && Owner?.Player is { } player
+        ? Math.Clamp(HiddenCombat.PlayLimit - HiddenCombat.Remaining(player), 0, HiddenCombat.PlayLimit) : 0;
+    public override Color AmountLabelColor => DisplayAmount >= HiddenCombat.PlayLimit ? Colors.Red : base.AmountLabelColor;
+
+    internal void RefreshCount(bool played)
+    {
+        InvokeDisplayAmountChanged();
+        if (played && DisplayAmount == HiddenCombat.PlayLimit) Flash();
+    }
+
+    public override Task BeforeHandDraw(Player player,
+        PlayerChoiceContext context, ICombatState state)
+    {
+        if (player == Owner.Player) RefreshCount(false);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class HiddenEnemyChallengePower : PippiChallengeIndicatorPower

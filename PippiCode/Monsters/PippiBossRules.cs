@@ -2,6 +2,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Runs;
+using Pippi.PippiCode.Settings;
 
 namespace Pippi.PippiCode.Monsters;
 
@@ -15,7 +16,8 @@ public sealed class PippiBossRules : ModifierModel
     internal static void Apply(RunState run)
     {
         if (run.IsCustomGame || run.GameMode is not (GameMode.Standard or GameMode.Dread) ||
-            !run.Modifiers.Any(m => m is PippiBossRules)) return;
+            !run.Modifiers.Any(m => m is PippiBossRules) ||
+            EncounterSettings.Blocks(run, ExcludedEncounter.Bosses)) return;
 
         if (run.Acts.Count > 0 && run.Acts[0] is Overgrowth or Underdocks)
             run.Acts[0].SetBossEncounter(ModelDb.Encounter<MainMenuEncounter>());

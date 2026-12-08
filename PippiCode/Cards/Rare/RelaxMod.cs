@@ -11,7 +11,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class RelaxMod() : PippiModCard(3, CardType.Skill, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
     protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(3)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)

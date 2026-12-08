@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(20, 6), new DynamicVar("Pp", 10)];
 

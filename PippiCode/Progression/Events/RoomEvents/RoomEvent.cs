@@ -98,7 +98,8 @@ public abstract class RoomEvent(string key, int act) : CustomEventModel
 
     protected List<CardModel> RollCards(params (CardRarity Rarity, int Count)[] counts)
     {
-        var pool = Player.Character.CardPool.AllCards.OrderBy(c => c.Id.Entry, StringComparer.Ordinal).ToArray();
+        var pool = Player.Character.CardPool.AllCards.Where(c => c.IsAllowedInRun(Player.RunState))
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal).ToArray();
         var choices = new List<CardModel>();
         foreach (var (rarity, count) in counts)
         {

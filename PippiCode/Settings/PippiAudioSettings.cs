@@ -12,17 +12,96 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     [ConfigHoverTip(true)]
     public static bool LightMode { get; set; } = true;
 
-    [ConfigHoverTip(true)]
-    public static bool PippiAncientsOnly { get; set; }
+    // Keep the existing config keys. Neither switch can displace a checked one.
+    private enum EncounterChoice { Default, Always, Never }
+    private static EncounterChoice _ancients, _bosses;
+
+    private static void SetChoice(ref EncounterChoice current, EncounterChoice choice, bool enabled)
+    {
+        if (current == EncounterChoice.Default || current == choice)
+            current = enabled ? choice : EncounterChoice.Default;
+    }
 
     [ConfigHoverTip(true)]
-    public static bool PippiBossesOnly { get; set; }
+    public static bool PippiAncientsOnly
+    {
+        get => _ancients == EncounterChoice.Always;
+        set => SetChoice(ref _ancients, EncounterChoice.Always, value);
+    }
+
+    [ConfigHoverTip(true)]
+    public static bool PippiBossesOnly
+    {
+        get => _bosses == EncounterChoice.Always;
+        set => SetChoice(ref _bosses, EncounterChoice.Always, value);
+    }
+
+    [ConfigHoverTip(true)]
+    public static bool ExcludePippiAncients
+    {
+        get => _ancients == EncounterChoice.Never;
+        set => SetChoice(ref _ancients, EncounterChoice.Never, value);
+    }
+
+    [ConfigHoverTip(true)]
+    public static bool ExcludePippiMonsters { get; set; }
+
+    [ConfigHoverTip(true)]
+    public static bool ExcludePippiElites { get; set; }
+
+    [ConfigHoverTip(true)]
+    public static bool ExcludePippiBosses
+    {
+        get => _bosses == EncounterChoice.Never;
+        set => SetChoice(ref _bosses, EncounterChoice.Never, value);
+    }
+
+    [ConfigHoverTip(true)]
+    public static bool ExcludePpy { get; set; }
 
     [ConfigHoverTip(true)]
     public static bool FastSolo { get; set; }
 
     [ConfigHoverTip(true)]
     public static bool FastParty { get; set; } = true;
+
+    public override void SetupConfigUI(Control optionContainer)
+    {
+        base.SetupConfigUI(optionContainer);
+        var rows = optionContainer.FindChildren("*", "", true, false).OfType<NConfigOptionRow>()
+            .ToDictionary(row => row.Name.ToString());
+        Bind(rows[nameof(PippiAncientsOnly)], () => _ancients, EncounterChoice.Always);
+        Bind(rows[nameof(ExcludePippiAncients)], () => _ancients, EncounterChoice.Never);
+        Bind(rows[nameof(PippiBossesOnly)], () => _bosses, EncounterChoice.Always);
+        Bind(rows[nameof(ExcludePippiBosses)], () => _bosses, EncounterChoice.Never);
+    }
+
+    private void Bind(NConfigOptionRow row, Func<EncounterChoice> current, EncounterChoice choice)
+    {
+        var box = (NConfigTickbox)row.SettingControl;
+        void Refresh()
+        {
+            bool enabled = current() == EncounterChoice.Default || current() == choice;
+            box.IsTicked = current() == choice;
+            box.SetEnabled(enabled);
+            row.Modulate = enabled ? Colors.White : new Color(1, 1, 1, 0.45f);
+        }
+        void OnChanged(object? sender, EventArgs args) => Refresh();
+
+        void Attach()
+        {
+            ConfigChanged += OnChanged;
+            OnConfigReloaded += Refresh;
+            Refresh();
+        }
+        row.TreeExiting += () =>
+        {
+            ConfigChanged -= OnChanged;
+            OnConfigReloaded -= Refresh;
+        };
+        if (row.IsNodeReady()) Attach();
+        else row.Ready += Attach;
+    }
 
     private static int _beatmapVolume = 72;
     internal static event Action<int>? BeatmapVolumeChanged;

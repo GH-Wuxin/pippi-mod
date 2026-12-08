@@ -88,6 +88,20 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if (suite.StartsWith("summit-story-"))
+            {
+                await VerifySummitStory(game, suite.Contains("-auto"));
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.StartsWith("encounter-settings-"))
+            {
+                await VerifyEncounterSettings(game, suite.EndsWith("-skip"));
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if(suite.StartsWith("bossoption-")){
                 await VerifyBossOption(game,suite);
                 ReportLine("DONE failures="+failures);
@@ -280,7 +294,11 @@ public static partial class ReplayCheck
             var choices = new Choices();
             using var scope = RunManager.Instance.CardSelectorStack.UseSelector(player, choices);
             var fixture = new CombatCheck(player, choices);
-            if (suite == "victory")
+            if (suite.EndsWith("-score-turns", StringComparison.Ordinal))
+                await fixture.VerifyScoreTurns(light);
+            else if (suite.EndsWith("-december-cards"))
+                await fixture.VerifyDecemberCards(light);
+            else if (suite == "victory")
                 await fixture.VerifyVictory(perfect!, zenith!);
             else if (suite.EndsWith("-native-feedback", StringComparison.Ordinal))
                 await VerifyNativeFeedback(player);
@@ -669,26 +687,26 @@ public static partial class ReplayCheck
             Check("EZ spends one charge on death", Owner.GetPowerAmount<EasyModPower>(), 1);
 
             await Play<GalaxyCollapse>(extra: 1);
-            int strength = Owner.GetPowerAmount<StrengthPower>();
-            int dexterity = Owner.GetPowerAmount<DexterityPower>();
+            var inHand = await Add<StrikePippi>();
             await Play<HarumachiClover>(upgrade: true);
-            Check("Clover immediate Strength", Owner.GetPowerAmount<StrengthPower>() - strength, 10);
-            Check("Clover immediate Dexterity", Owner.GetPowerAmount<DexterityPower>() - dexterity, 10);
+            Check("Clover grants Replay 2", inHand.BaseReplayCount, 2);
+            var later = await Add<StrikePippi>();
+            Check("Clover does not affect later cards", later.BaseReplayCount, 0);
+            Check("Clover death timer", Owner.GetPowerAmount<HarumachiCloverPower>(), 4);
             Check("Galaxy Collapse stacks", Owner.GetPowerAmount<GalaxyCollapsePower>(), 2);
             Check("Galaxy Collapse raises hand cap", Owner.GetPower<GalaxyCollapsePower>()!.ModifyMaxHandSizeLate(player, 10), 16);
             int turn = State.TurnNumber;
             PlayerCmd.EndTurn(player, canBackOut: false);
             await WaitFor(() => State.TurnNumber > turn && State.Phase == PlayerTurnPhase.Play, "Turn two draw");
-            Check("Clover max-energy and Galaxy turn energy", State.Energy, 8);
-            Check("Turn draw count from Clover and Galaxy", Math.Min(10, State.Hand.Cards.Count), 10);
+            Check("Only Galaxy grants turn energy", State.Energy, State.MaxEnergy + 2);
+            Check("Galaxy still draws two extra cards", State.Hand.Cards.Count >= 7 ? 1 : 0, 1);
             await EmptyHand();
 
             Owner.GetPower<BpmPower>()!.SetAmount(150);
             var locked = await Add<PerfectMod>();
             var xCost = await Add<MegaCrit.Sts2.Core.Models.Cards.Whirlwind>();
-            choices.Preferred = locked;
             await Play<PpRework>(upgrade: true);
-            Check("pp rework preserves a selected card's cost", locked.EnergyCost.GetWithModifiers(CostModifiers.Local), 3);
+            Check("pp rework includes the whole hand", locked.EnergyCost.GetWithModifiers(CostModifiers.Local) is >= 0 and <= 2 ? 1 : 0, 1);
             Check("pp rework rolls X to a payable number", xCost.EnergyCost.GetAmountToSpend() is >= 0 and <= 2 ? 1 : 0, 1);
             await PowerCmd.Remove<PpReworkPower>(Owner);
             await EmptyHand();
@@ -734,7 +752,8 @@ public static partial class ReplayCheck
             var all = new[] { PileType.Hand, PileType.Draw, PileType.Discard, PileType.Exhaust };
             var zenith = CardPile.GetCards(player, all).OfType<BlueZenith>().Single();
             int count = player.Deck.Cards.Count;
-            Check("Blue Zenith cost uses deck size", zenith.EnergyCost.GetWithModifiers(CostModifiers.All), 120 - 5 * count);
+            SetReviewedCombo(1001);
+            Check("Blue Zenith costs zero", zenith.EnergyCost.GetWithModifiers(CostModifiers.All), 0);
             await Play(zenith);
             Check("Blue Zenith purges persistent original", player.Deck.Cards.Contains(zenithSource) ? 1 : 0, 0);
             var perfect = CardPile.GetCards(player, all).OfType<PerfectMod>().Single();
@@ -745,7 +764,7 @@ public static partial class ReplayCheck
             await Play<Supporter>();
             await Play<Supporter>(upgrade: true);
             await Play<Composure>(extra: 1);
-            Check("Composure replay reserves one PP payout", CardPp(), 100);
+            Check("Composure replay reserves one PP payout", CardPp(), 150);
 
             var enemies = Combat.HittableEnemies.ToArray();
             await CreatureCmd.SetCurrentHp(enemies[0], 1);
@@ -758,14 +777,20 @@ public static partial class ReplayCheck
             var room = (CombatRoom)player.RunState.CurrentRoom!;
             var final = Enemy;
             await CreatureCmd.LoseBlock(_context, final, final.Block, null);
+            await CreatureCmd.SetMaxHp(final, 9000);
+            await CreatureCmd.Heal(final, 9000);
+            await Play<MapBounty>(upgrade: true);
             await CreatureCmd.SetCurrentHp(final, 1);
-            var bounty = await Add<MapBounty>(upgrade: true);
-            if (!bounty.TryManualPlay(final))
+            var history = player.RunState.CurrentMapPointHistoryEntry!.GetEntry(player.NetId);
+            int before = history.UpgradedCards.Count;
+            var finisher = await Add<DaidaiGenome>();
+            if (!finisher.TryManualPlay(final))
                 throw new InvalidOperationException("Could not enqueue the winning attack");
             await WaitFor(() => room.ExtraRewards.ContainsKey(player) && player.Deck.Cards.Count <= count - 3, "Victory rewards and Perfect removal");
             var reward = room.ExtraRewards[player].First(x => x.GetType().Name == "PpCombatReward").ToSerializable();
+            Check("Winning Daidai hit records one permanent upgrade", history.UpgradedCards.Count - before, 1);
             Check("SSH grade at combat victory", reward.OptionCount, 6);
-            Check("Victory PP includes Bounty and Zenith before Supporter multipliers", reward.GoldAmount, (int)((150 + 100 + 100 + 7) * 1.2m * 1.3m));
+            Check("Victory PP includes Bounty and Zenith before Supporter multipliers", reward.GoldAmount, (int)((150 + 150 + 100 + 7) * 1.2m * 1.3m));
             Check("Perfect removes two choices plus itself", count - player.Deck.Cards.Count, 3);
             Check("Perfect removes the triggering deck card", player.Deck.Cards.Contains(perfectSource) ? 1 : 0, 0);
         }

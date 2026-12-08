@@ -392,6 +392,7 @@ public sealed class Favorites() : RoomEvent("FAVORITES", 0)
 
     private async Task Receive(IEnumerable<CardModel> cards)
     {
+        List<CardPileAddResult> added = [];
         foreach (var card in cards)
         {
             var offer = _offers.First(o => o.Card == card);
@@ -399,8 +400,12 @@ public sealed class Favorites() : RoomEvent("FAVORITES", 0)
                 continue;
             var result = await CardPileCmd.Add(card, PileType.Deck);
             if (result.success)
+            {
                 offer.History.Taken = true;
+                added.Add(result);
+            }
         }
+        DeckPreview.Show(added);
         RoomEventProgress.Store(Player);
     }
 

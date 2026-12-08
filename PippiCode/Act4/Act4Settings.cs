@@ -120,7 +120,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
     {
         var copies = Player.Deck.Cards.ToArray().Select(Player.RunState.CloneCard).ToArray();
         if (copies.Length > 0)
-            await CardPileCmd.Add(copies, PileType.Deck);
+            await DeckPreview.Add(copies);
         await Advance(Page.Volume, "save");
     }
 
@@ -142,7 +142,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
     private async Task DimCards()
     {
         var pool = ModelDb.AllCharacters.SelectMany(character => character.CardPool.AllCards)
-            .Where(card => card.Rarity == CardRarity.Rare).DistinctBy(card => card.Id)
+            .Where(card => card.Rarity == CardRarity.Rare && card.IsAllowedInRun(Player.RunState)).DistinctBy(card => card.Id)
             .OrderBy(card => card.Id.Category, StringComparer.Ordinal)
             .ThenBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
         var rng = PageRng("dim_cards");
@@ -156,7 +156,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
         }
         var chosen = await PickCards(offers, 0, Light ? 2 : 5, Text(Light ? "PROMPT.LIGHT" : "PROMPT"));
         if (chosen.Length > 0)
-            await CardPileCmd.Add(chosen, PileType.Deck);
+            await DeckPreview.Add(chosen);
         RemoveUnused(offers);
         await Advance(Page.Chart, "dark");
     }

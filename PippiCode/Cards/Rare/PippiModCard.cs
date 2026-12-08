@@ -10,7 +10,7 @@ public abstract class PippiModCard(int cost, CardType type, TargetType target)
     internal void ApplyModFormKeywords()
     {
         GeneratedByModForm = true;
-        AddKeyword(CardKeyword.Exhaust);
+        if (!Keywords.Contains(Delete)) AddKeyword(this is NoFailMod ? Delete : CardKeyword.Exhaust);
         AddKeyword(CardKeyword.Ethereal);
     }
 

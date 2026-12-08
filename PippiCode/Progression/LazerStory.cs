@@ -82,6 +82,9 @@ internal static class LazerStory
 
     private static string Line(string key) => new LocString("events", "PIPPI_STORY." + key).GetFormattedText();
 
+    private static bool IsLocalPippi(Player? player) =>
+        player is { Character: PippiCharacter } && LocalContext.IsMe(player);
+
     private static RunState? Current()
     {
         var run = RunManager.Instance.DebugOnlyGetState();
@@ -92,7 +95,7 @@ internal static class LazerStory
     private static void Camp(NRestSiteRoom __instance)
     {
         if (Current() is not { } run) return;
-        var actor = __instance.Characters.FirstOrDefault(c => c.Player.Character is PippiCharacter && LocalContext.IsMe(c.Player))
+        var actor = __instance.Characters.FirstOrDefault(c => IsLocalPippi(c.Player))
             ?? __instance.Characters.FirstOrDefault(c => c.Player.Character is PippiCharacter);
         if (actor == null) return;
         var history = Visits.GetValue(run, r => new History(r));
@@ -124,12 +127,14 @@ internal static class LazerStory
     [HarmonyPrefix, HarmonyPatch(typeof(NMerchantDialogue), nameof(NMerchantDialogue.ShowOnInventoryOpen))]
     private static bool Greet(NMerchantDialogue __instance)
     {
-        if (Current() is not { } run || NMerchantRoom.Instance is not NStandardMerchantRoom room ||
-            !room.Inventory.IsOpen || !room.Inventory.IsAncestorOf(__instance)) return true;
+        if (NMerchantRoom.Instance is not NStandardMerchantRoom room) return true;
+        // The reply bubble belongs to the shopper. Only the camp has a separate actor for each teammate.
+        var inv = room.Inventory;
+        if (!inv.IsOpen || !inv.IsAncestorOf(__instance) || !IsLocalPippi(inv.Inventory?.Player) ||
+            Current() is not { } run) return true;
         var history = Visits.GetValue(run, r => new History(r));
         int act = run.CurrentActIndex, bit = 1 << act;
         if ((history.Shops & bit) != 0) return true;
-        var inv = room.Inventory;
         if (inv.HasNode(Exchange)) return false;
         var layer = new Node2D { Name = Exchange };
         inv.AddChild(layer);
@@ -182,7 +187,7 @@ internal static class LazerStory
 
     internal static void Relic(Player player, string relic)
     {
-        if (player.Character is not PippiCharacter || !LocalContext.IsMe(player) ||
+        if (!IsLocalPippi(player) ||
             Current() is not { } run || NRun.Instance?.GlobalUi is not { } ui || !ui.IsInsideTree()) return;
         int act = run.CurrentActIndex + 1;
         string key = relic == "LAZER" ? $"LAZER.{act}" : relic;

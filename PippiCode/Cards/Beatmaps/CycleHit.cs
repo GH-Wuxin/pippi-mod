@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class CycleHit() : BeatmapCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [Delete];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Percent", 50), new DynamicVar("Turns", 3)];
 

@@ -49,19 +49,10 @@ internal sealed partial class PpEventPage
     private void Enchant<T>(string key, int price, int amount) where T : EnchantmentModel
     {
         var enchant = ModelDb.Enchantment<T>();
-        if (!Owner.Deck.Cards.Any(enchant.CanEnchant))
-        {
-            if (enchant is SoulsPower && Owner.Deck.Cards.Any(PippiProtectedExhaust.IsProtected))
-            {
-                var locked = new EventOption(room, null, Text(room, key, "title", PpWallet.EventPrice(Owner, price)),
-                    Common("PROTECTED_EXHAUST"), Prefix(room, key), []);
-                offers.Add(new Offer(Owner, locked, null, () => Task.FromResult(false)));
-            }
-            return;
-        }
+        if (!Owner.Deck.Cards.Any(enchant.CanEnchant)) return;
         Add(key, price, Nothing, true, prepare: async () =>
         {
-            var prompt = enchant is SoulsPower ? Common("PROTECTED_EXHAUST_SELECT") : CardSelectorPrefs.EnchantSelectionPrompt;
+            var prompt = CardSelectorPrefs.EnchantSelectionPrompt;
             var card = (await CardSelectCmd.FromDeckForEnchantment(Owner, enchant, amount,
                 Pick(prompt, 1))).FirstOrDefault();
             // Selection is prepared before Pay() charges pp. Revalidate after the

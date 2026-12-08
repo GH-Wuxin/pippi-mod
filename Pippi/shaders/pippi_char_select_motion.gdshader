@@ -2,7 +2,8 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform float motion_time : hint_range(0.0, 12.0) = 0.0;
-uniform vec2 note_center = vec2(0.926, 0.177);
+// The resting fingertip is at (1522, 196) in the 1672 x 941 painting.
+uniform vec2 note_center = vec2(0.91925, 0.1966);
 
 const float ART_ASPECT = 16.0 / 9.0;
 const float NOTE_RADIUS = 0.027;
@@ -66,13 +67,13 @@ float brush_stroke(vec2 point, vec2 start, vec2 end, vec2 widths, float feather)
 
 vec3 paint_note_number(vec3 paint, vec2 from_note, float grain) {
 	vec2 point = from_note / NOTE_RADIUS;
-	point.x += 0.024 * sin(point.y * 17.0);
+	point.x += 0.012 * sin(point.y * 15.0) + 0.008 * (grain - 0.5);
 	float feather = max(0.025, 0.5 * length(fwidth(point)));
 	vec2 top = vec2(0.12, -0.51);
 	float stem = brush_stroke(point, top, vec2(-0.045, 0.50), vec2(0.133, 0.085), feather);
 	float flag = brush_stroke(point, vec2(-0.29, -0.20), top, vec2(0.053, 0.125), feather);
-	float pigment = max(stem, flag) * (0.82 + 0.16 * grain);
-	vec3 ink = mix(vec3(0.91, 0.63, 0.55), vec3(0.99, 0.80, 0.68), grain);
+	float pigment = max(stem, flag) * (0.91 + 0.09 * grain);
+	vec3 ink = mix(vec3(0.99, 0.78, 0.69), vec3(1.0, 0.92, 0.80), grain);
 	return mix(paint, ink, pigment);
 }
 
@@ -96,12 +97,27 @@ vec3 light_the_note(vec3 paint, vec2 uv, float time) {
 	paint += ROSE * (spill * (0.075 + 0.029 * pulse) + waves * 0.10);
 	paint = mix(paint, PEACH, waves * 0.37);
 
-	float disc = 1.0 - smoothstep(0.009, NOTE_RADIUS + 0.006, painted_distance);
-	float rim = 1.0 - smoothstep(0.0006, 0.0052, abs(painted_distance - NOTE_RADIUS));
-	vec2 from_fingertip = from_note + vec2(0.011, -0.007);
+	vec2 from_fingertip = from_note + vec2(0.016, -0.012);
 	float contact_glow = exp(-7800.0 * dot(from_fingertip, from_fingertip));
-	paint = mix(paint, ROSE, disc * (0.44 + 0.08 * pulse));
-	paint = mix(paint, PEACH, rim * pressure * 0.34 + contact_glow * 0.32);
+	paint = mix(paint, PEACH, contact_glow * 0.25);
+
+	// Vary the weight and pigment of the stroke around the circle. Keep the
+	// contact edge continuous even when the light on the hand is brightest.
+	vec2 p = from_note / NOTE_RADIUS;
+	float contact = 1.0 - smoothstep(0.30, 0.86, length(p - vec2(-0.8, 0.6)));
+	float light = clamp(0.53 - 0.27 * p.x - 0.36 * p.y, 0.0, 1.0);
+	float edge = distance_to_note + 0.60 * brush_edge - NOTE_RADIUS + 0.00021 * (grain - 0.5);
+	float aa = max(0.00050, 0.63 * fwidth(distance_to_note));
+	float width = 0.00082 + 0.00086 * pressure + 0.00040 * contact;
+	float disc = 1.0 - smoothstep(-0.0025, 0.0010, edge);
+	vec3 wash = mix(vec3(0.39, 0.21, 0.35), ROSE, 0.25 + 0.29 * light + 0.15 * pulse);
+	paint = mix(paint, wash, disc * (0.42 + 0.23 * contact));
+	float underpaint = 1.0 - smoothstep(width + 0.00035, width + 0.0026, abs(edge));
+	paint = mix(paint, vec3(0.40, 0.17, 0.29), underpaint * (0.14 + 0.67 * contact));
+	float rim = 1.0 - smoothstep(width - aa, width + aa, abs(edge));
+	vec3 ink = mix(vec3(0.96, 0.62, 0.60), vec3(1.0, 0.90, 0.76),
+			clamp(0.49 * light + 0.48 * pressure + 0.48 * contact, 0.0, 1.0));
+	paint = mix(paint, ink, rim * mix(0.73 + 0.26 * pressure, 1.0, contact));
 	return paint_note_number(paint, from_note, grain);
 }
 

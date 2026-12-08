@@ -24,9 +24,8 @@ public sealed class PenDefense() : PippiCard(1, CardType.Skill, CardRarity.Commo
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        int increase = Math.Max(0, DynamicVars["Combo"].IntValue - Owner.Creature.GetPowerAmount<PenDefensePower>());
-        if (increase > 0)
-            await PowerCmd.Apply<PenDefensePower>(choiceContext, Owner.Creature, increase, Owner.Creature, this);
+        await PowerCmd.Apply<PenDefensePower>(choiceContext, Owner.Creature,
+            DynamicVars["Combo"].IntValue, Owner.Creature, this);
     }
 
     protected override void UpgradeStandard()

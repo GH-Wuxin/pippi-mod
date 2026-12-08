@@ -155,7 +155,7 @@ public static partial class ReplayCheck
             Check("Fresh bp50 adds independently after older copy is spent",CardPp()-ppBefore,21);
             await Play<Supporter>();
             await Play<Composure>();
-            Check("Composure grants its reviewed base pp",CardPp()-ppBefore,46);
+            Check("Composure grants its reviewed base pp",CardPp()-ppBefore,50);
             var room=(CombatRoom)player.RunState.CurrentRoom!;
             await EmptyHand();
             await PlayerCmd.GainEnergy(8,player);

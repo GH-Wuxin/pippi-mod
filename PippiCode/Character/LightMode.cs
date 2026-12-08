@@ -22,7 +22,8 @@ public sealed class PippiLightRules : ModifierModel
 
 internal static class LightMode
 {
-    private sealed record Choice(bool Light, bool PippiAncientsOnly, bool PippiBossesOnly, bool NormalParty);
+    private sealed record Choice(bool Light, bool PippiAncientsOnly, bool PippiBossesOnly, bool NormalParty,
+        ExcludedEncounter Excluded);
     private static readonly ConditionalWeakTable<StartRunLobby, Choice> LobbyChoices = new();
     private static readonly ConditionalWeakTable<Player, Choice> StartingPlayers = new();
     private static readonly AsyncLocal<bool?> Context = new();
@@ -50,6 +51,13 @@ internal static class LightMode
             modifiers.Add(ModelDb.Modifier<PippiAncientRules>().ToMutable());
         if (PippiAudioSettings.PippiBossesOnly && !modifiers.Any(m => m is PippiBossRules))
             modifiers.Add(ModelDb.Modifier<PippiBossRules>().ToMutable());
+        var excluded = EncounterSettings.Configured;
+        if (excluded != ExcludedEncounter.None && CanStartWithPippi(lobby))
+        {
+            var selection = (PippiEncounterSelection)ModelDb.Modifier<PippiEncounterSelection>().ToMutable();
+            selection.PippiExcludedEncounters = (int)excluded;
+            modifiers.Add(selection);
+        }
     }
 
     [HarmonyPatch(typeof(StartRunLobby), "BeginRunForAllPlayers")]
@@ -74,10 +82,11 @@ internal static class LightMode
             }
             LobbyChoices.AddOrUpdate(__instance, new(modifiers.Any(m => m is PippiLightRules),
                 modifiers.Any(m => m is PippiAncientRules), modifiers.Any(m => m is PippiBossRules),
-                modifiers.Any(m => m is NormalPartyPresentation)));
+                modifiers.Any(m => m is NormalPartyPresentation),
+                (ExcludedEncounter)(modifiers.OfType<PippiEncounterSelection>().FirstOrDefault()?.PippiExcludedEncounters ?? 0)));
             // The standard/Dread screens discard all lobby modifiers. Carry our selection
             // through their generated players, then attach the real marker to the new run.
-            modifiers = modifiers.Where(m => !IsPippiConfig(m) && m is not NormalPartyPresentation).ToList();
+            modifiers = modifiers.Where(m => !IsPippiConfig(m) && m is not (NormalPartyPresentation or PippiEncounterSelection)).ToList();
         }
     }
 
@@ -105,13 +114,14 @@ internal static class LightMode
     private static class NewRun
     {
         private static void Prefix(IReadOnlyList<Player> players, ref IReadOnlyList<ModifierModel> modifiers,
-            GameMode gameMode, bool isCustom, out bool? __state)
+            GameMode gameMode, bool isCustom, out (bool? Previous, ExcludedEncounter Excluded) __state)
         {
             var choice = players.Count > 0 && StartingPlayers.TryGetValue(players[0], out var fromLobby)
                 ? fromLobby
                 : new Choice(players.Count == 1 && players[0].Character is Pippi && PippiAudioSettings.LightMode,
                     players.Count == 1 && PippiAudioSettings.PippiAncientsOnly,
-                    players.Count == 1 && PippiAudioSettings.PippiBossesOnly, false);
+                    players.Count == 1 && PippiAudioSettings.PippiBossesOnly, false,
+                    players.Count == 1 ? EncounterSettings.Configured : ExcludedEncounter.None);
             if (choice.Light && players.Any(p => p.Character is Pippi) && !modifiers.Any(m => m is PippiLightRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiLightRules>().ToMutable()];
             if (choice.PippiAncientsOnly && !isCustom && gameMode is (GameMode.Standard or GameMode.Dread) &&
@@ -120,15 +130,17 @@ internal static class LightMode
             if (choice.PippiBossesOnly && !isCustom && gameMode is (GameMode.Standard or GameMode.Dread) &&
                 !modifiers.Any(m => m is PippiBossRules))
                 modifiers = [.. modifiers, ModelDb.Modifier<PippiBossRules>().ToMutable()];
-            __state = Enter(modifiers.Any(m => m is PippiLightRules));
+            __state = (Enter(modifiers.Any(m => m is PippiLightRules)), choice.Excluded);
         }
-        private static void Postfix(IReadOnlyList<Player> players, RunState __result)
+        private static void Postfix(IReadOnlyList<Player> players, RunState __result,
+            (bool? Previous, ExcludedEncounter Excluded) __state)
         {
+            EncounterSettings.Start(__result, __state.Excluded);
             if (players.Count == 0 || !StartingPlayers.TryGetValue(players[0], out var choice)) return;
             StartingPlayers.Remove(players[0]);
             FastPresentation.Start(__result, choice.NormalParty);
         }
-        private static void Finalizer(bool? __state) => Context.Value = __state;
+        private static void Finalizer((bool? Previous, ExcludedEncounter Excluded) __state) => Context.Value = __state.Previous;
     }
 
     [HarmonyPatch(typeof(RunState), nameof(RunState.FromSerializable))]

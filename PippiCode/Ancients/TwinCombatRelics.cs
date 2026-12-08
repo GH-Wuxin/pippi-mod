@@ -115,6 +115,9 @@ public sealed class Stacking : TwinRelic
 
 public sealed class SevenKey : TwinRelic
 {
+    public override bool IsAllowedAtNeow(Player player) =>
+        player.Character is Character.Pippi && base.IsAllowedAtNeow(player);
+
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
         if (player != Owner || Turn != 1)
@@ -174,8 +177,8 @@ public sealed class MechanicalKeyboard : TwinRelic
 {
     public override bool HasUponPickupEffect => true;
 
-    public override Task AfterObtained() => CardPileCmd.Add(
-        Owner.RunState.CreateCard(ModelDb.Card<Injury>(), Owner), PileType.Deck);
+    public override Task AfterObtained() => Progression.DeckPreview.Add(
+        Owner.RunState.CreateCard(ModelDb.Card<Injury>(), Owner));
 
     private bool BonusTurn => Light ? Turn == 2 : Turn is 1 or 2;
 

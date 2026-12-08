@@ -149,4 +149,6 @@ foreach(string monster in new[]{"Exoskeleton","SkulkingColony"}) {
  Configure(run,1);Assert((bool)hc.GetMethod("IsExempt",all)!.Invoke(null,[enemy])!,monster+" ordinary HD is exempt");
  Configure(run,65);Assert(!(bool)hc.GetMethod("IsExempt",all)!.Invoke(null,[enemy])!,monster+" Whitecar HD is protected");
 }
+MixedPartyChecks.Run(mod, native, harmony, Assert);
+UpdateChecks.Run(mod, native, harmony, Assert);
 Console.WriteLine($"{checks} native checks; no game launched.");

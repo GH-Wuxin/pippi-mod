@@ -47,10 +47,6 @@ internal sealed class PippiFight
     private bool _scored;
     private readonly List<CardModel> _perfectRewards = [];
     private decimal _ppMultiplier = 1;
-    private int _scoreV2Multiplier;
-    internal int ScoreV2Bonus(int prospectiveMultiplier = 0) =>
-        (Math.Min(5, HighestCombo / 100) * 14 + (HealthLost == 0 ? 30 : 0)) *
-        Math.Max(_scoreV2Multiplier, prospectiveMultiplier);
     internal bool SilverGrade { get; set; }
 
     internal void EnablePerfectReward(CardModel card)
@@ -63,14 +59,6 @@ internal sealed class PippiFight
 
     internal void MultiplyPp(decimal multiplier, bool light) => _ppMultiplier = Math.Min(int.MaxValue,
         light ? _ppMultiplier + multiplier - 1 : _ppMultiplier * multiplier);
-    internal bool RecordScoreV2(int multiplier)
-    {
-        if (multiplier <= _scoreV2Multiplier)
-            return false;
-        _scoreV2Multiplier = multiplier;
-        return true;
-    }
-
     internal bool RecordBonusPp(int points)
     {
         if (points <= _gradePpBonus)
@@ -213,6 +201,7 @@ internal sealed class PippiFight
         private static void Postfix(Creature __instance, int __state)
         {
             int loss = __state - __instance.CurrentHp;
+            if (loss > 0 && __instance.Player != null) Act4.PpyBanter.For(__instance)?.LostHp();
             if (loss <= 0 || For(__instance) is not { } fight || fight._scored)
                 return;
 
@@ -255,8 +244,7 @@ internal sealed class PippiFight
                 bool light = LightMode.For(player);
                 var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost, light);
                 int gradeBonus = result.Points > 0 ? fight._gradePpBonus : 0;
-                int scoreBonus = fight.ScoreV2Bonus();
-                int bonus = fight._cardPp + zenith + gradeBonus + scoreBonus;
+                int bonus = fight._cardPp + zenith + gradeBonus;
                 var grade = fight.SilverGrade && result.Grade is "SS" or "S" ? result.Grade + "H" : result.Grade;
                 if (grade is "SS" or "SSH" && fight._perfectRewards.Count > 0)
                     __state.Add((player, fight._perfectRewards));
@@ -273,7 +261,7 @@ internal sealed class PippiFight
                     if (zenith > 0) stamps.Add(PowerStyle.BlueZenith);
                     if (points > (long)result.Points + bonus) stamps.Add(PowerStyle.Supporter);
                     room.AddExtraReward(player, new PpCombatReward(player, payout, fight._farmTicket, gradeBonus > 0,
-                        scoreBonus > 0, stamps.ToArray()));
+                        false, stamps.ToArray()));
                 }
                 else
                     PpWallet.Award(player, payout);

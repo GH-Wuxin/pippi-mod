@@ -1,18 +1,17 @@
 using BaseLib.Cards;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Saves.Runs;
 using Pippi.PippiCode.Progression;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class BlueZenith() : BeatmapCard(120, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class BlueZenith() : BeatmapCard(0, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     private static readonly SavedSpireField<CardModel, bool> ContractClaimed = new(() => false, "PippiBlueZenithClaimed");
     internal static void Initialize() => _ = ContractClaimed.Name;
@@ -21,18 +20,24 @@ public sealed class BlueZenith() : BeatmapCard(120, CardType.Power, CardRarity.R
     internal const int ElitePp = 72;
     internal const int BossPp = 727;
 
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [BaseLibKeywords.Purge];
-    protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DynamicVar("Discount", 5)];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [BaseLibKeywords.Purge, Unupgradable];
+    public override int MaxUpgradeLevel => 0;
+    protected override bool IsPlayable => CombatState is null || CurrentCombo > 1000;
+    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
-    public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
+    // Older decks can contain an upgraded contract. Keep its identity and claims.
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.FromSerializable))]
+    private static class ReadOldUpgrade
     {
-        modifiedCost = originalCost;
-        if (card != this || originalCost <= 0)
-            return false;
-        modifiedCost = Light ? Math.Min(originalCost, Math.Max(1, originalCost - Owner.Deck.Cards.Count / DynamicVars["Discount"].IntValue))
-            : Math.Max(0, originalCost - DynamicVars["Discount"].BaseValue * Owner.Deck.Cards.Count);
-        return modifiedCost != originalCost;
+        private static void Prefix(ref SerializableCard save)
+        {
+            if (save.CurrentUpgradeLevel <= 0 || save.Id != ModelDb.Card<BlueZenith>().Id) return;
+            save = new SerializableCard
+            {
+                Id = save.Id, FloorAddedToDeck = save.FloorAddedToDeck,
+                Enchantment = save.Enchantment, Props = save.Props
+            };
+        }
     }
 
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
@@ -47,5 +52,5 @@ public sealed class BlueZenith() : BeatmapCard(120, CardType.Power, CardRarity.R
         return BlueZenithPower.Sync(context, Owner, this);
     }
 
-    protected override void UpgradeStandard() => DynamicVars["Discount"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() { }
 }

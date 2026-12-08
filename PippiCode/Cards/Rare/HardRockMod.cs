@@ -29,7 +29,7 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
             if (next is null || CombatManager.Instance.IsOverOrEnding) return;
             using var single = RareAutoQueue.Start(play, [next], 1);
             if (single is not null)
-                await single.Play(next, () => CardCmd.AutoPlay(context, next,
+                await single.Play(next, () => PartyReplay.Play(context, next,
                     next.TargetType == TargetType.AnyEnemy && play.Target.IsHittable ? play.Target : null));
             return;
         }
@@ -51,14 +51,13 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
                     try
                     {
                         var target = attack.TargetType == TargetType.AnyEnemy && play.Target.IsHittable ? play.Target : null;
-                        await queue.Play(attack, () => CardCmd.AutoPlay(context, attack, target));
+                        if (await queue.Play(attack, () => PartyReplay.Play(context, attack, target))) break;
                     }
                     finally
                     {
                         attack.BaseReplayCount -= extra;
                     }
                 }
-                break;
             }
             if (!drawn.Any())
                 break;

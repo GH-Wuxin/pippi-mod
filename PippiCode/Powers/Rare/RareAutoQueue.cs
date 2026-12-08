@@ -9,7 +9,7 @@ using Pippi.PippiCode.Difficulty;
 
 namespace Pippi.PippiCode.Powers;
 
-/// <summary>Auto-play effects share the list of already played card instances within a chain.</summary>
+/// <summary>Auto-play effects guard the current call stack. A finished branch may be replayed.</summary>
 internal sealed class RareAutoQueue : IDisposable
 {
     private static readonly SpireField<ICombatState, Dictionary<Player, HashSet<CardModel>>> Active = new(() => []);
@@ -37,8 +37,7 @@ internal sealed class RareAutoQueue : IDisposable
     }
 
     internal static RareAutoQueue? Start(CardPlay root, IEnumerable<CardModel> snapshot, int limit) =>
-        limit > 0 && root.Player.Creature.CombatState is { } state &&
-        (!LightMode.For(root.Player) || !Active[state]!.ContainsKey(root.Player))
+        limit > 0 && root.Player.Creature.CombatState is { } state
             ? new RareAutoQueue(root, state, snapshot, limit)
             : null;
 
@@ -51,8 +50,8 @@ internal sealed class RareAutoQueue : IDisposable
         _played.Add(card);
         _remaining--;
         using var presentation = PippiSkillDisplay.TrackQueue(_root, card);
-        await play();
-        return true;
+        try { await play(); return true; }
+        finally { _played.Remove(card); }
     }
 
     public void Dispose()

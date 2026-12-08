@@ -48,7 +48,7 @@ internal static class PippiCombatStart
 internal static class PippiTurnStart
 {
     private static void Prefix(CombatSide side, IReadOnlyList<Creature> participants, out Task __state) =>
-        __state = side == CombatSide.Player ? BeatmapBuffer.Expire(participants) : Task.CompletedTask;
+        __state = side == CombatSide.Player ? UnforgivingShellPower.Expire(participants) : Task.CompletedTask;
 
     private static void Postfix(CombatSide side, IReadOnlyList<Creature> participants, Task __state, ref Task __result)
     {

@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class EzPower() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

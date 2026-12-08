@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Character;
@@ -12,7 +13,9 @@ public sealed class HiddenMod() : PippiModCard(2, CardType.Power, TargetType.Sel
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Ethereal];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<IntangiblePower>(), HoverTipFactory.FromPower<NemesisPower>()];
+        [HoverTipFactory.FromPower<IntangiblePower>(), new HoverTip(ModelDb.Power<NemesisPower>().Title,
+            new MegaCrit.Sts2.Core.Localization.LocString("powers", "PIPPI-PLAYER_NEMESIS.description"),
+            ModelDb.Power<NemesisPower>().Icon)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {

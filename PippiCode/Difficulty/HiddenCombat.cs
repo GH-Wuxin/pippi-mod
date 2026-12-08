@@ -225,6 +225,7 @@ internal static class HiddenCombat
             // Count before the card or another BeforeCardPlayed listener can launch a nested
             // autoplay. Repeat resolutions in this wrapper have PlayIndex > 0 and use no slot.
             plays.Count++;
+            player.Creature.GetPower<HiddenChallengePower>()?.RefreshCount(true);
         }
     }
 

@@ -20,6 +20,7 @@ using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Settings;
 using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Act4;
@@ -237,7 +238,8 @@ internal static class FourthActRoute
             // The fourth-act exit now plays inside the fight. Let native Proceed
             // open the Architect directly. Keep the old event loadable for saves.
 
-            if (run.CurrentActIndex == 2 && run.Acts.Count == 3 && Eligible(run))
+            if (run.CurrentActIndex == 2 && run.Acts.Count == 3 && Eligible(run) &&
+                !EncounterSettings.Blocks(run, ExcludedEncounter.Ppy))
             {
                 __result = Show<PpyBeforeFourthAct>(__instance);
                 return false;

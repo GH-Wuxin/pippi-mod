@@ -1,5 +1,11 @@
 # Pippi replay regression
 
+Use a suite ending in `-score-turns` to test Score V2. Prefix it with `light-` for Light. Both modes exercise native hand exhaustion, Dark Embrace, upgrades, Mod Form keywords, replay, actual bonus turns, Nightcore and Bancho DT. The test also sets the ppy forced-action flag briefly to check that the credit survives the override.
+
+Use a suite ending in `-december-cards` for the eight card changes. Prefix it with `light-` for Light. The `summit-story-clean` suite reads the entire summit dialogue and checks the no-damage farewell. `summit-story-auto` skips halfway and checks an Auto finisher. Both exercise the vote decision and use a controlled final phase. In a rendered run the Auto suite sends the click to the isolated Godot viewport and captures the skip button and farewell.
+
+The `encounter-settings-final-skip` and `encounter-settings-keep` suites exercise the five exclusions, both pairs of mutually exclusive controls, host packet serialization, save restoration, encounter generation, and the Act 3 exit. Run each in a fresh isolated profile with the development build. The first expects the Architect. The second follows the dialogue into Act 4 and checks BanchoBot and ppy. Both simulate the lobby packet in one process.
+
 This opt-in test mod runs a seeded Dread fight with native card plays, duplicates, targeting, card choices and a full turn transition. It exits with a nonzero code on a failed assertion.
 
 Build with `dotnet build ReplayCheck.csproj -c Release -p:GameDir="<isolated game directory>"` against the Pippi build under test. The test copy needs BaseLib and Pippi under its `mods` directory. Set `BaseLibDir` if BaseLib is located elsewhere.
@@ -23,7 +29,9 @@ text after obtaining Headphones. `light-custom-opening` checks Neow's All Star o
 
 `light-twins` and `classic-twins` enter the twin ancient room, claim one gift, and
 check mode-specific effects and save data. `light-twins-mixed` checks per-player
-options for a Pippi and Ironclad party in the same event synchronizer.
+options, 7k eligibility, and gift previews and tooltips for a Pippi and Ironclad party.
+The merchant story check also verifies that a Defect shopper keeps the native
+greeting while a Pippi exchange is active.
 
 `assets` loads card art, combat powers, relics, multiplayer hands, character scenes and challenge icons.
 Set `PIPPI_ASSET_LIST` to a newline-delimited list of exported resource paths for a full pack check.

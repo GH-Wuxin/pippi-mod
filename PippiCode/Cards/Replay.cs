@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 15)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];

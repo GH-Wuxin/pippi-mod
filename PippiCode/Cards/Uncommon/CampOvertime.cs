@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class CampOvertime() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new CardsVar(3), new DynamicVar("Discount", 40)];

@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(30, ValueProp.Move), new DynamicVar("Turns", 3), new DynamicVar("Pp", 80)];

@@ -99,9 +99,8 @@ internal sealed class PippiPowerDisplay
 
     internal static bool HasBlockMotion(Creature owner, CardPlay? play) =>
         play is not null && Current.Value is { } cast && cast.Owner == owner && cast.Card == play.Card &&
-        (cast.Style == PowerStyle.Composure ||
-         cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
-         Existing(owner)?._stage.HasMethod("guard") == true);
+        cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
+        Existing(owner)?._stage.HasMethod("guard") == true;
 
     private static PippiPowerDisplay? Existing(Creature owner) =>
         Displays.TryGetValue(owner, out var display) && GodotObject.IsInstanceValid(display._stage) &&
@@ -239,35 +238,6 @@ internal sealed class PippiPowerDisplay
             stage.Call("single_pulse", (int)PowerStyle.PpRework, (int)PowerBeat.Trigger, origin, 0.54f);
     }
 
-    [HarmonyPatch(typeof(NCard), "UpdateEnergyCostVisuals")]
-    private static class FixedCostBadge
-    {
-        private static void Postfix(NCard __instance, PileType pileType)
-        {
-            const string name = "PippiCostClip";
-            var badge = __instance.GetNodeOrNull<Node2D>(name);
-            if (pileType != PileType.Hand || __instance.Model is not { IsMutable: true } model ||
-                model.Owner is not { Character: Pippi } player ||
-                player.Creature.GetPower<PpReworkPower>()?.IsFixedCost(model) != true)
-            {
-                badge?.Hide();
-                return;
-            }
-
-            if (badge is null && MakeLayer(__instance) is { } layer)
-            {
-                badge = layer;
-                badge.Name = name;
-                var point = __instance.GetNodeOrNull<Control>("%EnergyLabel");
-                var center = point is null ? __instance.Size * new Vector2(0.10f, 0.12f) :
-                    __instance.GetGlobalTransformWithCanvas().AffineInverse() * Center(point);
-                badge.Position = center + new Vector2(-13, -15);
-                badge.Call("badge", (int)PowerStyle.PpRework);
-            }
-            badge?.Show();
-        }
-    }
-
     internal static void Reward(Control anchor, PowerStyle style, int slot)
     {
         if (MakeLayer(anchor) is { } stage)
@@ -310,10 +280,10 @@ internal sealed class PippiPowerDisplay
                     Mark(style, bpFifty is not null ? fight?.BpFiftyPp ?? 0 : -1, wallet, bpFifty?.VisualCanAward == true ? 1 : 0);
                     break;
                 case PowerStyle.SlashAlt:
-                    Mark(style, _owner.HasPower<SlashAltPower>() ? 1 - CommonCardBudget.TurnUses(_owner, "SlashAlt") : -1, bpm);
+                    Mark(style, _owner.HasPower<SlashAltPower>() ? _owner.Powers.OfType<SlashAltPower>().Max(p => p.Amount) - CommonCardBudget.TurnUses(_owner, "SlashAlt") : -1, bpm);
                     break;
                 case PowerStyle.RestSlider:
-                    int ordinary = _owner.GetPowerAmount<BufferPower>() - BeatmapBuffer.Count(_owner.GetPower<BufferPower>());
+                    int ordinary = _owner.GetPowerAmount<BufferPower>();
                     _restSliderLayers = Math.Clamp(_restSliderLayers, 0, Math.Max(0, ordinary));
                     Mark(style, _restSliderLayers > 0 ? _restSliderLayers : -1);
                     break;
@@ -360,9 +330,6 @@ internal sealed class PippiPowerDisplay
                 case PowerStyle.ModForm:
                     Mark(style, _owner.HasPower<ModFormPower>() ? 1 : -1, room?.Ui?.Hand, light ? 2 : 3);
                     break;
-                case PowerStyle.Nightcore:
-                    Mark(style, _owner.GetPower<NightcoreModPower>()?.VisualProgress ?? -1);
-                    break;
                 case PowerStyle.NumberOne:
                     Mark(style, _owner.HasPower<NumberOnePower>() ? 1 : -1, combo);
                     break;
@@ -374,7 +341,7 @@ internal sealed class PippiPowerDisplay
                     Mark(style, rework is not null ? 1 : -1, room?.Ui?.Hand, rework?.VisualReady == true ? 1 : 0);
                     break;
                 case PowerStyle.SeeYouNextTime:
-                    Mark(style, _owner.GetPower<SeeYouNextTimePower>()?.VisualRemaining ?? -1);
+                    Mark(style, (light ? _owner.HasPower<RegenPower>() : _owner.HasPower<SeeYouNextTimePower>()) ? 1 : -1);
                     break;
                 case PowerStyle.SpunOut:
                     Mark(style, _owner.HasPower<SpunOutModPower>() ? 1 : -1);
@@ -495,15 +462,13 @@ internal sealed class PippiPowerDisplay
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterBlockGained))]
-    private static class ComposureGuard
+    private static class GuardMotion
     {
         private static void Prefix(Creature creature, decimal amount, CardModel? cardSource)
         {
             if (amount <= 0 || Current.Value is not { } cast || cast.Card != cardSource || cast.Owner != creature)
                 return;
-            if (cast.Style == PowerStyle.Composure)
-                Signal(creature, PowerStyle.Composure);
-            else if (cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
+            if (cast.Style is (PowerStyle.BurningHeart or PowerStyle.SlashAlt) &&
                      Existing(creature) is { } display && display._stage.HasMethod("guard"))
                 display._stage.Call("guard", (int)cast.Style);
         }
@@ -514,7 +479,7 @@ internal sealed class PippiPowerDisplay
     {
         private static void Prefix(BufferPower __instance)
         {
-            if (BeatmapBuffer.Count(__instance) != 0 || Existing(__instance.Owner) is not { _restSliderLayers: > 0 } display)
+            if (Existing(__instance.Owner) is not { _restSliderLayers: > 0 } display)
                 return;
             display._restSliderLayers--;
             Signal(__instance.Owner, PowerStyle.RestSlider, PowerBeat.Spent);

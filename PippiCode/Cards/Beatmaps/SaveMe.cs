@@ -17,7 +17,7 @@ public sealed class SaveMe() : BeatmapCard(0, CardType.Skill, CardRarity.Uncommo
 {
     public override bool GainsBlock => true;
 
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, Delete];
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(20), new CardsVar(2)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)

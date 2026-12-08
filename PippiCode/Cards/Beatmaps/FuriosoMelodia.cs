@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     private CardModel? _pendingReplay;
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [Delete];
     protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(6), new DynamicVar("Plays", 3)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
@@ -37,7 +37,7 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
         _pendingReplay = chosen;
         try
         {
-            await queue.Play(chosen, () => CardCmd.AutoPlay(context, chosen, null));
+            await queue.Play(chosen, () => PartyReplay.Play(context, chosen, null));
         }
         finally
         {

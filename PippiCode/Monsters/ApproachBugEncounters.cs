@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
+using Pippi.PippiCode.Settings;
 
 namespace Pippi.PippiCode.Monsters;
 
@@ -64,38 +65,39 @@ internal static class PippiFirstActPools
     private static class Weak
     {
         private static void Postfix(ActModel __instance, ref IEnumerable<EncounterModel> __result) =>
-            Filter(__instance, ref __result);
+            Filter(__instance, ExcludedEncounter.Monsters, ref __result);
     }
 
     [HarmonyPatch(typeof(ActModel), nameof(ActModel.AllRegularEncounters), MethodType.Getter)]
     private static class Regular
     {
         private static void Postfix(ActModel __instance, ref IEnumerable<EncounterModel> __result) =>
-            Filter(__instance, ref __result);
+            Filter(__instance, ExcludedEncounter.Monsters, ref __result);
     }
 
     [HarmonyPatch(typeof(ActModel), nameof(ActModel.AllEliteEncounters), MethodType.Getter)]
     private static class Elite
     {
         private static void Postfix(ActModel __instance, ref IEnumerable<EncounterModel> __result) =>
-            Filter(__instance, ref __result);
+            Filter(__instance, ExcludedEncounter.Elites, ref __result);
     }
 
     [HarmonyPatch(typeof(ActModel), nameof(ActModel.AllBossEncounters), MethodType.Getter)]
     private static class Boss
     {
         private static void Postfix(ActModel __instance, ref IEnumerable<EncounterModel> __result) =>
-            Filter(__instance, ref __result);
+            Filter(__instance, ExcludedEncounter.Bosses, ref __result);
     }
 
-    private static void Filter(ActModel act, ref IEnumerable<EncounterModel> pool)
+    private static void Filter(ActModel act, ExcludedEncounter kind, ref IEnumerable<EncounterModel> pool)
     {
         if (act is not (Overgrowth or Underdocks or Hive or Glory)) return;
         var run = generating ?? RunManager.Instance.DebugOnlyGetState();
         int index = act is Glory ? 2 : act is Hive ? 1 : 0;
         if (run == null || run.Acts.Count <= index || run.Acts[index].Id != act.Id ||
             run.GameMode is not (GameMode.Standard or GameMode.Dread) ||
-            run.IsCustomGame || !run.Players.Any(p => p.Character is Character.Pippi))
+            run.IsCustomGame || !run.Players.Any(p => p.Character is Character.Pippi) ||
+            EncounterSettings.Blocks(run, kind))
             pool = pool.Where(e => e is not (PippiFirstActEncounter or RattleOniFight or MainMenuEncounter or PippiHiveEncounter or HiveEliteEncounter or LateEncounter));
     }
 }

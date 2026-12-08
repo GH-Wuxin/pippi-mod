@@ -482,10 +482,11 @@ internal sealed class PippiSkillDisplay
             var anchor = power.Owner.GetCreatureNode()?.VfxSpawnPosition;
             if (power is BpmPower && power.Owner == live.Owner)
                 live.Pulse(SkillCue.Tempo, variant: power.Amount);
-            else if (power is WeakPower or ArtifactPower or RitualPower or BookmarkPower or CycleHitPower or BufferPower or
+            else if (power is WeakPower or ArtifactPower or RitualPower or BookmarkPower or CycleHitPower or UnforgivingShellPower or
                 BarricadePower or CinemaLightPower or NoFailModPower or DoubletapPower)
                 live.Pulse(SkillCue.Effect, anchor);
-            if ((live.Style == SkillStyle.Cinema && power is (BarricadePower or CinemaLightPower)) ||
+            if ((live.Style == SkillStyle.Unforgiving && power is UnforgivingShellPower) ||
+                (live.Style == SkillStyle.Cinema && power is (BarricadePower or CinemaLightPower)) ||
                 (live.Style == SkillStyle.Tsukinami && power is RitualPower) ||
                 (live.Style == SkillStyle.PenDefense && power is PenDefensePower) ||
                 (live.Style == SkillStyle.Salvage && power is SalvageComboPower))
@@ -512,8 +513,6 @@ internal sealed class PippiSkillDisplay
         {
             if (MarkedPowers.TryGetValue(power, out var worn) && MarkedPowers.Remove(power))
                 RefreshWear(__instance, worn.Style);
-            if (power is BufferPower && !__instance.HasPower<BufferPower>())
-                SetWear(__instance, SkillStyle.Unforgiving, 0);
         }
     }
 

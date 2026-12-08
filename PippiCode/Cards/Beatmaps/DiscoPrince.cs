@@ -8,9 +8,12 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DiscoPrince() : BeatmapCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, Delete];
     protected override IEnumerable<DynamicVar> StandardVars => [new HealVar(13)];
-    protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) =>
-        CreatureCmd.Heal(Owner.Creature, DynamicVars.Heal.BaseValue);
+    protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
+    {
+        await CreatureCmd.Heal(Owner.Creature, DynamicVars.Heal.BaseValue);
+        await CardPileCmd.Draw(context, 1, Owner);
+    }
     protected override void UpgradeStandard() => DynamicVars.Heal.UpgradeValueBy(7);
 }

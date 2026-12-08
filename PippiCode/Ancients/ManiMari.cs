@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Settings;
 using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Ancients;
@@ -148,6 +149,7 @@ public sealed class ManiMari : CustomAncientModel
         run.CurrentActIndex == 0 && run.Acts.Count > 0 &&
         run.GameMode is (GameMode.Standard or GameMode.Dread) &&
         !run.IsCustomGame && run.Modifiers.All(LightMode.IsPippiConfig) &&
+        !EncounterSettings.Blocks(run, ExcludedEncounter.Ancients) &&
         (Forced(run) || run.Players.Any(player => player.Character is PippiCharacter));
 
     private static bool Forced(RunState run) => run.Modifiers.Any(m => m is PippiAncientRules);

@@ -149,7 +149,12 @@ public static partial class ReplayCheck
                         desc,vars=card.DynamicVars.ToDictionary(x=>x.Key,x=>x.Value.BaseValue),keywords=card.Keywords.Select(k=>k.ToString()).ToArray()});
                 }
             }
-            Check("All 93 Light cards in base and upgraded forms",forms.Count,186);
+            Check("All 100 Light cards in base and upgraded forms",forms.Count,200);
+            var pool = player.Character.CardPool;
+            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 93);
+            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 100);
+            Check("Warmup prints Delete",ModelDb.Card<Warmup>().Keywords.Contains(PippiCard.Delete) ? 1 : 0,1);
+            Check("Delete is distinct from Exhaust",ModelDb.Card<Warmup>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,0);
             File.WriteAllText(Report+".catalog.json",System.Text.Json.JsonSerializer.Serialize(forms));
             if(textOnly)return;
             var lm=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;

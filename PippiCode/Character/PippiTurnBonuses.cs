@@ -10,7 +10,7 @@ internal sealed class PippiTurnBonuses(int turnNumber)
 
     private readonly int _turnNumber = turnNumber;
     internal int ComboBlocksRemaining { get; set; } = 5;
-    internal bool LightBpmTriggered { get; set; }
+    internal int LightBpmTriggers { get; set; }
     internal bool ComboEnergyUsed { get; set; }
     internal bool ComboDrawUsed { get; set; }
     internal bool InjuryComboPenaltyUsed { get; set; }

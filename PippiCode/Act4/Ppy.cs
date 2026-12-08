@@ -29,6 +29,8 @@ public sealed class Ppy : CustomMonsterModel
     private static readonly Action<MoveState, IReadOnlyList<AbstractIntent>> SetIntents =
         AccessTools.PropertySetter(typeof(MoveState), nameof(MoveState.Intents))
             .CreateDelegate<Action<MoveState, IReadOnlyList<AbstractIntent>>>();
+    private PpyBanter? _banter;
+    internal PpyBanter Banter => _banter ??= new PpyBanter(this);
     private ActionExecutor? _executor;
     private MoveState _rise = null!;
     private MoveState _spinFinish = null!;
@@ -93,6 +95,7 @@ public sealed class Ppy : CustomMonsterModel
     protected override void DeepCloneFields()
     {
         base.DeepCloneFields();
+        _banter = null;
         _scores = [];
         _replayHits = [];
         _thisTurn = [];
@@ -110,6 +113,7 @@ public sealed class Ppy : CustomMonsterModel
         await base.AfterAddedToRoom();
         _executor = RunManager.Instance.ActionExecutor;
         _executor.AfterActionExecuted += FinishBannedTurn;
+        if (CombatState.Encounter is PpyEncounter) Banter.Start();
         await Grant<PpyLifePower>(1);
         if (Whitecar) await StartBan();
         await Act4Settings.ApplyOpeningStats(CombatState);
@@ -199,7 +203,7 @@ public sealed class Ppy : CustomMonsterModel
             _forcedTurn = false;
         }, intents);
 
-    internal async Task Fallen()
+    internal async Task Fallen(CardModel? source)
     {
         _banPending = false;
         _banAction = null;
@@ -208,6 +212,7 @@ public sealed class Ppy : CustomMonsterModel
             // Keep the same sprite through the last hit, kneel, recovery and exit.
             // Native death normally unlinks the node before AfterDeath runs.
             Rising = true;
+            var ending = Banter.Finish(source);
             var state = Creature.CombatState;
             var room = NCombatRoom.Instance;
             var node = Creature.GetCreatureNode();
@@ -215,7 +220,7 @@ public sealed class Ppy : CustomMonsterModel
             {
                 node?.AnimHideIntent();
                 await PpyPresentation.Move(this, "fall");
-                await PpyDialogue.Farewell(this);
+                await PpyDialogue.Farewell(this, ending);
                 await PpyPresentation.Move(this, "escape");
             }
             finally
@@ -419,6 +424,7 @@ public sealed class Ppy : CustomMonsterModel
         _banPending = false;
         _banAction = null;
         _forcedTurn = true;
+        Banter.Banned();
         PpyPresentation.Cue(this, "ban");
         _ = RefreshIntent();
         foreach (var player in CombatState.Players.Where(p => p.Creature.IsAlive))
@@ -704,7 +710,7 @@ public sealed class Ppy : CustomMonsterModel
         };
         if (hits == 0)
             return null;
-        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits));
+        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits, heavy: candidate.Id is "TIMING_HEAVY" or "SPIN_HEAVY" or "RANK_HEAVY"));
     }
 
     internal bool InSeries {get;private set;}
@@ -716,6 +722,7 @@ public sealed class Ppy : CustomMonsterModel
             : hits > 1 ? "stream" : "strike");
         bool custom = PpyPresentation.HasStage(this);
         await PpyPresentation.Move(this, motion);
+        Banter.Heavy = heavy;
         InSeries=hits>1;
         try
         {
@@ -735,6 +742,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
+            Banter.Heavy = false;
             InSeries=false;
             PpyPresentation.ReleaseStrike(this);
         }

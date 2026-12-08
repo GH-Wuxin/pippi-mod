@@ -1,21 +1,26 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using Pippi.PippiCode.Character;
+using MegaCrit.Sts2.Core.HoverTips;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class ScoreV2Mod() : PippiModCard(1, CardType.Skill, TargetType.Self)
+public sealed class ScoreV2Mod() : PippiModCard(3, CardType.Skill, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2)];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Ethereal, Delete];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromKeyword(CardKeyword.Exhaust)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        int score = IsUpgraded ? 2 : 1;
-        if (PippiFight.For(Owner.Creature)?.RecordScoreV2(score) == true)
-            PippiSkillDisplay.SetWear(Owner.Creature, SkillStyle.ScoreV2, score, reacted: true);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+        // Exhaust can draw cards or move other cards. Each play only takes its starting hand.
+        var hand = Owner.PlayerCombatState!.Hand;
+        foreach (var card in hand.Cards.ToArray())
+            if (card != this && card.Pile == hand)
+                await CardCmd.Exhaust(context, card);
+
+        await PowerCmd.Apply<ScoreV2Power>(context, Owner.Creature, 1, Owner.Creature, this);
     }
+
+    protected override void UpgradeStandard() => RemovePrintedKeyword(CardKeyword.Ethereal);
 }

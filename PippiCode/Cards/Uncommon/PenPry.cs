@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Percent", 50)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Percent", 100)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -33,7 +33,10 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         int removed = before - target.Block;
         if (removed > 0 && target.IsHittable)
         {
-            var attack = DamageCmd.Attack(removed).FromCard(this, play).Targeting(target).WithPippiHitEffect();
+            if (removed >= 1000 && target.Monster is Act4.Ppy boss)
+                boss.Banter.Pried();
+            int damage = !Light && IsUpgraded ? (int)Math.Min(int.MaxValue, 2L * removed) : removed;
+            var attack = DamageCmd.Attack(damage).FromCard(this, play).Targeting(target).WithPippiHitEffect();
             using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.PenPry,
                 PippiCardAttacks.EnemyHitEffect, [target], attack, removed);
             if (target.Block == 0)
@@ -44,5 +47,5 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         }
     }
 
-    protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(20);
+    protected override void UpgradeStandard() { }
 }

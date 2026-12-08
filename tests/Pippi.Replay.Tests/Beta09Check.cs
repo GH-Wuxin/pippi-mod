@@ -10,6 +10,7 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
@@ -18,6 +19,7 @@ using MegaCrit.Sts2.Core.Nodes.Rewards;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
+using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -29,6 +31,28 @@ using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 public static partial class ReplayCheck
 {
+    private static void CheckMerchantSpeaker(NMerchantInventory inventory, Player pippi)
+    {
+        // Keep the run eligible. Change only the shopper seen by the prefix
+        // and restore the original inventory before the next frame.
+        var original = inventory.Inventory;
+        var setter = AccessTools.PropertySetter(typeof(NMerchantInventory), nameof(NMerchantInventory.Inventory));
+        var dialogue = inventory.GetNode<NMerchantDialogue>("%Dialogue");
+        var greet = AccessTools.Method(ModType("Progression.LazerStory"), "Greet");
+        bool UseNative() => (bool)greet.Invoke(null, [dialogue])!;
+        var defect = Player.CreateForNewRun<MegaCrit.Sts2.Core.Models.Characters.Defect>(UnlockState.all, pippi.NetId);
+        try
+        {
+            Check("Pippi keeps her current shop exchange", UseNative() ? 1 : 0, 0);
+            setter.Invoke(inventory, [new MerchantInventory(defect)]);
+            Check("Defect gets native dialogue in a Pippi run", UseNative() ? 1 : 0, 1);
+        }
+        finally
+        {
+            setter.Invoke(inventory, [original]);
+        }
+    }
+
     private static async Task VerifyLazerStory(NGame game, bool reverse)
     {
         foreach (string id in new[] { "merchant_ftue", "rest_site_ftue", "combat_reward_ftue", "obtain_relic_ftue" })
@@ -79,6 +103,7 @@ public static partial class ReplayCheck
                 await WaitFor(() => ContainsBubble(tree, Text(key+"0")), "merchant "+key);
                 if (act == 0)
                 {
+                    CheckMerchantSpeaker(inv, player);
                     inv.Close();
                     await Pause(.65);
                     Check("Leaving before the reply does not count", (int)shops.GetValue(history)!, 0);

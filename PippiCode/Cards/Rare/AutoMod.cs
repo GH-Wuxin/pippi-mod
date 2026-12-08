@@ -12,7 +12,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class AutoMod() : PippiModCard(5, CardType.Skill, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust, CardKeyword.Ethereal];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete, CardKeyword.Ethereal];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
@@ -27,7 +27,8 @@ public sealed class AutoMod() : PippiModCard(5, CardType.Skill, TargetType.Self)
             if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
                 break;
             if (Light && card.Pile?.Type != PileType.Draw) continue;
-            await queue.Play(card, () => CardCmd.AutoPlay(context, card, null));
+            Task Play() => CardCmd.AutoPlay(context, card, null);
+            await queue.Play(card, () => Act4.PpyBanter.For(Owner.Creature)?.FromAuto(card, Play) ?? Play());
         }
     }
 

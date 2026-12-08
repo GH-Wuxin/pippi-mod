@@ -287,7 +287,8 @@ public sealed class BanchoRoll : BanchoGift
         var hand = PileType.Hand.GetPile(player);
         if (hand.Cards.Count == 0)
             return;
-        var rares = player.Character.CardPool.AllCards.Where(card => card.Rarity == CardRarity.Rare)
+        var rares = player.Character.CardPool.AllCards
+            .Where(card => card.Rarity == CardRarity.Rare && card.IsAllowedInRun(player.RunState))
             .OrderBy(card => card.Id.Entry, StringComparer.Ordinal).ToArray();
         if (rares.Length == 0)
             return;

@@ -3,6 +3,8 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The isolated runner redirects obj, so exclude prior in-tree build outputs explicitly. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <GameDir Condition="'$(GameDir)' == ''">$(STS2_TEST_GAME_DIR)</GameDir>
     <BaseLibDir Condition="'$(BaseLibDir)' == ''">$(GameDir)/mods/BaseLib</BaseLibDir>
     <Candidate Condition="'$(Candidate)' == ''">$(GameDir)/mods/Pippi</Candidate>

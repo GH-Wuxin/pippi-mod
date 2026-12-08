@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -9,26 +10,36 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Powers;
 
-public sealed class PenDefensePower : PippiPower
+public sealed class PenDefensePower : InstancedPippiPower
 {
-    public override PowerType Type => PowerType.Buff;
-    public override PowerStackType StackType => PowerStackType.Counter;
+    private int _blocked;
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new DynamicVar("Hits", 3)];
+    protected override string SmartDescriptionLocKey
+    {
+        get
+        {
+            DynamicVars["Hits"].BaseValue = TriggerLimit - _blocked;
+            return base.SmartDescriptionLocKey;
+        }
+    }
     private int TriggerLimit => LightMode.For(Owner.Player) ? 1 : 3;
-    internal int WearCount => 1 + Math.Max(0, TriggerLimit - CommonCardBudget.TurnUses(Owner, "PenDefense"));
+    internal int WearCount => 1 + Math.Max(0, TriggerLimit - _blocked);
 
-    public override Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target,
+    public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target,
         DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
             !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
-            !CommonCardBudget.TryUseTurn(Owner, "PenDefense", TriggerLimit))
-            return Task.CompletedTask;
-
+            _blocked >= TriggerLimit) return;
+        _blocked++;
         PippiSkillDisplay.SetWear(Owner, SkillStyle.PenDefense, WearCount, reacted: true);
-        return Owner.GetPower<ComboPower>()?.GainCombo(choiceContext, Amount, cardSource) ?? Task.CompletedTask;
+        if (Owner.GetPower<ComboPower>() is { } combo)
+            await combo.GainCombo(choiceContext, Amount, cardSource);
+        if (_blocked == TriggerLimit) await PowerCmd.Remove(this);
     }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>
-        side == Owner.Side ? PowerCmd.Remove(this) : Task.CompletedTask;
+        participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

@@ -59,7 +59,7 @@ public static partial class ReplayCheck
         Check("The two actors share the native Architect scene",
             NCombatRoom.Instance!.CreatureNodes.Any(n => n.Entity.Player == player) &&
             NCombatRoom.Instance.CreatureNodes.Any(n => n.Entity.Monster is Ppy) ? 1 : 0, 1);
-        string[] lines = Enumerable.Range(0, 11).Select(i =>
+        string[] lines = Enumerable.Range(0, 6).Select(i =>
             new MegaCrit.Sts2.Core.Localization.LocString("events", "PIPPI-PPY_BEFORE_FOURTH_ACT.dialogue." + i).GetFormattedText()).ToArray();
         for (int line = 0; line < lines.Length; line++)
         {
@@ -70,6 +70,7 @@ public static partial class ReplayCheck
                 await CaptureFourthFrame($"01-{line}-summit-talk", delay: 0.80);
             if (line == lines.Length - 1)
                 await CaptureFourthFrame("01-final-pivot", "pivot");
+            if (line == lines.Length - 1) break;
             await WaitFor(FourthOptionVisible, "dialogue option visible");
             await ChooseFourth(0);
         }

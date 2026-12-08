@@ -101,8 +101,8 @@ public sealed class F2() : RoomEvent("F2", 1)
         {
             if (!Light && !card.EnergyCost.CostsX)
                 TwinDeckMarks.ReduceEnergyCost(card, 1);
-            await CardPileCmd.Add(card, PileType.Deck);
         }
+        await DeckPreview.Add(selected);
         Finish("TAKE");
     }
 
@@ -170,7 +170,7 @@ public sealed class MapPack() : RoomEvent("MAP_PACK", 1)
 
     private async Task TakePack()
     {
-        await CardPileCmd.Add(_offers, PileType.Deck);
+        await DeckPreview.Add(_offers);
         Finish("LIGHT_PACK");
     }
 
@@ -184,7 +184,7 @@ public sealed class MapPack() : RoomEvent("MAP_PACK", 1)
         }
         if (pay)
             await PlayerCmd.LoseGold(SelectPrice, Player, GoldLossType.Spent);
-        await CardPileCmd.Add(chosen, PileType.Deck);
+        await DeckPreview.Add(chosen);
         Finish(pay ? "LIGHT_SINGLE" : "NORMAL_PICK");
     }
 

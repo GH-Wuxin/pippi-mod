@@ -49,6 +49,8 @@ public sealed class ComboPower : PippiPower
 
     internal void NotifyComboChanged(int change)
     {
+        if (change > 0 && DisplayAmount >= 10000 && DisplayAmount - change < 10000)
+            Act4.PpyBanter.For(Owner)?.Combo();
         InvokeDisplayAmountChanged();
         Owner.InvokePowerModified(this, change, silent: true);
     }
