@@ -164,10 +164,12 @@ func _process(dt: float) -> void:
     if dead:
         var before:=death_age
         death_age+=dt
-        if before<.34 and death_age>=.34:
+        # Each sound follows a visible contact, not a common explosion flash.
+        var contact_at:float={"serpent":.30,"tick":.285,"stack":.352,"mouse":.37,"bird":.257,"monkey":.361,"clam":.439,"clover":.559}.get(species,.34)
+        if before<contact_at and death_age>=contact_at:
             var sound: String={"mouse":"fall_fur","bird":"fall_fur","monkey":"fall_fur","clam":"fall_brass","clover":"wither"}.get(species,"fall_shell")
             play(sound,-5.2,1.24 if species=="tick" else (.90 if species=="serpent" else 1.0))
-        self_modulate=Color(1,1,1,1.0-smoothstep(.60,.85,death_age))
+        self_modulate=Color(1,1,1,1.0-smoothstep(.69,.85,death_age))
         if death_age>=.86: set_process(false)
     else:
         clock+=dt

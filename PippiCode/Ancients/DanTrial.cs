@@ -1,7 +1,9 @@
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace Pippi.PippiCode.Ancients;
@@ -38,7 +40,12 @@ public sealed class DanTrial : TwinRelic
 
         rewards.Add(new RelicReward(RelicRarity.Rare, player));
         if (Light)
+        {
+            var options = CardCreationOptions.ForNonCombatWithUniformOdds([player.Character.CardPool],
+                static card => card.Rarity == CardRarity.Rare);
+            rewards.Add(new CardReward(options, 3, player));
             HasTriggered = true;
+        }
         Flash();
         return true;
     }

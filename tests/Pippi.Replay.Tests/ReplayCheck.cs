@@ -273,7 +273,7 @@ public static partial class ReplayCheck
             if (opening)
             {
                 Check("Cached menu tip follows the current run",
-                    menuHint!.GetFormattedText().Contains(light ? "400" : "600") ? 1 : 0, 1);
+                    menuHint!.GetFormattedText().Contains(light ? "600" : "1000") ? 1 : 0, 1);
                 await VerifyOpening(player, light, modifiers.Count > 0);
                 ReportLine("DONE failures=" + failures);
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
@@ -282,11 +282,17 @@ public static partial class ReplayCheck
 
             CardModel? perfect = null;
             CardModel? zenith = null;
+            CardModel? balanceBounty = null;
             if (suite == "victory")
             {
                 perfect = player.RunState.CreateCard<PerfectMod>(player);
                 zenith = player.RunState.CreateCard<BlueZenith>(player);
                 await CardPileCmd.Add([perfect, zenith], PileType.Deck);
+            }
+            if (suite.EndsWith("-balance", StringComparison.Ordinal))
+            {
+                balanceBounty = player.RunState.CreateCard<MapBounty>(player);
+                await CardPileCmd.Add(balanceBounty, PileType.Deck);
             }
             await RunManager.Instance.EnterRoomDebug(RoomType.Monster, MapPointType.Monster,
                 ModelDb.Encounter<BowlbugsWeak>().ToMutable(), false);
@@ -307,7 +313,7 @@ public static partial class ReplayCheck
             else if (suite == "easy-stream")
                 await fixture.VerifyEasyAndStream();
             else if (suite.EndsWith("-balance",StringComparison.Ordinal))
-                await fixture.VerifyBalance(light,suite.Contains("english"));
+                await fixture.VerifyBalance(light, suite.Contains("english"), balanceBounty!);
             else if (suite == "light")
                 await fixture.VerifyLight();
             else if (suite == "light-rules")
@@ -621,7 +627,7 @@ public static partial class ReplayCheck
 
             await Play<SlashAlt>();
             before = Bpm;
-            var amount = Math.Min(20, 600 - before);
+            var amount = Math.Min(20, 1000 - before);
             await PowerCmd.Apply<BpmPower>(_context, Owner, 10, Owner, null);
             Check("SlashAlt doubles initial small gain", Bpm - before, amount);
             await PowerCmd.Remove<SlashAltPower>(Owner);

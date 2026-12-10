@@ -1,6 +1,6 @@
 {
   "PIPPI_LIGHT_TEMPO.title": "Tempo",
-  "PIPPI_LIGHT_TEMPO.description": "Gain 1 Energy the first time you reach 200 BPM this combat.\nEvery {Step} peak BPM above 120 alternates between +1 Dexterity and +1 Strength. Cap 400.",
+  "PIPPI_LIGHT_TEMPO.description": "Gain 1 Energy the first time you reach 200 BPM this combat.\nEvery {Step} peak BPM above 120 alternates between +1 Dexterity and +1 Strength. Cap 600.",
   "PIPPI_LIGHT_COMBO.title": "Damage and Combo loss",
   "PIPPI_LIGHT_COMBO.detail": "{Damage}\n{Injury}",
   "PIPPI_LIGHT_COMBO.damage": "Deal 1% more damage per 25 Combo, up to 20%.",

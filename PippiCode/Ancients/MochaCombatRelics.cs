@@ -44,8 +44,7 @@ public sealed class DonKat : MochaRelic
         await CardPileCmd.Draw(context, Light ? 1 : 2, Owner);
         if (Light)
             await CreatureCmd.GainBlock(Owner.Creature, 10, ValueProp.Unpowered, null);
-        else
-            await PlayerCmd.GainEnergy(1, Owner);
+        await PlayerCmd.GainEnergy(1, Owner);
     }
 }
 
@@ -123,8 +122,8 @@ public sealed class DrumRoll : MochaRelic
             return;
 
         Flash();
-        await PlayerCmd.GainEnergy(Light ? 1 : 4, Owner);
-        await CardPileCmd.Draw(context, Light ? 2 : 4, Owner);
+        await PlayerCmd.GainEnergy(Light ? 2 : 4, Owner);
+        await CardPileCmd.Draw(context, Light ? 3 : 4, Owner);
     }
 }
 

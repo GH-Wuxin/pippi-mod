@@ -55,7 +55,8 @@ internal static class PippiChallengeEvents
                 switch (__instance)
                 {
                     case SlipperyBridge bridge when key.StartsWith("HOLD_ON_", StringComparison.Ordinal):
-                        updated.Add(GoldReroll(bridge, player, description, option));
+                        if (PpEventCosts.CanWaive(bridge, PpWaiver.Damage))
+                            updated.Add(GoldReroll(bridge, player, description, option));
                         addEscape = changed = true;
                         break;
                     case DenseVegetation when key == "TRUDGE_ON":
@@ -115,7 +116,7 @@ internal static class PippiChallengeEvents
         async Task Reroll()
         {
             if (visit.Paying || room.IsFinished || !ReferenceEquals(room.Description, page) ||
-                player.Gold < price)
+                player.Gold < price || !PpEventCosts.CanWaive(room, PpWaiver.Damage))
                 return;
             visit.Paying = true;
             try

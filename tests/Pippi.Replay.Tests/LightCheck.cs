@@ -190,9 +190,9 @@ public static partial class ReplayCheck
             await Set(199);Check("199 grants no Energy",State.Energy,start);
             await Set(200);Check("First 200 grants one Energy",State.Energy,start+1);
             await Set(150);await Set(350);Check("Recrossing does not grant again",State.Energy,start+1);
-            await Set(800);Check("Light cap",Bpm,400);
-            Check("Light Dexterity milestones",Owner.GetPowerAmount<DexterityPower>(),2);
-            Check("Light Strength milestones",Owner.GetPowerAmount<StrengthPower>(),2);
+            await Set(800);Check("Light cap",Bpm,600);
+            Check("Light Dexterity milestones",Owner.GetPowerAmount<DexterityPower>(),4);
+            Check("Light Strength milestones",Owner.GetPowerAmount<StrengthPower>(),4);
             await Set(300);
             var next=await Add<HalfTimeMod>();
             await Manual(await Add<DefendPippi>());

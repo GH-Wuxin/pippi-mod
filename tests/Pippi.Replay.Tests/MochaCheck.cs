@@ -205,15 +205,21 @@ public static partial class ReplayCheck
         await WaitFor(() => player.PlayerCombatState is { TurnNumber: 2, Phase: PlayerTurnPhase.Play }, "mocha turn two");
         Check("Kiai applies the attack multiplier on turn two", (int)(100m * kiai.ModifyDamageMultiplicative(null, 10,
             ValueProp.Move, player.Creature, ModelDb.Card<StrikeIronclad>(), null)), light ? 125 : 150);
+        var hand = player.PlayerCombatState!.Hand;
+        await CardPileCmd.Add(hand.Cards.ToArray(), PileType.Discard);
+        int cardsInHand = hand.Cards.Count;
         int energy = player.PlayerCombatState!.Energy;
         await Auto<StrikeIronclad>();
         Check("Drumroll carries the first two beats across turns", roll.DisplayAmount, 3);
-        Check("Third beat grants only the Drumroll energy", player.PlayerCombatState.Energy - energy, light ? 1 : 4);
+        Check("Third beat grants the mode's Drumroll energy", player.PlayerCombatState.Energy - energy, light ? 2 : 4);
+        Check("Third beat draws the mode's Drumroll cards", hand.Cards.Count - cardsInHand, light ? 3 : 4);
 
         energy = player.PlayerCombatState.Energy;
+        cardsInHand = hand.Cards.Count;
         int block = player.Creature.Block;
         await Auto<DefendIronclad>();
-        Check("Don Kat starts a new pair on turn two", player.PlayerCombatState.Energy - energy, light ? 0 : 1);
+        Check("Don Kat grants Energy after a new pair", player.PlayerCombatState.Energy - energy, 1);
+        Check("Don Kat draws the mode's cards after a new pair", hand.Cards.Count - cardsInHand, light ? 1 : 2);
         int blockWithDonKat = player.Creature.Block - block;
 
         await Auto<Inflame>();

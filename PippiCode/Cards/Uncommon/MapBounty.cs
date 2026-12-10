@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
+    protected override IEnumerable<CardKeyword> StandardKeywords => Light ? [] : [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(30, ValueProp.Move), new DynamicVar("Turns", 3), new DynamicVar("Pp", 80)];
@@ -23,7 +23,9 @@ public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncom
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
-        if (play.Target.IsHittable && PippiEconomyClaims.TryClaim(this, "MapBounty"))
+        if (play.Target.IsHittable && (Light && PippiEconomyClaims.HasPersistentDeckSource(this)
+                ? PippiBalance.FirstResolution(play)
+                : PippiEconomyClaims.TryClaim(this, "MapBounty")))
         {
             var bounty = (MapBountyPower)ModelDb.Power<MapBountyPower>().ToMutable();
             bounty.RewardPp = DynamicVars["Pp"].IntValue;

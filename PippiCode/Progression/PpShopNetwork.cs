@@ -82,9 +82,13 @@ internal static class PpShopNetwork
     [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.PurchaseLocalEntry))]
     private static class LocalPurchase
     {
+        [HarmonyBefore("Adnermo.STS2_Things")]
         private static bool Prefix(MerchantSynchronizer __instance, MerchantEntry entry, ref Task<bool> __result)
         {
-            if (!PpMerchant.Supports(entry))
+            // A real PP purchase wins. If PP cannot cover the quote, leave the normal
+            // path (including Things' opt-in bargaining) intact.
+            if (!PpMerchant.Supports(entry) || (entry.IsStocked &&
+                !PpMerchant.Quote(entry.Player, entry.Cost).Affordable))
                 return true;
 
             __result = Buy(__instance, entry);
@@ -114,6 +118,8 @@ internal static class PpShopNetwork
                 entry.InvokePurchaseFailed(PurchaseStatus.FailureGold);
                 return false;
             }
+            // Preserve the native attempt-before-resolution order. Card removal, and
+            // third-party acquisition hooks, can require synchronized player choices.
             var manager = RunManager.Instance;
             if (manager.NetService.Type is NetGameType.Host or NetGameType.Client)
             {
@@ -157,10 +163,15 @@ internal static class PpShopNetwork
         if (!previous.IsCompleted)
             await Task.WhenAny(previous);
         var entry = inventory.AllEntries.FirstOrDefault(e => e.Id == id);
-        if (entry == null || !PpMerchant.Supports(entry) || !PpMerchant.MatchesPrice(entry.Player, quote, entry.Cost))
-            throw new InvalidOperationException($"Pippi checkout does not match merchant entry {id}.");
+        if (entry == null || !PpMerchant.Supports(entry) || !entry.IsStocked ||
+            !PpMerchant.MatchesPrice(entry.Player, quote, entry.Cost) || !PpMerchant.CanPay(entry.Player, quote))
+            throw new InvalidOperationException($"Pippi checkout for merchant entry {id} disagrees with local stock, payment bindings, price or balances.");
 
-        await PpMerchant.PurchaseWithQuote(inventory, entry, quote);
+        // Like vanilla, both peers must enter the attempt before its asynchronous card
+        // choice or acquisition hooks can resolve. A false result is a normal cancel or
+        // capacity failure; it has not settled the quoted payment.
+        if (!await PpMerchant.PurchaseWithQuote(inventory, entry, quote))
+            MainFile.Logger.Info($"Pippi merchant entry {id} returned unsuccessful on this peer.");
     }
 }
 

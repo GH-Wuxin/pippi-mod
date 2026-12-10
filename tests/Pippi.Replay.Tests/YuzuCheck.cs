@@ -140,13 +140,16 @@ public static partial class ReplayCheck
             if (player.Relics.All(owned => owned.Id != relic.Id))
                 await RelicCmd.Obtain(relic.ToMutable(), player);
 
-        var harvest = player.Relics.OfType<Harvest>().Single();
-        var bonus = new List<Reward>();
         var elite = new CombatRoom(ModelDb.Encounter<KnightsElite>().ToMutable(), run);
-        Check("Harvest adds rewards in an act-three Elite fight", harvest.TryModifyRewards(player, bonus, elite) ? 1 : 0, 1);
-        Check("Harvest sets the correct additional rarity",
-            bonus.OfType<RelicReward>().Single().Rarity == (light ? RelicRarity.Uncommon : RelicRarity.Rare) ? 1 : 0, 1);
-        Check("Harvest adds the mode's Gold reward", bonus.OfType<GoldReward>().Single().Amount, light ? 50 : 100);
+        var bonus = new RewardsSet(player).EmptyForRoom(elite);
+        await bonus.GenerateWithoutOffering();
+        var relicRewards = bonus.Rewards.OfType<RelicReward>().ToArray();
+        Check("Harvest adds the mode's number of relic rewards", relicRewards.Length, light ? 2 : 1);
+        Check("Harvest rolls distinct rare relics", relicRewards.Select(reward => reward.Relic)
+            .OfType<RelicModel>().Where(relic => relic.Rarity == RelicRarity.Rare).DistinctBy(relic => relic.Id).Count(),
+            light ? 2 : 1);
+        Check("Harvest adds the mode's Gold reward", bonus.Rewards.OfType<GoldReward>().Sum(reward => reward.Amount),
+            light ? 0 : 100);
 
         await manager.EnterRoomDebug(RoomType.Boss, MapPointType.Boss, ModelDb.Encounter<TestSubjectBoss>().ToMutable(), false);
         await WaitFor(() => player.PlayerCombatState is { TurnNumber: 1, Phase: PlayerTurnPhase.Play }, "Yuzu first turn");

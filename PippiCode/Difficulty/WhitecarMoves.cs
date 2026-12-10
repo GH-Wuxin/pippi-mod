@@ -126,19 +126,27 @@ internal static partial class WhitecarRules
 
     private static IEnumerable<CodeInstruction> RewriteSingle(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
-        bool replace = false, found = false;
-        foreach (var op in instructions)
+        var code = instructions.ToList();
+        var getter = Doubled[original.DeclaringType!];
+        bool Match(IReadOnlyList<CodeInstruction> body, int i) =>
+            body[i - 1].operand is MethodInfo m && m.Name == getter &&
+            body[i].opcode == OpCodes.Newobj && body[i].operand is ConstructorInfo ctor &&
+            ctor.DeclaringType == typeof(SingleAttackIntent);
+        var baseline = PatchProcessor.GetOriginalInstructions(original);
+        int expected = Enumerable.Range(1, baseline.Count - 1).Count(i => Match(baseline, i));
+        var found = Enumerable.Range(1, code.Count - 1).Where(i => Match(code, i)).ToArray();
+        if (expected < 1 || found.Length != expected)
         {
-            if (replace && op.opcode == OpCodes.Newobj && op.operand is ConstructorInfo ctor && ctor.DeclaringType == typeof(SingleAttackIntent))
-            {
-                op.opcode = OpCodes.Call;
-                op.operand = Method(nameof(DoubleIntent));
-                found = true;
-            }
-            replace = op.operand is MethodInfo m && m.Name == Doubled[original.DeclaringType!];
-            yield return op;
+            bindingLost = true;
+            MainFile.Logger.Warn($"Whitecar disabled: {original.DeclaringType?.Name} expected {expected} single-attack intents, found {found.Length}.");
+            return code;
         }
-        if (!found) throw new MissingMethodException(original.DeclaringType?.Name, "single attack intent");
+        foreach (int i in found)
+        {
+            code[i].opcode = OpCodes.Call;
+            code[i].operand = Method(nameof(DoubleIntent));
+        }
+        return code;
     }
 
     private const string EchoSlot = "pippi_illusion";

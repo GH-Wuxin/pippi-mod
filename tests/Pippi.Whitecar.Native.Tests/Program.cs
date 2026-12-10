@@ -10,7 +10,7 @@ if (args.Length != 2) throw new ArgumentException("<sts2 data directory> <isolat
 var game = Path.GetFullPath(args[0]);
 var modFile = Path.GetFullPath(args[1]);
 AssemblyLoadContext.Default.Resolving += (c, n) => {
-    foreach (string dir in new[] { Path.GetDirectoryName(modFile)!, game })
+    foreach (string dir in new[] { Path.GetDirectoryName(modFile)!, AppContext.BaseDirectory, game })
         if (File.Exists(Path.Combine(dir,n.Name+".dll"))) return c.LoadFromAssemblyPath(Path.Combine(dir,n.Name+".dll"));
     return null;
 };
@@ -25,15 +25,18 @@ var harmony = new Harmony("pippi.whitecar.native.test");
 void Patch(string type,int expect) => Assert(harmony.CreateClassProcessor(M(type)).Patch()?.Count == expect,type+" patch targets");
 foreach (var (t,c) in new[]{
     ("FlashlightDisplay+EnemyTips",1),("FlashlightDisplay+Stats",1),("FlashlightDisplay+PowerPopups",3),
-    ("HiddenCombat+EnemyOpeningProtection",1),("HiddenCombat+FinishShieldHit",1),("HiddenBlockHud+RenderBlock",3)})
+    ("HiddenBlockHud+RenderBlock",3)})
     Patch(t,c);
-M("HiddenCombat").GetMethod("Install",all)!.Invoke(null,[harmony]);
-Assert((bool)M("HiddenCombat").GetField("damageBound",all)!.GetValue(null)!,"v0.114 dry-run/commit shield hook");
+M("HiddenCombat").GetMethod("Install",all)!.Invoke(null,null);
+Assert((bool)M("HiddenCombat").GetProperty("Available",all)!.GetValue(null)!,"v0.114 shield hooks are available as a unit");
 M("PippiTempoCombat").GetMethod("Install",all)!.Invoke(null,[harmony]);
 Assert((bool)M("PippiTempoCombat").GetField("installed",all)!.GetValue(null)!,"DT/NC real move adapters and execution hook installed");
 void VerifyCall(MethodBase target,string name,int expected) => Assert(PatchProcessor.GetCurrentInstructions(target)
     .Count(op=>op.operand is MethodInfo m && m.Name==name)==expected, target.Name+" => "+name+" x"+expected);
-M("WhitecarRules").GetMethod("Install",all)!.Invoke(null,[harmony]);
+var opening = M("HiddenCombat+EnemyOpeningProtection").GetMethod("FindTarget",all)!;
+VerifyCall((MethodBase)opening.Invoke(null,null)!,"GrantAndStartTurn",1);
+M("WhitecarRules").GetMethod("Install",all)!.Invoke(null,null);
+Assert((bool)M("WhitecarRules").GetProperty("Available",all)!.GetValue(null)!,"v0.114 Whitecar native bindings are available");
 foreach (var patch in M("WhitecarRules").GetNestedTypes(all).Where(t=>t.IsDefined(typeof(HarmonyPatch),false)))
     harmony.CreateClassProcessor(patch).Patch();
 VerifyCall(G("GoldenPathActMap").GetConstructors().Single(),"Extend",0);

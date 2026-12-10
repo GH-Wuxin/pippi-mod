@@ -9,7 +9,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Tsukinami() : BeatmapCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<CardKeyword> AdditionalKeywords => [Light ? Delete : CardKeyword.Exhaust];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<RitualPower>()];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)

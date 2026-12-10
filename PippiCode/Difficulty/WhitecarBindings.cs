@@ -15,6 +15,10 @@ namespace Pippi.PippiCode.Difficulty;
 internal static partial class WhitecarRules
 {
     internal static bool Active => PippiChallengeModes.Whitecar(RunManager.Instance.DebugOnlyGetState());
+    private static volatile bool bindingsInstalled;
+    private static volatile bool bindingLost;
+    internal static bool Available => bindingsInstalled && !bindingLost;
+
     private const string Moves = "GenerateMoveStateMachine";
     private const string Entry = "AfterAddedToRoom";
     private static readonly Dictionary<MethodBase, Func<int, int>> Stats = [];
@@ -29,13 +33,29 @@ internal static partial class WhitecarRules
         return m.GetCustomAttribute<AsyncStateMachineAttribute>() is null ? m : AccessTools.AsyncMoveNext(m);
     }
 
-    internal static void Install(Harmony harmony)
+    internal static void Install()
     {
-        Monsters(harmony);
-        MonsterPowers(harmony);
-        Dominions();
-        foreach (var method in Stats.Keys) harmony.Patch(method, postfix: Own(nameof(ChangeStat)));
-        foreach (var method in Edits.Keys) harmony.Patch(method, transpiler: Own(nameof(Rewrite)));
+        var harmony = new Harmony(MainFile.ModId + ".Whitecar");
+        try
+        {
+            Monsters(harmony);
+            MonsterPowers(harmony);
+            Dominions();
+            foreach (var method in Stats.Keys) harmony.Patch(method, postfix: Own(nameof(ChangeStat)));
+            foreach (var method in Edits.Keys)
+            {
+                var transpiler = Own(nameof(Rewrite));
+                transpiler.priority = Priority.Last;
+                harmony.Patch(method, transpiler: transpiler);
+            }
+            bindingsInstalled = true;
+        }
+        catch (Exception error)
+        {
+            MainFile.Logger.Warn($"Whitecar disabled: could not install native bindings: {error}");
+            try { harmony.UnpatchAll(harmony.Id); }
+            catch (Exception cleanup) { MainFile.Logger.Warn($"Whitecar binding cleanup was interrupted: {cleanup}"); }
+        }
     }
 
     private static void Stat<T>(string property, Func<int, int> change) =>
@@ -77,17 +97,30 @@ internal static partial class WhitecarRules
 
     private static IEnumerable<CodeInstruction> Rewrite(IEnumerable<CodeInstruction> instructions, ILGenerator generator, MethodBase original)
     {
+        var code = instructions.ToList();
         var edits = Edits[original];
-        var found = new int[edits.Count];
-        foreach (var op in instructions)
+        // Validate the complete body after other normal-priority rewriters before touching any IL.
+        // A later mod can recompose the method again; never throw into that mod's initializer.
+        foreach (var edit in edits)
+        {
+            var sites = code.Where(op => op.operand is MethodBase call && edit.Match(call)).ToArray();
+            if (sites.Length != edit.Count || (edit.Replacement == null && sites.Any(op =>
+                    ArgumentIndex((MethodBase)op.operand, edit) < 0)))
+            {
+                bindingLost = true;
+                MainFile.Logger.Warn($"Whitecar disabled: {original.DeclaringType}.{original.Name} binding expected {edit.Count}, found {sites.Length} compatible calls.");
+                return code;
+            }
+        }
+
+        var output = new List<CodeInstruction>();
+        foreach (var op in code)
         {
             if (op.operand is MethodBase call)
             {
-                for (int i = 0; i < edits.Count; i++)
+                foreach (var edit in edits)
                 {
-                    var edit = edits[i];
                     if (!edit.Match(call)) continue;
-                    found[i]++;
                     if (edit.Replacement != null)
                     {
                         op.opcode = OpCodes.Call;
@@ -95,24 +128,27 @@ internal static partial class WhitecarRules
                         continue;
                     }
                     var args = call.GetParameters();
-                    int index = edit.Argument == "#0" ? 0 : Array.FindIndex(args, p => p.Name == edit.Argument);
-                    if (index < 0) throw new InvalidOperationException($"Missing {edit.Argument} on {call}");
-                    var type = args[index].ParameterType;
-                    if (type != typeof(int) && type != typeof(decimal)) throw new InvalidOperationException($"Unexpected {type} on {call}");
+                    int index = ArgumentIndex(call, edit);
                     var rest = args.Skip(index + 1).Select(p => generator.DeclareLocal(p.ParameterType)).ToArray();
                     var insert = new List<CodeInstruction>();
                     foreach (var local in rest.Reverse()) insert.Add(new(OpCodes.Stloc, local));
                     insert.Add(new(OpCodes.Ldc_I4, edit.Change));
-                    insert.Add(new(OpCodes.Call, Method(type == typeof(int) ? nameof(AdjustInt) : nameof(AdjustDecimal))));
+                    insert.Add(new(OpCodes.Call, Method(args[index].ParameterType == typeof(int) ? nameof(AdjustInt) : nameof(AdjustDecimal))));
                     foreach (var local in rest) insert.Add(new(OpCodes.Ldloc, local));
                     insert[0].MoveLabelsFrom(op).MoveBlocksFrom(op);
-                    foreach (var item in insert) yield return item;
+                    output.AddRange(insert);
                 }
             }
-            yield return op;
+            output.Add(op);
         }
-        for (int i = 0; i < edits.Count; i++)
-            if (found[i] != edits[i].Count)
-                throw new InvalidOperationException($"Whitecar {original.DeclaringType}.{original.Name} binding {i} expected {edits[i].Count}, found {found[i]}");
+        return output;
+    }
+
+    private static int ArgumentIndex(MethodBase call, Edit edit)
+    {
+        var args = call.GetParameters();
+        int index = edit.Argument == "#0" ? 0 : Array.FindIndex(args, p => p.Name == edit.Argument);
+        return index >= 0 && index < args.Length &&
+            (args[index].ParameterType == typeof(int) || args[index].ParameterType == typeof(decimal)) ? index : -1;
     }
 }

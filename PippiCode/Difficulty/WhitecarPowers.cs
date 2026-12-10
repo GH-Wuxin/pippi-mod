@@ -17,7 +17,11 @@ internal static partial class WhitecarRules
     private static void MonsterPowers(Harmony harmony)
     {
         foreach (var type in Doubled.Keys)
-            harmony.Patch(AccessTools.DeclaredMethod(type, Moves), transpiler: Own(nameof(RewriteSingle)));
+        {
+            var transpiler = Own(nameof(RewriteSingle));
+            transpiler.priority = Priority.Last;
+            harmony.Patch(AccessTools.DeclaredMethod(type, Moves), transpiler: transpiler);
+        }
         foreach (string move in new[] { nameof(TenderPower.AfterCardPlayed), nameof(TenderPower.AfterSideTurnEnd) })
         {
             Bind<TenderPower>(move, m => m.Name == nameof(PowerCmd.Apply) && m.IsGenericMethod &&

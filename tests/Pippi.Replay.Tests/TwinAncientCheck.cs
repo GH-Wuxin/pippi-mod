@@ -87,7 +87,9 @@ public static partial class ReplayCheck
     {
         var run = player.RunState;
         var manager = RunManager.Instance;
-        Check("Twins registered with twelve gifts", ModelDb.All.OfType<TwinRelic>().Count(), 12);
+        var twinGifts = ModelDb.All.OfType<TwinRelic>()
+            .Where(relic => relic is not Pippi.PippiCode.Act4.BanchoGift).ToArray();
+        Check("Twins registered with twelve gifts", twinGifts.Length, 12);
         Check("Twins rolled in act one", run.Act.Ancient is ManiMari ? 1 : 0, 1);
         if (run.CurrentRoom is not EventRoom { LocalMutableEvent: ManiMari })
             await manager.EnterMapCoord(run.Map.StartingMapPoint.coord);
@@ -104,8 +106,7 @@ public static partial class ReplayCheck
         Check("Twin run history loads the color portrait and its outline",
             twins.RunHistoryIcon.ResourcePath.EndsWith("/mani_mari_portrait.png", StringComparison.Ordinal) &&
             twins.RunHistoryIconOutline.ResourcePath.EndsWith("/mani_mari_outline.svg", StringComparison.Ordinal) ? 1 : 0, 1);
-        Check("Twin gift icons are packed", ModelDb.All.OfType<TwinRelic>()
-            .Count(relic => ResourceLoader.Exists(relic.PackedIconPath)), 12);
+        Check("Twin gift icons are packed", twinGifts.Count(relic => ResourceLoader.Exists(relic.PackedIconPath)), 12);
         VerifyTwinMapAppearance(twins);
         VerifyTwinsDialogue(twins, player);
         var (tone, cue) = await VerifyTwinRoomAudio(twins, player);
@@ -299,10 +300,21 @@ public static partial class ReplayCheck
         {
             var room = new CombatRoom(run.Act.AllEliteEncounters.First().ToMutable(), run);
             var rewards = new RewardsSet(player).WithRewardsFromRoom(room);
+            var defaultCardRewards = rewards.Rewards.OfType<CardReward>().ToArray();
             await rewards.GenerateWithoutOffering();
             Check("Dan Trial adds the selected rare reward", rewards.Rewards.OfType<RelicReward>()
                 .Count(reward => reward.Rarity == RelicRarity.Rare && reward.Relic?.Rarity == RelicRarity.Rare),
                 light && i == 1 ? 0 : 1);
+            var bonusCardRewards = rewards.Rewards.OfType<CardReward>().Except(defaultCardRewards).ToArray();
+            Check("Dan Trial adds a card reward only after the first Light Elite victory", bonusCardRewards.Length,
+                light && i == 0 ? 1 : 0);
+            if (light && i == 0)
+            {
+                var cards = bonusCardRewards.SelectMany(reward => reward.Cards).ToArray();
+                Check("Dan Trial offers three card choices", cards.Length, 3);
+                Check("Dan Trial's card choices are rare and distinct", cards
+                    .Where(card => card.Rarity == CardRarity.Rare).DistinctBy(card => card.Id).Count(), 3);
+            }
         }
     }
 

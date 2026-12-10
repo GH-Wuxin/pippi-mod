@@ -21,10 +21,11 @@ namespace Pippi.PippiCode.Powers;
 public sealed class BpmPower : PippiPower
 {
     public const int StartingBpm = 120;
-    internal const int MaximumBpm = 600;
+    internal const int MaximumBpm = 1000;
+    internal const int LightMaximumBpm = 600;
     private const int MilestoneInterval = 25;
     private enum NextCardDiscount { None, Reduced, DoubleReduction, Free }
-    private static int Cap(Creature? owner) => LightMode.For(owner?.Player) ? 400 : MaximumBpm;
+    internal static int Cap(Creature? owner) => LightMode.For(owner?.Player) ? LightMaximumBpm : MaximumBpm;
 
     private static readonly SpireField<ICombatState, Dictionary<Creature, int>> AwardedMilestones = new(() => []);
     private static readonly SpireField<PlayerCombatState, NextCardDiscount> PendingDiscount = new(() => NextCardDiscount.None);

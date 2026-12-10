@@ -35,8 +35,15 @@ internal static class PippiChallengeModes
     internal static bool IsOneHp => OneHp(Current);
     internal static bool IsPerfect => Perfect(Current);
 
-    internal static bool Whitecar(IRunState? run) => Has(run, ChallengeMode.Whitecar);
-    internal static bool Hidden(IRunState? run) => Has(run, ChallengeMode.Hidden);
+    internal static bool Whitecar(IRunState? run) => WhitecarRules.Available && Has(run, ChallengeMode.Whitecar);
+    internal static bool Hidden(IRunState? run) => HiddenCombat.Available && Has(run, ChallengeMode.Hidden);
+    internal static ChallengeMode Available(ChallengeMode modes)
+    {
+        if (!HiddenCombat.Available) modes &= ~ChallengeMode.Hidden;
+        if (!WhitecarRules.Available) modes &= ~ChallengeMode.Whitecar;
+        return modes;
+    }
+
     internal static bool Flashlight(IRunState? run) => Has(run, ChallengeMode.Flashlight);
     internal static bool OneHp(IRunState? run) => Has(run, OneLife);
     internal static bool Perfect(IRunState? run) => Has(run, ChallengeMode.Perfect);

@@ -88,6 +88,7 @@ public sealed class Ippongi : LateActor
 
 public sealed class AgentJay : LateActor
 {
+    public override float DeathAnimLengthOverride => 1.05f;
     protected override string Art=>"agent";
     public override int MinInitialHp=>Rules.Hp(264,510);
     protected override Task Rule()=>Apply<FreezePosePower>();
@@ -136,6 +137,7 @@ public sealed class AgentJay : LateActor
 public sealed class Chirou : LateActor
 {
     protected override string Art=>"chirou";
+    public override float DeathAnimLengthOverride => 2.14f;
     public override int MinInitialHp=>Rules.Hp(416,816);
     protected override Task Rule()=>Apply<GemJudgementPower>();
     private int size,judged,matched,pattern,cycle;

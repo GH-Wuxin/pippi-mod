@@ -1,6 +1,6 @@
 # Pippi 美术资源指南
 
-所有最终 PNG 放在 `Pippi/images/` 下；源文件（PSD / CLIP / AI）放在项目根目录的 `art_source/`，不会被装进 `.pck`。
+游戏内封面使用 `Pippi/mod_image.png`，其他角色图片放在 `Pippi/images/` 下。分层源文件和参考图放在 `art_source/`，导出时排除该目录。
 
 ## 1. 角色 UI
 
@@ -8,15 +8,21 @@
 |---|---|---|
 | `Pippi/images/charui/char_select_char_name.png` | 132 × 195 | 选人界面立绘（未解锁） |
 | `Pippi/images/charui/char_select_char_name_locked.png` | 132 × 195 | 选人界面立绘（锁定） |
-| `Pippi/images/charui/character_icon_char_name.png` | 128 × 128 | 角色图标 / 战斗 UI 头像 |
+| `Pippi/images/charui/character_icon_char_name.png` | 128 × 128 | 角色图标与战斗头像，透明底，去掉粉色外圈 |
 | `Pippi/images/charui/map_marker_char_name.png` | 128 × 128 | 地图上的角色标记 |
 | `Pippi/images/charui/big_energy.png` | 74 × 74 | 大能量图标 |
 | `Pippi/images/charui/text_energy.png` | 24 × 24 | 文本中的能量符号 |
-| `Pippi/mod_image.png` | 420 × 420 | mod 列表 / 创意工坊封面 |
+| `Pippi/mod_image.png` | 正方形，导入为 420 × 420 | 游戏内模组列表详情图。保留高分辨率原图，由导入设置缩小并生成 mipmaps |
+
+游戏 0.114.0 的详情栏按原比例显示图片。Steam 创意工坊预览图由上传工具单独设置。
 
 命名里的 `char_name` 是模板占位名，定稿后建议改成 `pippi` 并同步修改 `PippiCode/Character/Pippi.cs` 里的路径。
 
 ## 2. 卡牌
+
+2026 年 12 月 9 日修订了 40 张卡图。先古牌沿用 Pippi 的角色画风，把主要动作、命中点和表情放在标题下方、说明框上方。先看完整人体，再检查带框的小图。Auto、Mod 形态、Hidden 和原有 osu! 实截卡面沿用 1.0.1。
+
+简中和英文的「#1」在原版 1.0.1 中载入后只显示「1」。卡牌和对应能力的 JSON 标题使用 `"\\u00231"`，交给游戏的 SmartFormat 输出井号。修改文本时保留两道反斜杠。已分别检查普通卡名、升级卡名和能力提示。
 
 | 类型 | 尺寸 | 路径 |
 |---|---|---|

@@ -101,6 +101,9 @@ public abstract class FestivalBossFight() : LateEncounter(RoomType.Boss)
 public sealed class ChirouFight : FestivalBossFight
 {
     public override bool IsValidForAct(ActModel act) => act is Hive;
+    public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
+        new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
+            [MainFile.ResPath + "/scenes/monsters/chirou_lab/theatre.tscn"], null!);
     protected override string Portrait=>"chirou";
     protected override MonsterModel[] Cast=>[ModelDb.Monster<Chirou>()];
     public override DominionModel GetDominion()=>ModelDb.Dominion<ChirouDominion>();

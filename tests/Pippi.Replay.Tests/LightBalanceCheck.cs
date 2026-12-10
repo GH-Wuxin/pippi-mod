@@ -61,7 +61,7 @@ public static partial class ReplayCheck
             Check("No Vulnerable", foe.GetPowerAmount<VulnerablePower>(), vuln);
         }
 
-        internal async Task VerifyBalance(bool light,bool english)
+        internal async Task VerifyBalance(bool light, bool english, CardModel balanceBounty)
         {
             await WaitFor(()=>State.Phase==PlayerTurnPhase.Play,"initial turn");
             await CreatureCmd.SetMaxHp(Owner,2000);await CreatureCmd.Heal(Owner,2000);
@@ -97,14 +97,20 @@ public static partial class ReplayCheck
                 }
             }
             Check("Mode-specific starting BPM",Bpm,light?140:150);
+            var tsukinami = ModelDb.Card<Tsukinami>();
+            Check("Tsukinami uses Delete in Light", tsukinami.Keywords.Contains(PippiCard.Delete) ? 1 : 0, light ? 1 : 0);
+            Check("Tsukinami uses Exhaust in normal mode", tsukinami.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 0 : 1);
             await VerifyApproach(light);
             await EmptyHand();
             foreach(bool up in new[]{false,true}){
                 var miss=await Add<Miss>(upgrade:up);
+                Check("miss printed cost " + up, miss.EnergyCost.GetWithModifiers(CostModifiers.Local), light ? 1 : 0);
                 Check("miss keyword "+up,miss.Keywords.Contains(CardKeyword.Exhaust)?1:0,light&&!up?1:0);
                 var fuel=await Add<StrikePippi>();
                 choices.Preferred=fuel;
+                int energy = State.Energy;
                 await ManualBalance(miss);
+                if (light) Check("miss refunds its one-energy payment", State.Energy, energy);
                 Check("miss consumes another card",fuel.Pile?.Type==PileType.Exhaust?1:0,1);
                 Check("miss destination "+up,miss.Pile?.Type==(light&&!up?PileType.Exhaust:PileType.Discard)?1:0,1);
                 if(up&&light){
@@ -116,7 +122,7 @@ public static partial class ReplayCheck
                 int dex=Owner.GetPowerAmount<DexterityPower>();
                 await PowerCmd.Apply<DexterityPower>(_context,Owner,5-dex,Owner,null);
                 int block=Owner.Block;
-                int expected=light?(up?56:40):(1+5)*love.DynamicVars["Times"].IntValue;
+                int expected = light ? (up ? 49 : 35) : (1 + 5) * love.DynamicVars["Times"].IntValue;
                 await Play(love);
                 Check("My Love actual block at five Dexterity "+up,Owner.Block-block,expected);
                 var touch=await Add<TouchDeviceMod>(upgrade:up);
@@ -129,8 +135,10 @@ public static partial class ReplayCheck
             }
             if(!light){
                 Contains("Classic Combo tier",Tips(combo.HoverTips),"200");
-                Contains("Classic BPM cap",ModelDb.Power<BpmPower>().Description.GetFormattedText(),"600");
+                Contains("Classic BPM cap", ModelDb.Power<BpmPower>().Description.GetFormattedText(), "1000");
+                Contains("Classic Combo cap", ModelDb.Power<ComboPower>().Description.GetFormattedText(), english ? "10,000" : "10000");
                 await VerifyCardUpdate(false);
+                await VerifyBountyRepeat(balanceBounty, false);
                 return;
             }
             var marked=await Add<Miss>();
@@ -138,7 +146,7 @@ public static partial class ReplayCheck
             AccessTools.Method(marks,"MarkScore").Invoke(null,[marked,1,true]);
             CardCmd.Upgrade(marked);
             Check("best pp Exhaust survives upgrading miss",marked.Keywords.Contains(CardKeyword.Exhaust)?1:0,1);
-            Check("best pp keeps its surcharge",marked.EnergyCost.GetWithModifiers(CostModifiers.None),1);
+            Check("best pp adds one to the miss cost", marked.EnergyCost.GetWithModifiers(CostModifiers.None), 2);
             choices.Preferred=await Add<StrikePippi>();
             var secondFuel=await Add<DefendPippi>();
             await PlayerCmd.GainEnergy(5,player);
@@ -150,8 +158,9 @@ public static partial class ReplayCheck
             Contains("Live Combo refund tier",Tips(combo.HoverTips),"250");
             Contains("Combo damage detail",Tips(combo.HoverTips),"20%");
             Contains("BPM milestone detail",Tips(bpm.HoverTips),"60");
-            Contains("Standalone BPM includes cap",ModelDb.Power<BpmPower>().Description.GetFormattedText(),"400");
+            Contains("Standalone BPM includes cap", ModelDb.Power<BpmPower>().Description.GetFormattedText(), "600");
             Contains("Standalone Combo includes loss",ModelDb.Power<ComboPower>().Description.GetFormattedText(),"25%");
+            Contains("Light Combo cap", ModelDb.Power<ComboPower>().Description.GetFormattedText(), english ? "10,000" : "10000");
             var score=await Add<ScoreV2Mod>();
             Check("Score V2 is a skill",score.Type==CardType.Skill?1:0,1);
             Check("Score V2 starts Ethereal",score.Keywords.Contains(CardKeyword.Ethereal)?1:0,1);
@@ -218,6 +227,7 @@ public static partial class ReplayCheck
             await PowerCmd.Apply<FullComboPower>(_context,Owner,1,Owner,null);
             Contains("FC shows fixed multiplier",Tips(combo.HoverTips),"50%");
             await VerifyCardUpdate(true);
+            await VerifyBountyRepeat(balanceBounty, true);
             await VerifyStartGift();
         }
         private async Task VerifyCardUpdate(bool light)
@@ -254,17 +264,68 @@ public static partial class ReplayCheck
             var nc = await Add<NightcoreMod>(upgrade: true);
             Check("Nightcore is a skill", nc.Type == CardType.Skill ? 1 : 0, 1);
             Check("Nightcore+ keeps Exhaust only in Light", nc.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 1 : 0);
-            Owner.GetPower<BpmPower>()!.SetAmount(210);
+            int bpmCap = light ? 600 : 1000;
+            var bpm = Owner.GetPower<BpmPower>()!;
+            bpm.SetAmount(bpmCap / 2 + 50);
             await PlayerCmd.SetEnergy(3, player);
             await Play(nc);
             Check("Nightcore doubles remaining energy", State.Energy, 6);
-            Check("Nightcore respects the BPM cap", Bpm, light ? 400 : 420);
+            Check("Nightcore reaches the BPM cap before any tempo payment", Bpm, light ? bpmCap : bpmCap - 35);
+
+            await Play<SlashAlt>();
+            bpm.SetAmount(bpmCap - 60);
+            await PowerCmd.Apply<BpmPower>(_context, Owner, 20, Owner, null);
+            Check("Slash Alt doubles a gain beyond the old cap", Bpm, bpmCap - 20);
+            await PowerCmd.Remove<SlashAltPower>(Owner);
+            await PowerCmd.Apply<BpmPower>(_context, Owner, 50, Owner, null);
+            Check("Incoming BPM gain stops at the mode cap", Bpm, bpmCap);
+            bpm.SetAmount(bpmCap + 100);
+            Check("Direct BPM assignment respects the mode cap", Bpm, bpmCap);
+            if (light)
+            {
+                bpm.SetAmount(200);
+                await Play<Vibro>();
+                Check("Light Vibro adds 300 BPM", Bpm, 500);
+            }
 
             await EmptyHand();
             var fodder = await Add<DefendPippi>();
             await Play<ScoreV2Mod>(extra: 1);
             Check("Score V2 exhausts the hand", fodder.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
             Check("Score V2 banks both extra turns", Owner.GetPowerAmount<ScoreV2Power>(), 2);
+
+            var combo = Owner.GetPower<ComboPower>()!;
+            var gainCombo = AccessTools.Method(typeof(ComboPower), "GainCombo");
+            await (Task)gainCombo.Invoke(combo, [_context, int.MaxValue, null])!;
+            Check("A large Combo gain saturates at 10000", ComboAmount, 10_000);
+            var fightType = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Character.PippiFight")!;
+            var fight = AccessTools.Method(fightType, "For").Invoke(null, [Owner])!;
+            Check("Highest Combo respects the cap", (int)AccessTools.Property(fightType, "HighestCombo").GetValue(fight)!, 10_000);
+        }
+
+        private async Task VerifyBountyRepeat(CardModel original, bool light)
+        {
+            var bounty = State.AllCards.Single(card => card.DeckVersion == original);
+            var target = Enemy;
+            int Marks() => target.Powers.OfType<MapBountyPower>().Count();
+            await CardPileCmd.Add(bounty, PileType.Hand);
+            await Play(bounty, extra: 1);
+            Check("One bounty per play series", Marks(), 1);
+            Check("Bounty's destination matches its mode",
+                bounty.Pile?.Type == (light ? PileType.Discard : PileType.Exhaust) ? 1 : 0, 1);
+            await CardPileCmd.Add(bounty, PileType.Draw, CardPilePosition.Top);
+            await CardPileCmd.Draw(_context, 1, player);
+            Check("The original bounty card was redrawn", bounty.Pile?.Type == PileType.Hand ? 1 : 0, 1);
+            await Play(bounty);
+            Check("The original bounty can register again in Light", Marks(), light ? 2 : 1);
+
+            if (light)
+            {
+                await Play<MapBounty>();
+                Check("A combat-generated bounty grants its first mark", Marks(), 3);
+                await Play<MapBounty>();
+                Check("Combat-generated bounties share one claim", Marks(), 3);
+            }
         }
 
         private async Task VerifyStartGift()

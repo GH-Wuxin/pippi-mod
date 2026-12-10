@@ -54,7 +54,7 @@ public static class PippiBalance
         if (For(player) is not { } data)
             return;
         int oldTier = Character.PippiBalanceRules.GrowthTier(data.PeakBpm);
-        data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, BpmPower.MaximumBpm));
+        data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, BpmPower.Cap(player.Creature)));
         if (Character.PippiBalanceRules.GrowthTier(data.PeakBpm) != oldTier)
             player.Creature.GetPower<RhythmPower>()?.RefreshDisplay();
     }

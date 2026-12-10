@@ -28,8 +28,8 @@ internal sealed class PippiFight
         get => _combo;
         set
         {
-            _combo = value;
-            HighestCombo = Math.Max(HighestCombo, value);
+            _combo = Math.Clamp(value, 0, ComboPower.MaximumCombo);
+            HighestCombo = Math.Max(HighestCombo, _combo);
         }
     }
     internal int HighestCombo { get; private set; }

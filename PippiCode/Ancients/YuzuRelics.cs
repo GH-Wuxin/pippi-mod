@@ -250,8 +250,11 @@ public sealed class Harvest : YuzuRelic
     {
         if (player != Owner || player.RunState.CurrentActIndex != 2 || room is not CombatRoom { RoomType: RoomType.Elite })
             return false;
-        rewards.Add(new RelicReward(Light ? RelicRarity.Uncommon : RelicRarity.Rare, player));
-        rewards.Add(new GoldReward(Light ? 50 : 100, player));
+        rewards.Add(new RelicReward(RelicRarity.Rare, player));
+        if (Light)
+            rewards.Add(new RelicReward(RelicRarity.Rare, player));
+        else
+            rewards.Add(new GoldReward(100, player));
         return true;
     }
 }

@@ -144,6 +144,7 @@ internal sealed partial class PpEventPage
         PpWaiver waiver = PpWaiver.None, EventOption? origin = null, string resultField = "result",
         (string, object)[]? vars = null, Func<Task<Func<Task>?>>? prepare = null)
     {
+        if (!PpEventCosts.CanWaive(room, waiver)) return;
         price = PpWallet.EventPrice(Owner, price);
         vars ??= [];
         bool affordable = PpWallet.Balance(Owner) >= price;
@@ -155,8 +156,9 @@ internal sealed partial class PpEventPage
             visit.Busy = true;
             try
             {
+                if (!PpEventCosts.CanWaive(room, waiver)) return false;
                 var effect = prepare == null ? resolve : await prepare();
-                if (effect == null || PpWallet.Balance(Owner) < price)
+                if (effect == null || !PpEventCosts.CanWaive(room, waiver) || PpWallet.Balance(Owner) < price)
                 {
                     if (!sharedRoute) Restore();
                     return false;

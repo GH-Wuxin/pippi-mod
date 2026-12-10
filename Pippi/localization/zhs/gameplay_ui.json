@@ -1,6 +1,6 @@
 {
   "PIPPI_LIGHT_TEMPO.title": "提速",
-  "PIPPI_LIGHT_TEMPO.description": "本场首次达到200 BPM，获得1点能量。\n峰值从120起每升{Step}，交替获得1敏捷或1力量。上限400。",
+  "PIPPI_LIGHT_TEMPO.description": "本场首次达到200 BPM，获得1点能量。\n峰值从120起每升{Step}，交替获得1敏捷或1力量。上限600。",
   "PIPPI_LIGHT_COMBO.title": "增伤与断连",
   "PIPPI_LIGHT_COMBO.detail": "{Damage}\n{Injury}",
   "PIPPI_LIGHT_COMBO.damage": "每25 Combo 增伤1%，至多20%。",

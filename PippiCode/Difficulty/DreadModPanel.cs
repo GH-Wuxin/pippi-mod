@@ -224,7 +224,8 @@ internal sealed class DreadModPanel
             };
             if (enabled)
                 active.Add(code);
-            tile.Paint(code, _stableIcons.GetValueOrDefault(code), enabled, canEdit, animate && _expanded, modes.HasFlag(ChallengeMode.Whitecar));
+            var tileEditable = canEdit && PippiChallengeModes.Available(tile.BaseMode) == tile.BaseMode;
+            tile.Paint(code, _stableIcons.GetValueOrDefault(code), enabled, tileEditable, animate && _expanded, modes.HasFlag(ChallengeMode.Whitecar));
         }
         _activeCount = active.Count;
         var status = active.Count == 0 ? Local("none") : string.Join("  ·  ", active);

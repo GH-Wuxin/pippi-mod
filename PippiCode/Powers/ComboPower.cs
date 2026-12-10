@@ -20,6 +20,7 @@ public sealed class ComboPower : PippiPower
     public const int LightEnergyThreshold = 250;
     public const int FasterDiscountThreshold = 500;
     public const int FullComboThreshold = 1000;
+    internal const int MaximumCombo = 10_000;
     private const int AttackCombo = 20;
     private static readonly BaseLib.Utils.SpireField<CardPlay, int> LightDraw = new(() => 0);
 
@@ -70,8 +71,9 @@ public sealed class ComboPower : PippiPower
         if (amount <= 0 || PippiFight.For(Owner) is not { } fight)
             return;
         int before = fight.Combo;
-        fight.Combo = (int)Math.Min(int.MaxValue, (long)before + amount);
-        NotifyComboChanged(fight.Combo - before);
+        fight.Combo = (int)Math.Min(MaximumCombo, (long)before + amount);
+        if (fight.Combo != before)
+            NotifyComboChanged(fight.Combo - before);
         if (fight.Combo < FullComboThreshold || fight.FullComboUnlocked)
             return;
 

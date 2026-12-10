@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Emit;
 using BaseLib.Utils;
@@ -19,6 +21,8 @@ internal static class PpMerchant
 
     private static readonly SavedSpireField<Player, int> Preferences = new(() => 0, "PpMerchantPreferences");
     private static readonly SpireField<MerchantEntry, Checkout?> Receipts = new(() => null);
+    // Affordability, the wire path and settlement must agree on the actual patched body.
+    private static readonly ConcurrentDictionary<Type, bool> PaymentBindings = new();
     private static readonly SpireField<MerchantEntry, Checkout?> AcceptedQuotes = new(() => null);
 
     public static event Action<Player>? PreferencesChanged;
@@ -64,7 +68,8 @@ internal static class PpMerchant
 
     public static bool Supports(MerchantEntry? entry) =>
         entry is (MerchantCardEntry or MerchantPotionEntry or MerchantRelicEntry or MerchantCardRemovalEntry)
-        && entry.Player.Character is PippiCharacter;
+        && entry.Player.Character is PippiCharacter
+        && PaymentBindings.TryGetValue(entry.GetType(), out bool bound) && bound;
 
     public static Checkout Quote(Player player, int price)
     {
@@ -93,7 +98,7 @@ internal static class PpMerchant
     internal static bool MatchesPrice(Player player, Checkout quote, int price) => quote.Gold >= 0 && quote.Pp >= 0
         && quote.Pp % Rate(player) == 0 && (long)quote.Gold + quote.Pp / Rate(player) == price;
 
-    private static bool CanPay(Player player, Checkout quote) =>
+    internal static bool CanPay(Player player, Checkout quote) =>
         quote.Affordable && player.Gold >= quote.Gold && PpWallet.Balance(player) >= quote.Pp;
 
     [HarmonyPatch(typeof(MerchantEntry), nameof(MerchantEntry.EnoughGold), MethodType.Getter)]
@@ -113,29 +118,46 @@ internal static class PpMerchant
         {
             Type[] entries = [typeof(MerchantCardEntry), typeof(MerchantPotionEntry),
                 typeof(MerchantRelicEntry), typeof(MerchantCardRemovalEntry)];
-            foreach (Type entry in entries)
-                yield return AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(entry, "OnTryPurchaseInternal"));
+            foreach (var entry in entries)
+            {
+                var purchase = AccessTools.DeclaredMethod(entry, "OnTryPurchaseInternal");
+                if (purchase?.GetCustomAttribute<AsyncStateMachineAttribute>() != null && AccessTools.AsyncMoveNext(purchase) is { } move)
+                    yield return move;
+                else
+                    MainFile.Logger.Warn($"PP shop: {entry.Name} has no supported purchase body; this item uses native payment.");
+            }
         }
 
+        [HarmonyPriority(Priority.Last)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
             MethodBase __originalMethod)
         {
-            var loseGold = AccessTools.Method(typeof(PlayerCmd), nameof(PlayerCmd.LoseGold));
-            var pay = AccessTools.Method(typeof(PpMerchant), nameof(Pay));
-            var entry = AccessTools.Field(__originalMethod.DeclaringType, "<>4__this");
-            foreach (var instruction in instructions)
+            var code = instructions.ToList();
+            var native = AccessTools.DeclaredMethod(typeof(PlayerCmd), nameof(PlayerCmd.LoseGold),
+                [typeof(decimal), typeof(Player), typeof(GoldLossType)]);
+            var pay = AccessTools.DeclaredMethod(typeof(PpMerchant), nameof(Pay));
+            var state = __originalMethod.DeclaringType!;
+            var owner = AccessTools.DeclaredField(state, "<>4__this");
+            var type = state.DeclaringType!;
+            var calls = native == null ? [] : code.Select((op, index) => (op, index))
+                .Where(x => x.op.Calls(native)).Select(x => x.index).ToArray();
+            bool bound = calls.Length == 1 && owner?.FieldType == type && pay != null &&
+                code[calls[0]].blocks.Count == 0;
+            PaymentBindings[type] = bound;
+            if (!bound)
             {
-                if (instruction.Calls(loseGold))
-                {
-                    var loadThis = new CodeInstruction(OpCodes.Ldarg_0);
-                    instruction.MoveLabelsTo(loadThis);
-                    yield return loadThis;
-                    yield return new CodeInstruction(OpCodes.Ldfld, entry);
-                    instruction.opcode = OpCodes.Call;
-                    instruction.operand = pay;
-                }
-                yield return instruction;
+                MainFile.Logger.Warn($"PP shop: {type.Name} expected a single compatible payment, found {calls.Length}; this item uses native payment.");
+                return code;
             }
+
+            int at = calls[0];
+            var loadState = new CodeInstruction(OpCodes.Ldarg_0);
+            code[at].MoveLabelsTo(loadState);
+            code[at].opcode = OpCodes.Call;
+            code[at].operand = pay;
+            code.Insert(at, loadState);
+            code.Insert(at + 1, new CodeInstruction(OpCodes.Ldfld, owner));
+            return code;
         }
     }
 

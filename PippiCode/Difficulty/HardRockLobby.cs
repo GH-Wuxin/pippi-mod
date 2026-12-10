@@ -59,8 +59,8 @@ internal static class HardRockLobby
         harmony.Patch(AccessTools.Method(typeof(StartRunLobby), nameof(StartRunLobby.GeneratePlayers)), postfix: Own(nameof(TagPlayers)));
         harmony.Patch(AccessTools.Method(typeof(RunState), nameof(RunState.CreateForNewRun)), postfix: Own(nameof(Start)));
         HardRockCombat.Install(harmony);
-        WhitecarRules.Install(harmony);
-        HiddenCombat.Install(harmony);
+        WhitecarRules.Install();
+        HiddenCombat.Install();
     }
 
     private static HarmonyMethod Own(string name) => new(typeof(HardRockLobby), name);
@@ -104,8 +104,11 @@ internal static class HardRockLobby
         selection.Locked = true;
         // BeginRun carries the host's final snapshot, including for a late joiner.
         selection.Enabled = modifiers.Any(m => m is HardRockSelection);
-        selection.Modes = ReadModes(modifiers);
-        if (selection.Enabled || selection.Modes != ChallengeMode.None)
+        var selected = ReadModes(modifiers);
+        selection.Modes = PippiChallengeModes.Available(selected);
+        if (selected != selection.Modes)
+            MainFile.Logger.Warn($"Dread: unavailable challenge bindings were disabled: {selected & ~selection.Modes}.");
+        if (selection.Enabled || selected != ChallengeMode.None)
             modifiers = modifiers.Where(m => m is not HardRockSelection && TokenMode(m) == ChallengeMode.None).ToArray();
         Repaint(__instance, ____lobby, animate: false);
     }
@@ -173,7 +176,7 @@ internal static class HardRockLobby
     private static void Toggle(StartRunLobby? lobby, ChallengeMode mode)
     {
         if (lobby == null || lobby.GameMode != dread || lobby.NetService.Type == NetGameType.Client ||
-            Locked(lobby)) return;
+            Locked(lobby) || PippiChallengeModes.Available(mode) != mode) return;
         if (mode == ChallengeMode.None)
         {
             var nextHr = lobby.Modifiers.Where(m => m is not HardRockSelection).ToList();
@@ -200,7 +203,7 @@ internal static class HardRockLobby
         if (!Panels.TryGetValue(screen, out var view))
             return;
         var locked = Locked(lobby);
-        view.Refresh(lobby.Modifiers.Any(m => m is HardRockSelection), ReadModes(lobby.Modifiers),
+        view.Refresh(lobby.Modifiers.Any(m => m is HardRockSelection), PippiChallengeModes.Available(ReadModes(lobby.Modifiers)),
             canEdit: !locked && lobby.NetService.Type != NetGameType.Client, locked, animate);
     }
 }

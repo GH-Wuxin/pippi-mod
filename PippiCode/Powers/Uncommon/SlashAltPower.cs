@@ -13,7 +13,7 @@ public sealed class SlashAltPower : TurnLimitedPippiPower
         if (target != Owner || canonicalPower is not BpmPower || amount <= 0 ||
             !CommonCardBudget.IsBest(this))
             return false;
-        decimal actualGain = Math.Min(amount, (LightMode.For(Owner.Player) ? 400 : BpmPower.MaximumBpm) - Owner.GetPowerAmount<BpmPower>());
+        decimal actualGain = Math.Min(amount, BpmPower.Cap(Owner) - Owner.GetPowerAmount<BpmPower>());
         if (actualGain <= 0 || !CommonCardBudget.TryUseTurn(Owner, "SlashAlt", Amount))
             return false;
         modifiedAmount += actualGain;
