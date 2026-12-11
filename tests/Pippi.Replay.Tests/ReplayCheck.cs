@@ -108,6 +108,13 @@ public static partial class ReplayCheck
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
                 return;
             }
+            if (suite is "light-authored-defeats" or "normal-authored-defeats" or "light-authored-defeats-fast")
+            {
+                await VerifyAuthoredDefeats(game, suite == "light-authored-defeats-fast");
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if(suite.Contains("-finale-"))
             {
                 await VerifyFinale(game,light,suite.Split("-finale-")[1]);
@@ -256,6 +263,13 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite == "light-115-merchant")
+            {
+                await VerifyMerchant115(player);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.StartsWith("wc-"))
             {
                 await VerifyWhitecar(player, suite[3..]);
@@ -302,6 +316,8 @@ public static partial class ReplayCheck
             var fixture = new CombatCheck(player, choices);
             if (suite.EndsWith("-score-turns", StringComparison.Ordinal))
                 await fixture.VerifyScoreTurns(light);
+            else if (suite.EndsWith("-115-damage"))
+                await fixture.VerifyDamagePreview115(light);
             else if (suite.EndsWith("-december-cards"))
                 await fixture.VerifyDecemberCards(light);
             else if (suite == "victory")

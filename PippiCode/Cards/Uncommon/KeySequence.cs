@@ -18,8 +18,13 @@ public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Unco
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2), new EnergyVar(1)];
 
-    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        PowerCmd.Apply<KeySequencePower>(context, Owner.Creature, DynamicVars.Cards.BaseValue, Owner.Creature, this);
+    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    {
+        var owner = Owner.Creature;
+        var power = owner.GetPower<KeySequencePower>() ??
+            await PowerCmd.Apply<KeySequencePower>(context, owner, 1, owner, this);
+        power?.UpgradeDraw(DynamicVars.Cards.IntValue);
+    }
 
     protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(1);
 }

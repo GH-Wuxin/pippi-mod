@@ -18,11 +18,14 @@ public sealed class Jump() : PippiCard(1, CardType.Attack, CardRarity.Common, Ta
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(18, 6), new DynamicVar("Combo", 30)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light ? [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()]
+            : [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
+        if (Light && cardPlay.Target is { IsAlive: true } target)
+            await PippiAttackAccents.ApplyVulnerable(choiceContext, target, DynamicVars["Vulnerable"].IntValue, Owner.Creature, this);
         await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
     }
 

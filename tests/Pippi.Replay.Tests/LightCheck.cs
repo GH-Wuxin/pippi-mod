@@ -218,7 +218,7 @@ public static partial class ReplayCheck
             await Manual(await Add<Combo>());
             Check("First Light attack at 250 Combo",State.Energy-start,1);
             await Play<KeySequence>();await Manual(await Add<StrikePippi>());await Manual(await Add<DefendPippi>());
-            start=State.Energy;await Manual(await Add<Combo>());Check("Z X Z earns two Energy",State.Energy-start,2);
+            start=State.Energy;await Manual(await Add<Combo>());Check("Z X Z earns one Energy",State.Energy-start,1);
             await Play<GalaxyCollapse>();
             var cap=Owner.GetPower<GalaxyCollapsePower>()!;
             Check("Light Galaxy hand size",cap.ModifyMaxHandSizeLate(player,10),12);

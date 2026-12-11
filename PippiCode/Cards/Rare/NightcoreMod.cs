@@ -18,10 +18,10 @@ public sealed class NightcoreMod() : PippiModCard(3, CardType.Skill, TargetType.
         // Capture the original amounts before BPM milestones and FC award new bonuses.
         var buffs = owner.Powers.Where(p => p.Amount > 0 && p.TypeForCurrentAmount == PowerType.Buff &&
             p.StackType == PowerStackType.Counter && p is not (ComboPower or PippiChallengeIndicatorPower or HarumachiCloverPower or UnforgivingShellPower) &&
-            (!Light || p is BpmPower)).Select(p => (Power: p, Gain: p.Amount)).ToArray();
+            (!Light || p is BpmPower or KeySequencePower)).Select(p => (Power: p, Gain: p is KeySequencePower ? Math.Min(p.Amount, int.MaxValue - p.Amount) : p.Amount)).ToArray();
         await PlayerCmd.GainEnergy(Owner.PlayerCombatState!.Energy, Owner);
         foreach (var (power, amount) in buffs)
-            if (owner.Powers.Contains(power))
+            if (amount > 0 && owner.Powers.Contains(power))
                 await PowerCmd.ModifyAmount(context, power, amount, owner, this);
         if (combo > 0 && owner.GetPower<ComboPower>() is { } counter)
             await counter.GainCombo(context, combo, this);

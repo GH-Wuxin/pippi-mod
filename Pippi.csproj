@@ -1,5 +1,5 @@
 <Project Sdk="Godot.NET.Sdk/4.5.1" InitialTargets="CheckDependencyPaths">
-    <Import Project=".\Sts2PathDiscovery.props" Condition="'$(UseReferenceAssemblies)' != 'true'"/>
+    <Import Project=".\Sts2PathDiscovery.props"/>
     <PropertyGroup>
         <TargetFramework>net9.0</TargetFramework>
         <ImplicitUsings>true</ImplicitUsings>
@@ -12,7 +12,7 @@
         <PathMap>$(AppOutputBase)=.\</PathMap>
         <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
         <UseReferenceAssemblies Condition="'$(UseReferenceAssemblies)' == ''">false</UseReferenceAssemblies>
-        <BaseLibPackageVersion Condition="'$(UseReferenceAssemblies)' == 'true'">3.4.8</BaseLibPackageVersion>
+        <BaseLibPackageVersion Condition="'$(UseReferenceAssemblies)' == 'true'">3.4.9</BaseLibPackageVersion>
         <BaseLibPackageVersion Condition="'$(BaseLibPackageVersion)' == ''">*</BaseLibPackageVersion>
         <ModAnalyzersPackageVersion Condition="'$(UseReferenceAssemblies)' == 'true'">0.2.1</ModAnalyzersPackageVersion>
         <ModAnalyzersPackageVersion Condition="'$(ModAnalyzersPackageVersion)' == ''">*</ModAnalyzersPackageVersion>
@@ -24,7 +24,7 @@
         <NoWarn>$(NoWarn);MSB3270</NoWarn>
     </PropertyGroup>
 
-    <ItemGroup Condition="'$(UseReferenceAssemblies)' != 'true' And Exists('$(Sts2DataDir)')" >
+    <ItemGroup Condition="Exists('$(Sts2DataDir)')" >
         <Reference Include="0Harmony">
             <HintPath>$(Sts2DataDir)/0Harmony.dll</HintPath>
             <Private>false</Private>
@@ -33,12 +33,6 @@
             <HintPath>$(Sts2DataDir)/sts2.dll</HintPath>
             <Private>false</Private>
         </Reference>
-    </ItemGroup>
-
-    <!-- Compile/API verification only: this package contains reference assemblies,
-         not a runnable installation of the game. Normal local-game builds are unchanged. -->
-    <ItemGroup Condition="'$(UseReferenceAssemblies)' == 'true'">
-        <PackageReference Include="Book.StS2.RefLib" Version="0.114.0-beta" PrivateAssets="All" ExcludeAssets="build;buildTransitive;runtime" />
     </ItemGroup>
 
     <ItemGroup Condition="$(Publicize)">
@@ -80,7 +74,7 @@
       <Folder Include="Pippi\images\relics\big\" />
     </ItemGroup>
     
-    <Target Name="CheckDependencyPaths" Condition="'$(UseReferenceAssemblies)' != 'true'">
+    <Target Name="CheckDependencyPaths">
         <Error
                 Text=" Slay the Spire 2 data not found at path '$(Sts2DataDir)'"
                 Condition="'$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')" />

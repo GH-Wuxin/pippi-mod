@@ -50,7 +50,7 @@ public sealed class PpyLifePower : PpyPhasePower
         creature == Owner && creature.IsDead ? CreatureCmd.SetCurrentHp(creature, Boss.ReadyFloor) : Task.CompletedTask;
 
     public override decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) =>
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) =>
         target == Owner && !Boss.PhaseActed ? Math.Min(amount, Math.Max(0, Owner.CurrentHp - Boss.ReadyFloor)) : amount;
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,

@@ -82,11 +82,11 @@ internal static class HiddenBlockHud
         {
             yield return AccessTools.Method(typeof(NHealthBar), "RefreshBlockUi");
             yield return AccessTools.Method(typeof(NHealthBar), "RefreshText");
-            // v0.114 computes both preview and committed damage from this method.
+            // Native 0.115 uses the same calculation for damage previews and committed hits.
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
             if (typeof(CreatureCmd).GetMethod("GetDamageResults", flags,
                 [typeof(IRunState), typeof(ICombatState), typeof(Creature), typeof(decimal),
-                 typeof(ValueProp), typeof(Creature), typeof(CardModel), typeof(CardPlay)]) is { } calculate)
+                 typeof(ValueProp), typeof(Creature), typeof(CardModel), typeof(DamagePreviewTiming)]) is { } calculate)
                 yield return calculate;
         }
 

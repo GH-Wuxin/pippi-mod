@@ -19,17 +19,28 @@ public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 1)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
+                Light ? [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<WeakPower>(), HoverTipFactory.FromPower<BpmPower>()]
+            : [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool highBpm = CurrentBpm >= 200;
-        int vulnerable = Light ? (highBpm ? DynamicVars["Vulnerable"].IntValue : 0)
-            : DynamicVars["Vulnerable"].IntValue + (highBpm ? 1 : 0);
-        if (vulnerable > 0)
-            await PippiAttackAccents.ApplyVulnerable(choiceContext, cardPlay.Target, vulnerable, Owner.Creature, this);
+        var target = cardPlay.Target;
+        int bpm = CurrentBpm;
+        bool highBpm = bpm >= 200;
+        int vulnerable = DynamicVars["Vulnerable"].IntValue;
+        if (!Light)
+        {
+            await PippiAttackAccents.ApplyVulnerable(choiceContext, target, vulnerable + (highBpm ? 1 : 0), Owner.Creature, this);
+            await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10, phase: highBpm ? 1 : 0);
+            return;
+        }
+
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10, phase: highBpm ? 1 : 0);
+        if (!target.IsAlive) return;
+        await PippiAttackAccents.ApplyVulnerable(choiceContext, target, vulnerable, Owner.Creature, this);
+        if (bpm > 200)
+            await PowerCmd.Apply<WeakPower>(choiceContext, target, 1, Owner.Creature, this);
     }
 
     protected override void UpgradeStandard()

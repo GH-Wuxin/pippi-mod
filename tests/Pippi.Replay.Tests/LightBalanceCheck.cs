@@ -40,7 +40,7 @@ public static partial class ReplayCheck
         private async Task VerifyApproach(bool light)
         {
             var card = (WaitForApproach)await Add<WaitForApproach>();
-            int unit = light ? 16 : 40, upgraded = light ? 22 : 60;
+            int unit = light ? 15 : 40, upgraded = light ? 20 : 60;
             int Damage() => card.DynamicVars.Damage.IntValue;
             Check("Approach base", Damage(), unit);
             for (int i = 0; i < 20; i++) await card.AfterFlush(_context, player, [], [card]);
@@ -198,7 +198,7 @@ public static partial class ReplayCheck
                 Check("BPM charged after +60",Bpm,330);
                 Check("Pending discount cleared",Tips(bpm.HoverTips).Contains("▶")?1:0,0);
                 await ManualBalance(reverse==0?high:cheap);
-                Check("Actual three-card energy reverse="+reverse,State.Energy,reverse==0?4:3);
+                Check("Actual three-card energy reverse="+reverse,State.Energy,reverse==0?3:2);
                 Check("Actual three-card hand reverse="+reverse,State.Hand.Cards.Count,5);
                 Check("Actual three-card Combo",ComboAmount,290);
             }
@@ -211,16 +211,16 @@ public static partial class ReplayCheck
             Contains("Lazer detail",Tips(combo.HoverTips),english?"Halve":"减半");
             await EmptyHand();
             var held=await Add<WaitForApproach>(upgrade:true);
-            foreach(int expected in new[]{44,66,88}){
+            foreach(int expected in new[]{40,60,80}){
                 await AdvanceBalance();
                 Check("Real retained turn damage",held.DynamicVars.Damage.IntValue,expected);
                 var ring=(Node2D)AccessTools.Method(typeof(WaitForApproach),"StartApproach").Invoke(held,[Enemy])!;
-                Check("Ring charge",ring.Get("charge").AsInt32(),expected/22-1);
+                Check("Ring charge",ring.Get("charge").AsInt32(),expected/20-1);
                 Check("Ring threshold",ring.Get("threshold").AsInt32(),3);
                 ring.QueueFree();
             }
             await CardPileCmd.Add(held,PileType.Discard);
-            Check("Real discard retains charge",held.DynamicVars.Damage.IntValue,88);
+            Check("Real discard retains charge",held.DynamicVars.Damage.IntValue,80);
             await RelicCmd.Obtain<Peppy>(player);
             Contains("peppy removes injury loss",Tips(combo.HoverTips),english?"does not cost":"不损失");
             Contains("peppy removes BPM cost",Tips(bpm.HoverTips),english?"Lose 0 BPM":"扣0 BPM");

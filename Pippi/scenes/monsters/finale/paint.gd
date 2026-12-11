@@ -59,6 +59,7 @@ func destination(a,q:Vector2)->Vector2:
         "drop","jack","key","lift":return q+Vector2(12,56)
         _:return q+Vector2(25,0)
 
+var overlays_only:=false
 func render(actor):
     n=actor
     tex=n.sheet
@@ -82,7 +83,7 @@ func render(actor):
     origin=Vector2(-80,-148)
     root=Transform2D.IDENTITY
     var w:=105.0 if n.species in ["chirou","agent","ryuta","mage"] else 164.0 if n.species=="taiko" else 68.0
-    oval(Vector2(0,1),Vector2(w*(1-.4*drop),10),Color(0,0,0,.33))
+    if not overlays_only:oval(Vector2(0,1),Vector2(w*(1-.4*drop),10),Color(0,0,0,.33))
     root=pose_at(Vector2(17*hit+32*drop,drop*54),2*hit+drop*16,1-.3*drop,1-.68*drop)
     match n.species:
         "short","long":notes()
@@ -121,7 +122,7 @@ func notes():
     if tap:hop=-39*Strike.wind(swing,.49,.72)+11*follow-11*arc(maxf(0,swing-1))
     if short_note:
         marker=Vector2(6*breath-18*snap,-57+hop)
-        part(Rect2(16,486,448,328),Vector2(238,658),pose_at(marker,4*breath-13*pull+9*snap,1+.19*follow,1-.19*follow),.394)
+        if not overlays_only:part(Rect2(16,486,448,328),Vector2(238,658),pose_at(marker,4*breath-13*pull+9*snap,1+.19*follow,1-.19*follow),.394)
         head=marker-Vector2(0,78)
         if not n.masked:
             for j in n.val(0):
@@ -134,20 +135,21 @@ func notes():
         marker=Vector2(5*breath-55*lash,-121+hop)
         # Pin the cap to the lane. The head hangs below it and swings on release.
         var cap:=marker-Vector2(0,135+14*hold)
-        var pts:=PackedVector2Array()
-        var uv:=PackedVector2Array()
-        var ids:=PackedInt32Array()
-        for i in 25:
-            var t:=i/24.0
-            var mid:=cap+Vector2(14*sin(clock*3+t*4)*t-116*lash*t*t+39*float(broken)*sin(t*PI),t*252*stretch)
-            for side in [-1,1]:
-                pts.append(root*(mid+Vector2(side*83,0).rotated(lash*t*.42)))
-                uv.append(Vector2(814+side*268,815*t)/tex.get_size())
-            if i>0:
-                var j:=2*i
-                ids.append_array(PackedInt32Array([j-2,j-1,j,j,j-1,j+1]))
-        n.draw_set_transform(V)
-        RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(),ids,pts,PackedColorArray([WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+        if not overlays_only:
+            var pts:=PackedVector2Array()
+            var uv:=PackedVector2Array()
+            var ids:=PackedInt32Array()
+            for i in 25:
+                var t:=i/24.0
+                var mid:=cap+Vector2(14*sin(clock*3+t*4)*t-116*lash*t*t+39*float(broken)*sin(t*PI),t*252*stretch)
+                for side in [-1,1]:
+                    pts.append(root*(mid+Vector2(side*83,0).rotated(lash*t*.42)))
+                    uv.append(Vector2(814+side*268,815*t)/tex.get_size())
+                if i>0:
+                    var j:=2*i
+                    ids.append_array(PackedInt32Array([j-2,j-1,j,j,j-1,j+1]))
+            n.draw_set_transform(V)
+            RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(),ids,pts,PackedColorArray([WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
         head=cap+Vector2(0,-10)
         if hold>.01:
             var c:=RED if broken else AQUA
@@ -163,18 +165,19 @@ func mage():
     if kind=="tune":a=42*sin(enter*TAU)*lift
     var pose:=pose_at(Vector2(14*pull-19*snap,0),3*pull-5*snap,1+.045*follow,1+.014*breath-.06*follow)
     root=root*pose
-    part(Rect2(1110,0,810,819),Vector2(1519,795),Transform2D.IDENTITY,.362)
+    if not overlays_only:part(Rect2(1110,0,810,819),Vector2(1519,795),Transform2D.IDENTITY,.362)
     var pivot:=Vector2(4,-191)
     var bob:=pivot+spin(Vector2(0,-52),a)
-    line(pivot,bob,GOLD,5);dot(pivot,6,DARK);dot(bob,9,GOLD);dot(bob,4,IVORY)
     var watch:=Vector2(-43,-90)
-    for j in 12:
-        var v:=Vector2.from_angle(j*PI/6)
-        line(watch+v*19,watch+v*22,DARK,2)
-    var angle:=clock*.9+sign_x+.45*snap+TAU*soft(enter*.5)*float(kind=="tune")
-    line(watch,watch+Vector2.from_angle(angle)*19,DARK,3)
-    line(watch,watch+Vector2.from_angle(angle*2.1)*14,Color("9e3729"),2.7)
-    dot(watch,3,DARK)
+    if not overlays_only:
+        line(pivot,bob,GOLD,5);dot(pivot,6,DARK);dot(bob,9,GOLD);dot(bob,4,IVORY)
+        for j in 12:
+            var v:=Vector2.from_angle(j*PI/6)
+            line(watch+v*19,watch+v*22,DARK,2)
+        var angle:=clock*.9+sign_x+.45*snap+TAU*soft(enter*.5)*float(kind=="tune")
+        line(watch,watch+Vector2.from_angle(angle)*19,DARK,3)
+        line(watch,watch+Vector2.from_angle(angle*2.1)*14,Color("9e3729"),2.7)
+        dot(watch,3,DARK)
     marker=Vector2(0,-143);head=bob;origin=pose*watch
     if not n.masked:
         var next:float={"EARLY_MOVE":0,"LATER_MOVE":1,"LATE_MOVE":1,"LATE_AGAIN_MOVE":0,"EARLIER_MOVE":-1,"EARLY_AGAIN_MOVE":-1}.get(n.intent,0)
@@ -190,14 +193,14 @@ func guard():
     var down:=snap*23-15*pull+5*follow
     var pos:=Vector2(0,-78+down*.46)
     var tr:=pose_at(pos,1.6*breath-3*snap,1+.07*follow,1-down/160+.013*breath)
-    part(Rect2(0,0,1312,1199),Vector2(650,620),tr,.137)
+    if not overlays_only:part(Rect2(0,0,1312,1199),Vector2(650,620),tr,.137)
     var key:=tr*Vector2(-5,-52)
-    label(key+Vector2(0,11),"DFJK"[lane],37,INK)
+    if not overlays_only:label(key+Vector2(0,11),"DFJK"[lane],37,INK)
     head=key;marker=pos;origin=key
     if n.masked:return
     for j in 2:
         var note:int=n.val(j+1)
-        var p:=Vector2(-3,-176-j*29+snap*17*(1-j))
+        var p:=Vector2(-3,(-268 if overlays_only else -176)-j*29+snap*17*(1-j))
         var ink:=tint(c,1-.42*j)
         line(p-Vector2(37,0),p+Vector2(37,0),Color(0,0,0,.56),20)
         if note in [1,2,3,4]:
@@ -282,13 +285,13 @@ func dancers():
         origin=near+spin(Vector2(-177,-5),angle)
     else:
         var far_angle:float=-45+7*ready+42*snap+7*pose*pressure-36*side*cross
-        part(Rect2(1080,311,418,354),Vector2(1406,512),pose_at(far,far_angle),.32,Color(.84,.84,.89))
-        fabric_mesh(Rect2(0,0,849,1024))
+        if not overlays_only:part(Rect2(1080,311,418,354),Vector2(1406,512),pose_at(far,far_angle),.32,Color(.84,.84,.89))
+        if not overlays_only:fabric_mesh(Rect2(0,0,849,1024))
         var angle:float=-58+5*ready-13*pull+56*snap-7*pose*pressure+30*cross*side-9*bow
         if kind in ["stomp","bow"]:
-            part(Rect2(830,683,705,198),Vector2(1449,779),pose_at(near,angle),.308)
+            if not overlays_only:part(Rect2(830,683,705,198),Vector2(1449,779),pose_at(near,angle),.308)
         else:
-            part(Rect2(878,110,649,204),Vector2(1440,206),pose_at(near,angle),.31)
+            if not overlays_only:part(Rect2(878,110,649,204),Vector2(1440,206),pose_at(near,angle),.31)
         origin=near+spin(Vector2(-169,0),angle)
     if n.masked:return
     var count:int=n.val(0)
@@ -445,13 +448,14 @@ func machine():
         b+=Vector2(73,4+3*sin(clock*5))*drop_t
         a+=Vector2(17,-16)*(1-l)
         if n.cue_age<.55:glints(b,n.cue_age/.55,IVORY,59)
-    part(Rect2(),Vector2(582,794),frame,.348,WHITE,PackedVector2Array([Vector2(61,101),Vector2(1113,101),Vector2(1113,652),Vector2(1002,652),Vector2(1002,849),Vector2(61,849)]))
-    hose(left,a,-1,l);hose(right,b,1,r,drop_t)
+    if not overlays_only:part(Rect2(),Vector2(582,794),frame,.348,WHITE,PackedVector2Array([Vector2(61,101),Vector2(1113,101),Vector2(1113,652),Vector2(1002,652),Vector2(1002,849),Vector2(61,849)]))
+    if not overlays_only:hose(left,a,-1,l);hose(right,b,1,r,drop_t)
     origin=(a if l>=r else b)-Vector2(52,0)
-    for j in 3:
-        var q:=frame*Vector2(-26+j*18,-115)
-        dot(q,7,DARK);dot(q,5,[LIME,GOLD,RED][j] if j<=roundi(gear) else Color("484655"))
-    if vent>0 or gear>.5:
+    if not overlays_only:
+        for j in 3:
+            var q:=frame*Vector2(-26+j*18,-115)
+            dot(q,7,DARK);dot(q,5,[LIME,GOLD,RED][j] if j<=roundi(gear) else Color("484655"))
+    if not overlays_only and (vent>0 or gear>.5):
         for j in 5:
             var t:=fmod(clock*1.8+j*.2,1)
             dot(frame*Vector2(177+39*t,-179-57*t),4+13*t,tint(IVORY,(1-t)*(.18*gear+.45*vent)))

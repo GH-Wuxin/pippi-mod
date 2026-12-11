@@ -1,0 +1,966 @@
+{
+  "textures": {
+    "hip_pivot": [
+      -18.0,
+      -16.0,
+      37.0,
+      33.0
+    ],
+    "knee_pivot": [
+      -16.0,
+      -15.0,
+      33.0,
+      31.0
+    ],
+    "ankle_pivot": [
+      -15.0,
+      -12.0,
+      31.0,
+      25.0
+    ],
+    "ball_l": [
+      -18.0,
+      -17.0,
+      37.0,
+      35.0
+    ],
+    "ball_r": [
+      -18.0,
+      -17.0,
+      37.0,
+      35.0
+    ],
+    "servo_small": [
+      -12.0,
+      -11.0,
+      25.0,
+      23.0
+    ],
+    "cap_gimbal": [
+      -30.0,
+      -24.0,
+      61.0,
+      42.0
+    ],
+    "stem": [
+      -17.0,
+      -62.0,
+      35.0,
+      70.0
+    ],
+    "coil": [
+      -33.0,
+      -7.0,
+      66.0,
+      17.0
+    ],
+    "neckshoe": [
+      -32.0,
+      -10.0,
+      65.0,
+      21.0
+    ],
+    "headshoe": [
+      -32.0,
+      -10.0,
+      65.0,
+      21.0
+    ],
+    "cap_D": [
+      -112.0,
+      -144.0,
+      242.0,
+      143.0
+    ],
+    "cap_F": [
+      -112.0,
+      -144.0,
+      242.0,
+      143.0
+    ],
+    "cap_J": [
+      -112.0,
+      -144.0,
+      242.0,
+      143.0
+    ],
+    "cap_K": [
+      -112.0,
+      -144.0,
+      242.0,
+      143.0
+    ],
+    "visor": [
+      -81.0,
+      -18.0,
+      172.0,
+      33.0
+    ],
+    "eye_l": [
+      -23.0,
+      -9.0,
+      45.0,
+      18.0
+    ],
+    "eye_r": [
+      -22.0,
+      -9.0,
+      45.0,
+      18.0
+    ],
+    "pelvis": [
+      -60.0,
+      -21.0,
+      120.0,
+      52.0
+    ],
+    "chest": [
+      -71.0,
+      -44.0,
+      147.0,
+      91.0
+    ],
+    "shoulder_L": [
+      -33.0,
+      -25.0,
+      58.0,
+      53.0
+    ],
+    "upper_L": [
+      -20.0,
+      -9.0,
+      42.0,
+      66.0
+    ],
+    "forearm_L": [
+      -27.0,
+      -10.0,
+      56.0,
+      64.0
+    ],
+    "palm_L": [
+      -27.0,
+      -14.0,
+      53.0,
+      46.0
+    ],
+    "finger_outer_a_L": [
+      -10.0,
+      -7.0,
+      20.0,
+      22.0
+    ],
+    "finger_middle_a_L": [
+      -10.3,
+      -7.0,
+      21.0,
+      23.0
+    ],
+    "finger_thumb_a_L": [
+      -10.1,
+      -7.0,
+      20.0,
+      20.0
+    ],
+    "finger_outer_b_L": [
+      -9.3,
+      -7.0,
+      19.0,
+      20.0
+    ],
+    "finger_middle_b_L": [
+      -9.8,
+      -7.0,
+      20.0,
+      21.0
+    ],
+    "finger_thumb_b_L": [
+      -9.2,
+      -7.0,
+      19.0,
+      19.0
+    ],
+    "thigh_L": [
+      -25.0,
+      -14.0,
+      50.0,
+      75.0
+    ],
+    "shin_L": [
+      -28.0,
+      -11.0,
+      57.0,
+      72.0
+    ],
+    "boot_L": [
+      -49.0,
+      -18.0,
+      80.0,
+      45.0
+    ],
+    "toe_L": [
+      -47.0,
+      -15.0,
+      60.0,
+      19.0
+    ],
+    "shoulder_R": [
+      -25.0,
+      -25.0,
+      58.0,
+      53.0
+    ],
+    "upper_R": [
+      -22.0,
+      -9.0,
+      42.0,
+      66.0
+    ],
+    "forearm_R": [
+      -29.0,
+      -10.0,
+      56.0,
+      64.0
+    ],
+    "palm_R": [
+      -26.0,
+      -14.0,
+      53.0,
+      46.0
+    ],
+    "finger_outer_a_R": [
+      -10.0,
+      -7.0,
+      20.0,
+      22.0
+    ],
+    "finger_middle_a_R": [
+      -10.3,
+      -7.0,
+      21.0,
+      23.0
+    ],
+    "finger_thumb_a_R": [
+      -10.1,
+      -7.0,
+      20.0,
+      20.0
+    ],
+    "finger_outer_b_R": [
+      -9.3,
+      -7.0,
+      19.0,
+      20.0
+    ],
+    "finger_middle_b_R": [
+      -9.8,
+      -7.0,
+      20.0,
+      21.0
+    ],
+    "finger_thumb_b_R": [
+      -9.2,
+      -7.0,
+      19.0,
+      19.0
+    ],
+    "thigh_R": [
+      -25.0,
+      -14.0,
+      50.0,
+      75.0
+    ],
+    "shin_R": [
+      -29.0,
+      -11.0,
+      57.0,
+      72.0
+    ],
+    "boot_R": [
+      -31.0,
+      -18.0,
+      80.0,
+      45.0
+    ],
+    "toe_R": [
+      -13.0,
+      -15.0,
+      60.0,
+      19.0
+    ]
+  },
+  "bones": [
+    {
+      "name": "Pelvis",
+      "parent": ".",
+      "path": "Pelvis",
+      "x": 0,
+      "y": -115,
+      "len": 46,
+      "parts": [
+        [
+          "pelvis",
+          8
+        ]
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Pelvis",
+      "path": "Pelvis/Chest",
+      "x": 0,
+      "y": -43,
+      "len": 42,
+      "parts": [
+        [
+          "chest",
+          17
+        ]
+      ]
+    },
+    {
+      "name": "NeckRoot",
+      "parent": "Pelvis/Chest",
+      "path": "Pelvis/Chest/NeckRoot",
+      "x": -3,
+      "y": -35,
+      "len": 39,
+      "parts": [
+        [
+          "neckshoe",
+          23
+        ]
+      ]
+    },
+    {
+      "name": "NeckRod",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/NeckRod",
+      "x": 0,
+      "y": 0,
+      "len": 64,
+      "parts": [
+        [
+          "stem",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "Spring1",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/Spring1",
+      "x": 0,
+      "y": -7,
+      "len": 6,
+      "parts": [
+        [
+          "coil",
+          23
+        ]
+      ]
+    },
+    {
+      "name": "Spring2",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/Spring2",
+      "x": 0,
+      "y": -14,
+      "len": 6,
+      "parts": [
+        [
+          "coil",
+          24
+        ]
+      ]
+    },
+    {
+      "name": "Spring3",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/Spring3",
+      "x": 0,
+      "y": -21,
+      "len": 6,
+      "parts": [
+        [
+          "coil",
+          25
+        ]
+      ]
+    },
+    {
+      "name": "Spring4",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/Spring4",
+      "x": 0,
+      "y": -28,
+      "len": 6,
+      "parts": [
+        [
+          "coil",
+          26
+        ]
+      ]
+    },
+    {
+      "name": "Spring5",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/Spring5",
+      "x": 0,
+      "y": -35,
+      "len": 6,
+      "parts": [
+        [
+          "coil",
+          27
+        ]
+      ]
+    },
+    {
+      "name": "NeckTop",
+      "parent": "Pelvis/Chest/NeckRoot",
+      "path": "Pelvis/Chest/NeckRoot/NeckTop",
+      "x": 0,
+      "y": -48,
+      "len": 17,
+      "parts": [
+        [
+          "headshoe",
+          28
+        ],
+        [
+          "cap_gimbal",
+          31
+        ]
+      ]
+    },
+    {
+      "name": "Visor",
+      "parent": "Pelvis/Chest/NeckRoot/NeckTop",
+      "path": "Pelvis/Chest/NeckRoot/NeckTop/Visor",
+      "x": -6,
+      "y": -3,
+      "len": 54,
+      "parts": [
+        [
+          "visor",
+          34
+        ]
+      ]
+    },
+    {
+      "name": "EyeL",
+      "parent": "Pelvis/Chest/NeckRoot/NeckTop/Visor",
+      "path": "Pelvis/Chest/NeckRoot/NeckTop/Visor/EyeL",
+      "x": -37,
+      "y": -2,
+      "len": 17,
+      "parts": [
+        [
+          "eye_l",
+          35
+        ]
+      ]
+    },
+    {
+      "name": "EyeR",
+      "parent": "Pelvis/Chest/NeckRoot/NeckTop/Visor",
+      "path": "Pelvis/Chest/NeckRoot/NeckTop/Visor/EyeR",
+      "x": 19,
+      "y": -3,
+      "len": 17,
+      "parts": [
+        [
+          "eye_r",
+          35
+        ]
+      ]
+    },
+    {
+      "name": "CapHinge",
+      "parent": "Pelvis/Chest/NeckRoot/NeckTop",
+      "path": "Pelvis/Chest/NeckRoot/NeckTop/CapHinge",
+      "x": 0,
+      "y": -3,
+      "len": 95,
+      "parts": [
+        [
+          "cap_J",
+          36
+        ]
+      ]
+    },
+    {
+      "name": "HipL",
+      "parent": "Pelvis",
+      "path": "Pelvis/HipL",
+      "x": -34,
+      "y": 2,
+      "len": 14,
+      "parts": [
+        [
+          "hip_pivot",
+          5
+        ]
+      ]
+    },
+    {
+      "name": "ThighL",
+      "parent": "Pelvis/HipL",
+      "path": "Pelvis/HipL/ThighL",
+      "x": 0,
+      "y": 0,
+      "len": 57,
+      "parts": [
+        [
+          "thigh_L",
+          6
+        ]
+      ]
+    },
+    {
+      "name": "ShinL",
+      "parent": "Pelvis/HipL/ThighL",
+      "path": "Pelvis/HipL/ThighL/ShinL",
+      "x": 0,
+      "y": 57,
+      "len": 54,
+      "parts": [
+        [
+          "knee_pivot",
+          7
+        ],
+        [
+          "shin_L",
+          8
+        ]
+      ]
+    },
+    {
+      "name": "AnkleL",
+      "parent": "Pelvis/HipL/ThighL/ShinL",
+      "path": "Pelvis/HipL/ThighL/ShinL/AnkleL",
+      "x": 0,
+      "y": 54,
+      "len": 28,
+      "parts": [
+        [
+          "ankle_pivot",
+          9
+        ],
+        [
+          "boot_L",
+          10
+        ]
+      ]
+    },
+    {
+      "name": "ToeL",
+      "parent": "Pelvis/HipL/ThighL/ShinL/AnkleL",
+      "path": "Pelvis/HipL/ThighL/ShinL/AnkleL/ToeL",
+      "x": -24,
+      "y": 24,
+      "len": 25,
+      "parts": [
+        [
+          "toe_L",
+          11
+        ]
+      ]
+    },
+    {
+      "name": "ShoulderL",
+      "parent": "Pelvis/Chest",
+      "path": "Pelvis/Chest/ShoulderL",
+      "x": -59,
+      "y": -13,
+      "len": 22,
+      "parts": [
+        [
+          "shoulder_L",
+          18
+        ]
+      ]
+    },
+    {
+      "name": "UpperArmL",
+      "parent": "Pelvis/Chest/ShoulderL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL",
+      "x": 0,
+      "y": 0,
+      "len": 52,
+      "parts": [
+        [
+          "upper_L",
+          13
+        ]
+      ]
+    },
+    {
+      "name": "ForearmL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL",
+      "x": 0,
+      "y": 52,
+      "len": 46,
+      "parts": [
+        [
+          "ball_l",
+          14
+        ],
+        [
+          "forearm_L",
+          15
+        ]
+      ]
+    },
+    {
+      "name": "WristL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL",
+      "x": 0,
+      "y": 46,
+      "len": 11,
+      "parts": [
+        [
+          "servo_small",
+          19
+        ]
+      ]
+    },
+    {
+      "name": "HandL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL",
+      "x": 0,
+      "y": 1,
+      "len": 20,
+      "parts": [
+        [
+          "palm_L",
+          20
+        ]
+      ]
+    },
+    {
+      "name": "OuterBaseL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/OuterBaseL",
+      "x": -15,
+      "y": 18,
+      "len": 10,
+      "parts": [
+        [
+          "finger_outer_a_L",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "OuterTipL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/OuterBaseL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/OuterBaseL/OuterTipL",
+      "x": 0,
+      "y": 10,
+      "len": 9,
+      "parts": [
+        [
+          "finger_outer_b_L",
+          22
+        ]
+      ]
+    },
+    {
+      "name": "MiddleBaseL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/MiddleBaseL",
+      "x": -1,
+      "y": 20,
+      "len": 11,
+      "parts": [
+        [
+          "finger_middle_a_L",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "MiddleTipL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/MiddleBaseL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/MiddleBaseL/MiddleTipL",
+      "x": 0,
+      "y": 11,
+      "len": 9,
+      "parts": [
+        [
+          "finger_middle_b_L",
+          22
+        ]
+      ]
+    },
+    {
+      "name": "ThumbBaseL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/ThumbBaseL",
+      "x": 14,
+      "y": 13,
+      "len": 8,
+      "parts": [
+        [
+          "finger_thumb_a_L",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "ThumbTipL",
+      "parent": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/ThumbBaseL",
+      "path": "Pelvis/Chest/ShoulderL/UpperArmL/ForearmL/WristL/HandL/ThumbBaseL/ThumbTipL",
+      "x": 0,
+      "y": 8,
+      "len": 9,
+      "parts": [
+        [
+          "finger_thumb_b_L",
+          22
+        ]
+      ]
+    },
+    {
+      "name": "HipR",
+      "parent": "Pelvis",
+      "path": "Pelvis/HipR",
+      "x": 34,
+      "y": 2,
+      "len": 14,
+      "parts": [
+        [
+          "hip_pivot",
+          5
+        ]
+      ]
+    },
+    {
+      "name": "ThighR",
+      "parent": "Pelvis/HipR",
+      "path": "Pelvis/HipR/ThighR",
+      "x": 0,
+      "y": 0,
+      "len": 57,
+      "parts": [
+        [
+          "thigh_R",
+          6
+        ]
+      ]
+    },
+    {
+      "name": "ShinR",
+      "parent": "Pelvis/HipR/ThighR",
+      "path": "Pelvis/HipR/ThighR/ShinR",
+      "x": 0,
+      "y": 57,
+      "len": 54,
+      "parts": [
+        [
+          "knee_pivot",
+          7
+        ],
+        [
+          "shin_R",
+          8
+        ]
+      ]
+    },
+    {
+      "name": "AnkleR",
+      "parent": "Pelvis/HipR/ThighR/ShinR",
+      "path": "Pelvis/HipR/ThighR/ShinR/AnkleR",
+      "x": 0,
+      "y": 54,
+      "len": 28,
+      "parts": [
+        [
+          "ankle_pivot",
+          9
+        ],
+        [
+          "boot_R",
+          10
+        ]
+      ]
+    },
+    {
+      "name": "ToeR",
+      "parent": "Pelvis/HipR/ThighR/ShinR/AnkleR",
+      "path": "Pelvis/HipR/ThighR/ShinR/AnkleR/ToeR",
+      "x": 24,
+      "y": 24,
+      "len": 25,
+      "parts": [
+        [
+          "toe_R",
+          11
+        ]
+      ]
+    },
+    {
+      "name": "ShoulderR",
+      "parent": "Pelvis/Chest",
+      "path": "Pelvis/Chest/ShoulderR",
+      "x": 59,
+      "y": -13,
+      "len": 22,
+      "parts": [
+        [
+          "shoulder_R",
+          18
+        ]
+      ]
+    },
+    {
+      "name": "UpperArmR",
+      "parent": "Pelvis/Chest/ShoulderR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR",
+      "x": 0,
+      "y": 0,
+      "len": 52,
+      "parts": [
+        [
+          "upper_R",
+          13
+        ]
+      ]
+    },
+    {
+      "name": "ForearmR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR",
+      "x": 0,
+      "y": 52,
+      "len": 46,
+      "parts": [
+        [
+          "ball_r",
+          14
+        ],
+        [
+          "forearm_R",
+          15
+        ]
+      ]
+    },
+    {
+      "name": "WristR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR",
+      "x": 0,
+      "y": 46,
+      "len": 11,
+      "parts": [
+        [
+          "servo_small",
+          19
+        ]
+      ]
+    },
+    {
+      "name": "HandR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR",
+      "x": 0,
+      "y": 1,
+      "len": 20,
+      "parts": [
+        [
+          "palm_R",
+          20
+        ]
+      ]
+    },
+    {
+      "name": "OuterBaseR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/OuterBaseR",
+      "x": 15,
+      "y": 18,
+      "len": 10,
+      "parts": [
+        [
+          "finger_outer_a_R",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "OuterTipR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/OuterBaseR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/OuterBaseR/OuterTipR",
+      "x": 0,
+      "y": 10,
+      "len": 9,
+      "parts": [
+        [
+          "finger_outer_b_R",
+          22
+        ]
+      ]
+    },
+    {
+      "name": "MiddleBaseR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/MiddleBaseR",
+      "x": 1,
+      "y": 20,
+      "len": 11,
+      "parts": [
+        [
+          "finger_middle_a_R",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "MiddleTipR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/MiddleBaseR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/MiddleBaseR/MiddleTipR",
+      "x": 0,
+      "y": 11,
+      "len": 9,
+      "parts": [
+        [
+          "finger_middle_b_R",
+          22
+        ]
+      ]
+    },
+    {
+      "name": "ThumbBaseR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/ThumbBaseR",
+      "x": -14,
+      "y": 13,
+      "len": 8,
+      "parts": [
+        [
+          "finger_thumb_a_R",
+          21
+        ]
+      ]
+    },
+    {
+      "name": "ThumbTipR",
+      "parent": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/ThumbBaseR",
+      "path": "Pelvis/Chest/ShoulderR/UpperArmR/ForearmR/WristR/HandR/ThumbBaseR/ThumbTipR",
+      "x": 0,
+      "y": 8,
+      "len": 9,
+      "parts": [
+        [
+          "finger_thumb_b_R",
+          22
+        ]
+      ]
+    }
+  ]
+}

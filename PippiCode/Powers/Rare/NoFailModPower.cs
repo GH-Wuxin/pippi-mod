@@ -27,12 +27,13 @@ public sealed class NoFailModPower : RareBuff
     }
 
     public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
-        if (target != Owner)
+        if (target != Owner || timing == DamagePreviewTiming.Poison)
             return amount;
         decimal limited = Math.Min(amount, Math.Max(0, Owner.CurrentHp - 1));
-        _limitedNextHit = limited < amount;
+        if (timing == DamagePreviewTiming.None)
+            _limitedNextHit = limited < amount;
         return limited;
     }
 

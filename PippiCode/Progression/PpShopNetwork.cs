@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
 using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Multiplayer.Transport;
@@ -55,6 +56,8 @@ internal sealed class PpShopPaymentMessage : INetMessage, IRunLocationTargetedMe
 
 internal static class PpShopNetwork
 {
+    private static readonly AccessTools.FieldRef<MerchantSynchronizer, List<MerchantInventory>> Inventories =
+        AccessTools.FieldRefAccess<MerchantSynchronizer, List<MerchantInventory>>("_inventories");
     private static readonly SpireField<MerchantInventory, Task> RemotePurchases = new(() => Task.CompletedTask);
 
     internal static void SendPreferences(Player player, int preferences)
@@ -65,7 +68,8 @@ internal static class PpShopNetwork
     }
 
     [HarmonyPatch(typeof(MerchantSynchronizer), MethodType.Constructor,
-        [typeof(INetGameService), typeof(IRunState), typeof(RunLocationTargetedMessageBuffer)])]
+        [typeof(INetGameService), typeof(IRunState), typeof(RunLocationTargetedMessageBuffer),
+            typeof(MapSelectionSynchronizer), typeof(RunLobby)])]
     private static class Register
     {
         private static void Postfix(RunLocationTargetedMessageBuffer locationBuffer) =>
@@ -83,7 +87,7 @@ internal static class PpShopNetwork
     private static class LocalPurchase
     {
         [HarmonyBefore("Adnermo.STS2_Things")]
-        private static bool Prefix(MerchantSynchronizer __instance, MerchantEntry entry, ref Task<bool> __result)
+        private static bool Prefix(MerchantSynchronizer __instance, MerchantEntry entry, bool ____isLocalPlayerLeaving, MapSelectionSynchronizer ____mapSelectionSynchronizer, ref Task<bool> __result)
         {
             // A real PP purchase wins. If PP cannot cover the quote, leave the normal
             // path (including Things' opt-in bargaining) intact.
@@ -91,17 +95,21 @@ internal static class PpShopNetwork
                 !PpMerchant.Quote(entry.Player, entry.Cost).Affordable))
                 return true;
 
-            __result = Buy(__instance, entry);
+            __result = Buy(__instance, entry, ____isLocalPlayerLeaving, ____mapSelectionSynchronizer);
             return false;
         }
     }
 
-    private static async Task<bool> Buy(MerchantSynchronizer synchronizer, MerchantEntry entry)
+    private static async Task<bool> Buy(MerchantSynchronizer synchronizer, MerchantEntry entry,
+        bool isLocalPlayerLeaving, MapSelectionSynchronizer map)
     {
         var player = entry.Player;
         if (!LocalContext.IsMe(player) || entry.Id is not { } id)
             throw new InvalidOperationException("Pippi checkout requires a local, registered merchant entry.");
 
+        // Match the native 0.115 checkout barrier before entering the inventory.
+        if (isLocalPlayerLeaving)
+            return false;
         var inventory = synchronizer.GetInventoryFor(player);
         if (!inventory.TryBeginPurchase())
             return false;
@@ -118,6 +126,10 @@ internal static class PpShopNetwork
                 entry.InvokePurchaseFailed(PurchaseStatus.FailureGold);
                 return false;
             }
+            using var voteHold = await map.HoldLocalVote();
+            if (voteHold is null)
+                return false;
+
             // Preserve the native attempt-before-resolution order. Card removal, and
             // third-party acquisition hooks, can require synchronized player choices.
             var manager = RunManager.Instance;
@@ -151,17 +163,34 @@ internal static class PpShopNetwork
         if (message.EntryId is not { } id)
             return;
 
-        var inventory = manager.MerchantSynchronizer.GetInventoryFor(player);
+        var synchronizer = manager.MerchantSynchronizer;
+        if (GetActiveInventory(synchronizer, player) is not { } inventory)
+            return;
         var previous = RemotePurchases[inventory]!;
-        RemotePurchases[inventory] = TaskHelper.RunSafely(BuyRemote(previous, inventory, id,
-            new PpMerchant.Checkout(message.Gold, message.Pp, 0)));
+        RemotePurchases[inventory] = TaskHelper.RunSafely(BuyRemote(previous, synchronizer, player, inventory,
+            message.Location, id, new PpMerchant.Checkout(message.Gold, message.Pp, 0)));
     }
 
-    private static async Task BuyRemote(Task previous, MerchantInventory inventory, uint id, PpMerchant.Checkout quote)
+    private static MerchantInventory? GetActiveInventory(MerchantSynchronizer synchronizer, Player player)
+    {
+        // The 0.115 synchronizer clears its inventories when the party leaves.
+        // Match vanilla's late-packet handling instead of indexing a cleared list.
+        int index = player.RunState.GetPlayerSlotIndex(player);
+        var inventories = Inventories(synchronizer);
+        return (uint)index < (uint)inventories.Count ? inventories[index] : null;
+    }
+
+    private static async Task BuyRemote(Task previous, MerchantSynchronizer synchronizer, Player player,
+        MerchantInventory inventory, RunLocation location, uint id, PpMerchant.Checkout quote)
     {
         // An earlier removal may still be waiting for its choice on this peer.
         if (!previous.IsCompleted)
             await Task.WhenAny(previous);
+        var manager = RunManager.Instance;
+        if (!Equals(manager.RunLocationTargetedBuffer.CurrentLocation, location) ||
+            !ReferenceEquals(manager.MerchantSynchronizer, synchronizer) ||
+            !ReferenceEquals(GetActiveInventory(synchronizer, player), inventory))
+            return;
         var entry = inventory.AllEntries.FirstOrDefault(e => e.Id == id);
         if (entry == null || !PpMerchant.Supports(entry) || !entry.IsStocked ||
             !PpMerchant.MatchesPrice(entry.Player, quote, entry.Cost) || !PpMerchant.CanPay(entry.Player, quote))

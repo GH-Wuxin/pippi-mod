@@ -12,7 +12,7 @@ species = "guardd"
 [node name="Bounds" type="Control" parent="."]
 unique_name_in_owner = true
 offset_left = -90.5
-offset_top = -217
+offset_top = -233
 offset_right = 90.5
 mouse_filter = 2
 
@@ -22,8 +22,8 @@ position = Vector2(0, -108.5)
 
 [node name="IntentPos" type="Marker2D" parent="."]
 unique_name_in_owner = true
-position = Vector2(0, -271)
+position = Vector2(0, -335)
 
 [node name="TalkPos" type="Marker2D" parent="."]
 unique_name_in_owner = true
-position = Vector2(-50, -245)
+position = Vector2(-73, -311)

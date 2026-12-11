@@ -78,7 +78,8 @@ internal static class PpSharedEvents
 
     internal static async Task<bool> VoteForKey(Player sponsor, LocString title, LocString body)
     {
-        var sharedRoom = RunManager.Instance.EventSynchronizer.Events[0];
+        var sharedRoom = RunManager.Instance.EventSynchronizer.Events.FirstOrDefault();
+        if (sharedRoom is null) return false;
         var players = sponsor.RunState.Players;
         var ballot = Ballots.GetValue(sharedRoom, _ => new Ballot { Pending = players.Count, Result = Vote() });
         try { return await ballot.Result; }

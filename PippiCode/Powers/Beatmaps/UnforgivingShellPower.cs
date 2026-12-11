@@ -20,7 +20,8 @@ public sealed class UnforgivingShellPower : RareBuff
     public override string CustomBigIconPath => ModelDb.Power<HardenedShellPower>().ResolvedBigIconPath;
 
     public override decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => target == Owner ? Math.Min(amount, DisplayAmount) : amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) =>
+        target == Owner && timing != DamagePreviewTiming.Poison ? Math.Min(amount, DisplayAmount) : amount;
 
     public override Task AfterModifyingHpLostBeforeOsty()
     {

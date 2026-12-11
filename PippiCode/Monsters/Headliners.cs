@@ -31,6 +31,7 @@ namespace Pippi.PippiCode.Monsters;
 public sealed class Ippongi : LateActor
 {
     protected override string Art=>"ryuta";
+    public override float DeathAnimLengthOverride => 4.36f;
     public override int MinInitialHp=>Rules.Hp(276,539);
     protected override Task Rule()=>Apply<RallyBeatPower>();
     private bool bowed,interrupting;
@@ -218,6 +219,7 @@ public sealed class Chirou : LateActor
 
 public sealed class Taikonator : LateActor
 {
+    public override float DeathAnimLengthOverride => 5.36f;
     protected override string Art=>"taiko";
     public override int MinInitialHp=>Rules.Hp(704,1392);
     protected override Task Rule()=>Apply<DrumBalloonPower>();

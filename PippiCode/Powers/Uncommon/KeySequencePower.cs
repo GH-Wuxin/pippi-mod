@@ -4,13 +4,25 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class KeySequencePower : TurnLimitedPippiPower
 {
     private int _step;
-    internal bool VisualAvailable => !LightMode.For(Owner.Player) || TriggersThisTurn == 0;
+    private int _drawPerInstance;
+    private int AvailableInstances => Math.Max(0, Amount - (LightMode.For(Owner.Player) ? TriggersThisTurn : 0));
+    internal bool VisualAvailable => AvailableInstances > 0;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("SequenceDraw", 1)];
+
+    internal void UpgradeDraw(int cards)
+    {
+        if (cards <= _drawPerInstance) return;
+        _drawPerInstance = cards;
+        DynamicVars["SequenceDraw"].BaseValue = cards;
+        InvokeDisplayAmountChanged();
+    }
     internal int VisualProgress => VisualAvailable ? _step : 0;
     private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
 
@@ -47,15 +59,19 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
 
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        if (!_pending.Remove(play) || LightMode.For(play.Player) && TriggersThisTurn++ > 0)
+        if (!_pending.Remove(play))
             return;
+        int instances = AvailableInstances;
+        if (instances == 0) return;
+        if (LightMode.For(play.Player)) TriggersThisTurn += instances;
         Flash();
         PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence);
         int energy = play.Player.PlayerCombatState!.Energy;
-        await PlayerCmd.GainEnergy(LightMode.For(play.Player) ? 2 : 1, play.Player);
+        int draw = (int)Math.Min(int.MaxValue, (long)instances * Math.Max(1, _drawPerInstance));
+        await PlayerCmd.GainEnergy(Math.Min(instances, int.MaxValue - Math.Max(0, energy)), play.Player);
         if (play.Player.PlayerCombatState.Energy > energy)
             PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Energy);
-        if ((await CardPileCmd.Draw(context, Amount, play.Player)).Any())
+        if ((await CardPileCmd.Draw(context, draw, play.Player)).Any())
             PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Draw);
     }
 }

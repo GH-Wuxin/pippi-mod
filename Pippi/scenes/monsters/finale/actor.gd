@@ -1,5 +1,6 @@
 extends "res://Pippi/scenes/monsters/series_actor.gd"
 const Painter=preload("res://Pippi/scenes/monsters/finale/paint.gd")
+const AuthoredDefeat=preload("res://Pippi/scenes/monsters/finale/defeats/authored_defeat.gd")
 const PATH="res://Pippi/"
 const TIMES={
     "drop":Vector2(.38,.31),"jack":Vector2(.43,.32),"hold":Vector2(.47,.39),
@@ -43,12 +44,51 @@ var gear:=0.0
 var charge:=0.0
 var y_phase:=0.0
 var last_colour:=0
+var authored_defeat:Node2D
+var live_body:Node2D
+var live_shadow:Node2D
+
+func _connect_live_body():
+    var group:= "fourkeys" if species.begins_with("guard") else "notes" if species in ["short","long"] else species
+    if group not in ["fourkeys","notes","mage","ryuta","taiko"]:return
+    var script:=load(PATH+"scenes/monsters/finale/live_rebuild/"+group+"/adapter.gd") as GDScript
+    if script==null or not script.can_instantiate():
+        push_error("Pippi battle rig unavailable: "+species)
+        return
+    live_body=script.new() as Node2D
+    live_body.name="LiveBattleRig"
+    live_body.show_behind_parent=true
+    if species!="taiko":
+        live_shadow=Node2D.new()
+        live_shadow.name="LiveBattleShadow"
+        live_shadow.show_behind_parent=true
+        live_shadow.draw.connect(_draw_live_shadow)
+        add_child(live_shadow)
+    add_child(live_body)
+    live_body.call("setup",species)
+    _sample_live_body()
+
+func _draw_live_shadow():
+    var width:=164.0 if species=="taiko" else 105.0 if species in ["mage","ryuta"] else 68.0
+    live_shadow.draw_set_transform(Vector2(0,1),0.0,Vector2(width,10.0))
+    live_shadow.draw_circle(Vector2.ZERO,1.0,Color(0,0,0,.33),true,-1.0,true)
+    live_shadow.draw_set_transform(Vector2.ZERO)
+
+func _sample_live_body():
+    if live_body==null or dead:return
+    if live_body.has_method("set_battle_context"):
+        live_body.call("set_battle_context",beat_no,beat_count,intent,values,masked)
+    live_body.call("sample",clock+y_phase,motion,phase(),hurt_age,white)
 
 func _ready():
     texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     var key:="notes" if species in ["short","long","mage"] else "guard" if species.begins_with("guard") else species
     sheet=load(PATH+"images/monsters/finale/"+key+".png")
     y_phase=fmod(absf(global_position.x)*.013,TAU)
+    authored_defeat=AuthoredDefeat.for_species(species)
+    if authored_defeat!=null:
+        add_child(authored_defeat)
+    _connect_live_body()
 func _exit_tree():art.n=null
 func setup(audio_bus:String):bus=audio_bus
 func val(index:int)->int:return values[index] if index<values.size() else 0
@@ -88,6 +128,7 @@ func begin_move(key:String,points:PackedVector2Array,fast:bool)->int:
     if beat_no==1:
         since=9
         if TIMES[key].x>.4:sound("wind",-10.0,1.21 if species in ["chirou","agent"] else .85)
+    _sample_live_body()
     return ticket
 func phase()->float:
     if motion=="idle":return 0
@@ -100,6 +141,7 @@ func contact(id:int):
     landed=true
     age=TIMES[motion].x
     since=0
+    _sample_live_body()
     var final_hit:=beat_no==beat_count
     var pitch:=1.0
     if beat_count>1:pitch=[1.0,1.05946,1.18921,1.33484,1.49831,1.5874,1.7818,2.0][mini(7,beat_no-1)] if motion=="gem" else .97+.021*((beat_no-1)%4)
@@ -114,12 +156,23 @@ func hurt():
 func fall():
     if dead:return
     dead=true
+    if live_body!=null:live_body.hide()
+    if live_shadow!=null:live_shadow.hide()
     ticket+=1
     motion="idle"
     landed=false
     death_age=0
     sound("exit_"+("guard" if species.begins_with("guard") else species),-1.5)
+    if authored_defeat!=null:
+        echoes.clear()
+        z_index=0
+        authored_defeat.begin(clock+y_phase)
+        queue_redraw()
 func _process(dt:float):
+    if dead and authored_defeat!=null:
+        death_age+=dt
+        if authored_defeat.sample(death_age):set_process(false)
+        return
     clock+=dt
     hurt_age+=dt
     cue_age+=dt
@@ -144,8 +197,10 @@ func _process(dt:float):
             beat_count=1
             z_index=0
             pace=1
+    _sample_live_body()
     queue_redraw()
 func _draw():
-    if sheet:
+    if sheet and not (dead and authored_defeat!=null):
+        art.overlays_only=live_body!=null and not dead
         art.render(self)
         art.n=null

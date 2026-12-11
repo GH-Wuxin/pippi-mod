@@ -105,6 +105,7 @@ public sealed class ShortNote : LateActor
 {
     internal bool Medley {get;set;}
     protected override string Art=>"short";
+    public override float DeathAnimLengthOverride => 1.36f;
     public override int MinInitialHp=>Medley?Rules.Hp(36,64):Rules.Hp(51,92);
     private int uses;
     private int Hits=>Math.Min(W?6:4,(W?3:2)+uses);
@@ -118,6 +119,7 @@ public sealed class LongNote : LateActor
 {
     internal bool TailFirst {get;set;}
     protected override string Art=>"long";
+    public override float DeathAnimLengthOverride => 2.21f;
     public override int MinInitialHp=>Rules.Hp(89,159);
     private bool holding,broken;
     private int Release=>broken?H(12,17):H(30,42);
@@ -158,6 +160,7 @@ public sealed class LongNote : LateActor
 public sealed class OffsetMage : LateActor
 {
     protected override string Art=>"mage";
+    public override float DeathAnimLengthOverride => 4.86f;
     public override int MinInitialHp=>Rules.Hp(197,368);
     protected override Task Rule()=>Apply<OffsetSwingPower>();
     private MoveState Tune(string id)=>new(id+"_MOVE",t=>Gesture("tune",[],async ()=>{
@@ -174,6 +177,7 @@ public abstract class LaneGuard : LateActor
 {
     protected abstract int Lane {get;}
     protected override string Art=>"guard"+"dfjk"[Lane];
+    public override float DeathAnimLengthOverride => 2.54f;
     public override int MinInitialHp=>Rules.Hp(75,148);
     protected override Task Rule()=>Apply<KeyChartPower>();
     private static readonly string[] Chart=["1001","0211","3400","0123","1041","5555"];
