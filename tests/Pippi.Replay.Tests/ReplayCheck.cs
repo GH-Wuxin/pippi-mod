@@ -316,6 +316,12 @@ public static partial class ReplayCheck
             var fixture = new CombatCheck(player, choices);
             if (suite.EndsWith("-score-turns", StringComparison.Ordinal))
                 await fixture.VerifyScoreTurns(light);
+            else if (suite.EndsWith("-grip-tape", StringComparison.Ordinal))
+                await fixture.VerifyGripTape(light);
+            else if (suite.EndsWith("-common-expansion", StringComparison.Ordinal))
+                await fixture.VerifyCommonExpansion(light);
+            else if (suite.EndsWith("-uncommon-expansion", StringComparison.Ordinal))
+                await fixture.VerifyUncommonExpansion(light);
             else if (suite.EndsWith("-115-damage"))
                 await fixture.VerifyDamagePreview115(light);
             else if (suite.EndsWith("-december-cards"))

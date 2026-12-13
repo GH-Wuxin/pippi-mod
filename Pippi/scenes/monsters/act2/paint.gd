@@ -43,7 +43,7 @@ func draw_frame(actor):
     u=n.phase()
     kind=n.motion
     d=n.death_age
-    hit=pulse(n.hit_age,0,.035,.065,.24) if not n.dead else 0
+    var response:=recoil_transform(n.hit_age,1.0-smoothstep(0,.14,d))
     back=smoothstep(1.01,1.92,u)
     go=smoothstep(.30,.98,u)*(1-back)
     kick=pulse(u,.73,1,1.08,1.49)
@@ -61,7 +61,7 @@ func draw_frame(actor):
     fade_out=smoothstep(.18,.91,d)
     accent={"cherry":RED,"orange":GOLD,"banana":LEMON,"giant":Color("ff7454"),"roll_grub":GOLD,
         "key_x":BLUE,"key_z":ROSE,"ghost":MINT if n.pending else LILAC}[n.species]
-    root=pose_at(Vector2(hit*(10+4*sin(n.hit_age*91)),0))
+    root=response
     match n.species:
         "cherry":cherry()
         "orange":orange()
@@ -71,7 +71,7 @@ func draw_frame(actor):
         "key_z","key_x":keycap()
         "ghost":ghost()
     root=Transform2D.IDENTITY
-    if hit>.01:ring(n.marker,57+21*(1-hit),alpha(IVORY,.6*hit),3)
+    if hit>.01:ring(response*n.marker,57+21*(1-hit),alpha(IVORY,.6*hit),3)
     if n.dead:
         if d<.46:glints(n.marker,d/.46,accent,78)
     else:contacts()
@@ -162,7 +162,7 @@ func cherry():
         var stride:=sin(clock*14)*go if running else 0.0
         piece(Rect2(103,398,91,103),Vector2(166,415),p+spin(Vector2(j*29+stride*j*12,44-abs(stride)*9)*s,rot),.43*s,rot+stride*j*47+go*24,1 if j<0 else -1)
     var stem_poly:=poly([4,255,270,255,270,353,121,350,84,385,54,440,68,506,2,506])
-    piece(Rect2(),Vector2(39,478),stem,.37*s,rot-8+8*sin(clock*2.6)+19*wind+17*kick+19*Strike.settle(u)*float(dive),1,1,WHITE,stem_poly)
+    piece(Rect2(),Vector2(39,478),stem,.37*s,rot-8+8*sin(clock*2.6)-26*hit+19*wind+17*kick+19*Strike.settle(u)*float(dive),1,1,WHITE,stem_poly)
     ring(p,66*s,alpha(RED,.45+.2*breath),4)
     piece(Rect2(6,7,247,248),Vector2(130,133),p,.525*s,rot,1-squash,1+squash)
 
@@ -172,7 +172,7 @@ func orange():
     var rolling:=kind=="roll"
     var altitude:float=n.height*54
     var p:=Vector2(16*wind+125*d,-95-altitude+3*breath+93*fade_out-65*arc(d/.72))
-    var rot:=6*sway+420*d
+    var rot:=6*sway+17*hit+420*d
     if rolling or dropping:
         var dest:=goal()+Vector2(25,0)
         if rolling:dest=Vector2(maxf(dest.x,-246),-84)
@@ -218,7 +218,7 @@ func banana_piece(p:Vector2,s:float,rot:float):
 func banana():
     var swing:=sin(clock*2.7)
     var p:=Vector2(11*swing+13*wind,-125+7*breath+10*kick-24*wind+120*fade_out)
-    var rot:=5*swing+12*wind-13*kick+45*d
+    var rot:=5*swing+12*wind-13*kick-14*hit+45*d
     var s:=1-.85*fade_out
     n.marker=p
     shadow(74)
@@ -284,7 +284,7 @@ func giant_arm(p:Vector2,tilt:float,side:int,s:float,down:float,lift:float,activ
         var weight:float=n.transfer(n.phase()) if far==(n.step!=2) else 1-n.transfer(n.phase())
         lead*=weight
         ready*=weight
-    var elbow:=tilt+lerpf(22+43*ready if far else 9-62*ready,39 if far else 51,lead)+side*2*breath
+    var elbow:=tilt+lerpf(22+43*ready if far else 9-62*ready,39 if far else 51,lead)+side*(2*breath-9*hit)
     var joint:=Vector2(393,107)
     var grip:=Vector2(462,207)
     var hand:=shoulder+spin((grip-joint)*Vector2(side,1)*.62*s,elbow)
@@ -293,7 +293,8 @@ func giant_arm(p:Vector2,tilt:float,side:int,s:float,down:float,lift:float,activ
     if behind:return
     if not active and n.loss_age>=.69:return
     var contact:=giant_joint(p,tilt,s,-101 if far else -27,26)
-    var start_angle:=deg_to_rad((-108+20*ready if far else -59-23*ready)+tilt+side*2.5*breath)
+    var drift:=side*(2.5*breath+13*hit)+4*sin(clock*3.05-.6*side)*(1.0-ready)
+    var start_angle:=deg_to_rad((-108+20*ready if far else -59-23*ready)+tilt+drift)
     # The shaft foreshortens near the skin. Give the wrist its fastest turn
     # here as well, so the projected tip keeps gaining speed until impact.
     var angle:=lerp_angle(start_angle,(contact-hand).angle(),wrist_turn(down,far))
@@ -348,7 +349,7 @@ func giant():
     var left:bool=n.step!=2 or not n.paired
     var alt_lift:float=n.raised
     if kind=="lift":alt_lift=smoothstep(.10,.96,u)
-    var tilt:=2.2*sway+7*wind-6*kick+58*fade_out
+    var tilt:=2.2*sway+7*wind-6*kick+4*hit+58*fade_out
     var s:=1-.74*fade_out
     # Rock the weight onto either foot without lifting the whole barrel.
     var feet:=maxf(giant_joint(V,tilt,s,-86,110).y,giant_joint(V,tilt,s,82,110).y)
@@ -444,13 +445,13 @@ func keycap():
     var down:=Strike.strike(u,touch,1.30,.075 if n.alt else .12,.66 if n.alt else .87) if fire else 0.0
     var bounce:=pulse(u,1.30,1.55,1.57,1.91)*(1.0 if n.alt else .52) if fire else 0.0
     var lift:=pulse(u,.07,.63,1.05,1.93) if kind=="release" else 0.0
-    var press:float=down*34-lift*18+2*breath-4*bounce
+    var press:float=down*34-lift*18+2*breath-4*bounce+hit*13*(1-down)
     var s:=1-.86*fade_out
     var base:=Vector2(0,-43+44*fade_out)
     piece(Rect2(2,267,255,244),Vector2(129,427),base,.58*s,0,1,1-press/87)
     var side:=1 if n.alt else -1
     var p:=Vector2(0,-110+press)+Vector2(side*227*d,-160*arc(d/.65)+162*d)
-    var tilt:=side*(1.6*sway+2*down+540*d)
+    var tilt:=side*(1.6*sway+2*down+540*d)+6*hit*(1-down)
     n.marker=p
     if lift>0:
         ring(p,81+12*lift,alpha(accent,lift*.64),3)
@@ -468,7 +469,7 @@ func keycap():
     # Keep them together through the first part of the spring return.
     var f:float=n.solo
     var wobble:=sin(clock*(23+9*f))*(1+3*f)
-    var gap:=18+7*breath+13*lift+13*bounce
+    var gap:=18+7*breath+13*lift+13*bounce+9*hit
     if fire:
         var raise:=smoothstep(0,touch*.59,u)
         gap=(gap+28*raise)*(1-Strike.drive(u/touch,.50,1.88)) if u<=1 else gap*smoothstep(1.21,1.66,u)
@@ -554,13 +555,13 @@ func ghost():
         for j in 5:
             var f:=fmod(clock*.34+j*.2,1)
             dot(star+Vector2(sin(j*3+clock)*28,-f*96),2.2,alpha(MINT,arc(f)))
-    var p:=Vector2(-14+7*sway-32*go+19*wind,-193+float_y-(28*go if fade else 0))
+    var p:=Vector2(-14+7*sway-32*go+19*wind+18*hit,-193+float_y-12*hit-(28*go if fade else 0))
     p=album.lerp(p,up)+Vector2(30*d,132*fade_out)
     n.marker=p
     var s:float=(.63+.017*breath-.07*hit)*(.36+.64*up)*(1-.77*fade_out)
     var tint:=Color(.66,1.27,1.01) if n.pending else Color(1.02,.97,1.10)
     tint.a=up*(1-fade_out)*(.84+.12*breath)
-    var rot:=4*sway+11*wind-12*kick-52*fade_out
+    var rot:=4*sway+11*wind-12*kick+12*hit-52*fade_out
     spirit(p,s,rot,tint)
     var wrist:=p+Vector2(9,41)*up+Vector2(-50*go,14*kick-30*wind)
     piece(Rect2(),Vector2(470,335),wrist,.51*(1-.7*fade_out),-12+12*drift+30*go-18*wind,1,1,tint,

@@ -26,6 +26,41 @@ var travel := V
 var anchor := V
 var width := 76.0
 
+# Angular frequency, horizontal travel, lift and lean for each material.
+# The two components are the sine and cosine coefficients of a damped
+# spring. A second impact adds velocity without resetting the position.
+const RESPONSE := {
+    "serpent": Vector4(18,6,0,3), "tick": Vector4(32,13,10,11),
+    "stack": Vector4(19,7,1,3), "clover": Vector4(15,2,0,4),
+    "mouse": Vector4(25,7,3,4), "bird": Vector4(27,9,8,5),
+    "monkey": Vector4(22,8,4,4), "clam": Vector4(16,5,0,1),
+    "cherry": Vector4(27,12,8,2), "orange": Vector4(21,8,4,1),
+    "banana": Vector4(18,9,5,2), "roll_grub": Vector4(24,7,2,1),
+    "giant": Vector4(15,4,0,0), "ghost": Vector4(14,0,0,0),
+    "key_z": Vector4(26,0,0,0), "key_x": Vector4(34,0,0,0)
+}
+var _response := Vector4.ZERO
+var _spring := Vector2.ZERO
+
+func _sample_spring(age: float) -> Vector2:
+    var phase := _response.x * age
+    if phase >= 12.0: return Vector2.ZERO
+    return _spring.rotated(-phase) * exp(-.52 * phase)
+
+func impulse(species: String, previous_age: float) -> void:
+    _response = RESPONSE[species]
+    _spring = _sample_spring(previous_age)
+    _spring.y = minf(2.42, _spring.y + 1.96)
+
+func recoil_transform(age: float, weight := 1.0) -> Transform2D:
+    hit = _sample_spring(age).x * weight
+    return pose_at(Vector2(_response.y, -_response.z) * hit, _response.w * hit)
+
+func idle_accent(period: float, span: float, offset := 0.0) -> float:
+    var f := fposmod(clock + n.seed_phase + offset, period) / span
+    var active := smoothstep(0, .37, u) * (1.0 - smoothstep(1.53, 2.0, u))
+    return pulse(f,0,.23,.41,1.0) * (1.0 - active) * (1.0 - smoothstep(0,.07,dying))
+
 static func pulse(t: float,a: float,b: float,c: float,d: float) -> float:
     return Curves.pulse(t,a,b,c,d)
 
@@ -124,7 +159,7 @@ func draw_frame(actor) -> void:
     u=actor.phase()
     if kind in ["bite","snap","down","encore","hop_back","finale_back"]:u=actor.stroke(u,.49)
     dying=actor.death_age if actor.dead else 0.0
-    hit=pulse(actor.hit_age,0,.042,.09,.29)
+    var response:=recoil_transform(actor.hit_age)
     breath=sin(clock*3.2+actor.seed_phase)
     beat=pulse(u,.58,1.0,1.06,1.73)
     recoil=pulse(u,.0,.48,.52,.99)
@@ -135,8 +170,8 @@ func draw_frame(actor) -> void:
     travel=V
     anchor=Vector2(0,-92)
     width=70
-    var shift := Vector2(hit*12,-hit*6)
-    var roll := 9.0*hit
+    var shift := response.origin
+    var roll := rad_to_deg(response.get_rotation())
     if actor.dead:
         var t := soft(dying/.34)
         shift += Vector2(29*t,20*t-28*arc(dying/.34)-6*arc((dying-.34)/.14))

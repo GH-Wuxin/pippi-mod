@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Encounters;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
@@ -35,6 +36,9 @@ public sealed class MainMenuEncounter() : CustomEncounterModel(RoomType.Boss)
     public override IEnumerable<MonsterModel> AllPossibleMonsters => [ModelDb.Monster<MainMenuBoss>()];
     protected override IReadOnlyList<(MonsterModel,string?)> GenerateMonsters() =>
         [(ModelDb.Monster<MainMenuBoss>().ToMutable(),null)];
+    public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
+        new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
+            [MainFile.ResPath + "/scenes/monsters/main_menu/backstage.tscn"], null!);
     public override string BossNodePath => MainFile.ResPath+"/images/monsters/main_menu/map";
     public override string CustomRunHistoryIconPath => BossNodePath+".png";
     public override string CustomRunHistoryIconOutlinePath => BossNodePath+"_outline.png";
@@ -100,6 +104,8 @@ public sealed class MainMenuBoss : RhythmMonster
         // The native combat banner sounds on this frame. Leave room for its
         // attack before the greeting, without delaying the action queue.
         var speed=SaveManager.Instance.PrefsSave.FastMode;
+        // The backdrop watches this live actor, never the bestiary or the projected intent.
+        Stage?.AddToGroup("pippi_osu_performer");
         Stage?.Call("enter_menu",speed==FastModeType.Normal ? .98 : speed==FastModeType.Instant ? 0 : .58,
             speed!=FastModeType.Normal);
         return Task.CompletedTask;

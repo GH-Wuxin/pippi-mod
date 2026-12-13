@@ -74,13 +74,13 @@ func serpent() -> void:
     dot(ball,14,INK)
     dot(ball,11.5,IVORY.lerp(Color("aba895"),defeat_phase(.565,.73)))
     dot(ball+Vector2(-3,-3),4*(1.-.55*signal_loss),WHITE.lerp(IVORY,signal_loss))
-    var jaw:=.08+.035*breath+hit*.48+drop*.2
+    var jaw:=.08+.035*breath+maxf(0,hit)*.48+drop*.2+.13*idle_accent(3.9,.67)
     if biting: jaw+=.94*smoothstep(.01,.53,u)*(1-Strike.drive(u,.80,1.7))+.22*pulse(u,1.08,1.26,1.31,1.87)
     if kind=="slide": jaw+=.23*glide
     jaw=lerpf(jaw,.67,defeat_phase(0,.046))
     jaw=lerpf(jaw,.024,defeat_phase(.052,.149))
     jaw+=.11*lift_d(.271,.389)
-    var initial:=3*breath+10*rear-17*thrust+6*turn
+    var initial:=3*breath+8*hit-6*idle_accent(3.9,.91,.15)+10*rear-17*thrust+6*turn
     var skull:=pose_at(head,initial+24*neck_jolt-(15+initial)*slack+10*lift_d(.292,.44))
     var hinge:=skull*Vector2(-5,4)
     var lower:=skull*pose_at(Vector2(-5,4),-6-37*jaw)

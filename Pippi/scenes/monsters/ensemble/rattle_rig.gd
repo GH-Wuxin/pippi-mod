@@ -26,6 +26,10 @@ var loose:=0.0
 var startled:=0.0
 var dying_roll:=0.0
 var roll_side:=0.0
+var _swing_offset := Vector2.ZERO
+var _swing_speed := Vector2.ZERO
+var _prior_mounts := PackedVector2Array()
+var _swing_clock := -1.0
 var jump:=0.0
 var tilt:=0.0
 var shift:=0.0
@@ -69,7 +73,7 @@ func render(actor):
         bob=-15*wind+18*slam-4*loose
         tilt=wind*.06-slam*.16
         lift=30*wind
-    elif roll_side!=0:
+    elif kind.begins_with("roll_"):
         shift=roll_side*(18*slam-12*wind)
         lean=roll_side*(15*slam-10*wind-4*loose)
         tilt=roll_side*(.16*slam-.08*wind)
@@ -122,10 +126,10 @@ func render(actor):
 
 func body():
     tex=BODY
-    var coat:=Vector2(shift*.36,-69+bob*.48-19*jump)
+    var coat:=Vector2(shift*.36+3.6*sin(clock*1.75),-69+bob*.48-19*jump+2.4*sin(clock*3.5+.62))
     for i in 2:
         var s:float=i*2-1
-        var raised:float=lift if (i==0 and roll_side<=0) or (i==1 and roll_side>0) else 0.0
+        var raised:float=lift*(.5+.5*s*roll_side) if kind.begins_with("roll_") else (lift if i==0 else 0.0)
         var foot:=Vector2(s*36+shift*.09,-2-raised-41*jump)
         foot.x+=s*jump*12
         soles[i]=foot
@@ -269,7 +273,31 @@ func glow(p:Vector2,i:int,amount:float):
         var pt:=p+Vector2.from_angle(j*TAU/3+clock*1.6)*32
         dot(pt,1.9,Color(IVORY,amount))
 
+# Inertia of the free bead follows movement of its own eyelet. Sample once
+# per actor clock, even if the canvas redraws twice on a contact frame.
+func _follow_mounts():
+    var dt:float=clock-_swing_clock
+    if _swing_clock>=0 and dt>0.0 and dt<.12 and not n.dead:
+        for i in 2:
+            var delta:Vector2=mounts[i]-_prior_mounts[i]
+            var impulse:float=(-delta.x+.28*(2*i-1)*delta.y)/109.
+            _swing_offset[i]=clampf(_swing_offset[i]+impulse,-.62,.62)
+            _swing_speed[i]+=clampf(impulse*3.5,-2.0,2.0)
+        # Analytic damped pendulum. No frame-rate-dependent integration.
+        var decay:=exp(-5.5*dt)
+        var cs:=cos(13.5*dt)
+        var sn:=sin(13.5*dt)
+        var prev:=_swing_offset
+        _swing_offset=(prev*cs+_swing_speed*(sn/13.5))*decay
+        _swing_speed=(_swing_speed*cs-prev*(13.5*sn))*decay
+    elif dt>=.12:
+        _swing_offset=Vector2.ZERO
+        _swing_speed=Vector2.ZERO
+    _swing_clock=clock
+    _prior_mounts=PackedVector2Array(mounts).duplicate()
+
 func cords():
+    _follow_mounts()
     tex=FACE
     var old:=root
     var tie_local:=Vector2(0,112-26*tug+12*slam+4*sin(clock*4))
@@ -282,24 +310,27 @@ func cords():
         var s:float=i*2-1
         var lag:=sin(clock*3.5-.93+i*.61)
         var anchor_local:=Vector2(-93 if i==0 else 98,3)
-        var swing:=deg_to_rad(s*(33+9*sin(clock*2.1+i))+.21*tail+12*lag)
+        var swing:=deg_to_rad(s*(33+9*sin(clock*2.1+i))+.21*tail+12*lag)+_swing_offset[i]*(1-knot)
         var free:=anchor_local+Vector2(sin(swing),cos(swing))*109
         var tap_time:float=n.side_age[i]
         var flick:=pulse(tap_time,0,.087,.102,.273)
-        var take:=Strike.strike(u,.70 if kind=="thunder" else (.47 if kind=="opening" else .26),1.82,.085,.89)
+        var take:=Strike.strike(u,.72 if kind=="thunder" else (.55 if kind=="opening" else .43),2.06,.067,.90)
+        var rebound:=sin(PI*smoothstep(1.0,1.31,u))
         var active:bool=(i==0 and kind in ["opening","roll_red"]) or (i==1 and kind=="roll_blue") or kind=="thunder"
         var hand_weight:=1.0
         if kind in ["roll_red","roll_blue"]:
             hand_weight=(1+roll_side*s)*.5
             active=hand_weight>.001
+            free+=Vector2(s*14*slam,-29*slam+13*loose)*(1.0-hand_weight)
         if active:
             take*=hand_weight
             var raise:=smoothstep(0,.62 if kind=="thunder" else .4,u)*(1-smoothstep(1.05,1.72,u))
             free=free.lerp(anchor_local+Vector2(s*89,-74 if kind=="thunder" else -43),raise*hand_weight)
             free=free.lerp(Vector2(-59 if i==0 else 63,22),take)
             free.y-=48*arc(take)
+            free+=Vector2(s*11,-14)*rebound*hand_weight
             tension[i]=take
-        elif kind in ["opening","roll_red","roll_blue"]:
+        elif kind=="opening":
             free+=Vector2(s*13*slam,-28*slam+16*loose)
         if kind=="unwind":
             free=free.lerp(anchor_local+Vector2(s*98,-22),slam)
@@ -331,7 +362,7 @@ func cords():
         var dist:float=mounts[i].distance_to(ends[i])
         var length:float=lerpf(93,dist+5,knot)
         if n.dead:length=lerpf(length,dist+4,dying_roll)
-        braid(mounts[i],ends[i],length,s*.22+.25*sin(clock*3.5+i),i)
+        braid(mounts[i],ends[i],length,s*.22+.25*sin(clock*3.5+i)+.65*_swing_offset[i],i)
         if knot>.001:
             braid(ends[i],rings[i],ends[i].distance_to(rings[i])+knot*3,s*.45,i)
     if knot>.02:
@@ -356,8 +387,10 @@ func effects():
     # the same frame as native damage. A tangled finish has a little puff.
     var heavy:=kind=="thunder"
     var weak:=kind=="muffle"
-    if kind!="idle" and kind!="unwind" and u>.80 and u<1.0:
-        var q:=Strike.flight(u,.80)
+    var progress:float=n.phase()
+    var start:=.16 if n.beat_no>1 else .80
+    if kind!="idle" and kind!="unwind" and progress>start and progress<1.0:
+        var q:=Strike.flight(progress,start)
         for target in n.targets:
             var end:Vector2=target+Vector2(76,1)
             var dir:Vector2=(end-centre).normalized()

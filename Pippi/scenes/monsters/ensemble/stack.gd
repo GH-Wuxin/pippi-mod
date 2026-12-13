@@ -39,6 +39,8 @@ func paint() -> void:
     for i in count:
         var a:=clampf(pile-i,0,1)
         var wobble:=sin(clock*2.7-i*.43)*(1.0+i*.35)
+        var lag:=_sample_spring(maxf(0,n.hit_age-.013*i)).x
+        wobble+=1.65*i*(lag-hit)*(1-smoothstep(0,.12,dying))
         var p:=top+Vector2(7*i+wobble,-17*i)
         if rebuild: p+=Vector2(9*sin(i*3.0),-22*(i+1)*(1-a))
         if jump and i==n.count-n.launches-1 and not n.landed and not n.targets.is_empty():

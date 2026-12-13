@@ -85,13 +85,52 @@ func draw_cherry(p:Vector2,s:float,rot:float,glow:float):
         poly([1016,67,1254,67,1254,675,871,675,871,403,972,315,995,276]))
 
 func leg(base:Vector2,side:int,flying:float,coil:float):
-    var x:=side*(79+12*coil)
-    var foot:=base+Vector2(x,61-7*coil-19*flying)
-    var rot:=3*breath+side*(17*flying-8*coil)+side*death*197
+    var foot:=base+Vector2(side*(79+11*flying),61-19*flying)
+    var rot:=1.35*breath+side*(17*flying-6*coil)+side*death*197
     foot+=Vector2(side*155*death,58*sink-83*arc(death/.68))
     part(Rect2(),Vector2(969,1174),pose_at(foot,rot,1.0,1.0-.12*coil),.192*(1-.55*sink),
         Color(.79,.79,.86) if side<0 else WHITE,
         poly([797,1122,913,1041,926,770,1064,723,1254,724,1254,1254,801,1254]))
+
+var _front_rim:=PackedVector2Array([
+    Vector2(0,212),Vector2(50,256),Vector2(74,276),Vector2(86,247),Vector2(108,222),
+    Vector2(135,207),Vector2(164,199),Vector2(170,203),Vector2(157,259),Vector2(189,236),
+    Vector2(202,239),Vector2(219,262),Vector2(242,329),Vector2(245,348),Vector2(263,323),
+    Vector2(307,295),Vector2(322,296),Vector2(339,352),Vector2(344,377),Vector2(390,385),
+    Vector2(401,331),Vector2(411,325),Vector2(437,339),Vector2(466,370),Vector2(471,389),
+    Vector2(593,377),Vector2(604,338),Vector2(626,256),Vector2(636,253),Vector2(671,278),
+    Vector2(691,304),Vector2(707,340),Vector2(726,329),Vector2(738,263),Vector2(757,255),
+    Vector2(771,256),Vector2(793,272),Vector2(803,274),Vector2(797,244),Vector2(802,197),
+    Vector2(815,195),Vector2(841,210),Vector2(860,238),Vector2(902,203),Vector2(921,267),
+    Vector2(849,518),Vector2(608,531),Vector2(193,531),Vector2(0,375)])
+
+# Extend the painted inside of the bowl to the hinge on either side. Both
+# edges follow the same lid transform as the teeth, including recoil.
+func palate(jaw:Transform2D):
+    var vertices:=PackedVector2Array()
+    var uv:=PackedVector2Array()
+    var colors:=PackedColorArray()
+    var indices:=PackedInt32Array()
+    for i in 25:
+        var x:=i/12.0-1.0
+        var edge:=x*x
+        var top:=jaw*Vector2(129*x,-39+45*edge)
+        var bottom:=Vector2(134*x,-22+26*edge)
+        for j in 4:
+            var f:=j/3.0
+            var q:=top.lerp(bottom,f)
+            q.x+=sin(f*PI)*7*x
+            vertices.append(root*q)
+            uv.append(Vector2(453+x*(239+63*f),116+22*edge+65*f)/1254.0)
+            var light:=.63+.38*f+.36*edge-.42*pow(edge,9)
+            colors.append(Color(light,light*.96,light))
+            if i>0 and j>0:
+                var k:=i*4+j
+                indices.append_array(PackedInt32Array([k-5,k-4,k-1,k-1,k-4,k]))
+    n.draw_set_transform(V)
+    RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(),indices,vertices,colors,uv,
+        PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+
 func platter():
     var bite:=kind=="pounce"
     var lash:=kind in ["catch","graze"]
@@ -102,10 +141,10 @@ func platter():
     # One hop for the entire meal. Feet stay planted during the bites.
     var body_u:float=n.body_phase(u)
     var jaw_u:float=n.stroke(u,.53)
-    var lunge:=Strike.rush(body_u,.80) if bite else 0.0
+    var lunge:=Strike.rush(body_u,.755) if bite else 0.0
     var home:=Strike.retreat(body_u) if bite else 0.0
     var travel:=lunge*(1-home)
-    var wind:=Strike.wind(body_u,.49,.80) if bite else Strike.wind(u,.52,.77) if lash else 0.0
+    var wind:=Strike.wind(body_u,.52,.75) if bite else Strike.wind(u,.52,.77) if lash else 0.0
     var lift:=arc(lunge)*(1-home)+.51*arc(home)
     var reach:=270.0
     if not n.targets.is_empty():
@@ -114,26 +153,32 @@ func platter():
     var recoil:=Strike.settle(u) if bite or lash or eat else 0.0
     var chew:=0.0
     if bite and n.beat_no>1 and u<1:
-        chew=arc(u)
-        recoil=.75*(1-smoothstep(0,.42,u))
+        chew=sin(PI*smoothstep(0,.98,u))
+        recoil=Strike.settle(1.0+u)*(.96+.04*cos(n.beat_no*PI))
+        recoil=lerpf(recoil,Strike.settle(u),smoothstep(.55,.96,u))
     var up:=Strike.strike(u,.58,2.14,.07,.84) if toss else 0.0
     var coil:=wind+.72*recoil+(.7*Strike.wind(u) if toss else 0.0)
-    var y:float=10*coil-lift*68-12*chew-37*up
-    var ground:=Vector2(66*wind-reach*travel+32*chew-9*recoil,y)
+    # The feet travel during the jump only. The jaw can draw back for the
+    # next bite while the soles remain planted on the same patch of floor.
+    var jump_x:float=-reach*travel
+    var stance:=Vector2(jump_x+14.0*arc(travel)*(1-2*home),-65-56*lift)
+    var y:float=10*coil-lift*68-9*chew-22*up
+    var ground:=Vector2(29*wind+jump_x+23*chew-8*recoil,y)
     var body:=ground+Vector2(0,-65)
-    oval(Vector2(ground.x,0),Vector2(121-42*lift,11),Color(0,0,0,.30))
+    oval(Vector2(jump_x,0),Vector2(121-42*lift,11),Color(0,0,0,.30-.1*lift))
     if bite and body_u>.8 and body_u<1.18 and n.beat_no<=2:
         var a:float=1-smoothstep(.99,1.18,body_u) if n.beat_no==1 else 1-smoothstep(0,.32,u)
         for j in 4:line(body+Vector2(88,-57+24*j),body+Vector2(135+55*j,-49+24*j),tint(IVORY,.46*a),3)
-    for side in [-1,1]:leg(body,side,lift,coil)
+    for side in [-1,1]:leg(stance,side,lift,coil)
     var p:=body+Vector2(0,-38+2.7*breath+13*recoil+85*sink)
-    var tilt:=2*drift-8*wind+12*travel-11*chew+6*miss+4*up
+    var tilt:=2*drift-8*wind+12*travel-10*chew+6*miss+4*up+3.6*recoil
     var open:=.34+.052*breath+.08*hungry
     if eat:open+=.57*smoothstep(0,.54,u)-.98*Strike.strike(u,.84,2.13,.19,.92)
-    if bite:open+=(.72 if n.progress!=2 else .57)*smoothstep(0,.57,jaw_u)-1.03*Strike.strike(jaw_u,.76,1.45,.15,.90)
+    var gape:=.72 if bite and n.progress!=2 else .57
+    if bite:open+=gape*smoothstep(0,.57,jaw_u)-1.03*Strike.strike(jaw_u,.76,1.45,.15,.90)
     if lash:open+=.42*pulse(u,0,.60,1.15,1.84)
     if toss:open+=.55*pulse(u,.2,.94,1.11,1.67)
-    if bite or eat:open-=.57*smoothstep(1.18,1.90,body_u)
+    if bite or eat:open-=gape*smoothstep(1.18,1.90,body_u)
     open=clampf(open-.42*miss,0,1)
     var scale:=1.0+.07*hungry-.47*sink
     var frame:=pose_at(p,tilt,scale*(1+.048*coil),scale*(1-.055*coil))
@@ -145,39 +190,25 @@ func platter():
         for j in 7:
             var f:=fmod(clock*.79+j*.271,1)
             var q:=frame*Vector2((j-3)*42+6*sin(7*f+j),-30-116*f)
-            oval(q,Vector2(3,9)*(.5+arc(f)),tint(HOT,arc(f)*hungry),12*sin(clock+j))
+            var glow:=arc(f)*hungry
+            dot(q,8*glow,tint(HOT,.23*glow))
+            oval(q,Vector2(2.8,6.5)*glow,tint(HOT,glow),12*sin(clock+j))
+            dot(q,1.8*glow,tint(IVORY,glow))
     if bite and travel>.26 and home<.01:
         for j in 3:
             var q:=p+Vector2(105,-43+j*31)
             line(q,q+Vector2(33+105*travel,8-7*j),tint(HOT,.63*travel),3.2)
-    # The dark palate bridges the moving back rim and the bowl. The front
-    # lip is painted a second time over the tongue root to keep it in the mouth.
+    # The outside corners must stay inside the rim when the lid comes down.
+    var seated:=smoothstep(-39,12,jaw_y)
+    var jaw:=pose_at(Vector2(lerpf(-5+6*chew,-1,seated),jaw_y)+Vector2(-105*death,-105*arc(death/.72)),
+        (7*wind-6*recoil-4*chew)*(1-seated)-68*death,1-.118*seated,1)
     var old:=root
     root=old*frame
-    var lip:=poly([4,208,47,239,69,192,91,197,123,278,150,238,174,232,213,295,252,333,293,294,329,297,337,358,375,362,391,311,431,314,470,369,578,342,620,247,657,259,699,315,738,285,763,196,793,196,822,231,844,176,906,179,922,290,809,516,608,531,196,531,0,355])
-    var fold:=close*117
-    var bowl:=poly([1,189+fold,70,128+fold,221,115+fold,468,103+fold,770,124+fold,918,186+fold,918,328,814,513,608,531,196,531,0,355])
+    var fold:=smoothstep(-58,6,jaw_y)
+    var bowl:=poly([0,195+50*fold,71,161+108*fold,154,144+62*fold,220,137+62*fold,468,105+40*fold,
+        756,132+65*fold,846,156+100*fold,918,190+60*fold,918,328,814,519,608,531,196,531,0,355])
     part(Rect2(),Vector2(453,272),pose_at(V),.326,WHITE,bowl)
-    # The back of the mouth stays attached as the upper rim lifts. Cover
-    # the teeth painted on the far rim with the shaded palate.
-    if not n.dead:
-        var roof:=minf(jaw_y,-40)
-        var throat:=poly([-134,roof+22,-101,roof-21,0,roof-43,103,roof-21,132,roof+20,126,-7,95,5,74,-5,37,-24,-5,-28,-43,-21,-81,-4,-106,4,-128,-7])
-        var saved:=root
-        root=saved*pose_at(Vector2(0,close*21),0,1-.085*close,1-.40*close)
-        var uv:=PackedVector2Array()
-        for q in throat:
-            uv.append(Vector2(463+q.x*.58,112+clampf((q.y-roof+40)/(47-roof),0,1)*62)/1254)
-        n.draw_set_transform_matrix(root)
-        n.draw_polygon(throat,PackedColorArray([Color(1.05,.9,.97)]),uv,tex)
-        oval(Vector2(0,roof+13),Vector2(86,24),Color(.14,.03,.12,.45))
-        oval(Vector2(4,roof+11),Vector2(66,18),Color(.11,.03,.12,.48))
-        for side in [-1,1]:
-            line(Vector2(side*127,roof+19),Vector2(side*121,-7),Color("331123"),10)
-            line(Vector2(side*123,roof+18),Vector2(side*117,-7),Color("993047"),6)
-            line(Vector2(side*120,roof+14),Vector2(side*117,roof*.56+5),Color("d65a62"),2)
-            line(Vector2(side*107,roof+13),Vector2(side*98,-7),Color("662338"),5)
-        root=saved
+    if not n.dead and seated<.98:palate(jaw)
     if n.progress==1:
         oval(Vector2(1,-8),Vector2(27+2*breath,8),Color("6c1426"))
         ring(Vector2(1,-10),12+2*breath,tint(HOT,.65),2)
@@ -191,10 +222,10 @@ func platter():
             var f:=j/24.0
             path.append(tip.lerp(Vector2(39,12),f)+Vector2(0,-arc(f)*(16+42*arc(t))))
         strip(path,Rect2(0,920,795,328),19+8*(1-t))
-        part(Rect2(),Vector2(453,272),pose_at(V),.326,WHITE,lip)
-    var jaw:=pose_at(Vector2(-5,jaw_y)+Vector2(-105*death,-105*arc(death/.72)),7*wind-6*recoil-68*death)
     part(Rect2(0,535,879,359),Vector2(425,789),jaw,.331,WHITE.lerp(Color(1.22,.83,.77),hungry))
-    if close>.02:part(Rect2(),Vector2(453,272),pose_at(V),.326,tint(WHITE,soft(close)),lip)
+    # Real tooth silhouettes occlude the tongue and the tucked lid. Blending
+    # the whole front rim here used to leave a second row of translucent teeth.
+    part(Rect2(),Vector2(453,272),pose_at(V),.326,WHITE,_front_rim)
     if hungry>.01:
         for x in [-47,57]:
             var eye:=jaw*Vector2(x,-61)
@@ -234,7 +265,8 @@ func tail(frame:Transform2D,lag:float):
             var h:=j/4.0
             var y:=lerpf(cut,1254,h)
             var p:=Vector2(27+t*184+lag*t*26,22+(y-1065)*.20)
-            p.y+=bend*(24*sin(clock*3.8-t*5)+17*sin(clock*2.6-t*7)-53*t+lag*18)
+            var drag:=lag*(1.0-.44*t)+.6*sin(clock*3.08-2.4*t)
+            p.y+=bend*(24*sin(clock*3.8-t*5)+17*sin(clock*2.6-t*7)-53*t+drag*22)
             pts.append(root*frame*p)
             uv.append(Vector2(1253*t,y)/1254.0)
             if i>0 and j>0:
@@ -267,12 +299,14 @@ func ghost():
         shock=(1-smoothstep(.0,.105,beat_age))*(.58 if n.last_note<n.hits else 1.25)
         snap+=.18*shock-.16*pulse(back,.52,.73,.81,1.0)
     var broken:=pulse(n.break_age,0,.058,.13,.54)
+    var loss:float=sin(minf(n.break_age,.81)*15.5)*exp(-4.9*n.break_age)
     var p:=Vector2(-32+6*drift+20*wind-32*snap+16*broken,-142+7*breath-8*wind+6*shock+21*broken+111*sink)
+    p+=Vector2(8*loss,12*loss)
     n.marker=p
     var size:=1-.88*sink
-    var frame:=pose_at(p,3*drift+8*wind-12*snap+9*broken+100*death,size*(1+.05*snap),size*(1-.065*shock))
+    var frame:=pose_at(p,3*drift+8*wind-12*snap+9*broken+6*loss+100*death,size*(1+.05*snap),size*(1-.065*shock))
     oval(Vector2(-6,0),Vector2(83+4*breath,9),Color(0,0,0,.29))
-    tail(frame,snap-.52*wind)
+    tail(frame,snap-.52*wind+.58*loss)
     var hood:=poly([4,0,1055,0,1055,245,900,310,862,494,818,607,714,628,642,852,493,853,415,917,387,917,342,856,199,820,28,570])
     part(Rect2(),Vector2(405,546),frame,.247,WHITE.lerp(Color(.76,.64,.94),broken),hood)
     var gain:float=n.progress/float(n.limit)

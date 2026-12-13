@@ -152,10 +152,13 @@ public static partial class ReplayCheck
             Check("Base bp50 caps at 18",CardPp()-ppBefore,18);
             await Play<BpFifty>(upgrade:true);
             await CardCmd.Exhaust(_context,await Add<StrikePippi>());
-            Check("Fresh bp50 adds independently after older copy is spent",CardPp()-ppBefore,21);
+            const int bpFiftyTotal = 18 + 3;
+            const int composureBase = 50;
+            Check("Fresh bp50 adds independently after older copy is spent",CardPp()-ppBefore,bpFiftyTotal);
             await Play<Supporter>();
+            int beforeComposure = CardPp();
             await Play<Composure>();
-            Check("Composure grants its reviewed base pp",CardPp()-ppBefore,50);
+            Check("Composure grants its reviewed base pp",CardPp()-beforeComposure,composureBase);
             var room=(CombatRoom)player.RunState.CurrentRoom!;
             await EmptyHand();
             await PlayerCmd.GainEnergy(8,player);
@@ -164,7 +167,7 @@ public static partial class ReplayCheck
             if(!finish.TryManualPlay(null))throw new InvalidOperationException("Cannot finish");
             await WaitFor(()=>room.ExtraRewards.ContainsKey(player),"Light pp reward");
             var reward=room.ExtraRewards[player].Single(x=>x.GetType().Name=="PpCombatReward").ToSerializable();
-            Check("Supporter boosts the base grade only",reward.GoldAmount,(int)(42*1.15m)+46);
+            Check("Supporter boosts the base grade only",reward.GoldAmount,(int)(42*1.15m)+bpFiftyTotal+composureBase);
         }
     }
 }

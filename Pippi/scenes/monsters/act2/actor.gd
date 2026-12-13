@@ -145,6 +145,7 @@ func recovering(id:int)->bool:
 
 func hurt():
     if dead:return
+    art.impulse(species,hit_age)
     hit_age=0
     if clock-last_hurt>.07:
         last_hurt=clock

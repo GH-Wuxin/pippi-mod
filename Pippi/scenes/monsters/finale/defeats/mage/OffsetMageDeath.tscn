@@ -1,25 +1,21 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/coat_body.png" id="art1"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/coat_hip_fold.png" id="art2"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/train_mid.png" id="art3"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/train_tip.png" id="art4"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/coat_left_tab.png" id="art5"]
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/finale/defeats/mage/trim.gd" id="trim"]
+
+[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/robe_folds.png" id="robe_folds"]
+[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/beard_and_sleeve.png" id="cloth_detail"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/thigh_lead.png" id="art6"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/shin_lead.png" id="art7"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/boot_lead.png" id="art8"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/thigh_support.png" id="art9"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/shin_support.png" id="art10"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/boot_support.png" id="art11"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/lead_upper.png" id="art12"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/lead_lower.png" id="art13"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/lead_drape_mid.png" id="art14"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/lead_drape_tip.png" id="art15"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/lead_hand.png" id="art16"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/support_upper.png" id="art17"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/support_lower.png" id="art18"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/support_hand.png" id="art19"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/beard.png" id="art20"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/face_hair.png" id="art21"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/hat_chamber.png" id="art22"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/hat_frame.png" id="art23"]
@@ -38,7 +34,6 @@
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/death_support_fold.png" id="art36"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/death_grounded_cloth.png" id="art37"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/death_hips_hem.png" id="art38"]
-[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/death_beard_fall.png" id="art39"]
 [ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/finale/defeats/mage/art/death_watch_edge.png" id="art40"]
 
 [sub_resource type="Animation" id="RESET"]
@@ -900,6 +895,7 @@ tracks/59/keys = {"times": PackedFloat32Array(0.0000000, 1.5333333), "transition
 _data = {&"RESET": SubResource("RESET"), &"death": SubResource("Death")}
 
 [node name="OffsetMageDeath" type="Node2D"]
+script = ExtResource("trim")
 
 [node name="Skeleton" type="Skeleton2D" parent="."]
 
@@ -1094,38 +1090,53 @@ bone_angle = 0.00000
 
 [node name="Art_coat_body" type="Sprite2D" parent="Skeleton/Hips/Spine"]
 position = Vector2(14.750000, -2.000000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.439, 0.436)
 z_as_relative = false
 z_index = 2
-texture = ExtResource("art1")
+texture = ExtResource("robe_folds")
+region_enabled = true
+region_rect = Rect2(20, 122, 628, 405)
+region_filter_clip_enabled = true
 
 [node name="Art_coat_hip_fold" type="Sprite2D" parent="Skeleton/Hips"]
 position = Vector2(12.500000, 10.250000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.425, 0.44)
 z_as_relative = false
 z_index = 1
-texture = ExtResource("art2")
+texture = ExtResource("robe_folds")
+region_enabled = true
+region_rect = Rect2(607, 820, 622, 208)
+region_filter_clip_enabled = true
 
 [node name="Art_train_mid" type="Sprite2D" parent="Skeleton/Hips/TrainAnchor/TrainMid"]
 position = Vector2(-9.000000, 21.000000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.264, 0.22)
 z_as_relative = false
 z_index = -4
-texture = ExtResource("art3")
+texture = ExtResource("cloth_detail")
+region_enabled = true
+region_rect = Rect2(3, 642, 649, 605)
+region_filter_clip_enabled = true
 
 [node name="Art_train_tip" type="Sprite2D" parent="Skeleton/Hips/TrainAnchor/TrainMid/TrainTip"]
 position = Vector2(-10.000000, 10.500000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.193, 0.202)
 z_as_relative = false
 z_index = -5
-texture = ExtResource("art4")
+texture = ExtResource("cloth_detail")
+region_enabled = true
+region_rect = Rect2(650, 732, 580, 364)
+region_filter_clip_enabled = true
 
 [node name="Art_coat_left_tab" type="Sprite2D" parent="Skeleton/Hips/TrainAnchor"]
 position = Vector2(-188.250000, 26.250000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.28, 0.257)
 z_as_relative = false
 z_index = -3
-texture = ExtResource("art5")
+texture = ExtResource("robe_folds")
+region_enabled = true
+region_rect = Rect2(108, 654, 401, 574)
+region_filter_clip_enabled = true
 
 [node name="Art_thigh_lead" type="Sprite2D" parent="Skeleton/Hips/ThighLead"]
 position = Vector2(-14.750000, 15.500000)
@@ -1171,10 +1182,13 @@ texture = ExtResource("art11")
 
 [node name="Art_lead_upper" type="Sprite2D" parent="Skeleton/Hips/Spine/ShoulderLead"]
 position = Vector2(-45.500000, 62.000000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.284, 0.295)
 z_as_relative = false
 z_index = 1
-texture = ExtResource("art12")
+texture = ExtResource("robe_folds")
+region_enabled = true
+region_rect = Rect2(738, 56, 451, 544)
+region_filter_clip_enabled = true
 
 [node name="Art_lead_lower" type="Sprite2D" parent="Skeleton/Hips/Spine/ShoulderLead/ElbowLead"]
 position = Vector2(23.000000, -27.250000)
@@ -1213,10 +1227,13 @@ texture = ExtResource("art17")
 
 [node name="Art_support_lower" type="Sprite2D" parent="Skeleton/Hips/Spine/ShoulderSupport/ElbowSupport"]
 position = Vector2(-53.250000, 38.750000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.28, 0.264)
 z_as_relative = false
 z_index = 7
-texture = ExtResource("art18")
+texture = ExtResource("cloth_detail")
+region_enabled = true
+region_rect = Rect2(633, 100, 608, 452)
+region_filter_clip_enabled = true
 
 [node name="Art_support_hand" type="Sprite2D" parent="Skeleton/Hips/Spine/ShoulderSupport/ElbowSupport/WristSupport"]
 position = Vector2(-21.250000, -2.750000)
@@ -1227,10 +1244,13 @@ texture = ExtResource("art19")
 
 [node name="Art_beard" type="Sprite2D" parent="Skeleton/Hips/Spine/Head/Beard"]
 position = Vector2(5.750000, 70.750000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.327, 0.34)
 z_as_relative = false
 z_index = 4
-texture = ExtResource("art20")
+texture = ExtResource("cloth_detail")
+region_enabled = true
+region_rect = Rect2(154, 5, 337, 619)
+region_filter_clip_enabled = true
 
 [node name="Art_face_hair" type="Sprite2D" parent="Skeleton/Hips/Spine/Head"]
 position = Vector2(44.750000, 5.750000)
@@ -1371,10 +1391,13 @@ visible = false
 
 [node name="Art_death_beard_fall" type="Sprite2D" parent="Skeleton/Hips/Spine/Head/Beard"]
 position = Vector2(8.750000, 55.250000)
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.263, 0.296)
 z_as_relative = false
 z_index = 5
-texture = ExtResource("art39")
+texture = ExtResource("cloth_detail")
+region_enabled = true
+region_rect = Rect2(154, 5, 337, 619)
+region_filter_clip_enabled = true
 visible = false
 
 [node name="Art_death_watch_edge" type="Sprite2D" parent="Skeleton/Watch"]

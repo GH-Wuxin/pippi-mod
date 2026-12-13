@@ -347,5 +347,14 @@
   "PIPPI-SCORE_V2_POWER.description": "每层提供一个额外回合。",
   "PIPPI-FREEDOM_DIVE_POWER.smartDescription.light": "BPM 不低于222。每回合可额外触发1次 BPM 减费。",
   "PIPPI-FREEDOM_DIVE_POWER.description.light": "BPM 不低于222。每回合可额外触发1次 BPM 减费。",
-  "PIPPI-PLAYER_NEMESIS.description": "每隔一个回合，在你的回合开始时获得1层[gold]无实体[/gold]。"
+  "PIPPI-PLAYER_NEMESIS.description": "每隔一个回合，在你的回合开始时获得1层[gold]无实体[/gold]。",
+  "PIPPI-GRIP_TAPE_POWER.title": "防滑贴",
+  "PIPPI-GRIP_TAPE_POWER.description": "在你的下回合开始前，下一次受伤时不损失 Combo。",
+  "PIPPI-GRIP_TAPE_POWER.smartDescription": "在你的下回合开始前，下一次受伤时不损失 Combo。",
+  "PIPPI-HIT_SOUND_POWER.title": "打击音效",
+  "PIPPI-HIT_SOUND_POWER.description": "每回合你的攻击牌前3次命中时，各获得[gold]格挡[/gold]。",
+  "PIPPI-HIT_SOUND_POWER.smartDescription": "每回合你的攻击牌前3次命中时，各获得{Amount}点[gold]格挡[/gold]。",
+  "PIPPI-MUSCLE_MEMORY_POWER.title": "肌肉记忆",
+  "PIPPI-MUSCLE_MEMORY_POWER.description": "每回合首次自动打出或[gold]重放[/gold]其他牌时，获得 BPM。",
+  "PIPPI-MUSCLE_MEMORY_POWER.smartDescription": "每回合首次自动打出或[gold]重放[/gold]其他牌时，获得{Amount} BPM。"
 }

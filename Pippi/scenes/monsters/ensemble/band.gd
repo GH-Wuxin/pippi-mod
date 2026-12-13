@@ -51,7 +51,8 @@ func mouse() -> void:
         [Vector2(450,65),Vector2(868,65),Vector2(868,600),Vector2(425,600),Vector2(425,397),Vector2(463,293)])
     var head:=body+Vector2(-24,-62+4*sin(clock*3.2-.34)+6*dip).rotated(deg_to_rad(trunk_sag*.81))
     head+=Vector2(17,-9)*lift_d(.007,.15)+Vector2(-2,15)*give_in
-    var head_pose:=pose_at(head,-4+4*swish-13*dip+17*hit+trunk_sag*.77+20*lift_d(.028,.20)+14*lift_d(.51,.65))
+    var listen:=idle_accent(3.63,.64)
+    var head_pose:=pose_at(head,-4-8*listen+4*swish-13*dip+17*hit+trunk_sag*.77+20*lift_d(.028,.20)+14*lift_d(.51,.65))
     part(Rect2(),Vector2(245,367),head_pose,.232,WHITE,
         [Vector2(0,139),Vector2(453,139),Vector2(453,324),Vector2(414,373),Vector2(409,536),Vector2(0,536)])
     death_face(1,Rect2(0,139,453,397),Vector2(245,367),head_pose,.232,.033,.184)
@@ -65,7 +66,7 @@ func mouse() -> void:
     bone(Rect2(991,602,255,329),Vector2(1154,672),Vector2(1059,874),elbow_at,wrist,.101)
     # Rotate the beater round the wrist to strike the drum on the back.
     var angle: float=15+5*breath+42*recoil+145*Strike.strike(u,.74,1.82,.08,.84) if playbeat else 15+84*cover+5*breath
-    angle+=63*lift_d(.027,.206)+68*give_in
+    angle+=63*lift_d(.027,.206)+68*give_in+17*idle_accent(3.63,.52,-.17)-19*hit
     var hand:=pose_at(wrist,angle)
     if not n.dead or dying<.156:
         part(Rect2(467,645,465,208),Vector2(829,765),hand,.177)
@@ -115,9 +116,10 @@ func bird() -> void:
     part(Rect2(624,389,611,476),Vector2(737,712),pose_at(body+Vector2(-12,-22).rotated(deg_to_rad(lean)),-93+22*flap-27*recoil-69*lift_d(.006,.204)+74*wing_plant-16*body_stop),.137)
     part(Rect2(58,469,468,383),Vector2(291,686),pose_at(body,4*breath-14*thrust+lean,1+.09*puff,1+.14*puff),.19)
     var head:=body+Vector2(-14-25*thrust,-47+23*thrust-5*puff+2*breath)
-    head+=Vector2(8,-9)*kick
+    var glance:=idle_accent(3.15,.45)+.56*idle_accent(3.15,.30,-.53)
+    head+=Vector2(8,-9)*kick+Vector2(-6,3)*glance
     head=head.lerp(Vector2(-92,-37),defeat_phase(.092,.411))+Vector2(-3,3)*body_stop
-    var turn:=pose_at(head,4*breath+12*puff-19*thrust+16*hit+31*kick-45*wing_plant+7*lift_d(.376,.49))
+    var turn:=pose_at(head,4*breath-14*glance+12*puff-19*thrust+16*hit+31*kick-45*wing_plant+7*lift_d(.376,.49))
     # Feathered lids and shoulder wing still share the original head.
     var hpose:=turn*pose_at(V,0,1+.16*puff,1+.08*puff)
     part(Rect2(122,2,410,443),Vector2(308,290),hpose,.208)
@@ -180,6 +182,7 @@ func monkey() -> void:
         var s: float=-1 if i==0 else 1
         var shoulder:=torso+Vector2(s*24,-14).rotated(deg_to_rad(slump))
         var rest:=torso+Vector2(s*(52+32*wind),20+3*sin(clock*3+i)-34*wind)
+        rest.y-=19*idle_accent(3.29,.75,-.34*i)+9*hit
         if overhead: rest.y-=wind*83
         if down: rest.y-=wind*59
         var wrist:=rest.lerp(meet+Vector2(s*5,26),close)
@@ -213,7 +216,7 @@ func clam() -> void:
     var shut:=Strike.strike(u,.81,1.52,.105,.91) if crash else 0.0
     var spread: float=.32+.56*n.opened+.32*recoil
     if crash: spread=maxf(spread,.32+.88*smoothstep(0,.59,u)*(1-smoothstep(1.0,1.51,u)))
-    spread=(spread+.035*breath)*(1-shut)
+    spread=(spread+.035*breath+.12*idle_accent(4.28,.89)-.16*hit)*(1-shut)
     var wobble:=sin(33*maxf(0,u-1))*(1-soft(u-1)) if crash and u>=1 else 0.0
     var base:=Vector2(0,-28-8*recoil+3*beat)
     var hinge:=base+Vector2(74,-1)
@@ -224,7 +227,7 @@ func clam() -> void:
     var shut_d:=defeat_phase(.252,.439)
     var vent:=lift_d(.004,.234)
     var plant:=defeat_phase(.108,.359)
-    var angle:=36*spread+4*wobble+5*hit
+    var angle:=36*spread+4*wobble-7*hit
     angle=lerpf(angle+59*vent,16.,seize)
     angle=lerpf(angle,-3.,shut_d)+10*lift_d(.441,.556)-3*lift_d(.553,.609)
     base+=Vector2(27,-2)*plant+Vector2(5,-6)*lift_d(.040,.25)

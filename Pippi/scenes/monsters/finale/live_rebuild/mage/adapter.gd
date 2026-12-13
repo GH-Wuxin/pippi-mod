@@ -12,6 +12,8 @@ var _bones: Array[Bone2D] = []
 var _turns: Array[Bone2D] = []
 var _watch_minute: Bone2D
 var _watch_hour: Bone2D
+var watch_center := Vector2.ZERO
+var crown_pivot := Vector2.ZERO
 var _ink: Node2D
 var _layers: Array = []
 var _intent := ""
@@ -100,6 +102,13 @@ func sample(clock: float, motion: String, progress: float, hurt_age: float, _har
 		if act != null:
 			r += float(act.value_track_interpolate(i, phase))
 		_bones[i].rotation = r
+	# The watch and forearms share the shoulders' slow sway. Keep the boot
+	# tracks planted and let the metronome run a little behind the head.
+	var rest := 1.0 - smoothstep(0.0, .57, phase) + smoothstep(1.44, 2.0, phase)
+	var lean := sin(clock * 2.15) * rest
+	_turns[0].rotation += .034 * lean
+	_turns[1].rotation += .039 * sin(clock * 2.15 - .74) * rest
+	_turns[5].rotation -= .047 * sin(clock * 2.15 - .96) * rest
 	var hands := _hand_bias + _hand_step(key, phase)
 	_watch_minute.rotation = clock * 0.65 + hands.x
 	_watch_hour.rotation = clock * 0.20 + hands.y
@@ -111,6 +120,13 @@ func sample(clock: float, motion: String, progress: float, hurt_age: float, _har
 		_turns[3].rotation -= 0.29 * k
 		_turns[4].rotation += 0.36 * k
 		_turns[5].rotation -= 0.18 * k
+	# Stop the brass weight inside the wooden frame at the extreme of "late".
+	var bob := _turns[4]
+	bob.rotation += .061 * sin(clock * 3.4 - .63) * rest
+	var limit := .43 if bob.rotation > 0.0 else .27
+	bob.rotation = limit * tanh(bob.rotation / limit)
+	watch_center = to_local(_watch_minute.global_position)
+	crown_pivot = to_local(bob.global_position)
 	var inv := _ink.global_transform.affine_inverse()
 	for x in _layers:
 		var plate: Sprite2D = x[2]

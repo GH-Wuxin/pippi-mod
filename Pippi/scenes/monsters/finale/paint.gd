@@ -179,10 +179,15 @@ func mage():
         line(watch,watch+Vector2.from_angle(angle*2.1)*14,Color("9e3729"),2.7)
         dot(watch,3,DARK)
     marker=Vector2(0,-143);head=bob;origin=pose*watch
+    if overlays_only:
+        root=Transform2D.IDENTITY
+        origin=n.live_body.watch_center
+        head=n.live_body.crown_pivot
     if not n.masked:
         var next:float={"EARLY_MOVE":0,"LATER_MOVE":1,"LATE_MOVE":1,"LATE_AGAIN_MOVE":0,"EARLIER_MOVE":-1,"EARLY_AGAIN_MOVE":-1}.get(n.intent,0)
         for j in [-1,0,1]:
-            var q:=Vector2(-34+34*j,-170)
+            var q:=Vector2(32*j,-14) if overlays_only else Vector2(-34+34*j,-170)
+            if overlays_only:dot(q,11,tint(DARK,.82))
             var c:=BLUE if j<0 else RED if j>0 else GOLD
             ring(q,8,c,2)
             if j==next:shard(q,6,c)
@@ -266,7 +271,11 @@ func dancers():
     var ready:=.5+.5*breath
     marker=joint(feet-Vector2(0,490))
     head=joint(feet-Vector2(0,843))
-    if agent:
+    if agent and overlays_only:
+        origin = n.live_body.fingertip
+        head = n.live_body.eye
+        marker = n.live_body.hip
+    elif agent:
         # The mic stays in the far hand. Tilt the shoulder to bring it
         # toward his mouth, then lead the next beat with the free hand.
         var mic_angle:float=-12+7*ready-21*pose*pressure-14*cross*side+14*turn
@@ -293,6 +302,9 @@ func dancers():
         else:
             if not overlays_only:part(Rect2(878,110,649,204),Vector2(1440,206),pose_at(near,angle),.31)
         origin=near+spin(Vector2(-169,0),angle)
+        if overlays_only:
+            origin=n.live_body.strike_origin
+            head=n.live_body.head_center
     if n.masked:return
     var count:int=n.val(0)
     if agent and n.values.size()>3:
@@ -405,82 +417,49 @@ func chirou():
         if j==judged:ring(p,27+2*breath,IVORY,3)
         if j==judged-1 and n.cue_age<.29:glints(p,n.cue_age/.29,GOLD if good else col,24)
 
-func hose(socket:Vector2,fist:Vector2,side:int,reach:float,slack:=0.0):
-    var droop:float=-48*slack
-    var end:=fist+spin(Vector2(47,0),droop)
-    var bend:=socket.lerp(end,.47)+Vector2(45*side,-137-26*breath-40*n.gear)*(1-.71*reach)
-    bend+=Vector2(23,49)*slack
-    if side<0:bend=socket.lerp(end,.42)+Vector2(-9,92-29*reach)
-    var pts:=PackedVector2Array()
-    for j in 33:
-        var t:=j/32.0
-        pts.append(socket.lerp(bend,t).lerp(bend.lerp(end,t),t))
-    strip(pts,Rect2(1155,689,465,122),21)
-    ring(socket,24,Color("da9a28"),5)
-    var rect:=Rect2(1180,27,424,305) if side<0 else Rect2(1173,336,422,321)
-    var pivot:=Vector2(1371,179) if side<0 else Vector2(1372,486)
-    part(rect,pivot,pose_at(fist,droop-8+8*reach+4*breath,1+.13*reach,1-.11*reach),.308)
-    if reach>.57:
-        for j in 3:
-            line(fist+Vector2(63,19*j-22),fist+Vector2(108+34*j,19*j-22),tint(IVORY,.63*reach),3)
 func machine():
-    var gear:float=n.gear
-    var vent:=lift if kind=="vent" else 0.0
-    var double:=kind=="bass"
-    var flat:bool=n.val(0)>0 and n.val(1)>=n.val(0) and not n.masked
-    var alt:=alternate()
-    var in_attack:=kind in ["roll","pair","jab","crush","bass"]
-    var l:float=snap*(1 if double else (.5+.5*alt)) if in_attack else 0.0
-    var r:float=snap*(1 if double else (.5-.5*alt)) if in_attack else 0.0
-    if kind=="crush":
-        l=snap if n.beat_no==1 else 0.0
-        r=snap if n.beat_no==2 else 0.0
-    var sq:=.013*breath+.095*follow+.13*vent+.07*pull
-    var frame:=pose_at(Vector2(28*pull-14*snap+6*kick,0),3*pull-2.8*snap,1+sq*.32,1-sq)
-    marker=frame*Vector2(0,-119)
-    head=frame*Vector2(-138,-169)
-    var left:=frame*Vector2(-36,-137)
-    var right:=frame*Vector2(95,-137)
-    var a:=left+Vector2(-151+39*pull-(171 if double else 138)*l,59+7*breath-35*pull+18*vent-32*l)
-    var b:=right+Vector2(-27+39*pull-(334 if double else 289)*r,68-6*breath-65*pull+14*vent-21*r)
-    var drop_t:float=smoothstep(0,.24,n.cue_age) if flat else 0.0
-    if flat:
-        b+=Vector2(73,4+3*sin(clock*5))*drop_t
-        a+=Vector2(17,-16)*(1-l)
-        if n.cue_age<.55:glints(b,n.cue_age/.55,IVORY,59)
-    if not overlays_only:part(Rect2(),Vector2(582,794),frame,.348,WHITE,PackedVector2Array([Vector2(61,101),Vector2(1113,101),Vector2(1113,652),Vector2(1002,652),Vector2(1002,849),Vector2(61,849)]))
-    if not overlays_only:hose(left,a,-1,l);hose(right,b,1,r,drop_t)
-    origin=(a if l>=r else b)-Vector2(52,0)
-    if not overlays_only:
-        for j in 3:
-            var q:=frame*Vector2(-26+j*18,-115)
-            dot(q,7,DARK);dot(q,5,[LIME,GOLD,RED][j] if j<=roundi(gear) else Color("484655"))
-    if not overlays_only and (vent>0 or gear>.5):
-        for j in 5:
-            var t:=fmod(clock*1.8+j*.2,1)
-            dot(frame*Vector2(177+39*t,-179-57*t),4+13*t,tint(IVORY,(1-t)*(.18*gear+.45*vent)))
+    if not overlays_only:return
+    origin=n.live_body.strike_origin
+    head=n.live_body.head_center
     if n.masked:return
     var total:int=n.val(0)
     var count:int=n.val(1)
-    var balloon:=Vector2(141,-246+5*breath)
-    if kind=="roll" and n.val(3)==2 and n.beat_no>=n.beat_count-2:
-        var size:float=9+9*(n.beat_no+2-n.beat_count)+4*snap
-        line(balloon,frame*Vector2(131,-151),IVORY,2)
-        dot(balloon,size+2,DARK)
-        dot(balloon,size,Color("ff9029"))
-        dot(balloon+Vector2(-size*.33,-size*.45),size*.16,IVORY)
-    if total>0 and count<total and kind!="bass":
-        var rad:=33+15*count/float(total)+6*(1-smoothstep(0,.19,n.cue_age))
-        line(balloon+Vector2(0,rad),frame*Vector2(131,-151),IVORY,2)
-        oval(balloon,Vector2(rad,rad*1.13),DARK)
-        oval(balloon,Vector2(rad-3,rad*1.13-3),Color("ff9029"))
-        oval(balloon+Vector2(-rad*.4,-rad*.58),Vector2(7,4),IVORY,-.47)
-        for j in total:
-            var q:=balloon+Vector2.from_angle(-PI/2+TAU*j/total)*(rad+11)
-            dot(q,6,DARK);dot(q,4,GOLD if j<count else IVORY)
-        label(balloon+Vector2(0,13),str(total-count),32,WHITE)
-    elif n.signal_kind=="pop" and n.cue_age<.52:
-        glints(balloon,n.cue_age/.52,GOLD,105)
+    var port:Vector2=n.live_body.valve
+    var balloon:=Vector2(185+4*sin(clock*2.7),-317+4*breath)
+    var growing:=kind=="balloon" and u<1 and total==0
+    var loaded:=total>0 and count<total and kind!="bass"
+    var fast_roll:bool=kind=="roll" and n.val(3)==2 and n.beat_no>=n.beat_count-2
+    if not (growing or loaded or fast_roll):
+        if n.signal_kind=="pop" and n.cue_age<.52:glints(balloon,n.cue_age/.52,GOLD,105)
+        return
+    # One tether follows the moving exhaust through the final notes of a
+    # fast roll, inflation and the player's hits. Never show a hidden count.
+    var fill:=1.0
+    if fast_roll:fill=.24+.23*(n.beat_no+2-n.beat_count+minf(u,1.0))
+    if growing:fill=lerpf(.93 if n.val(3)==2 else 0.0,1.0,smoothstep(.04,.94,u))
+    if fill<.08:return
+    var rad:=35.0*fill
+    if loaded:rad+=12*count/float(total)+5*(1-smoothstep(0,.19,n.cue_age))
+    var bob:=balloon+Vector2(0,rad*1.12)
+    var string:=PackedVector2Array()
+    for i in 17:
+        string.append(port.bezier_interpolate(port+Vector2(46,-1),bob+Vector2(3,28),bob,i/16.0))
+    n.draw_set_transform_matrix(root)
+    n.draw_polyline(string,DARK,4.0,true)
+    n.draw_polyline(string,IVORY,1.9,true)
+    dot(bob,6.0*fill,DARK)
+    dot(bob,4.0*fill,Color("ff8227"))
+    oval(balloon,Vector2(rad+2,rad*1.13+2),DARK)
+    oval(balloon,Vector2(rad,rad*1.13),Color("b63732"))
+    oval(balloon+Vector2(-.04,-.1)*rad,Vector2(.95,1.01)*rad,Color("ff8227"))
+    oval(balloon+Vector2(-.17,-.32)*rad,Vector2(.72,.76)*rad,Color("ffa839"))
+    oval(balloon+Vector2(-.42,-.68)*rad,Vector2(.23,.088)*rad,IVORY,-.58)
+    if not loaded:return
+    for j in total:
+        var q:=balloon+Vector2.from_angle(-PI/2+TAU*j/total)*Vector2(rad+8,rad*1.13+8)
+        dot(q,5.8,DARK)
+        dot(q,3.6,GOLD if j<count else IVORY)
+    label(balloon,str(total-count),32,WHITE)
 
 func attack_fx():
     if kind=="idle" or kind in n.AUX or u>=1:return

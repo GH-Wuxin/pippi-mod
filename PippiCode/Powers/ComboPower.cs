@@ -150,7 +150,7 @@ public sealed class ComboPower : PippiPower
         if (target == Owner && result.Receiver == Owner && result.UnblockedDamage > 0 &&
             (dealer?.Side == CombatSide.Enemy || cardSource?.Type is CardType.Status or CardType.Curse ||
                 (dealer is null && cardSource is null)))
-            PippiFight.For(Owner)?.ApplyInjury(Owner);
+            return PippiFight.For(Owner)?.ApplyInjury(Owner) ?? Task.CompletedTask;
         return Task.CompletedTask;
     }
 }

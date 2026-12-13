@@ -1,0 +1,5070 @@
+{
+  "select": {
+    "sha256": "da37c1be1431844ea52f1542e71d3997a17a3cd18cba096ddf10b2fc8e3e700d",
+    "duration": 0.076,
+    "trim": 0.38880000000000003,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_1",
+        "gain": 0.93,
+        "speed": 1.22,
+        "ms": 70,
+        "delay_ms": 0,
+        "highpass": 110,
+        "lowpass": 11200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.18,
+        "speed": 1.2,
+        "ms": 72,
+        "delay_ms": 4,
+        "highpass": 1200,
+        "lowpass": 10100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "save": {
+    "sha256": "c686ee7db3feff21df2fb53bebdd0db003c35773b890fa338760d9bec2933b1d",
+    "duration": 0.112,
+    "trim": 0.5392344455856174,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_2",
+        "gain": 0.95,
+        "speed": 1.09,
+        "ms": 83,
+        "delay_ms": 0,
+        "highpass": 93,
+        "lowpass": 9800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.41,
+        "speed": 1.34,
+        "ms": 74,
+        "delay_ms": 31,
+        "highpass": 580,
+        "lowpass": 12100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.25,
+        "speed": 1.14,
+        "ms": 112,
+        "delay_ms": 5,
+        "highpass": 610,
+        "lowpass": 8900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "strike": {
+    "sha256": "527c7ebf7370974138a0c7879a70c698fc626649963601da4f9540e0ec65f61d",
+    "duration": 0.19,
+    "trim": 0.6078234915899755,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@judge",
+        "gain": 0.85,
+        "speed": 0.96,
+        "ms": 130,
+        "delay_ms": 0,
+        "highpass": 64,
+        "lowpass": 10800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.7,
+        "speed": 1.1,
+        "ms": 154,
+        "delay_ms": 1,
+        "highpass": 240,
+        "lowpass": 11000,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_fur",
+        "gain": 0.45,
+        "speed": 1.06,
+        "ms": 190,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 1800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "heavy": {
+    "sha256": "5ef6d3256a68e16fe13bd7436e3aabb85a4407a07bd81f600415cda49d0e61da",
+    "duration": 0.435,
+    "trim": 0.5910697931179082,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "fall_fur",
+        "gain": 0.88,
+        "speed": 0.8,
+        "ms": 273,
+        "delay_ms": 0,
+        "highpass": 41,
+        "lowpass": 4300,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.61,
+        "speed": 0.72,
+        "ms": 135,
+        "delay_ms": 1,
+        "highpass": 94,
+        "lowpass": 9800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.34,
+        "speed": 0.85,
+        "ms": 430,
+        "delay_ms": 5,
+        "highpass": 350,
+        "lowpass": 8900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.4,
+        "speed": 0.77,
+        "ms": 195,
+        "delay_ms": 3,
+        "highpass": 220,
+        "lowpass": 6300,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "charge": {
+    "sha256": "6276bbe1c3d632a3923f3c130430ae9ebd54ea25c4878bfbe9c59facd503fdd8",
+    "duration": 0.283,
+    "trim": 0.3086650795978789,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "crash",
+        "gain": 0.45,
+        "speed": 0.85,
+        "ms": 283,
+        "delay_ms": 0,
+        "highpass": 430,
+        "lowpass": 7350,
+        "start_ms": 63,
+        "reverse": true,
+        "pan": -0.2
+      },
+      {
+        "key": "rustle",
+        "gain": 0.4,
+        "speed": 0.76,
+        "ms": 144,
+        "delay_ms": 75,
+        "highpass": 190,
+        "lowpass": 5100,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.24
+      },
+      {
+        "key": "slide",
+        "gain": 0.26,
+        "speed": 0.74,
+        "ms": 208,
+        "delay_ms": 31,
+        "highpass": 330,
+        "lowpass": 4390,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.15
+      }
+    ]
+  },
+  "block": {
+    "sha256": "9cb0bf272ff89f72942bfdc4d0a129cf0bea46e2475c108b11585b4f532e4e0b",
+    "duration": 0.181,
+    "trim": 0.7072619588058655,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@lock",
+        "gain": 1.0,
+        "speed": 0.94,
+        "ms": 97,
+        "delay_ms": 0,
+        "highpass": 97,
+        "lowpass": 10400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.46,
+        "speed": 1.14,
+        "ms": 86,
+        "delay_ms": 49,
+        "highpass": 330,
+        "lowpass": 10900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.27,
+        "speed": 1.17,
+        "ms": 173,
+        "delay_ms": 8,
+        "highpass": 700,
+        "lowpass": 7200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.5,
+        "speed": 0.9,
+        "ms": 116,
+        "delay_ms": 0,
+        "highpass": 80,
+        "lowpass": 4400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "fall": {
+    "sha256": "222197a3c035e66ed581b40e3b393aa1f7a55e5e8400259621e80bf4f13d2a2f",
+    "duration": 0.305,
+    "trim": 0.35536386064062525,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "fall_fur",
+        "gain": 1.0,
+        "speed": 0.83,
+        "ms": 305,
+        "delay_ms": 0,
+        "highpass": 42,
+        "lowpass": 4600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.28,
+        "speed": 0.73,
+        "ms": 170,
+        "delay_ms": 29,
+        "highpass": 410,
+        "lowpass": 8200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@settle",
+        "gain": 0.32,
+        "speed": 0.71,
+        "ms": 131,
+        "delay_ms": 63,
+        "highpass": 62,
+        "lowpass": 2680,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rise": {
+    "sha256": "3040a26c4b86b5ca2629694cbbc7c9a7e84816178c689be87f13dcf76499a84a",
+    "duration": 0.222,
+    "trim": 0.5341860340401657,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 0.42,
+        "speed": 0.7,
+        "ms": 189,
+        "delay_ms": 0,
+        "highpass": 300,
+        "lowpass": 7900,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.13
+      },
+      {
+        "key": "rustle",
+        "gain": 0.59,
+        "speed": 0.81,
+        "ms": 139,
+        "delay_ms": 83,
+        "highpass": 355,
+        "lowpass": 6900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.12
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.38,
+        "speed": 0.94,
+        "ms": 83,
+        "delay_ms": 128,
+        "highpass": 195,
+        "lowpass": 7600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "ban": {
+    "sha256": "e587e6f065fc92f11e5192df2e8a11cd413a0dd7f4d6a750588fc52fff708169",
+    "duration": 0.191,
+    "trim": 0.5677078048164318,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "snap",
+        "gain": 0.81,
+        "speed": 0.78,
+        "ms": 191,
+        "delay_ms": 0,
+        "highpass": 95,
+        "lowpass": 8600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.55,
+        "speed": 1.17,
+        "ms": 85,
+        "delay_ms": 12,
+        "highpass": 190,
+        "lowpass": 8900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.52,
+        "speed": 0.85,
+        "ms": 117,
+        "delay_ms": 30,
+        "highpass": 140,
+        "lowpass": 3200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "drain": {
+    "sha256": "1411f55c1349a578c124e856d9afecb2579349629dfcc78a97429e93f34889c9",
+    "duration": 0.267,
+    "trim": 0.36765097292486426,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.65,
+        "speed": 0.92,
+        "ms": 235,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 6700,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.2
+      },
+      {
+        "key": "rustle",
+        "gain": 0.61,
+        "speed": 0.73,
+        "ms": 151,
+        "delay_ms": 55,
+        "highpass": 210,
+        "lowpass": 8200,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.13
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.49,
+        "speed": 0.7,
+        "ms": 104,
+        "delay_ms": 163,
+        "highpass": 240,
+        "lowpass": 5800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "spin": {
+    "sha256": "b181c8ed58c2a6303d1bb066673fe60c9814cfaa24e667219462d1bee4da5426",
+    "duration": 0.345,
+    "trim": 0.34325278213116533,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.63,
+        "speed": 0.84,
+        "ms": 293,
+        "delay_ms": 0,
+        "highpass": 320,
+        "lowpass": 8100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.25
+      },
+      {
+        "key": "slide",
+        "gain": 0.56,
+        "speed": 1.19,
+        "ms": 218,
+        "delay_ms": 127,
+        "highpass": 440,
+        "lowpass": 8000,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.25
+      },
+      {
+        "key": "@lock",
+        "gain": 0.49,
+        "speed": 0.8,
+        "ms": 100,
+        "delay_ms": 0,
+        "highpass": 135,
+        "lowpass": 6900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "spin_tick": {
+    "sha256": "cae7eea04cee4e58554d170b44ed3de6d5facbe2b3237b7950728ed8817e5be2",
+    "duration": 0.0782,
+    "trim": 0.5832,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_2",
+        "gain": 1.0,
+        "speed": 1.24,
+        "ms": 79,
+        "delay_ms": 0,
+        "highpass": 170,
+        "lowpass": 11500,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.29,
+        "speed": 1.35,
+        "ms": 68,
+        "delay_ms": 7,
+        "highpass": 390,
+        "lowpass": 9600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "perfect": {
+    "sha256": "ed6ba309bd756b0a2f817d25fe6bf1b2f8d3cb675895f5ce304f3c61974b8286",
+    "duration": 0.392,
+    "trim": 0.5121246236138655,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "clap",
+        "gain": 1.0,
+        "speed": 0.98,
+        "ms": 187,
+        "delay_ms": 0,
+        "highpass": 210,
+        "lowpass": 10500,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.39,
+        "speed": 1.4,
+        "ms": 388,
+        "delay_ms": 4,
+        "highpass": 490,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.49,
+        "speed": 0.94,
+        "ms": 99,
+        "delay_ms": 0,
+        "highpass": 90,
+        "lowpass": 9800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "run": {
+    "sha256": "cbde7b5e1d44cc00d57219c5cf691bc6393f31994cb7237a526ce6613197144d",
+    "duration": 0.859,
+    "trim": 0.29896725313723255,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "cover",
+        "gain": 0.72,
+        "speed": 1.15,
+        "ms": 94,
+        "delay_ms": 0,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.13
+      },
+      {
+        "key": "leaf",
+        "gain": 0.6869999999999999,
+        "speed": 1.19,
+        "ms": 94,
+        "delay_ms": 85,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.1
+      },
+      {
+        "key": "cover",
+        "gain": 0.6539999999999999,
+        "speed": 1.15,
+        "ms": 94,
+        "delay_ms": 170,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.07
+      },
+      {
+        "key": "leaf",
+        "gain": 0.621,
+        "speed": 1.19,
+        "ms": 94,
+        "delay_ms": 255,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.04000000000000001
+      },
+      {
+        "key": "cover",
+        "gain": 0.588,
+        "speed": 1.15,
+        "ms": 94,
+        "delay_ms": 340,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.010000000000000009
+      },
+      {
+        "key": "leaf",
+        "gain": 0.5549999999999999,
+        "speed": 1.19,
+        "ms": 94,
+        "delay_ms": 425,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.01999999999999999
+      },
+      {
+        "key": "cover",
+        "gain": 0.522,
+        "speed": 1.15,
+        "ms": 94,
+        "delay_ms": 510,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.04999999999999999
+      },
+      {
+        "key": "leaf",
+        "gain": 0.489,
+        "speed": 1.19,
+        "ms": 94,
+        "delay_ms": 595,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.07999999999999999
+      },
+      {
+        "key": "cover",
+        "gain": 0.45599999999999996,
+        "speed": 1.15,
+        "ms": 94,
+        "delay_ms": 680,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.10999999999999999
+      },
+      {
+        "key": "leaf",
+        "gain": 0.42299999999999993,
+        "speed": 1.19,
+        "ms": 94,
+        "delay_ms": 765,
+        "highpass": 81,
+        "lowpass": 5200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.14
+      }
+    ]
+  },
+  "quiet": {
+    "sha256": "689d9bf9926123892c35a4eb7dfa143f5757829b5e78a70345dfa94e6875bf14",
+    "duration": 0.0875,
+    "trim": 0.5832,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_1",
+        "gain": 0.85,
+        "speed": 1.2,
+        "ms": 90,
+        "delay_ms": 0,
+        "highpass": 41,
+        "lowpass": 9400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "loud": {
+    "sha256": "b0be0544c7f9f558e2edfa07aac13ddcb7a1780bfed3bcee7737ed54929c2819",
+    "duration": 0.0875,
+    "trim": 0.5832,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_1",
+        "gain": 0.85,
+        "speed": 1.2,
+        "ms": 90,
+        "delay_ms": 0,
+        "highpass": 41,
+        "lowpass": 9400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "stream": {
+    "sha256": "29d8ae6cc63ddc04e419ccb0626d85ba0fb266ea17528ddb4b5a9119272e8057",
+    "duration": 0.836,
+    "trim": 0.3529833274166209,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@tap_1",
+        "gain": 0.64,
+        "speed": 1.08,
+        "ms": 80,
+        "delay_ms": 0,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.12
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.64,
+        "speed": 1.145,
+        "ms": 80,
+        "delay_ms": 108,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.12
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.64,
+        "speed": 1.08,
+        "ms": 80,
+        "delay_ms": 216,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.12
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.64,
+        "speed": 1.145,
+        "ms": 80,
+        "delay_ms": 324,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.12
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.64,
+        "speed": 1.08,
+        "ms": 80,
+        "delay_ms": 432,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.12
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.64,
+        "speed": 1.145,
+        "ms": 80,
+        "delay_ms": 540,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.12
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.64,
+        "speed": 1.08,
+        "ms": 80,
+        "delay_ms": 648,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.12
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.64,
+        "speed": 1.145,
+        "ms": 80,
+        "delay_ms": 756,
+        "highpass": 95,
+        "lowpass": 10200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.12
+      }
+    ]
+  },
+  "shell_cast": {
+    "sha256": "cf1d55bda9339a26c4c63d5ce59a9f9e7bb65835609c2d3fa476af592d50986f",
+    "duration": 0.278,
+    "trim": 0.5101747815953022,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.55,
+        "speed": 0.95,
+        "ms": 264,
+        "delay_ms": 0,
+        "highpass": 170,
+        "lowpass": 7900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.38
+      },
+      {
+        "key": "slide",
+        "gain": 0.53,
+        "speed": 1.19,
+        "ms": 240,
+        "delay_ms": 38,
+        "highpass": 260,
+        "lowpass": 10300,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.38
+      },
+      {
+        "key": "@lock",
+        "gain": 0.85,
+        "speed": 0.93,
+        "ms": 94,
+        "delay_ms": 2,
+        "highpass": 200,
+        "lowpass": 9600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.36,
+        "speed": 0.88,
+        "ms": 95,
+        "delay_ms": 164,
+        "highpass": 240,
+        "lowpass": 7600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "shell_slide": {
+    "sha256": "27296806c96fde30d1dd108aad2fe4849a9d0f188a4db06d0a397d589b090810",
+    "duration": 0.158,
+    "trim": 0.32579122862079546,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.61,
+        "speed": 1.17,
+        "ms": 101,
+        "delay_ms": 1,
+        "highpass": 400,
+        "lowpass": 8700,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.26
+      },
+      {
+        "key": "slide",
+        "gain": 0.58,
+        "speed": 1.24,
+        "ms": 136,
+        "delay_ms": 0,
+        "highpass": 630,
+        "lowpass": 8400,
+        "start_ms": 8,
+        "reverse": false,
+        "pan": 0.26
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.46,
+        "speed": 1.32,
+        "ms": 64,
+        "delay_ms": 94,
+        "highpass": 360,
+        "lowpass": 8600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "shell_lock": {
+    "sha256": "320090d4008d291fe479e9891e33c8bd1839a266c8053cf5bafc28d65949794b",
+    "duration": 0.239,
+    "trim": 0.637293526611944,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.71,
+        "ms": 157,
+        "delay_ms": 0,
+        "highpass": 74,
+        "lowpass": 3160,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.8,
+        "speed": 0.88,
+        "ms": 124,
+        "delay_ms": 1,
+        "highpass": 220,
+        "lowpass": 11400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.15
+      },
+      {
+        "key": "@lock",
+        "gain": 0.68,
+        "speed": 0.81,
+        "ms": 120,
+        "delay_ms": 41,
+        "highpass": 94,
+        "lowpass": 10700,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.17
+      },
+      {
+        "key": "fall_shell",
+        "gain": 0.36,
+        "speed": 1.01,
+        "ms": 185,
+        "delay_ms": 53,
+        "highpass": 90,
+        "lowpass": 4360,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.37,
+        "speed": 0.92,
+        "ms": 165,
+        "delay_ms": 74,
+        "highpass": 161,
+        "lowpass": 8100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "shell_sealed": {
+    "sha256": "d7c981660a6745bf1d358019929cc70b6978855008bfc641998ed4d6d70d7dc1",
+    "duration": 0.12,
+    "trim": 0.4580223672371118,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "cover",
+        "gain": 0.98,
+        "speed": 0.83,
+        "ms": 120,
+        "delay_ms": 0,
+        "highpass": 64,
+        "lowpass": 1800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@settle",
+        "gain": 0.27,
+        "speed": 0.77,
+        "ms": 92,
+        "delay_ms": 0,
+        "highpass": 82,
+        "lowpass": 1700,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "shell_release": {
+    "sha256": "973e5c0823511677936620cdbc5c6b34ec40c563d5d5b4d066dc6faec94c498f",
+    "duration": 0.258,
+    "trim": 0.5768742077909533,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "@lock",
+        "gain": 0.79,
+        "speed": 1.27,
+        "ms": 76,
+        "delay_ms": 0,
+        "highpass": 275,
+        "lowpass": 11200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.53,
+        "speed": 0.95,
+        "ms": 245,
+        "delay_ms": 13,
+        "highpass": 474,
+        "lowpass": 8500,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.3
+      },
+      {
+        "key": "rustle",
+        "gain": 0.46,
+        "speed": 0.78,
+        "ms": 177,
+        "delay_ms": 73,
+        "highpass": 355,
+        "lowpass": 10300,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.31
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.5,
+        "speed": 1.21,
+        "ms": 91,
+        "delay_ms": 161,
+        "highpass": 300,
+        "lowpass": 8260,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_block": {
+    "sha256": "218e907ded2d995562cda78826731db29f33555f8500fabc2ffd8609224e3ac8",
+    "duration": 0.44,
+    "trim": 0.6173539443492039,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "fall_fur",
+        "gain": 0.6,
+        "speed": 0.93,
+        "ms": 245,
+        "delay_ms": 0,
+        "highpass": 52,
+        "lowpass": 2400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@judge",
+        "gain": 0.7,
+        "speed": 0.86,
+        "ms": 151,
+        "delay_ms": 0,
+        "highpass": 80,
+        "lowpass": 9100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.64,
+        "speed": 0.87,
+        "ms": 219,
+        "delay_ms": 0,
+        "highpass": 350,
+        "lowpass": 9300,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.35,
+        "speed": 1.24,
+        "ms": 436,
+        "delay_ms": 4,
+        "highpass": 720,
+        "lowpass": 10400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.25
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.19,
+        "speed": 1.14,
+        "ms": 305,
+        "delay_ms": 18,
+        "highpass": 580,
+        "lowpass": 10070,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.22
+      }
+    ]
+  },
+  "rank_wing": {
+    "sha256": "f0b74c67ccbf42ac6d9788f4385da667bd5d7b2142a431c3901a91e84d65f140",
+    "duration": 0.185,
+    "trim": 0.4536,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 0.7,
+        "speed": 1.14,
+        "ms": 116,
+        "delay_ms": 1,
+        "highpass": 420,
+        "lowpass": 7300,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.45
+      },
+      {
+        "key": "rustle",
+        "gain": 0.67,
+        "speed": 1.29,
+        "ms": 109,
+        "delay_ms": 10,
+        "highpass": 390,
+        "lowpass": 8100,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.45
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.46,
+        "speed": 1.02,
+        "ms": 90,
+        "delay_ms": 95,
+        "highpass": 220,
+        "lowpass": 8700,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_brace": {
+    "sha256": "e29a1dfbb6afe5d14923c3ac70e04aa5b3ac7cba5b0b5a2c73e830a036e1184f",
+    "duration": 0.282,
+    "trim": 0.600731199151862,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "fall_shell",
+        "gain": 0.76,
+        "speed": 1.12,
+        "ms": 187,
+        "delay_ms": 0,
+        "highpass": 92,
+        "lowpass": 5400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.79,
+        "speed": 0.81,
+        "ms": 105,
+        "delay_ms": 0,
+        "highpass": 170,
+        "lowpass": 9130,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.26,
+        "speed": 1.34,
+        "ms": 280,
+        "delay_ms": 2,
+        "highpass": 810,
+        "lowpass": 9200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "shell_impact": {
+    "sha256": "9d0618adbe3f9df372130d69172b4bc7b46d72897a2ff83ee803b43ef68860d9",
+    "duration": 0.178,
+    "trim": 0.4823147719444044,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "clap",
+        "gain": 0.87,
+        "speed": 0.92,
+        "ms": 136,
+        "delay_ms": 0,
+        "highpass": 180,
+        "lowpass": 9200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@judge",
+        "gain": 0.76,
+        "speed": 0.91,
+        "ms": 128,
+        "delay_ms": 0,
+        "highpass": 96,
+        "lowpass": 7400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_fur",
+        "gain": 0.54,
+        "speed": 0.93,
+        "ms": 178,
+        "delay_ms": 0,
+        "highpass": 42,
+        "lowpass": 3000,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_l": {
+    "sha256": "cfcf1015ad6a85c664e275d5c90a2c4aac7184ea5718847ceaab7d67d6c7d36d",
+    "duration": 0.078,
+    "trim": 0.529441808175183,
+    "pan": -0.14,
+    "layers": [
+      {
+        "key": "peck",
+        "gain": 1,
+        "speed": 0.91,
+        "ms": 78,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_1",
+        "gain": 0.61,
+        "speed": 1.12,
+        "ms": 65,
+        "delay_ms": 1,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.28,
+        "speed": 1.43,
+        "ms": 54,
+        "delay_ms": 0,
+        "highpass": 730,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_r": {
+    "sha256": "c8b322724e03fc73af28eaa4e4fde173803fb9a7848dea8a1923cb63191f93a3",
+    "duration": 0.068,
+    "trim": 0.4651566884356241,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "shed",
+        "gain": 0.86,
+        "speed": 0.74,
+        "ms": 65,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.8,
+        "speed": 1.18,
+        "ms": 61,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "jump",
+        "gain": 0.27,
+        "speed": 1.41,
+        "ms": 67,
+        "delay_ms": 1,
+        "highpass": 1300,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_down": {
+    "sha256": "c18fcc2f558dd4488db65221b84ff8b76f215e479ee16c74fe29e56e16b7fc49",
+    "duration": 0.094,
+    "trim": 0.6912,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "@judge",
+        "gain": 1,
+        "speed": 0.95,
+        "ms": 81,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.91,
+        "speed": 0.89,
+        "ms": 72,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.41,
+        "speed": 1.24,
+        "ms": 94,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.64,
+        "speed": 1.1,
+        "ms": 74,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 2400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_end": {
+    "sha256": "0491d4f3d474207c9f4e67254c38e3734ee3cee76e2483da152b8a412496d437",
+    "duration": 0.163,
+    "trim": 0.7658913101703115,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "clap",
+        "gain": 0.93,
+        "speed": 1.06,
+        "ms": 163,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@judge",
+        "gain": 1,
+        "speed": 0.9,
+        "ms": 111,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.48,
+        "speed": 0.78,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.6,
+        "speed": 0.89,
+        "ms": 86,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_strike": {
+    "sha256": "7e2c8cd6cf346f5b7c8fe19b7ba5b8937660837ad3d1fa8c002d0e33638a59f6",
+    "duration": 0.14,
+    "trim": 0.660107761047327,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "jump",
+        "gain": 0.68,
+        "speed": 0.86,
+        "ms": 81,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.72,
+        "speed": 1.02,
+        "ms": 84,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.89,
+        "speed": 1.12,
+        "ms": 140,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bite",
+        "gain": 0.78,
+        "speed": 0.97,
+        "ms": 127,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_drive": {
+    "sha256": "48b040c97ec12d9c967421f78820979e33940b15bb09b2d4ee3bddf5e1e3e006",
+    "duration": 0.189,
+    "trim": 0.7201341425949678,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "overhead",
+        "gain": 1,
+        "speed": 0.72,
+        "ms": 141,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.6,
+        "speed": 1.18,
+        "ms": 99,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bite",
+        "gain": 0.9,
+        "speed": 0.86,
+        "ms": 168,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.58,
+        "speed": 0.92,
+        "ms": 189,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_grant": {
+    "sha256": "b5a8ec12c6176ed3eb9f5cd8bfe0335735c42da28ed195e55d5ef3cbc6d3794f",
+    "duration": 0.097,
+    "trim": 0.30240000000000006,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 1,
+        "speed": 1.23,
+        "ms": 91,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bounce",
+        "gain": 0.37,
+        "speed": 1.17,
+        "ms": 91,
+        "delay_ms": 6,
+        "highpass": 130,
+        "lowpass": 6900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_drag": {
+    "sha256": "4fc4584837c23667f91a6a0041304d544992fc3301fcbb4075763ddf5f796644",
+    "duration": 0.308,
+    "trim": 0.4415416106165919,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.5,
+        "speed": 1,
+        "ms": 90,
+        "delay_ms": 0,
+        "highpass": 610,
+        "lowpass": 9930,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.35
+      },
+      {
+        "key": "polish",
+        "gain": 0.73,
+        "speed": 1,
+        "ms": 299,
+        "delay_ms": 9,
+        "highpass": 450,
+        "lowpass": 7000,
+        "start_ms": 12,
+        "reverse": true,
+        "pan": 0.15
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.67,
+        "speed": 1.34,
+        "ms": 45,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_snap": {
+    "sha256": "7dcd52f28fa14486bb8118a7883883d5cfde3d141e3c8ebce7f52c2fd1f51737",
+    "duration": 0.088,
+    "trim": 0.7020000000000001,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "@tap_1",
+        "gain": 0.84,
+        "speed": 1.22,
+        "ms": 65,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.85,
+        "speed": 0.92,
+        "ms": 88,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.5,
+        "speed": 1.44,
+        "ms": 55,
+        "delay_ms": 27,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.52,
+        "speed": 1,
+        "ms": 79,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_mark_a": {
+    "sha256": "44330553d3f25328f5cfcb69f1656f14f3f6b745ee2e4a53440db5ff248154a2",
+    "duration": 0.048,
+    "trim": 0.197928117351359,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 1,
+        "speed": 1.24,
+        "ms": 48,
+        "delay_ms": 0,
+        "highpass": 880,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "shed",
+        "gain": 0.56,
+        "speed": 1.43,
+        "ms": 44,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_mark_b": {
+    "sha256": "8bdbde9b7fcc7a24612655a50d6ef3721885e088ad6f5227f54426be32589b64",
+    "duration": 0.05,
+    "trim": 0.189,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 0.9,
+        "speed": 1.18,
+        "ms": 50,
+        "delay_ms": 0,
+        "highpass": 400,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.53,
+        "speed": 1.39,
+        "ms": 36,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_skim": {
+    "sha256": "1a6f6ea6b67957f4d3e0e5b35f81bde228ba6bcd6b0b49767120eb9f60a3a178",
+    "duration": 0.221,
+    "trim": 0.2982867323711196,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 1,
+        "speed": 0.8,
+        "ms": 85,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.8,
+        "speed": 0.76,
+        "ms": 141,
+        "delay_ms": 80,
+        "highpass": 330,
+        "lowpass": 10400,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.32
+      }
+    ]
+  },
+  "edit_clear": {
+    "sha256": "cc3137ade6b9a1f95b2e945948853a3ffc7d328895ac000e01d6fe07d85fcc20",
+    "duration": 0.3,
+    "trim": 0.5421581695584698,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "polish",
+        "gain": 0.69,
+        "speed": 1.19,
+        "ms": 300,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 1,
+        "speed": 1.22,
+        "ms": 75,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.54,
+        "speed": 1.4,
+        "ms": 51,
+        "delay_ms": 185,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.41,
+        "speed": 0.9,
+        "ms": 83,
+        "delay_ms": 184,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_swipe": {
+    "sha256": "4a38f6b4ea823e9b03b3440d5b6bbb25634332ec22aae583c28badd637c2dda2",
+    "duration": 0.31,
+    "trim": 0.35185344482030656,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "wither",
+        "gain": 1,
+        "speed": 1.18,
+        "ms": 310,
+        "delay_ms": 0,
+        "highpass": 340,
+        "lowpass": 7100,
+        "start_ms": 17,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.54,
+        "speed": 0.83,
+        "ms": 82,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "edit_close": {
+    "sha256": "48d54edec4099247e39d2db4628e90d264c4dc6607ff796c20637ab987eec68a",
+    "duration": 0.243,
+    "trim": 0.46531430420135605,
+    "pan": -0.03,
+    "layers": [
+      {
+        "key": "fall_fur",
+        "gain": 0.9,
+        "speed": 0.94,
+        "ms": 243,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@settle",
+        "gain": 0.63,
+        "speed": 0.87,
+        "ms": 145,
+        "delay_ms": 54,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.43,
+        "speed": 0.88,
+        "ms": 67,
+        "delay_ms": 6,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.52,
+        "speed": 0.76,
+        "ms": 101,
+        "delay_ms": 110,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_load": {
+    "sha256": "ae8dc2b9ddd082e3e919cf0e180a3a014f3860848af3908923e5f1d76b2ff18f",
+    "duration": 0.503,
+    "trim": 0.3995085455280689,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.95,
+        "speed": 0.79,
+        "ms": 350,
+        "delay_ms": 0,
+        "highpass": 170,
+        "lowpass": 6500,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.55,
+        "speed": 0.8,
+        "ms": 255,
+        "delay_ms": 60,
+        "highpass": 420,
+        "lowpass": 8500,
+        "start_ms": 17,
+        "reverse": true,
+        "pan": -0.33
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.9,
+        "ms": 140,
+        "delay_ms": 318,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.7,
+        "speed": 0.89,
+        "ms": 115,
+        "delay_ms": 388,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_on": {
+    "sha256": "38606c19a07819b67a2e5bc648aba8dd1bd49724041db2b06aeeadfdaa7b8afe",
+    "duration": 0.22,
+    "trim": 0.3466550069915833,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "restack",
+        "gain": 0.75,
+        "speed": 1,
+        "ms": 220,
+        "delay_ms": 0,
+        "highpass": 120,
+        "lowpass": 6900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@tap_2",
+        "gain": 0.62,
+        "speed": 0.66,
+        "ms": 132,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "shed",
+        "gain": 0.4,
+        "speed": 0.75,
+        "ms": 65,
+        "delay_ms": 34,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_mark": {
+    "sha256": "cd1883ebbe85030c0a661736c25caee3b778595f0280efcd739b935ff1dd5484",
+    "duration": 0.165,
+    "trim": 0.5433693359316091,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "hop_back",
+        "gain": 0.57,
+        "speed": 0.79,
+        "ms": 165,
+        "delay_ms": 0,
+        "highpass": 160,
+        "lowpass": 5630,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.68,
+        "speed": 1.2,
+        "ms": 86,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.53,
+        "speed": 0.8,
+        "ms": 69,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_pull": {
+    "sha256": "ec5cf294937f074897339b7ef0dc0ef5de1d1e31af63aa3a23b55c62559615c3",
+    "duration": 0.25,
+    "trim": 0.20965395580734525,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "wither",
+        "gain": 0.6,
+        "speed": 0.96,
+        "ms": 242,
+        "delay_ms": 8,
+        "highpass": 430,
+        "lowpass": 7200,
+        "start_ms": 20,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.43,
+        "speed": 0.93,
+        "ms": 86,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_cue": {
+    "sha256": "d12d6589db73fa197b250e10ebf6273ac9bae4a7688121f943746144b24dea29",
+    "duration": 0.255,
+    "trim": 0.3279889454206057,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "snap",
+        "gain": 0.8,
+        "speed": 0.95,
+        "ms": 112,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.6,
+        "speed": 0.9,
+        "ms": 90,
+        "delay_ms": 42,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "hop",
+        "gain": 0.39,
+        "speed": 0.82,
+        "ms": 202,
+        "delay_ms": 53,
+        "highpass": 380,
+        "lowpass": 4900,
+        "start_ms": 9,
+        "reverse": true,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_l": {
+    "sha256": "161db3debfb4ac598dfeb70f4053ad99453be02de2ea06670ebe67a0c0bc0d23",
+    "duration": 0.124,
+    "trim": 0.4579223965741936,
+    "pan": 0.11,
+    "layers": [
+      {
+        "key": "keep",
+        "gain": 1,
+        "speed": 0.94,
+        "ms": 124,
+        "delay_ms": 0,
+        "highpass": 110,
+        "lowpass": 4850,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.45,
+        "speed": 0.87,
+        "ms": 60,
+        "delay_ms": 0,
+        "highpass": 310,
+        "lowpass": 7000,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.37,
+        "speed": 1.18,
+        "ms": 64,
+        "delay_ms": 0,
+        "highpass": 420,
+        "lowpass": 8160,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_r": {
+    "sha256": "df4754a9874358d43108ff086779beff41a59ad7f6c18fca708a86381c3197ff",
+    "duration": 0.124,
+    "trim": 0.5176470978520996,
+    "pan": -0.08,
+    "layers": [
+      {
+        "key": "keep",
+        "gain": 1,
+        "speed": 1.052,
+        "ms": 124,
+        "delay_ms": 0,
+        "highpass": 110,
+        "lowpass": 4850,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.45,
+        "speed": 0.87,
+        "ms": 60,
+        "delay_ms": 0,
+        "highpass": 310,
+        "lowpass": 7000,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.37,
+        "speed": 1.18,
+        "ms": 64,
+        "delay_ms": 0,
+        "highpass": 420,
+        "lowpass": 8160,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_up": {
+    "sha256": "8b797c2e25481d84f2112135e1799d028ecf570ce9971e4ae518c685660823bb",
+    "duration": 0.124,
+    "trim": 0.5779070703433566,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "keep",
+        "gain": 1,
+        "speed": 1.254,
+        "ms": 124,
+        "delay_ms": 0,
+        "highpass": 110,
+        "lowpass": 4850,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "jump",
+        "gain": 0.45,
+        "speed": 0.87,
+        "ms": 60,
+        "delay_ms": 0,
+        "highpass": 310,
+        "lowpass": 7000,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.37,
+        "speed": 1.18,
+        "ms": 64,
+        "delay_ms": 0,
+        "highpass": 420,
+        "lowpass": 8160,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_out": {
+    "sha256": "e535cf860828469ef9396fde1959107ef3150d26072c7ef6cd0deadda9440235",
+    "duration": 0.257,
+    "trim": 0.6225621117789474,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "keep",
+        "gain": 0.9,
+        "speed": 1.409,
+        "ms": 176,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "overhead",
+        "gain": 0.64,
+        "speed": 0.82,
+        "ms": 160,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "reverse",
+        "gain": 0.43,
+        "speed": 0.77,
+        "ms": 257,
+        "delay_ms": 0,
+        "highpass": 235,
+        "lowpass": 6400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.61,
+        "speed": 0.76,
+        "ms": 117,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_rewind": {
+    "sha256": "41d8ef5837917147de3522b7fe57943edb3dd6f91181ef2a647549c24cfca628",
+    "duration": 0.392,
+    "trim": 0.4019275945634267,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "snap",
+        "gain": 0.84,
+        "speed": 0.68,
+        "ms": 150,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.86,
+        "ms": 83,
+        "delay_ms": 51,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "restack",
+        "gain": 0.46,
+        "speed": 0.74,
+        "ms": 309,
+        "delay_ms": 9,
+        "highpass": 500,
+        "lowpass": 5600,
+        "start_ms": 26,
+        "reverse": true,
+        "pan": -0.27
+      },
+      {
+        "key": "reverse",
+        "gain": 0.45,
+        "speed": 1.03,
+        "ms": 209,
+        "delay_ms": 175,
+        "highpass": 260,
+        "lowpass": 6100,
+        "start_ms": 19,
+        "reverse": true,
+        "pan": 0.24
+      },
+      {
+        "key": "rustle",
+        "gain": 0.5,
+        "speed": 0.78,
+        "ms": 142,
+        "delay_ms": 250,
+        "highpass": 280,
+        "lowpass": 6900,
+        "start_ms": 5,
+        "reverse": true,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_re_l": {
+    "sha256": "235888ba346aff7adc364bfe8fb33feb212ebbd216fdc5a99cd9cafde7881b51",
+    "duration": 0.108,
+    "trim": 0.41554469158332574,
+    "pan": 0.11,
+    "layers": [
+      {
+        "key": "hop",
+        "gain": 0.89,
+        "speed": 0.75,
+        "ms": 108,
+        "delay_ms": 0,
+        "highpass": 228,
+        "lowpass": 4780,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "keep",
+        "gain": 0.53,
+        "speed": 0.995,
+        "ms": 94,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.54,
+        "speed": 0.74,
+        "ms": 66,
+        "delay_ms": 0,
+        "highpass": 235,
+        "lowpass": 5250,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.28,
+        "speed": 0.94,
+        "ms": 97,
+        "delay_ms": 0,
+        "highpass": 280,
+        "lowpass": 7400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_re_r": {
+    "sha256": "59d09838433944b4429af70c9b063b5d5cee3ef16123613ad12c19ed9b0d86ed",
+    "duration": 0.108,
+    "trim": 0.4005458999470861,
+    "pan": -0.08,
+    "layers": [
+      {
+        "key": "hop",
+        "gain": 0.89,
+        "speed": 0.66675,
+        "ms": 108,
+        "delay_ms": 0,
+        "highpass": 228,
+        "lowpass": 4780,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "keep",
+        "gain": 0.53,
+        "speed": 0.884555,
+        "ms": 94,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "shed",
+        "gain": 0.54,
+        "speed": 0.74,
+        "ms": 66,
+        "delay_ms": 0,
+        "highpass": 235,
+        "lowpass": 5250,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.28,
+        "speed": 0.94,
+        "ms": 97,
+        "delay_ms": 0,
+        "highpass": 280,
+        "lowpass": 7400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_re_end": {
+    "sha256": "7a5dbd8fde074cd600194460f0b151a458c6193bd3b12d17cb4dd4614c52a871",
+    "duration": 0.18,
+    "trim": 0.48612547273864154,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "hop",
+        "gain": 0.89,
+        "speed": 0.5625,
+        "ms": 180,
+        "delay_ms": 0,
+        "highpass": 228,
+        "lowpass": 4780,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "keep",
+        "gain": 0.53,
+        "speed": 0.74625,
+        "ms": 94,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "peck",
+        "gain": 0.54,
+        "speed": 0.74,
+        "ms": 66,
+        "delay_ms": 0,
+        "highpass": 235,
+        "lowpass": 5250,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.43,
+        "speed": 0.94,
+        "ms": 97,
+        "delay_ms": 0,
+        "highpass": 280,
+        "lowpass": 7400,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_suck": {
+    "sha256": "e7d5053d06d2d962ba7047841dd601c7ec874493f69a1c143a795a2e57709cf6",
+    "duration": 0.501,
+    "trim": 0.34254689466464644,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.48,
+        "speed": 0.67,
+        "ms": 132,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wither",
+        "gain": 0.87,
+        "speed": 0.68,
+        "ms": 485,
+        "delay_ms": 16,
+        "highpass": 196,
+        "lowpass": 6600,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.19
+      },
+      {
+        "key": "finale_back",
+        "gain": 0.35,
+        "speed": 0.84,
+        "ms": 447,
+        "delay_ms": 39,
+        "highpass": 200,
+        "lowpass": 4500,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.2
+      }
+    ]
+  },
+  "tape_drop": {
+    "sha256": "41e6bd9eb35c4ef025ba5b18fb1e05ed4494f13753901432043910e7bdd81bac",
+    "duration": 0.35,
+    "trim": 0.714904061061881,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "fall_shell",
+        "gain": 0.97,
+        "speed": 0.85,
+        "ms": 350,
+        "delay_ms": 0,
+        "highpass": 45,
+        "lowpass": 2600,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "keep",
+        "gain": 0.8,
+        "speed": 0.56,
+        "ms": 304,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bite",
+        "gain": 0.65,
+        "speed": 0.73,
+        "ms": 216,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.61,
+        "speed": 0.76,
+        "ms": 171,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wither",
+        "gain": 0.5,
+        "speed": 1.23,
+        "ms": 226,
+        "delay_ms": 42,
+        "highpass": 178,
+        "lowpass": 5020,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_feed": {
+    "sha256": "6b9ba41f670d14dc9771feaeafac57153f0cb3a79043cc4020e8e162024b80ab",
+    "duration": 0.208,
+    "trim": 0.54,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.63,
+        "speed": 1.19,
+        "ms": 208,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.74,
+        "speed": 1,
+        "ms": 121,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "keep",
+        "gain": 0.4,
+        "speed": 1.1,
+        "ms": 102,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_card_a": {
+    "sha256": "fc3b282f636eeb833240e09e397ccc13b874c2c404c2f907436b4b0d029f470a",
+    "duration": 0.086,
+    "trim": 0.296708451802495,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.93,
+        "speed": 1.29,
+        "ms": 86,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "hop_back",
+        "gain": 0.35,
+        "speed": 0.62,
+        "ms": 62,
+        "delay_ms": 0,
+        "highpass": 338,
+        "lowpass": 5100,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_card_b": {
+    "sha256": "381cff0355345d61b8da82247039cc381b3d81fc71a659e18c46b3d07b7e3b71",
+    "duration": 0.089,
+    "trim": 0.3058307568124111,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "leaf",
+        "gain": 0.95,
+        "speed": 1.12,
+        "ms": 89,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "shed",
+        "gain": 0.5,
+        "speed": 0.65,
+        "ms": 58,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_eject": {
+    "sha256": "68e6f4471609d525dc3854cf2b4c64ca0778f0b45f165b6fc4d0a8f7ea45a60e",
+    "duration": 0.293,
+    "trim": 0.4363928194702977,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "fall_shell",
+        "gain": 1,
+        "speed": 1.12,
+        "ms": 275,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.45,
+        "speed": 0.79,
+        "ms": 275,
+        "delay_ms": 10,
+        "highpass": 550,
+        "lowpass": 6430,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.7,
+        "speed": 0.86,
+        "ms": 153,
+        "delay_ms": 140,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.62,
+        "speed": 0.84,
+        "ms": 95,
+        "delay_ms": 195,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_empty": {
+    "sha256": "2d9e4098434626aeddc8924111d1f6ba3e786dd816080a042f052193f88eae98",
+    "duration": 0.221,
+    "trim": 0.46775585019056504,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "snap",
+        "gain": 0.76,
+        "speed": 1.13,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.86,
+        "speed": 0.78,
+        "ms": 125,
+        "delay_ms": 96,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_perfect": {
+    "sha256": "869494d284818be7801a1245da1911ba5a7d64ba497a87741342783d45f5aaec",
+    "duration": 0.339,
+    "trim": 0.4292805021975824,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "hop",
+        "gain": 0.62,
+        "speed": 0.97,
+        "ms": 197,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "encore",
+        "gain": 0.63,
+        "speed": 1.08,
+        "ms": 144,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale_back",
+        "gain": 0.56,
+        "speed": 0.95,
+        "ms": 339,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_win": {
+    "sha256": "b630bd14a7ef45fb8656c3da45d098d6faa6b20e90cbcbc1174743e1356c3912",
+    "duration": 0.137,
+    "trim": 0.5832,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "keep",
+        "gain": 0.73,
+        "speed": 1.11,
+        "ms": 137,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.53,
+        "speed": 1.02,
+        "ms": 114,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "tape_stop": {
+    "sha256": "e7377ea4f437368c395c1338ea0f5fcaaebaf7a1dba90504544587687ba98976",
+    "duration": 0.236,
+    "trim": 0.6193173774737295,
+    "pan": 0.06,
+    "layers": [
+      {
+        "key": "cover",
+        "gain": 0.93,
+        "speed": 0.76,
+        "ms": 127,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.55,
+        "speed": 1.41,
+        "ms": 129,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.86,
+        "speed": 1.08,
+        "ms": 100,
+        "delay_ms": 136,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_soft_l": {
+    "sha256": "ea446934241ad81459fb2be65c06499b0e84b08f98ba0d8a43073799b0eecdae",
+    "duration": 0.52,
+    "trim": 0.17591347539390245,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.75,
+        "speed": 0.42660000000000003,
+        "ms": 520,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 5500,
+        "start_ms": 21,
+        "reverse": false,
+        "pan": -0.55
+      },
+      {
+        "key": "wind",
+        "gain": 0.39,
+        "speed": 0.6478,
+        "ms": 397,
+        "delay_ms": 78,
+        "highpass": 326,
+        "lowpass": 6100,
+        "start_ms": 23,
+        "reverse": true,
+        "pan": 0.41250000000000003
+      },
+      {
+        "key": "polish",
+        "gain": 0.52,
+        "speed": 0.4661,
+        "ms": 490,
+        "delay_ms": 27,
+        "highpass": 330,
+        "lowpass": 7100,
+        "start_ms": 24,
+        "reverse": true,
+        "pan": 0.3355
+      }
+    ]
+  },
+  "wheel_fast_l": {
+    "sha256": "a1e79af676317054afd3a3f31fda6e6de4438d651971d99d0bde78c5d7fecea9",
+    "duration": 0.42,
+    "trim": 0.21702148074095348,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.75,
+        "speed": 0.5886000000000001,
+        "ms": 420,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 5500,
+        "start_ms": 21,
+        "reverse": false,
+        "pan": -0.55
+      },
+      {
+        "key": "wind",
+        "gain": 0.39,
+        "speed": 0.8938,
+        "ms": 297,
+        "delay_ms": 78,
+        "highpass": 326,
+        "lowpass": 6100,
+        "start_ms": 23,
+        "reverse": true,
+        "pan": 0.41250000000000003
+      },
+      {
+        "key": "polish",
+        "gain": 0.52,
+        "speed": 0.6431,
+        "ms": 390,
+        "delay_ms": 27,
+        "highpass": 330,
+        "lowpass": 7100,
+        "start_ms": 24,
+        "reverse": true,
+        "pan": 0.3355
+      }
+    ]
+  },
+  "wheel_soft_r": {
+    "sha256": "38eb9f1c3270ae7d625f49286dc8f06787c2aa8d281342feae4915f869a436b3",
+    "duration": 0.52,
+    "trim": 0.18534234710046937,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.75,
+        "speed": 0.42660000000000003,
+        "ms": 520,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 5500,
+        "start_ms": 21,
+        "reverse": true,
+        "pan": 0.55
+      },
+      {
+        "key": "wind",
+        "gain": 0.39,
+        "speed": 0.6478,
+        "ms": 397,
+        "delay_ms": 78,
+        "highpass": 326,
+        "lowpass": 6100,
+        "start_ms": 23,
+        "reverse": false,
+        "pan": -0.41250000000000003
+      },
+      {
+        "key": "polish",
+        "gain": 0.52,
+        "speed": 0.4661,
+        "ms": 490,
+        "delay_ms": 27,
+        "highpass": 330,
+        "lowpass": 7100,
+        "start_ms": 24,
+        "reverse": false,
+        "pan": -0.3355
+      }
+    ]
+  },
+  "wheel_fast_r": {
+    "sha256": "17b6e52d0c4a150a34a1d8ba0ff8d528f00ade2cb1e8ceb21590736d170ab3e7",
+    "duration": 0.42,
+    "trim": 0.18589708333720423,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.75,
+        "speed": 0.5886000000000001,
+        "ms": 420,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 5500,
+        "start_ms": 21,
+        "reverse": true,
+        "pan": 0.55
+      },
+      {
+        "key": "wind",
+        "gain": 0.39,
+        "speed": 0.8938,
+        "ms": 297,
+        "delay_ms": 78,
+        "highpass": 326,
+        "lowpass": 6100,
+        "start_ms": 23,
+        "reverse": false,
+        "pan": -0.41250000000000003
+      },
+      {
+        "key": "polish",
+        "gain": 0.52,
+        "speed": 0.6431,
+        "ms": 390,
+        "delay_ms": 27,
+        "highpass": 330,
+        "lowpass": 7100,
+        "start_ms": 24,
+        "reverse": false,
+        "pan": -0.3355
+      }
+    ]
+  },
+  "wheel_wake": {
+    "sha256": "44d35beeb5eb6a10a778a34674ac7d21514608a724f1a15f02c0d52f884f2719",
+    "duration": 0.497,
+    "trim": 0.35464978717326007,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "wind",
+        "gain": 0.67,
+        "speed": 0.93,
+        "ms": 415,
+        "delay_ms": 0,
+        "highpass": 260,
+        "lowpass": 8700,
+        "start_ms": 8,
+        "reverse": true,
+        "pan": -0.32
+      },
+      {
+        "key": "slide",
+        "gain": 0.68,
+        "speed": 0.85,
+        "ms": 348,
+        "delay_ms": 149,
+        "highpass": 256,
+        "lowpass": 7600,
+        "start_ms": 10,
+        "reverse": false,
+        "pan": 0.25
+      },
+      {
+        "key": "open",
+        "gain": 0.46,
+        "speed": 1.24,
+        "ms": 222,
+        "delay_ms": 274,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_engage": {
+    "sha256": "fb3b0682c7ff28c514f533839bd0db18726fd12811db32698cb35013800ad4f3",
+    "duration": 0.219,
+    "trim": 0.47457666846393765,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.88,
+        "speed": 1.42,
+        "ms": 219,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.68,
+        "speed": 1.16,
+        "ms": 76,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.52,
+        "speed": 1.13,
+        "ms": 84,
+        "delay_ms": 73,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_rev": {
+    "sha256": "260d77321692e2933c777751e6ca425a4c9c10fb62ebcbbf06d1d510844d3e48",
+    "duration": 0.457,
+    "trim": 0.3391833121247604,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "slide",
+        "gain": 0.64,
+        "speed": 0.87,
+        "ms": 318,
+        "delay_ms": 0,
+        "highpass": 130,
+        "lowpass": 9340,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.48
+      },
+      {
+        "key": "slide",
+        "gain": 0.56,
+        "speed": 1.19,
+        "ms": 231,
+        "delay_ms": 226,
+        "highpass": 260,
+        "lowpass": 9900,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.45
+      },
+      {
+        "key": "leaf",
+        "gain": 0.62,
+        "speed": 1.19,
+        "ms": 82,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_clutch": {
+    "sha256": "adf31770a4c00e9263214a05de9b29f47fe63dceb831acce04dc7183a8d3c094",
+    "duration": 0.213,
+    "trim": 0.5582538031416068,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@lock",
+        "gain": 0.9,
+        "speed": 0.83,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_shell",
+        "gain": 0.59,
+        "speed": 1.27,
+        "ms": 213,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "open",
+        "gain": 0.4,
+        "speed": 1.18,
+        "ms": 205,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_card": {
+    "sha256": "9fd9d1a6b537f970016e32e53f4eb4c3ccf0f589c3d2fda0c1767eabcbc3e445",
+    "duration": 0.072,
+    "trim": 0.2592,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.86,
+        "speed": 1.22,
+        "ms": 70,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "jump",
+        "gain": 0.5,
+        "speed": 1.25,
+        "ms": 72,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_point_1": {
+    "sha256": "7c21c806987dd6fd171039e2970dd065f8e2a6a11c3e3eb618442769e7dee06a",
+    "duration": 0.155,
+    "trim": 0.5749452375355747,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "bounce",
+        "gain": 0.93,
+        "speed": 0.75,
+        "ms": 155,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.82,
+        "speed": 1.15,
+        "ms": 68,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.95,
+        "ms": 78,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.45,
+        "speed": 1.16,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wind",
+        "gain": 0.19,
+        "speed": 1.11,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_point_2": {
+    "sha256": "4163fd2e6f2dbb02a75b01e2a6b7282326c1f2196a63edd136eb62113c665191",
+    "duration": 0.1528,
+    "trim": 0.5825049831402559,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "bounce",
+        "gain": 0.93,
+        "speed": 0.89,
+        "ms": 155,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.82,
+        "speed": 1.25,
+        "ms": 68,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.95,
+        "ms": 78,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.45,
+        "speed": 1.16,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wind",
+        "gain": 0.19,
+        "speed": 1.11,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_point_3": {
+    "sha256": "afc7ab401bce85446898fd3011f06aac3e7e5d2b4b3b11e5eb2ed07b61d5d3a6",
+    "duration": 0.1359,
+    "trim": 0.6588,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "bounce",
+        "gain": 0.93,
+        "speed": 1.001,
+        "ms": 155,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.82,
+        "speed": 1.15,
+        "ms": 68,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.95,
+        "ms": 78,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.45,
+        "speed": 1.16,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wind",
+        "gain": 0.19,
+        "speed": 1.11,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_point_4": {
+    "sha256": "aa6c2f97cab9f0d656ee5d52a357fb206c5d0d0a48ebfd4b566943d06ef2ebd7",
+    "duration": 0.1209,
+    "trim": 0.7183770612554671,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "bounce",
+        "gain": 0.93,
+        "speed": 1.125,
+        "ms": 155,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@lock",
+        "gain": 0.82,
+        "speed": 1.25,
+        "ms": 68,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.95,
+        "ms": 78,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.45,
+        "speed": 1.16,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "wind",
+        "gain": 0.19,
+        "speed": 1.11,
+        "ms": 118,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_gear": {
+    "sha256": "d9d2e4f3adf1ff8fb8b5074e4db3b86937571cec5f3d3a4f6063723fd38bcc72",
+    "duration": 0.243,
+    "trim": 0.38975754336265717,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "@crack",
+        "gain": 0.88,
+        "speed": 0.96,
+        "ms": 146,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.61,
+        "speed": 1.18,
+        "ms": 240,
+        "delay_ms": 3,
+        "highpass": 300,
+        "lowpass": 7400,
+        "start_ms": 12,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "open",
+        "gain": 0.49,
+        "speed": 1.2,
+        "ms": 205,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_kick": {
+    "sha256": "922075502f1adc3c6dfb60b446347ade8277495424e9a450fd178fd1ac36e233",
+    "duration": 0.222,
+    "trim": 0.5352596317033456,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "base",
+        "gain": 0.91,
+        "speed": 1.08,
+        "ms": 174,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bounce",
+        "gain": 0.7,
+        "speed": 0.59,
+        "ms": 190,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "open",
+        "gain": 0.53,
+        "speed": 1.44,
+        "ms": 222,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "overhead",
+        "gain": 0.64,
+        "speed": 0.95,
+        "ms": 175,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_brake": {
+    "sha256": "ebf225038f26e458e1ac87e1dc30417077b667d3e7fd84085492dbf311f48d67",
+    "duration": 0.195,
+    "trim": 0.47063371132309945,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "snap",
+        "gain": 0.78,
+        "speed": 0.8,
+        "ms": 143,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.6,
+        "speed": 1.38,
+        "ms": 156,
+        "delay_ms": 0,
+        "highpass": 340,
+        "lowpass": 6050,
+        "start_ms": 21,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.68,
+        "speed": 0.95,
+        "ms": 96,
+        "delay_ms": 99,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_bonus": {
+    "sha256": "302f4ec6849de493580f68147e8d4c5746eeebbafd51a22de3e1bc44ba7accff",
+    "duration": 0.475,
+    "trim": 0.5112947491563313,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "encore",
+        "gain": 0.76,
+        "speed": 1.12,
+        "ms": 161,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "reverse",
+        "gain": 0.6,
+        "speed": 1.05,
+        "ms": 349,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "hop_back",
+        "gain": 0.62,
+        "speed": 0.797,
+        "ms": 259,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale_back",
+        "gain": 0.47,
+        "speed": 1.197,
+        "ms": 392,
+        "delay_ms": 83,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.29,
+        "speed": 1.39,
+        "ms": 389,
+        "delay_ms": 24,
+        "highpass": 1450,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_sweep": {
+    "sha256": "77871240b2351ef828d7afc231a23208089dd4484b1e918adfca89b0d84a23a3",
+    "duration": 0.315,
+    "trim": 0.3385579588124087,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "wind",
+        "gain": 0.73,
+        "speed": 1.15,
+        "ms": 315,
+        "delay_ms": 0,
+        "highpass": 350,
+        "lowpass": 6500,
+        "start_ms": 11,
+        "reverse": true,
+        "pan": -0.36
+      },
+      {
+        "key": "slide",
+        "gain": 0.63,
+        "speed": 1.02,
+        "ms": 272,
+        "delay_ms": 22,
+        "highpass": 300,
+        "lowpass": 8800,
+        "start_ms": 20,
+        "reverse": true,
+        "pan": 0.37
+      },
+      {
+        "key": "cover",
+        "gain": 0.45,
+        "speed": 1.4,
+        "ms": 75,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_orbit": {
+    "sha256": "021f3de36cd29dce791bb2950034558867faea32fa7becb8a88114e7a8ff5afa",
+    "duration": 0.484,
+    "trim": 0.7723328574160726,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.82,
+        "speed": 0.69,
+        "ms": 401,
+        "delay_ms": 0,
+        "highpass": 128,
+        "lowpass": 7200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.28
+      },
+      {
+        "key": "jump",
+        "gain": 0.7,
+        "speed": 0.72,
+        "ms": 160,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.72,
+        "speed": 0.7,
+        "ms": 230,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_fur",
+        "gain": 0.94,
+        "speed": 0.93,
+        "ms": 250,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "reverse",
+        "gain": 0.49,
+        "speed": 0.74,
+        "ms": 482,
+        "delay_ms": 2,
+        "highpass": 230,
+        "lowpass": 7800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.37
+      },
+      {
+        "key": "slide",
+        "gain": 0.42,
+        "speed": 1.12,
+        "ms": 251,
+        "delay_ms": 32,
+        "highpass": 610,
+        "lowpass": 6800,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_cash": {
+    "sha256": "dc546073c952df38b8a4e301d07b8dd5ed20a15de63220493c7917634fc668bc",
+    "duration": 0.307,
+    "trim": 0.3921426409090307,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "bite",
+        "gain": 0.84,
+        "speed": 0.76,
+        "ms": 219,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bounce",
+        "gain": 0.62,
+        "speed": 0.55,
+        "ms": 206,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.7,
+        "speed": 0.92,
+        "ms": 307,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_return": {
+    "sha256": "9f5d36e7fb59c1a545a3226b084972ce7277315097fd66889dca6586955c83d7",
+    "duration": 0.306,
+    "trim": 0.3622353534284323,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "wind",
+        "gain": 0.72,
+        "speed": 1.22,
+        "ms": 306,
+        "delay_ms": 0,
+        "highpass": 380,
+        "lowpass": 7610,
+        "start_ms": 17,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "hop_back",
+        "gain": 0.39,
+        "speed": 0.94,
+        "ms": 167,
+        "delay_ms": 58,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "wheel_fall": {
+    "sha256": "69787911052649124a5f989ad7038fef3bc3b063ca808a7710a6e7d4a7051bb2",
+    "duration": 0.376,
+    "trim": 0.389761816688964,
+    "pan": 0.0,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.94,
+        "speed": 0.86,
+        "ms": 304,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_fur",
+        "gain": 0.84,
+        "speed": 0.86,
+        "ms": 252,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.55,
+        "speed": 0.86,
+        "ms": 298,
+        "delay_ms": 78,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_procession": {
+    "sha256": "9f6e5b8fd467f8a5c35d43d497ab9374f23f62322e46a46feb268409b3c93a05",
+    "duration": 0.579,
+    "trim": 0.306,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "stamp",
+        "gain": 0.73,
+        "speed": 0.81,
+        "ms": 287,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale",
+        "gain": 0.51,
+        "speed": 0.85,
+        "ms": 476,
+        "delay_ms": 51,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.33,
+        "speed": 1.24,
+        "ms": 300,
+        "delay_ms": 135,
+        "highpass": 464,
+        "lowpass": 8500,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale_back",
+        "gain": 0.46,
+        "speed": 0.95,
+        "ms": 386,
+        "delay_ms": 183,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.33,
+        "speed": 1.14,
+        "ms": 370,
+        "delay_ms": 209,
+        "highpass": 720,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_post": {
+    "sha256": "bd8e42e740df3e0da76394801233290b63227e8571e1d44d5c0f83ec71504b61",
+    "duration": 0.436,
+    "trim": 0.4002586222371907,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "finale_back",
+        "gain": 0.7,
+        "speed": 1,
+        "ms": 436,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "base",
+        "gain": 0.85,
+        "speed": 1.02,
+        "ms": 230,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "encore",
+        "gain": 0.71,
+        "speed": 0.94,
+        "ms": 126,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.23,
+        "speed": 1.52,
+        "ms": 366,
+        "delay_ms": 0,
+        "highpass": 520,
+        "lowpass": 11700,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_grant": {
+    "sha256": "01c4b81e887cea574ceca0659d4fce80b8f512e8b9530b33e43238e87d4ba63b",
+    "duration": 0.186,
+    "trim": 0.23165359768038868,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "finale",
+        "gain": 0.52,
+        "speed": 1.4,
+        "ms": 186,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "jump",
+        "gain": 0.63,
+        "speed": 1,
+        "ms": 86,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_lift": {
+    "sha256": "65689c538aba57df59d0db810e813d28cb8d62c2eb7f4b7b505928d71c8a2115",
+    "duration": 0.243,
+    "trim": 0.32646758024373596,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "fall_brass",
+        "gain": 0.46,
+        "speed": 1.26,
+        "ms": 243,
+        "delay_ms": 0,
+        "highpass": 370,
+        "lowpass": 8700,
+        "start_ms": 35,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.82,
+        "speed": 0.74,
+        "ms": 129,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "rustle",
+        "gain": 0.58,
+        "speed": 1,
+        "ms": 108,
+        "delay_ms": 129,
+        "highpass": 340,
+        "lowpass": 8120,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_l": {
+    "sha256": "f64dfc593736f63948804d154f84c16263da612025ef72daf4d8866bdc952630",
+    "duration": 0.104,
+    "trim": 0.4542125007847139,
+    "pan": -0.09,
+    "layers": [
+      {
+        "key": "base",
+        "gain": 0.82,
+        "speed": 1.22,
+        "ms": 104,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "down",
+        "gain": 0.91,
+        "speed": 0.83,
+        "ms": 103,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.38,
+        "speed": 1.45,
+        "ms": 93,
+        "delay_ms": 0,
+        "highpass": 1620,
+        "lowpass": 9700,
+        "start_ms": 34,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_r": {
+    "sha256": "fd09dc4cdf5a39fe9c81bd258172ca2d077dc5274636c35369e85a94547b5dfd",
+    "duration": 0.113,
+    "trim": 0.47396608475395335,
+    "pan": 0.12,
+    "layers": [
+      {
+        "key": "bite",
+        "gain": 0.79,
+        "speed": 1.02,
+        "ms": 113,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "overhead",
+        "gain": 0.89,
+        "speed": 0.82,
+        "ms": 102,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.39,
+        "speed": 1.35,
+        "ms": 99,
+        "delay_ms": 0,
+        "highpass": 1790,
+        "lowpass": 10440,
+        "start_ms": 39,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_down": {
+    "sha256": "3291d276f3d668c43e6ffb72d5198afa329e22d36d8587ebc60fd46f4ea62b4d",
+    "duration": 0.143,
+    "trim": 0.49977233625208506,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "stamp",
+        "gain": 0.76,
+        "speed": 0.84,
+        "ms": 133,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "base",
+        "gain": 0.91,
+        "speed": 0.91,
+        "ms": 143,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "clap",
+        "gain": 0.83,
+        "speed": 0.76,
+        "ms": 135,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.43,
+        "speed": 1.3,
+        "ms": 132,
+        "delay_ms": 0,
+        "highpass": 850,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_end": {
+    "sha256": "1fdb80c538992598b371f6fe8a1a404002cbbb6220a2310582d39d664b1e293c",
+    "duration": 0.374,
+    "trim": 0.5582781309227486,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "base",
+        "gain": 0.86,
+        "speed": 0.92,
+        "ms": 238,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "stamp",
+        "gain": 0.79,
+        "speed": 0.75,
+        "ms": 282,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.57,
+        "speed": 1.18,
+        "ms": 374,
+        "delay_ms": 0,
+        "highpass": 360,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "encore",
+        "gain": 0.74,
+        "speed": 0.79,
+        "ms": 175,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_shard": {
+    "sha256": "cd49d9b60a5a1cea8bc555d72da626b6aa4eccc922c669d7f090d765d690873a",
+    "duration": 0.074,
+    "trim": 0.17238155082413997,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "@crack",
+        "gain": 0.79,
+        "speed": 1.67,
+        "ms": 70,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.32,
+        "speed": 1.41,
+        "ms": 74,
+        "delay_ms": 0,
+        "highpass": 1020,
+        "lowpass": 11750,
+        "start_ms": 80,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_register": {
+    "sha256": "7f88fc3e806b0681c4246e7cae098ca1af34e31b28a8038ffc08583a00c11c31",
+    "duration": 0.254,
+    "trim": 0.3933974218947353,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "open",
+        "gain": 0.43,
+        "speed": 1.35,
+        "ms": 163,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale",
+        "gain": 0.41,
+        "speed": 1.14,
+        "ms": 254,
+        "delay_ms": 0,
+        "highpass": 230,
+        "lowpass": 9460,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.76,
+        "speed": 0.98,
+        "ms": 133,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_unban": {
+    "sha256": "26e209e6bfec6d961229d5e33c68eb22d12105558a079f3be9d1eff8c49b9ba7",
+    "duration": 0.291,
+    "trim": 0.43190299746323474,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "stamp",
+        "gain": 0.68,
+        "speed": 0.86,
+        "ms": 240,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.86,
+        "speed": 0.68,
+        "ms": 163,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.39,
+        "speed": 0.93,
+        "ms": 278,
+        "delay_ms": 13,
+        "highpass": 380,
+        "lowpass": 8720,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_stamp": {
+    "sha256": "e807f78c623457ddfb0bfd43de42fc1b9dd08807f55814847269b7e1f178dc9f",
+    "duration": 0.192,
+    "trim": 0.5465782425084446,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "@crack",
+        "gain": 0.82,
+        "speed": 0.84,
+        "ms": 171,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "bite",
+        "gain": 0.77,
+        "speed": 0.83,
+        "ms": 192,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "cover",
+        "gain": 0.7,
+        "speed": 0.81,
+        "ms": 112,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_swell": {
+    "sha256": "57fda514352c7ee658933827f7f453b2765d160982017d84459c41ab69a04161",
+    "duration": 0.854,
+    "trim": 0.3066624776443761,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "crash",
+        "gain": 0.71,
+        "speed": 0.74,
+        "ms": 814,
+        "delay_ms": 40,
+        "highpass": 440,
+        "lowpass": 8700,
+        "start_ms": 0,
+        "reverse": true,
+        "pan": -0.29
+      },
+      {
+        "key": "finale",
+        "gain": 0.39,
+        "speed": 0.64,
+        "ms": 610,
+        "delay_ms": 207,
+        "highpass": 140,
+        "lowpass": 5900,
+        "start_ms": 28,
+        "reverse": true,
+        "pan": 0.18
+      },
+      {
+        "key": "stamp",
+        "gain": 0.69,
+        "speed": 0.81,
+        "ms": 215,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.49,
+        "speed": 0.83,
+        "ms": 368,
+        "delay_ms": 459,
+        "highpass": 230,
+        "lowpass": 8550,
+        "start_ms": 42,
+        "reverse": true,
+        "pan": 0.31
+      }
+    ]
+  },
+  "rank_crash": {
+    "sha256": "3c0d7b1fd2ec1194d3f1481d11c6caf8c597c436cd54a5ff3d87c21605b1e71c",
+    "duration": 0.843,
+    "trim": 0.5925344083274842,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "base",
+        "gain": 1,
+        "speed": 0.75,
+        "ms": 373,
+        "delay_ms": 0,
+        "highpass": 39,
+        "lowpass": 2970,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "stamp",
+        "gain": 0.73,
+        "speed": 0.67,
+        "ms": 398,
+        "delay_ms": 1,
+        "highpass": 68,
+        "lowpass": 3700,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_brass",
+        "gain": 0.61,
+        "speed": 0.81,
+        "ms": 478,
+        "delay_ms": 0,
+        "highpass": 100,
+        "lowpass": 8200,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": -0.26
+      },
+      {
+        "key": "crash",
+        "gain": 0.66,
+        "speed": 0.8,
+        "ms": 840,
+        "delay_ms": 3,
+        "highpass": 410,
+        "lowpass": 11300,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.26
+      },
+      {
+        "key": "encore",
+        "gain": 0.64,
+        "speed": 0.71,
+        "ms": 236,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.57,
+        "speed": 0.74,
+        "ms": 199,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_transfer": {
+    "sha256": "9883b50b0aee45b025557829fe95af4277f4acc13f754677aed6c5a94aaff9f5",
+    "duration": 0.2,
+    "trim": 0.48822243437507484,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "stamp",
+        "gain": 0.72,
+        "speed": 1.03,
+        "ms": 200,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "slide",
+        "gain": 0.54,
+        "speed": 1.29,
+        "ms": 169,
+        "delay_ms": 11,
+        "highpass": 630,
+        "lowpass": 10900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "snap",
+        "gain": 0.69,
+        "speed": 1.12,
+        "ms": 101,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_slip": {
+    "sha256": "a81bdfd42e9e959cb9cfefaedb6a2a928ce6101dc8f6d45e2b73b63aefdbde6c",
+    "duration": 0.082,
+    "trim": 0.30240000000000006,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "rustle",
+        "gain": 0.84,
+        "speed": 1,
+        "ms": 82,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@crack",
+        "gain": 0.45,
+        "speed": 1.55,
+        "ms": 85,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_rally": {
+    "sha256": "3458ab966bc1231f52d4e55fce880152ba7bf42ae2b7ef1625aa5037b1affef1",
+    "duration": 0.309,
+    "trim": 0.27274596605190504,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "finale",
+        "gain": 0.38,
+        "speed": 0.91,
+        "ms": 245,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "finale_back",
+        "gain": 0.39,
+        "speed": 1.014,
+        "ms": 194,
+        "delay_ms": 78,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "hop",
+        "gain": 0.29,
+        "speed": 0.49,
+        "ms": 156,
+        "delay_ms": 153,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.53,
+        "speed": 1.24,
+        "ms": 72,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "crash",
+        "gain": 0.3,
+        "speed": 1.26,
+        "ms": 229,
+        "delay_ms": 36,
+        "highpass": 880,
+        "lowpass": 10100,
+        "start_ms": 49,
+        "reverse": true,
+        "pan": 0.0
+      }
+    ]
+  },
+  "rank_fall": {
+    "sha256": "826ef053c0e36bcb07c70b65c16a17c0451be14b1a4948dcc2ae3b5cdc57720c",
+    "duration": 0.485,
+    "trim": 0.4345195943566703,
+    "pan": 0.04,
+    "layers": [
+      {
+        "key": "fall_brass",
+        "gain": 0.78,
+        "speed": 0.83,
+        "ms": 485,
+        "delay_ms": 0,
+        "highpass": 120,
+        "lowpass": 8070,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "fall_fur",
+        "gain": 0.9,
+        "speed": 0.77,
+        "ms": 301,
+        "delay_ms": 0,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "@settle",
+        "gain": 0.66,
+        "speed": 0.71,
+        "ms": 126,
+        "delay_ms": 85,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      },
+      {
+        "key": "leaf",
+        "gain": 0.44,
+        "speed": 0.92,
+        "ms": 134,
+        "delay_ms": 209,
+        "highpass": 65,
+        "lowpass": 11900,
+        "start_ms": 0,
+        "reverse": false,
+        "pan": 0.0
+      }
+    ]
+  }
+}

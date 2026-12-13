@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+resource_name = "First act sound credits"
+metadata/instruments = "Versilian Studios LLC, Versilian Community Sample Library, CC0 1.0. https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+metadata/foley = "Kenney Impact Sounds 1.0, CC0. https://kenney.nl/assets/impact-sounds"
+metadata/changes = "Edited, pitched, filtered and layered for Pippi."

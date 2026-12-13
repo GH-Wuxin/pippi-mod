@@ -347,5 +347,14 @@
   "PIPPI-SCORE_V2_POWER.description": "Take an extra turn for each stack.",
   "PIPPI-FREEDOM_DIVE_POWER.smartDescription.light": "Your BPM cannot fall below 222. BPM discounts can trigger once more each turn.",
   "PIPPI-FREEDOM_DIVE_POWER.description.light": "Your BPM cannot fall below 222. BPM discounts can trigger once more each turn.",
-  "PIPPI-PLAYER_NEMESIS.description": "Gain 1 [gold]Intangible[/gold] at the start of every other turn."
+  "PIPPI-PLAYER_NEMESIS.description": "Gain 1 [gold]Intangible[/gold] at the start of every other turn.",
+  "PIPPI-GRIP_TAPE_POWER.title": "Grip Tape",
+  "PIPPI-GRIP_TAPE_POWER.description": "The next time you take damage before your next turn, lose no Combo.",
+  "PIPPI-GRIP_TAPE_POWER.smartDescription": "The next time you take damage before your next turn, lose no Combo.",
+  "PIPPI-HIT_SOUND_POWER.title": "Hitsound",
+  "PIPPI-HIT_SOUND_POWER.description": "Gain [gold]Block[/gold] the first 3 times your Attacks hit each turn.",
+  "PIPPI-HIT_SOUND_POWER.smartDescription": "The first 3 times your Attacks hit each turn, gain {Amount} [gold]Block[/gold].",
+  "PIPPI-MUSCLE_MEMORY_POWER.title": "Muscle Memory",
+  "PIPPI-MUSCLE_MEMORY_POWER.description": "Gain BPM the first time each turn you auto-play or [gold]Replay[/gold] another card.",
+  "PIPPI-MUSCLE_MEMORY_POWER.smartDescription": "The first time each turn you auto-play or [gold]Replay[/gold] another card, gain {Amount} BPM."
 }

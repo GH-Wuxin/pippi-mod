@@ -1,5 +1,7 @@
 # Pippi replay regression
 
+Run each of `normal-common-expansion`, `light-common-expansion`, `normal-uncommon-expansion` and `light-uncommon-expansion` in a fresh isolated session. These suites check solo pool membership, descriptions and controlled plays of the 15 Commons and 10 Uncommons. They do not measure how often cards are offered by rewards.
+
 Use a suite ending in `-score-turns` to test Score V2. Prefix it with `light-` for Light. Both modes exercise native hand exhaustion, Dark Embrace, upgrades, Mod Form keywords, replay, actual bonus turns, Nightcore and Bancho DT. The test also sets the ppy forced-action flag briefly to check that the credit survives the override.
 
 Use a suite ending in `-december-cards` for the eight card changes. Prefix it with `light-` for Light. The `summit-story-clean` suite reads the entire summit dialogue and checks the no-damage farewell. `summit-story-auto` skips halfway and checks an Auto finisher. Both exercise the vote decision and use a controlled final phase. In a rendered run the Auto suite sends the click to the isolated Godot viewport and captures the skip button and farewell.
@@ -19,7 +21,7 @@ Run with `PIPPI_REPLAY_SUITE=easy-stream` to check the EZ tooltip and Stream's p
 Run with `PIPPI_REPLAY_SUITE=tempo` to check BPM payments, Energy quotes, and FC.
 
 The `light` suite plays through two fights to check BPM milestones, Energy and FC.
-`light-rules` checks pp pricing and rewards. `light-catalog` checks all 93 cards in both forms
+`light-rules` checks pp pricing and rewards. `light-catalog` checks all 125 cards in both forms
 and reloads saves under opposite preferences. `light-network` sends a serialized begin-run message
 through the host and client lobby code with different local settings.
 

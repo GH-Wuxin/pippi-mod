@@ -1,0 +1,261 @@
+{
+  "@tap_1": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/tap_1.wav",
+    "sha256": "61654dc4b275a4ea05c6adb86f921d7ce389c419e132a4d067021a30eb2991cb",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#tap_1"
+  },
+  "leaf": {
+    "project_wav": "Pippi/audio/monsters/ensemble/leaf.wav",
+    "sha256": "d4fe824dfd31b9ab8b278363a1ca4a31a79a943a2684e5be899031cb9b85e20b",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "@tap_2": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/tap_2.wav",
+    "sha256": "2a5ddf5109d75fbff61d32949dc8816a05b252a6415ae22373b219f80015a0dd",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#tap_2"
+  },
+  "@lock": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/lock.wav",
+    "sha256": "eab27630a96c614caeb8d1ac8eaaad4b714b23901505cc341db96f95f6f699fe",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#lock"
+  },
+  "rustle": {
+    "project_wav": "Pippi/audio/monsters/ensemble/rustle.wav",
+    "sha256": "a2283f3844235105a542758e561fda5c4e6b88a404642d8de90bedcff9cf9e12",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "@judge": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/judge.wav",
+    "sha256": "6219507b61853514c2d7fd62acd447d9ef9ee673b1c747a6825e738d41cec5b4",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#judge"
+  },
+  "clap": {
+    "project_wav": "Pippi/audio/monsters/ensemble/clap.wav",
+    "sha256": "15a80e51bc60628fe9a4a7b9c1364c334b7da6300303301b514a7e393c7c7b50",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "fall_fur": {
+    "project_wav": "Pippi/audio/monsters/ensemble/fall_fur.wav",
+    "sha256": "acfc8e5604961b726183921f06fbd1c4dc81cbfcd05edfad064b7b08a16c5d44",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "@crack": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/crack.wav",
+    "sha256": "35a0901cad751001435b19932f5f87590379babad6b2541e54733b29336718e9",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#crack"
+  },
+  "crash": {
+    "project_wav": "Pippi/audio/monsters/ensemble/crash.wav",
+    "sha256": "20c4c8c9f6b6a55ed7bd5a8518ca24392e8bb4c2ca2a0eb1abf19f1a9bcf7d9c",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "slide": {
+    "project_wav": "Pippi/audio/monsters/ensemble/slide.wav",
+    "sha256": "d7d103672a2aceb01ec7da741b02c06f07eadfb7538ff10ffeb2c0226e5b0f8a",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "cover": {
+    "project_wav": "Pippi/audio/monsters/ensemble/cover.wav",
+    "sha256": "d6ec41736ce317399eabb08cca917411e4033fab63d18138a2501eb6a7a0dbe8",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "@settle": {
+    "project_wav": "Pippi/audio/monsters/approach_bug/settle.wav",
+    "sha256": "3f800fb9ffa92f35d7db9218b36e5125e26afd24d9ad741ec825a6cedd03c94b",
+    "license": "CC0-1.0",
+    "parent": "Kenney / Impact Sounds 1.0",
+    "proof": "impact-layers.json#settle"
+  },
+  "snap": {
+    "project_wav": "Pippi/audio/monsters/ensemble/snap.wav",
+    "sha256": "1d0d04d23aea628805b8f7808b71359ef1a9edf0ad88d8e6cce0c380622fe625",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "fall_shell": {
+    "project_wav": "Pippi/audio/monsters/ensemble/fall_shell.wav",
+    "sha256": "4d7a57f8d437899a1adf884573a8748b9a58b30d0468f7a9153e95ea635daa81",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "fall_brass": {
+    "project_wav": "Pippi/audio/monsters/ensemble/fall_brass.wav",
+    "sha256": "f1cdaf716c3bd97c024d7a259209e22b615fedb6bfd32620c6fc0ea295950be7",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "peck": {
+    "project_wav": "Pippi/audio/monsters/ensemble/peck.wav",
+    "sha256": "cc79bcf033eadec7674414e5a50b195b330035a0232afc62760c34b28380cba2",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "shed": {
+    "project_wav": "Pippi/audio/monsters/ensemble/shed.wav",
+    "sha256": "9f4194ca79446ccf4831624468c64520f0b2cdfd0b6e31402034058b40ada4b2",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "jump": {
+    "project_wav": "Pippi/audio/monsters/ensemble/jump.wav",
+    "sha256": "c352d5d7cb986532bb933be4d84057ed24b45229444387b3799adf7cf8f85903",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "bite": {
+    "project_wav": "Pippi/audio/monsters/ensemble/bite.wav",
+    "sha256": "f1e4e383033f1c1e8549f41188e921aa5582b2f91827e9b88b63a1faf571652f",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "overhead": {
+    "project_wav": "Pippi/audio/monsters/ensemble/overhead.wav",
+    "sha256": "360b42615820dbe21a8460478d1edadf73e3b81de1828a18074ff34e001ff40a",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "bounce": {
+    "project_wav": "Pippi/audio/monsters/ensemble/bounce.wav",
+    "sha256": "de034c9308fe0b345875a1181e70d433590f47b3c1d5df823756fd8d57340fec",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "polish": {
+    "project_wav": "Pippi/audio/monsters/ensemble/polish.wav",
+    "sha256": "ac3249a611ae4eb23c5fffb09b342d9ff904b7c92a961dc8a73542a33a9babaa",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "wither": {
+    "project_wav": "Pippi/audio/monsters/ensemble/wither.wav",
+    "sha256": "899b00cf0351125983c2addcf540ccb8c27c5212a7f08b1291128598bd318c38",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "open": {
+    "project_wav": "Pippi/audio/monsters/ensemble/open.wav",
+    "sha256": "4a02dafaca7990578f416fef6a98dfa863bb97f89ae8763eeaccf1951f35ff14",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "restack": {
+    "project_wav": "Pippi/audio/monsters/ensemble/restack.wav",
+    "sha256": "e7c28f61a3ec951b0992a085bf84c5c7479509abec8c0943a6bc14d7fe99c861",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "hop_back": {
+    "project_wav": "Pippi/audio/monsters/ensemble/hop_back.wav",
+    "sha256": "a58b1a728b89d4540a9054c0f8caafe3990f7ddb3551b47c3bae8f24de236232",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "hop": {
+    "project_wav": "Pippi/audio/monsters/ensemble/hop.wav",
+    "sha256": "3baf16d4b888e6d5f3715e25ec137367fe2bd1d5cf275f01471691acfe193fea",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "keep": {
+    "project_wav": "Pippi/audio/monsters/ensemble/keep.wav",
+    "sha256": "8dbdbdceadbd698ebd0dfa5c50ded9c4efcd1beed9276ea57fa9f63c1de7f65c",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "reverse": {
+    "project_wav": "Pippi/audio/monsters/ensemble/reverse.wav",
+    "sha256": "6d24d1af1358270d5a8fefed5d638b4176db06c939d3392450fae9560b4dda48",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "down": {
+    "project_wav": "Pippi/audio/monsters/ensemble/down.wav",
+    "sha256": "3ef6a187cee70554dc6d4ddfe882b427ab88471bcdff5d3f4505a7ce131d5d70",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "finale_back": {
+    "project_wav": "Pippi/audio/monsters/ensemble/finale_back.wav",
+    "sha256": "bc72bb3e2403a2d5bdfb440bcc3ad466374039ec4312c5705dcf154129a83c2c",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "encore": {
+    "project_wav": "Pippi/audio/monsters/ensemble/encore.wav",
+    "sha256": "7eca2a83999aedc2835d4e6e170c9f65e47363ff8d6eec839ac49474ddc7548e",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "wind": {
+    "project_wav": "Pippi/audio/monsters/ensemble/wind.wav",
+    "sha256": "2a589542a5903b233eb834b0a737e39b1b481972844fd9a47d77e3f3bdfeec26",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "base": {
+    "project_wav": "Pippi/audio/monsters/ensemble/base.wav",
+    "sha256": "e71feb7e31f5e472c496e1a9197d1f44160e8cbcea55340af7253d9a71fd5965",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "stamp": {
+    "project_wav": "Pippi/audio/monsters/ensemble/stamp.wav",
+    "sha256": "bfc64fde9e98d4353258f7ace7359817bb9dac72bb10821cc21467fcfab05c57",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  },
+  "finale": {
+    "project_wav": "Pippi/audio/monsters/ensemble/finale.wav",
+    "sha256": "089367803a5741b28da51430eccde4f4bbb7b1e839665039fbe61d04c4f52899",
+    "license": "CC0-1.0",
+    "parent": "First-act ensemble pre-edits: Versilian VCSL + Kenney Impact Sounds",
+    "proof": "ensemble-recordings.json and ensemble-credits.txt"
+  }
+}

@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -93,13 +94,8 @@ public sealed class HungryPlatter : HiveEliteActor
     public override async Task AfterDeath(PlayerChoiceContext context, Creature dead, CardModel? source,
         bool prevented, float duration)
     {
-        if (prevented) return;
-        if (dead == Creature)
-        {
-            if (Fruit is { } leftover) await CreatureCmd.Escape(leftover.Creature);
-            return;
-        }
-        if (!Creature.IsAlive || dead.Monster is not HangingCherry fruit || !fruit.Claim()) return;
+        // The game kills surviving minions when the platter dies. Only a live platter awards a draw.
+        if (prevented || !Creature.IsAlive || dead.Monster is not HangingCherry fruit || !fruit.Claim()) return;
         Sync(Stage);
         await Refresh();
         var state = CombatState;
@@ -125,7 +121,12 @@ public sealed class HangingCherry : HiveEliteActor
 {
     protected override string Art => "cherry";
     public override int MinInitialHp => Values.CherryHp;
-    protected override Task AddRule() => Rule<PickCherryPower>();
+    protected override async Task AddRule()
+    {
+        await Rule<PickCherryPower>();
+        await Rule<MinionPower>();
+    }
+
     private bool claimed;
     private sealed class FallingIntent : StunIntent
     {

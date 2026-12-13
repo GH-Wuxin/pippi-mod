@@ -112,7 +112,9 @@ public static partial class ReplayCheck
             await EmptyHand();
             await Play<ScoreV2Mod>();
             await Play<NightcoreMod>();
-            Check("Nightcore follows mode's buff rules", Credits(), light ? 1 : 2);
+            Check("Neither Nightcore doubles bonus turns", Credits(), 1);
+            await Play<Vibro>();
+            Check("Only normal Vibro doubles bonus turns", Credits(), light ? 1 : 2);
             await CreatureCmd.Kill(Combat.Enemies.Where(e => e.IsAlive).ToArray(), force: true);
             await CombatManager.Instance.CheckWinCondition();
             await WaitFor(() => !CombatManager.Instance.IsInProgress, "close first fight");

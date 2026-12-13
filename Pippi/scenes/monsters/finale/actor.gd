@@ -1,4 +1,6 @@
 extends "res://Pippi/scenes/monsters/series_actor.gd"
+signal stage_event(key:String,beat:int)
+
 const Painter=preload("res://Pippi/scenes/monsters/finale/paint.gd")
 const AuthoredDefeat=preload("res://Pippi/scenes/monsters/finale/defeats/authored_defeat.gd")
 const PATH="res://Pippi/"
@@ -50,7 +52,7 @@ var live_shadow:Node2D
 
 func _connect_live_body():
     var group:= "fourkeys" if species.begins_with("guard") else "notes" if species in ["short","long"] else species
-    if group not in ["fourkeys","notes","mage","ryuta","taiko"]:return
+    if group not in ["fourkeys","notes","mage","ryuta","taiko","agent"]:return
     var script:=load(PATH+"scenes/monsters/finale/live_rebuild/"+group+"/adapter.gd") as GDScript
     if script==null or not script.can_instantiate():
         push_error("Pippi battle rig unavailable: "+species)
@@ -62,6 +64,7 @@ func _connect_live_body():
         live_shadow=Node2D.new()
         live_shadow.name="LiveBattleShadow"
         live_shadow.show_behind_parent=true
+        if species=="agent":live_shadow.z_index=-19
         live_shadow.draw.connect(_draw_live_shadow)
         add_child(live_shadow)
     add_child(live_body)
@@ -69,7 +72,7 @@ func _connect_live_body():
     _sample_live_body()
 
 func _draw_live_shadow():
-    var width:=164.0 if species=="taiko" else 105.0 if species in ["mage","ryuta"] else 68.0
+    var width:=164.0 if species=="taiko" else 105.0 if species in ["mage","ryuta","agent"] else 68.0
     live_shadow.draw_set_transform(Vector2(0,1),0.0,Vector2(width,10.0))
     live_shadow.draw_circle(Vector2.ZERO,1.0,Color(0,0,0,.33),true,-1.0,true)
     live_shadow.draw_set_transform(Vector2.ZERO)
@@ -81,6 +84,7 @@ func _sample_live_body():
     live_body.call("sample",clock+y_phase,motion,phase(),hurt_age,white)
 
 func _ready():
+    if species=="taiko":add_to_group("pippi_taikonator")
     texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     var key:="notes" if species in ["short","long","mage"] else "guard" if species.begins_with("guard") else species
     sheet=load(PATH+"images/monsters/finale/"+key+".png")
@@ -114,6 +118,7 @@ func cue(key:String):
     if dead:return
     signal_kind=key
     cue_age=0
+    if not masked:stage_event.emit(key,0)
     sound(key,-5.0 if key in ["tick","rubber"] else -2.0,1+.038*mini(val(1),7) if key in ["tick","rubber","gem"] else 1.0)
 func begin_move(key:String,points:PackedVector2Array,fast:bool)->int:
     if dead or not TIMES.has(key):return -1
@@ -142,6 +147,8 @@ func contact(id:int):
     age=TIMES[motion].x
     since=0
     _sample_live_body()
+    # The next roll windup can begin in this same frame.
+    stage_event.emit(motion,beat_no)
     var final_hit:=beat_no==beat_count
     var pitch:=1.0
     if beat_count>1:pitch=[1.0,1.05946,1.18921,1.33484,1.49831,1.5874,1.7818,2.0][mini(7,beat_no-1)] if motion=="gem" else .97+.021*((beat_no-1)%4)
@@ -156,6 +163,7 @@ func hurt():
 func fall():
     if dead:return
     dead=true
+    stage_event.emit("fall",0)
     if live_body!=null:live_body.hide()
     if live_shadow!=null:live_shadow.hide()
     ticket+=1

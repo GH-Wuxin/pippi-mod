@@ -45,9 +45,9 @@ public sealed class PippiFourthAct() : CustomActModel(4, autoAdd: false)
 
     protected override BackgroundAssets CustomGenerateBackgroundAssets(Rng rng) => Arena();
 
-    internal static BackgroundAssets Arena() =>
+    internal static BackgroundAssets Arena(bool recital = false) =>
         new CustomBackgroundAssets(ModelDb.Act<PippiFourthAct>().CustomBackgroundScenePath,
-            [MainFile.ResPath + "/scenes/act4/arena_bg_0.tscn"], null!);
+            [MainFile.ResPath + (recital ? "/scenes/act4/recital_bg_0.tscn" : "/scenes/act4/arena_bg_0.tscn")], null!);
 
     internal static PippiFourthAct ForRun()
     {
@@ -136,6 +136,9 @@ internal sealed class PippiFourthMap : ActMap
 public sealed class PpyEncounter() : CustomEncounterModel(RoomType.Boss, autoAdd: false)
 {
     public override bool IsValidForAct(ActModel act) => act is PippiFourthAct;
+    // The two dialogue events keep their original, still arena.
+    public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, Rng rng) =>
+        PippiFourthAct.Arena(recital: true);
     public override IEnumerable<MonsterModel> AllPossibleMonsters => [ModelDb.Monster<Ppy>()];
     public override IEnumerable<string> ExtraAssetPaths => PpyPresentation.CombatArt;
     public override string BossNodePath => PippiFourthAct.Images + "ppy_map";

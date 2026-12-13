@@ -398,7 +398,7 @@ public sealed class Ppy : CustomMonsterModel
             return;
         }
         var recording = _lastTurn[RunRng.MonsterAi.NextInt(_lastTurn.Length)];
-        await PpyPresentation.Replay(this, recording.Card);
+        await PpyPresentation.Replay(this, recording.Card, recording.Hits.Length);
         InSeries=recording.Hits.Length>1;
         try
         {
@@ -449,7 +449,8 @@ public sealed class Ppy : CustomMonsterModel
     private async Task SpinAccelerate(IReadOnlyList<Creature> targets)
     {
         _spinBank = SpinCircles;
-        PpyPresentation.Cue(this, "spin_bank");
+        // The first window still contains its damage here. Do not count it twice on the dial.
+        PpyPresentation.Cue(this, "spin_bank", _spinBank);
         _spinDamage = 0;
         _spinWindow = 2;
         SetIntents(_spinFinish, SpinIntents());
@@ -721,7 +722,7 @@ public sealed class Ppy : CustomMonsterModel
         string motion = gesture ?? (heavy ? Phase switch { 2 => "orbit", 3 => "collapse", _ => "drop" }
             : hits > 1 ? "stream" : "strike");
         bool custom = PpyPresentation.HasStage(this);
-        await PpyPresentation.Move(this, motion);
+        await PpyPresentation.Move(this, motion, hits);
         Banter.Heavy = heavy;
         InSeries=hits>1;
         try

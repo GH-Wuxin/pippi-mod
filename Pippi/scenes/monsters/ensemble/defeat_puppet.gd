@@ -18,7 +18,7 @@ func draw_frame(actor) -> void:
     u=actor.phase()
     if kind in ["bite","snap","down","encore","hop_back","finale_back"]:u=actor.stroke(u,.49)
     dying=actor.death_age if actor.dead else 0.0
-    hit=pulse(actor.hit_age,0,.042,.09,.29)
+    var response:=recoil_transform(actor.hit_age,1.0-smoothstep(0,.12,dying))
     breath=sin(clock*3.2+actor.seed_phase)
     beat=pulse(u,.58,1.0,1.06,1.73)
     recoil=pulse(u,.0,.48,.52,.99)
@@ -29,17 +29,10 @@ func draw_frame(actor) -> void:
     travel=V
     anchor=Vector2(0,-92)
     width=70
-    var shift := Vector2(hit*12,-hit*6)
-    var roll := 9.0*hit
-    # Never rotate or squash the complete animal for defeat. Species rigs take
-    # over from their actual frozen pose; shadow stays registered to the stage.
-    if actor.dead:
-        var rest := 1.0-smoothstep(0.0,.12,dying)
-        shift *= rest
-        roll *= rest
+    # Keep the hit's current displacement for the first frame of defeat.
     root=Transform2D.IDENTITY
-    oval(Vector2(shift.x,1),Vector2(actor.radius,10),Color(0,0,0,.33))
-    root=pose_at(shift,roll)
+    oval(Vector2(response.origin.x,1),Vector2(actor.radius,10),Color(0,0,0,.33))
+    root=response
     paint()
     root=Transform2D.IDENTITY
     if not actor.dead: feedback()

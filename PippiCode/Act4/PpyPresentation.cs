@@ -43,8 +43,7 @@ internal static class PpyPresentation
             GD.Load<PackedScene>(StagePath) is not { } scene)
             return null;
         var stage = scene.Instantiate<Node2D>();
-        stage.Connect("sound", Callable.From<string>(Play));
-        stage.Connect("tap_sound", Callable.From<int, int>(TapSound));
+        BindScoreAudio(stage);
         actor.AddChild(stage);
         stage.Call("setup", sprite, ppy.Phase, Low(ppy));
         FollowPileScreens(actor);
@@ -85,11 +84,20 @@ internal static class PpyPresentation
 
     // A replacement action or room exit must also release the old wait. A killed
     // Tween never emits Finished, which matters for counters during a multi-hit.
-    internal static async Task Move(Ppy ppy, string motion)
+    internal static async Task Move(Ppy ppy, string motion, int segments = 0)
     {
         if (Stage(ppy) is not { } stage)
             return;
-        long id = stage.Call("begin_move", motion, ppy.Phase, Low(ppy)).AsInt64();
+        // Project the local lane in the live combat scene. Other receivers still
+        // get their own contacts (including the case where we are spectating).
+        if (segments > 0 && ppy.Creature.CombatState is { } combat)
+        {
+            var lane = LocalContext.GetMe(combat)?.Creature;
+            if (lane is not { IsAlive: true }) lane = combat.Players.FirstOrDefault(p => p.Creature.IsAlive)?.Creature;
+            if (lane?.GetCreatureNode() is { } node)
+                stage.Call("focus_target", stage.ToLocal(node.VfxSpawnPosition));
+        }
+        long id = stage.Call("begin_move", motion, ppy.Phase, Low(ppy), segments).AsInt64();
         SceneTree tree = stage.GetTree();
         while (GodotObject.IsInstanceValid(stage) && stage.IsInsideTree() &&
                stage.Call("waiting", id).AsBool())
@@ -114,8 +122,8 @@ internal static class PpyPresentation
 
     internal static void ComboDrain(Ppy ppy, Creature player) => Send(ppy, player, "drain");
 
-    internal static void Cue(Ppy ppy, string cue) =>
-        Stage(ppy)?.Call("cue", cue, ppy.IsSpinning ? ppy.SpinCircles : 0);
+    internal static void Cue(Ppy ppy, string cue, int? count = null) =>
+        Stage(ppy)?.Call("cue", cue, count ?? (ppy.IsSpinning ? ppy.SpinCircles : 0));
 
     internal static void React(Ppy ppy, bool blocked)
     {
@@ -158,10 +166,10 @@ internal static class PpyPresentation
         if (card != null) ShowCard(ppy, card, true);
     }
 
-    internal static Task Replay(Ppy ppy, CardModel card)
+    internal static Task Replay(Ppy ppy, CardModel card, int segments)
     {
         ShowCard(ppy, card, false);
-        return Move(ppy, "replay");
+        return segments == 0 ? Move(ppy, "empty") : Move(ppy, "replay", segments);
     }
 
     private static void ShowCard(Ppy ppy, CardModel card, bool penalty)
@@ -221,31 +229,49 @@ internal static class PpyPresentation
 
     internal static void Play(string cue) => PlaySound(cue, 1f, -9f);
 
-    private static void TapSound(int phase, int beat)
+    // Combat samples belong to the actor, not the global settings sound bank.
+    // Only the soft moving bed is cut at a gear change; strokes ring out naturally.
+    private static void BindScoreAudio(Node2D stage)
     {
-        // The old stream recording had a fixed rhythm. Use a short sound at each
-        // native hit so speed changes and an interrupted attack stay in sync.
-        string sample = phase switch { 1 => "spin_tick", 3 => "strike", _ => "select" };
-        float pitch = (phase == 3 ? 1.34f : 1f) * (beat % 2 == 0 ? 1f : 1.13f);
-        PlaySound(sample, pitch, phase == 3 ? -16f : -13f);
+        var wheel = new List<AudioStreamPlayer>();
+        stage.Connect("stop_wheel", Callable.From(() =>
+        {
+            foreach (var voice in wheel)
+            {
+                if (!GodotObject.IsInstanceValid(voice) || voice.IsQueuedForDeletion()) continue;
+                voice.Stop();
+                voice.QueueFree(); // Stop never emits Finished.
+            }
+            wheel.Clear();
+        }));
+        stage.Connect("sound", Callable.From<string>(cue =>
+        {
+            if (PlaySound("score/" + cue, 1f, -9f, stage) is not { } voice) return;
+            if (cue is "wheel_soft_l" or "wheel_soft_r" or "wheel_fast_l" or "wheel_fast_r")
+            {
+                wheel.Add(voice);
+                voice.Finished += () => wheel.Remove(voice);
+            }
+        }));
     }
 
-    private static void PlaySound(string cue, float pitch, float volume)
+    private static AudioStreamPlayer? PlaySound(string cue, float pitch, float volume, Node? owner = null)
     {
         var tree = Engine.GetMainLoop() as SceneTree;
         if (tree == null || OS.HasFeature("headless"))
-            return;
+            return null;
         if (!Sounds.TryGetValue(cue, out var sound))
         {
             string path = SoundRoot + cue + ".wav";
-            if (!ResourceLoader.Exists(path))
-                return;
-            Sounds[cue] = sound = GD.Load<AudioStream>(path);
+            if (!ResourceLoader.Exists(path) || GD.Load<AudioStream>(path) is not { } loaded)
+                return null;
+            Sounds[cue] = sound = loaded;
         }
         var output = new AudioStreamPlayer { Stream = sound, PitchScale = pitch, VolumeDb = volume, Bus = BeatmapSfxBus.GetOrCreate() };
-        tree.Root.AddChild(output);
+        (owner ?? tree.Root).AddChild(output);
         output.Finished += output.QueueFree;
         output.Play();
+        return output;
     }
 
     private static Sprite2D? DialogueFigure(Creature ppy) =>

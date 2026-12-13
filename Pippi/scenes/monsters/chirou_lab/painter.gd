@@ -7,10 +7,10 @@ func render(actor):
 func chirou():
     var r=n.limbs
     if not r:return
-    origin=r.near_tip if n.beat_no%2 else r.far_tip
+    origin=r.striking_tip()
     marker=r.p.neck+Vector2(0,33);head=r.p.neck-Vector2(0,41)
     var focus:float=n.gear
-    if kind in ["don","rim","facet"] and n.since<.18:glints(origin,n.since/.18,GOLD,22)
+    if kind in ["don","rim","facet"] and n.since<.18:glints(n.last_strike,n.since/.18,GOLD,22)
     if focus>.01:
         for j in 2:
             var q:=Vector2(92+28*j,-245+11*sin(clock*3+j))

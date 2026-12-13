@@ -261,16 +261,21 @@ public static partial class ReplayCheck
 
             await Play<SeeYouNextTime>(extra: 1);
             Check("Both healing plays stack", light ? Owner.GetPowerAmount<RegenPower>() : Owner.GetPowerAmount<SeeYouNextTimePower>(), light ? 12 : 16);
+            if (!Owner.HasPower<KeySequencePower>()) await Play<KeySequence>();
+            SetReviewedCombo(33);
             var nc = await Add<NightcoreMod>(upgrade: true);
             Check("Nightcore is a skill", nc.Type == CardType.Skill ? 1 : 0, 1);
             Check("Nightcore+ keeps Exhaust only in Light", nc.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 1 : 0);
             int bpmCap = light ? 600 : 1000;
             var bpm = Owner.GetPower<BpmPower>()!;
-            bpm.SetAmount(bpmCap / 2 + 50);
+            // Start below the Light cap so +300 BPM is distinguishable from doubling.
+            bpm.SetAmount(light ? 200 : 550);
             await PlayerCmd.SetEnergy(3, player);
             await Play(nc);
-            Check("Nightcore doubles remaining energy", State.Energy, 6);
-            Check("Nightcore reaches the BPM cap before any tempo payment", Bpm, light ? bpmCap : bpmCap - 35);
+            Check("Nightcore adds 300 BPM before tempo payment", Bpm, light ? 500 : 550 + 300 - 35);
+            Check("Nightcore keeps unspent energy on autoplay", State.Energy, 3);
+            Check("Nightcore keeps Combo", ComboAmount, 33);
+            Check("Nightcore keeps Z X Z stacks", Owner.GetPowerAmount<KeySequencePower>(), 1);
 
             await Play<SlashAlt>();
             bpm.SetAmount(bpmCap - 60);
@@ -281,12 +286,19 @@ public static partial class ReplayCheck
             Check("Incoming BPM gain stops at the mode cap", Bpm, bpmCap);
             bpm.SetAmount(bpmCap + 100);
             Check("Direct BPM assignment respects the mode cap", Bpm, bpmCap);
-            if (light)
-            {
-                bpm.SetAmount(200);
-                await Play<Vibro>();
-                Check("Light Vibro adds 300 BPM", Bpm, 500);
-            }
+            bpm.SetAmount(120);
+            var vibro = await Add<Vibro>();
+            Check("Vibro retains before upgrading", vibro.Keywords.Contains(CardKeyword.Retain) ? 1 : 0, 1);
+            Check("Vibro is not Innate before upgrading", vibro.Keywords.Contains(CardKeyword.Innate) ? 1 : 0, 0);
+            CardCmd.Upgrade(vibro);
+            Check("Vibro+ retains and is Innate", vibro.Keywords.Contains(CardKeyword.Retain) &&
+                vibro.Keywords.Contains(CardKeyword.Innate) ? 1 : 0, 1);
+            await PlayerCmd.SetEnergy(3, player);
+            await Play(vibro);
+            Check("Both versions of Vibro double BPM", Bpm, 240);
+            Check("Vibro doubles unspent energy on autoplay", State.Energy, 6);
+            Check("Vibro doubles Combo", ComboAmount, 66);
+            Check("Vibro doubles Z X Z stacks", Owner.GetPowerAmount<KeySequencePower>(), 2);
 
             await EmptyHand();
             var fodder = await Add<DefendPippi>();

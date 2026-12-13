@@ -1,6 +1,5 @@
 extends Node2D
 ## Native 2-D skin driver. Coordinates use the original atlas, not a flattened animation.
-const ACTIONS=preload("res://Pippi/scenes/monsters/chirou_lab/motions.gd")
 const PHRASES=preload("res://Pippi/scenes/monsters/chirou_lab/phrases.gd")
 const STROKE=preload("res://Pippi/scenes/monsters/chirou_lab/stroke.gd")
 const PATH="res://Pippi/images/monsters/finale/chirou.png"
@@ -38,6 +37,14 @@ var disabled_fx:=false
 var target:=Vector2(-133,-148)
 var near_tip:=Vector2.ZERO
 var far_tip:=Vector2.ZERO
+var _keys: Array = []
+var _contact: Array = []
+var _last_beat := 0
+var _last_drag := Vector2.ZERO
+var _last_roll := Vector2i.ZERO
+var _last_expression := 0
+var _mesh_tile: Dictionary = {}
+var _costume := ShaderMaterial.new()
 
 func tex(path:String)->Texture2D:
 	if ResourceLoader.exists(path):return load(path)
@@ -72,6 +79,8 @@ func patch(name:String,outline:PackedVector2Array,z:int):
 	var pts:=outline;var uv:=PackedVector2Array();for v in pts:uv.append(v/Vector2(sheet.get_size()))
 	var idx:=Geometry2D.triangulate_polygon(pts);var node:=MeshInstance2D.new();node.name=name;node.z_index=z;node.texture=sheet;add_child(node);surfaces[name]=[pts,idx,uv,node,0]
 func _ready():
+	_costume.shader = preload("res://Pippi/scenes/monsters/chirou_lab/costume.gdshader")
+	_costume.set_shader_parameter("art_scale", SCALE)
 	sheet=tex(PATH);packed_limbs=tex(artdir+"limbs.png");faces=tex(artdir+"faces.png")
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	upper=tex(artdir+"performer-upper.png");legs=tex(artdir+"performer-legs.png")
@@ -81,7 +90,10 @@ func _ready():
 	plane("RearBoot",Rect2i(412,795,72,98),7,-1,4)
 	plane("LeadBoot",Rect2i(237,795,87,98),7,0,4)
 	plane("Body",Rect2i(108,0,687,724),12,1,3)
-	plane("Face",Rect2i(244,174,225,180),12,2,2)
+	# Only eyes, brows and mouth change inside each 225 x 180 tile. Keep the
+	# continuous hair and hood on Body. Sampling the tile edges pulled in
+	# neighbouring bangs as a bright line underneath the hood at some angles.
+	plane("Face",Rect2i(278,223,148,94),12,2,2,Vector2(34,49))
 	skin_setup()
 	rear_skin_layer("RearFore",true,4)
 	# Stable stage-depth ordering. Even at crossed wrists, near objects break
@@ -193,6 +205,8 @@ func close_grip(lead:bool):
 	var angle:float=spin+clampf(angle_difference(spin,desired),deg_to_rad(-61.),deg_to_rad(61.))
 	var engaged:bool=signal_motion in ["don","rim","cut","gem","facet"] and (signal_motion not in ["rim","gem"] or beat%2==int(lead)) and (signal_motion!="don" or lead) and (signal_motion!="cut" or lead)
 	var view:int=1 if engaged and phase>=.86 and phase<1.20 else 0
+	if _joining(phase) and phase < .13:
+		view = _last_roll.x if lead else _last_roll.y
 	var vertical:float=([-.714,.376] if lead else [.201,1.034])[view]*1.53
 	var canonical:float=angle+PI
 	var d:Vector2=Vector2.from_angle(angle)
@@ -246,32 +260,8 @@ func smooth(a:float,b:float,x:float)->float:return smoothstep(a,b,x)
 func kin(o:Vector2,t:Vector2,l1:float,l2:float,elbow_sign:float)->Array:
 	var vec:=t-o;var d:=clampf(vec.length(),absf(l1-l2)+.1,l1+l2-.1);var along:=vec.normalized();var dx:float=(l1*l1-l2*l2+d*d)/(2*d)
 	return [o,o+along*dx+Vector2(-along.y,along.x)*elbow_sign*sqrt(maxf(0,l1*l1-dx*dx)),o+along*d]
-func segment(v:Vector2,a:Vector2,b:Vector2,o:Vector2,t:Vector2)->Vector2:
-	return o+(v-a).rotated((t-o).angle()-(b-a).angle())*((t-o).length()/(b-a).length())
 func dst(v:Vector2)->Vector2:return (v-Vector2(363,884))*SCALE
-func sm(v:Vector2,deg:float)->Vector2:return v.rotated(deg_to_rad(deg))
-func keys(t:float,ks:Array)->Array:
-	if t<=ks[0][0]:return ks[0]
-	for i in range(1,ks.size()):
-		if t<=ks[i][0]:
-			var a:Array=ks[i-1];var b:Array=ks[i];var q:=smoothstep(float(a[0]),float(b[0]),t);var out:=[t]
-			for j in range(1,a.size()):out.append(lerpf(float(a[j]),float(b[j]),q))
-			return out
-	return ks.back()
 
-# hips x/y, spine/head rotation, lead step, rear lift, wrist XY, tip angle,
-# counter-hand XY/tip, cape drag. Technique: planted back heel in load, lead heel
-# visibly receives mass before the wrist turns over, back hand counters the beat.
-const DON=[
-[0,0,0,-3,0,0,0,-57,-222,-120,43,-216,-69,0],
-[.20,6,1,3,2,0,0,-54,-227,-111,46,-209,-77,-1],
-[.51,14,-1,7,-1,-3,0,-57,-251,-119,45,-196,-61,-5],
-[.73,1,1,-5,-8,-11,2,-62,-253,-139,43,-192,-36,-9],
-[.91,-16,5,-12,-9,-18,3,-80,-213,-194,41,-205,-52,2],
-[1,-25,8,-16,-11,-18,5,-98,-185,-227,38,-218,-76,12],
-[1.20,-22,10,-13,-8,-18,4,-90,-202,-199,39,-221,-92,16],
-[1.52,-8,4,-7,1,-12,1,-67,-217,-147,41,-217,-81,8],
-[2,0,0,-3,0,0,0,-57,-222,-120,43,-216,-69,0]]
 func rim_angle(wrist:Vector2,reach:float,front:bool)->float:
 	var angle:=0.;var best:=1e12
 	for j in 49:
@@ -281,36 +271,129 @@ func rim_angle(wrist:Vector2,reach:float,front:bool)->float:
 		if err<best:best=err;angle=(spot-wrist).angle()
 	return angle
 
-func phrase_keys(t:float)->Array:
-	var k:Array=PHRASES.at(signal_motion,beat,t)
-	if not repeated or beat<=1 or t>=1.0 or signal_motion not in ["rim","gem","facet"]:return k
-	# The native contact callbacks are separated by 4/5 frames (FACET 0.22s).
-	# Begin from the previous contact, exchange hands once, never reset the chest/feet.
-	var previous:Array=PHRASES.at(signal_motion,beat-1,1.0)
-	var next:Array=PHRASES.at(signal_motion,beat,1.0)
-	var away:Array=PHRASES.at(signal_motion,beat-1,1.21)
-	var ready:Array=PHRASES.at(signal_motion,beat,.72)
-	var mix:Array=previous.duplicate()
-	for i in range(1,16):mix[i]=lerpf(float(previous[i]),float(next[i]),.50)
-	for i in range(9,15):
-		if signal_motion=="facet":mix[i]=lerpf(float(away[i]),float(ready[i]),.35)
-		elif (i<=11)==bool(beat%2):mix[i]=ready[i]
-		else:mix[i]=away[i]
-	var left:Array=previous if t<=.48 else mix
-	var right:Array=mix if t<=.48 else next
-	var a:float=smoothstep(0,.48,t) if t<=.48 else smoothstep(.48,1,t)
-	for i in range(1,16):k[i]=lerpf(float(left[i]),float(right[i]),a)
+func striking_tip() -> Vector2:
+	if signal_motion == "facet":
+		return (near_tip + far_tip) * .5
+	if signal_motion in ["rim","gem"] and beat % 2 == 0:
+		return far_tip
+	return near_tip
+
+func remember_contact() -> void:
+	_contact = _keys.duplicate()
+	# Preserve the *solved* stick angles, including rim and grip constraints.
+	_contact[11] += rad_to_deg(angle_difference(deg_to_rad(_keys[11]),p.nang))
+	_contact[14] += rad_to_deg(angle_difference(deg_to_rad(_keys[14]),p.fang))
+	_last_beat = beat
+	_last_drag = Vector2(p.drag1,p.drag2)
+	_last_roll = Vector2i(p.ng.roll,p.fg.roll)
+	_last_expression = expr
+
+func _joining(t: float) -> bool:
+	return repeated and beat > 1 and _last_beat == beat-1 and t < 1.0 and not _contact.is_empty()
+
+# All gestures use the same anatomical coordinates, including the first
+# drum stroke. Channels 9..14 are upper arm, forearm and stick for each side.
+func _score(t: float) -> Array:
+	var k: Array
+	if signal_motion in ["idle","don"]:
+		var row := STROKE.at(t)
+		var brace := smoothstep(.08,.69,t) * (1.0-smoothstep(1.09,1.83,t))
+		k = [t,row[1],row[2],row[3],row[4],0.,0.,0.,0.,row[5],row[6],row[7],
+				92.0+7.0*brace,150.0-10.0*brace,173.0-5.0*brace,row[11]]
+	else:
+		k = PHRASES.at(signal_motion,beat,t)
+	if signal_motion in ["don","facet","rim"]:
+		var force := 1.18 if signal_motion == "facet" else .46 if signal_motion == "rim" else .83
+		var wind := smoothstep(0,.55,t) * (1.0 - smoothstep(.59,.93,t))
+		var drive := smoothstep(.54,1.03,t) * (1.0-smoothstep(1.12,1.91,t))
+		var settle := smoothstep(.91,1.14,t) * (1.0-smoothstep(1.14,1.52,t))
+		k[1] += force * (7.0*wind - 3.5*drive)
+		k[2] += force * (-3.3*wind + 2.6*drive + 4.2*settle)
+		k[3] += force * (5.8*wind - 2.3*drive)
+		k[4] += force * (2.7*wind - 3.2*settle)
+		k[8] += 4.0*force*wind
+		k[15] += force * (6.0*drive - 5.0*wind)
+		if signal_motion == "facet":
+			k[7] += 8.0*sin(PI*smoothstep(.34,.92,t)) + 5.5*sin(PI*smoothstep(1.19,1.87,t))
 	return k
+
+func _balance(k: Array, clock: float, weight: float) -> void:
+	var t := clock * 3.18
+	var rock := sin(t * .55) * weight
+	var breath := sin(t) * weight
+	k[1] += 3.3 * rock
+	k[2] += 2.6 * breath
+	k[3] += 1.35 * rock + .6 * breath
+	k[4] += 1.9 * sin(t*.55 - .5) * weight
+	k[9] += 2.7 * sin(t-.3) * weight
+	k[10] += 3.5 * sin(t-.68) * weight
+	k[11] += 6.5 * sin(t-.97) * weight
+	k[12] -= 1.9 * breath
+	k[13] -= 3.0 * sin(t-.76) * weight
+	k[14] -= 4.0 * sin(t-1.02) * weight
+	k[15] += 3.8 * sin(t-.58) * weight
+
+func phrase_keys(t: float) -> Array:
+	if not _joining(t):
+		return _score(t)
+	var finish := _score(1.0)
+	var lift := _score(.67)
+	var k := _contact.duplicate()
+	k[0] = t
+	# Transfer weight once, then let the elbows lead the wrists. The tip
+	# accelerates through contact. The outgoing hand rebounds independently.
+	for i in range(1,16):
+		var a: float = _contact[i]
+		var b: float = finish[i]
+		if i < 9 or i == 15:
+			k[i] = lerpf(a,b,smoothstep(0.0,.94,t))
+			continue
+		var lead := i < 12
+		var active := signal_motion == "facet" or (lead if signal_motion=="don" else lead == bool(beat % 2))
+		var mid: float = lift[i]
+		if signal_motion == "don" and active:
+			# Two taps share one lifted elbow. Reopen just the wrist and forearm.
+			mid = lerpf(a,mid,.24 if i == 9 else .52)
+		elif not active:
+			mid = lerpf(a,b,.65)
+			if i in [11,14]: mid += 12.0
+		var pivot: float = [.32,.42,.48][(i-9)%3]
+		if t < pivot:
+			k[i] = lerpf(a,mid,smoothstep(0.0,pivot,t))
+		else:
+			var v := (t-pivot)/(1.0-pivot)
+			k[i] = lerpf(mid,b,v*v*(1.45-.45*v) if active else smoothstep(0,1,v))
+	k[2] -= sin(PI*t) * (4.6 if signal_motion == "facet" else 2.5)
+	k[15] -= sin(PI*t)*3.2
+	return k
+
 func phrase(t:float,clock:float):
-	var k:Array=phrase_keys(t)
+	var k := phrase_keys(t)
+	var idle := 1.0 if signal_motion == "idle" else 0.0
+	if signal_motion not in ["idle","defeat"]:
+		if beat == 1 and signal_motion != "enter":
+			idle += 1.0-smoothstep(0,.29,t)
+		idle += smoothstep(1.64,2.0,t)
+	if idle > 0.0: _balance(k,clock,idle)
+	_keys = k
 	var base:=dst(Vector2(361,591));var pelvis:=base+Vector2(k[1],k[2])
 	var spine:=deg_to_rad(float(k[3]));var gaze:=deg_to_rad(float(k[4]))
 	var nl:=pelvis+(dst(Vector2(322,394))-base).rotated(spine);var fl:=pelvis+(dst(Vector2(400,402))-base).rotated(spine)+Vector2(3,3)
 	var legL:=kin(pelvis+Vector2(-24,7),Vector2(-39+k[5],-17-k[7]),47,57,1)
 	var legR:=kin(pelvis+Vector2(18,8),Vector2(40+k[6],-17-k[8]),44,61,1)
 	var na:=STROKE.chain(nl,k[9],k[10],45,40);var fa:=STROKE.chain(fl,k[12],k[13],44,40)
-	var drag1:Array=phrase_keys(maxf(0,t-.08));var drag2:Array=phrase_keys(maxf(0,t-.20))
-	p={"hip":pelvis,"rest":base,"sp":spine,"hd":gaze,"neck":pelvis+(dst(Vector2(350,349))-base).rotated(spine),"L":legL,"R":legR,"footL":deg_to_rad(-k[7]*.76),"footR":deg_to_rad(k[8]*.8),"na":na,"fa":fa,"nang":deg_to_rad(k[11]),"fang":deg_to_rad(k[14]),"tail":k[15],"drag1":drag1[15],"drag2":drag2[15]}
+	var drag1: float = phrase_keys(maxf(0,t-.08))[15]
+	var drag2: float = phrase_keys(maxf(0,t-.20))[15]
+	if _joining(t):
+		drag1 = lerpf(_last_drag.x,drag1,smoothstep(0,.34,t))
+		drag2 = lerpf(_last_drag.y,drag2,smoothstep(0,.52,t))
+	drag1 += idle * 4.0 * sin(clock*3.18-.85)
+	drag2 += idle * 5.6 * sin(clock*3.18-1.26)
+	p={"hip":pelvis,"rest":base,"sp":spine,"hd":gaze,"neck":pelvis+(dst(Vector2(350,349))-base).rotated(spine),"L":legL,"R":legR,"footL":deg_to_rad(-k[7]*.76),"footR":deg_to_rad(k[8]*.8),"na":na,"fa":fa,"nang":deg_to_rad(k[11]),"fang":deg_to_rad(k[14]),"tail":k[15],"drag1":drag1,"drag2":drag2}
+	if signal_motion == "don":
+		var weight := pow(maxf(0.0,1.0-absf(t-1.0)/.18),2.0)
+		var aim := -PI - asin(clampf((target.y-na[2].y)/NEAR_REACH,-.88,.88))
+		p.nang = lerp_angle(p.nang,aim,weight)
 	if signal_motion=="rim" or signal_motion=="facet":
 		var w:=pow(maxf(0,1-absf(1.-t)/.22),2.)
 		var center:=signal_motion=="facet"
@@ -326,51 +409,6 @@ func phrase(t:float,clock:float):
 		p.R[2]=p.R[2].lerp(Vector2(64,-5),settle)
 		p.footR=deg_to_rad(29.*settle);p.footL=deg_to_rad(-2.*settle)
 
-func make(t:float,clock:float):
-	if signal_motion not in ["don","idle"]:
-		phrase(t,clock)
-		return
-	var track:=ACTIONS.get_keys(signal_motion,beat,DON)
-	var k:=keys(t,track)
-	var drag1:=float(keys(maxf(0,t-.075),track)[13])
-	var drag2:=float(keys(maxf(0,t-.17),track)[13])
-	var dim:=1.0 if t==0 else 0.0
-	var breath:=sin(clock*3.18)*dim
-	var ordinary:=signal_motion in ["don","idle"]
-	var fpose:=STROKE.at(t if signal_motion=="don" else 0.)
-	if ordinary:
-		k=k.duplicate();k[1]=fpose[1];k[2]=fpose[2];k[3]=fpose[3];k[4]=fpose[4];k[5]=0.;k[6]=0.;k[13]=fpose[11]
-		drag1=STROKE.at(maxf(0.,t-.075))[11];drag2=STROKE.at(maxf(0.,t-.19))[11]
-	var hx:=float(k[1]);var hy:=float(k[2])+2.0*breath
-	var pelvis:=dst(Vector2(361,591))+Vector2(hx,hy)
-	var centre:=dst(Vector2(361,591))
-	var spine:=deg_to_rad(float(k[3])+.85*breath)
-	var neck:=pelvis+(dst(Vector2(350,349))-centre).rotated(spine)
-	var headangle:=deg_to_rad(float(k[4])+.55*breath)
-	var nl:=pelvis+(dst(Vector2(322,394))-centre).rotated(spine);var fl:=pelvis+(dst(Vector2(400,402))-centre).rotated(spine)
-	var plant:=0.0
-	if t>.2 and t<.91:plant=8*sin(PI*(t-.2)/.71)
-	if t>1.22 and t<1.99:plant=10*sin(PI*(t-1.22)/.77)
-	if signal_motion=="defeat":plant=2*maxf(0,sin(PI*minf(t,1)))
-	elif signal_motion not in ["don","rim","enter","facet"]:plant*=.24
-	if ordinary:plant=0.
-	var lead:=Vector2(-39+float(k[5]),-1-plant);var rear:=Vector2(40,-1-float(k[6]))
-	p={"drag1":drag1+breath,"drag2":drag2+1.5*breath,"hip":pelvis,"rest":centre,"neck":neck,"sp":spine,"hd":headangle,"L":kin(pelvis+Vector2(-24,7),lead+Vector2(0,-16),47,57,1),"R":kin(pelvis+Vector2(18,8),rear+Vector2(0,-16),44,61,1),"na":kin(nl,Vector2(k[7],k[8])+Vector2(0,breath),42,42,-1),"fa":kin(fl,Vector2(k[10],k[11])+Vector2(0,-breath),38,37,1),"fang":deg_to_rad(float(k[12])),"nang":deg_to_rad(float(k[9])),"tail":float(k[13])+2*breath,"footL":deg_to_rad(2.5*smooth(0,14,-float(k[5]))),"footR":deg_to_rad(float(k[6])*1.15)}
-	if ordinary:
-		p.na=STROKE.chain(nl,float(fpose[5]),float(fpose[6]),45.,40.)
-		var rear_load:float=smoothstep(.14,.82,t)*(1.-smoothstep(1.14,1.86,t)) if signal_motion=="don" else 0.
-		p.fa=STROKE.chain(fl+Vector2(3.,3.),92.+1.8*rear_load,150.-4.*rear_load,44.,40.)
-		p.nang=deg_to_rad(float(fpose[7]));p.fang=deg_to_rad(173.-2.*rear_load)
-		var contact_w:=pow(maxf(0.,1.-absf(1.-t)/.16),3.) if signal_motion=="don" else 0.
-		var w:Vector2=p.na[2];var aim:float=-PI-asin(clampf((target.y-w.y)/55.747,-.88,.88))
-		p.nang=lerp_angle(p.nang,aim,contact_w)
-	if signal_motion=="defeat":
-		var n:=smooth(.74,1.62,t)
-		var back:Array=p.R
-		back[1]=back[1].lerp(Vector2(34,-10),n)
-		back[2]=back[2].lerp(Vector2(66,-3),n)
-		p.footR=lerpf(p.footR,deg_to_rad(25),n)
-		p.footL=lerpf(p.footL,deg_to_rad(-3),n)
 func body(v:Vector2)->Vector2:
 	var raw:=dst(v);var hip:Vector2=p.hip;var base:Vector2=p.rest
 	var torso:Vector2=hip+(raw-base).rotated(p.sp)
@@ -412,7 +450,7 @@ func leg_skin(v:Vector2,lead:bool,shoe:bool)->Vector2:
 func pose(kind:String,t:float,clock:float,num:=1,series:=false):
 	if surfaces.is_empty():return
 	signal_motion=kind;phase=t;seconds=clock;beat=num;repeated=series
-	make(0 if kind=="idle" else t,clock)
+	phrase(0 if kind=="idle" else t,clock)
 	close_grip(true);close_grip(false)
 	bind_joints()
 	expr=0 if t<=.14 or t>=1.77 else 1 if t<.95 or t>1.30 else 2
@@ -422,23 +460,43 @@ func pose(kind:String,t:float,clock:float,num:=1,series:=false):
 	if kind=="defeat":expr=3 if t>.18 and t<.95 else 5 if t>=.95 else 0
 	if kind=="cut" or kind=="gem":expr=1 if t>.2 and t<1.72 else 0
 	if kind=="enter":expr=1 if t>.40 and t<1.5 else 0
+	if _joining(t) and t < .16: expr = _last_expression
+	_costume.set_shader_parameter("torso",Vector4(p.hip.x,p.hip.y,p.sp,p.hd))
+	_costume.set_shader_parameter("pivots",Vector4(p.rest.x,p.rest.y,p.neck.x,p.neck.y))
+	_costume.set_shader_parameter("cloth",Vector4(p.tail,p.drag1,p.drag2,seconds))
+	var rear_path := REAR_LOFT.path(p.fa[0],p.fa[1],p.fg.socket)
 	for name in surfaces:
-		var z:Array=surfaces[name];var vs:PackedVector2Array=z[0].duplicate()
-		if name in ["RearLeg","LeadLeg","RearBoot","LeadBoot"]:
+		var z: Array = surfaces[name]
+		var node: MeshInstance2D = z[3]
+		var tile := 0
+		match name:
+			"Face": tile = expr
+			"LeadGrip": tile = p.ng.roll
+			"RearGrip": tile = p.fg.roll
+		if node.material and _mesh_tile.get(name,-1) == tile:
+			continue
+		var vs: PackedVector2Array = z[0].duplicate()
+		if name in ["Body","Face","YokeL","YokeR"]:
+			node.material = _costume
+			for i in vs.size(): vs[i] = dst(vs[i])
+		elif name in ["RearLeg","LeadLeg","RearBoot","LeadBoot"]:
 			var lead:bool=name.begins_with("Lead");var shoe:bool=name.ends_with("Boot")
 			for i in vs.size():vs[i]=leg_skin(vs[i],lead,shoe)
 		elif name=="LeadSkin":
 			for i in vs.size():vs[i]=skin(vs[i],z[5][i],z[6],p.na,true)
 		elif name in ["RearSkin","RearFore"]:
-			var rows:Array=REAR_LOFT.path(p.fa[0],p.fa[1],p.fg.socket)
+			var rows:Array=rear_path
 			for i in vs.size():
 				var v:=vs[i]
 				var e:Array=rows[int(v.y)]
 				vs[i]=e[0]+e[1]*float(e[2])*float(REAR_LOFT.WIDTHS[int(v.x)])
 		elif name.ends_with("Grip") or name.ends_with("Shaft"):
 			for i in vs.size():vs[i]=grip_vertex(vs[i],name)
-		else:
-			for i in vs.size():vs[i]=body(vs[i])
+		# Reuse each 2D surface until its expression or grip atlas tile changes.
+		if node.mesh and _mesh_tile[name] == tile:
+			node.mesh.surface_update_vertex_region(0,0,vs.to_byte_array())
+			continue
+		_mesh_tile[name] = tile
 		var a:=[];a.resize(Mesh.ARRAY_MAX);a[Mesh.ARRAY_VERTEX]=vs;var uv:PackedVector2Array=z[2]
 		if name=="Face":
 			uv=uv.duplicate()
@@ -450,5 +508,8 @@ func pose(kind:String,t:float,clock:float,num:=1,series:=false):
 			for j in uv.size():uv[j]+=Vector2(.5*view,0. if lead else .5)
 		a[Mesh.ARRAY_TEX_UV]=uv;a[Mesh.ARRAY_INDEX]=z[1]
 		if name in ["RearSkin","RearFore"]:a[Mesh.ARRAY_COLOR]=z[5]
-		var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a);z[3].mesh=mesh
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+		mesh.custom_aabb = AABB(Vector3(-280,-440,-1),Vector3(560,500,2))
+		node.mesh = mesh
 	queue_redraw()

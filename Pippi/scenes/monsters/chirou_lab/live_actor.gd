@@ -9,8 +9,8 @@ var limbs
 var instrument
 var scoreprops
 var entered:=0.
-var sampled:=-1.
-var previous_kind:=""
+var sampled := 0.0
+var last_strike := Vector2.ZERO
 func _ready():
 	super()
 	species="chirou";art=BeatPainter.new()
@@ -27,17 +27,26 @@ func _process(dt:float):
 		if death_age>2.14:set_process(false)
 	else:
 		super(dt)
-	entered+=dt;sampled+=dt
-	# Cap idle atlas rebuilds, not logic or hit callbacks. The exact contact also
-	# samples immediately in contact(), including a burst of rapid notes.
-	if sampled<1./30. and sampled>=0 and not dead:return
-	sampled=0.;sample_visual()
+	entered += dt
+	# Restrict only a quiet idle. Carry the fractional interval at 60/90/144 Hz.
+	if not dead and motion=="idle" and entered>=1.29 and hurt_age>=.53 and limbs.signal_motion=="idle":
+		sampled += dt
+		if sampled < 1.0/30.0: return
+		sampled = fmod(sampled,1.0/30.0)
+	else:
+		sampled = 0.0
+	sample_visual()
+
 func contact(id:int):
 	var allowed:=not dead and not landed and id==ticket and motion!="idle"
 	super(id)
 	if not allowed:return
-	if limbs:sample_visual()
-	if instrument:instrument.pulse=1.;instrument.queue_redraw()
+	if limbs:
+		sample_visual()
+		limbs.remember_contact()
+		last_strike = limbs.striking_tip()
+	if instrument and motion in ["don","rim","facet"]:
+		instrument.strike(motion)
 	if is_inside_tree():get_tree().call_group("chorus_chirou_clockwork_stage","impact")
 func fall():
 	if dead:return
@@ -53,7 +62,7 @@ func sample_visual():
 	elif entered<1.29 and motion=="idle":
 		key="enter";ph=entered/.70 if entered<.70 else 1.+clampf((entered-.70)/.59,0,1)
 	limbs.pose(key,ph,clock,beat_no,beat_count>1)
-	instrument.pulse=exp(-maxf(0.,since)*10.);instrument.queue_redraw()
+	instrument.advance(clock)
 	scoreprops.update_visual(key,ph,clock,limbs.near_tip,limbs.far_tip,beat_no,masked,since)
 	get_tree().call_group("chorus_chirou_clockwork_stage","cue",key,ph,beat_no)
 	queue_redraw()

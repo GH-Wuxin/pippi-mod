@@ -101,6 +101,7 @@ func sample_clocked(move:String,u:float,beat:int,idx:int,clock:float)->void:
     var idle_name:String=IDLE_CLIPS[lane]
     if move=="idle":
         seek_clip(idle_name,t)
+        _balance(clock, 1.0)
         apply_controls()
         last_identity=[move,u,beat,idx,idle_name]
         return
@@ -117,8 +118,57 @@ func sample_clocked(move:String,u:float,beat:int,idx:int,clock:float)->void:
             var v:Variant=action[i]
             if v is Vector2:controls.set(key,v.lerp(controls.get(key),idle_fraction))
             else:controls.set(key,lerpf(float(v),float(controls.get(key)),idle_fraction))
+    _balance(clock, idle_fraction)
+    _suspension(move, phase, beat)
     apply_controls()
     last_identity=[move,u,beat,idx,clip,idle_fraction]
+
+# Each key has its own escapement. The head coasts through the pauses in
+# the authored glances, the wrists follow the body, and the toes stay pinned.
+func _balance(clock: float, weight: float) -> void:
+    if weight <= 0.0: return
+    var t: float = clock * [3.7, 2.86, 3.14, 4.28][lane]
+    var rock := sin(t * .53 + lane) * weight
+    var lift := sin(t) * weight
+    var carry := sin(t - .65) * weight
+    var scan := sin(t * .85 - 1.0) * weight
+    controls.pelvis += Vector2(3.6 * rock, 3.4 * lift)
+    controls.lean += 1.9 * rock
+    controls.neck += 4.7 * carry + 1.3 * sin(2*t - .75) * weight
+    controls.cap += 3.0 * scan - 1.4 * rock
+    controls.face -= 1.7 * sin(t - .98) * weight
+    controls.wl += Vector2(1.9 * rock, 4.6 * carry - 2.7 * scan)
+    controls.wr += Vector2(1.2 * rock, 3.8 * carry + 3.1 * scan)
+    controls.al += 3.0 * scan
+    controls.ar -= 2.8 * scan
+    controls.gl = clampf(controls.gl + .08 * carry, 0, 1)
+    controls.gr = clampf(controls.gr - .09 * scan, 0, 1)
+
+func _suspension(move: String, phase: float, beat: int) -> void:
+    var left := beat % 2 == 1 if move == "jack" else lane % 2 == 0
+    var handed := -1.0 if left else 1.0
+    var up := -1.0 if move in ["lift","faster"] else 1.0
+    var tension := smoothstep(.25, .76, phase) * (1.0 - smoothstep(.76, 1, phase))
+    if beat > 1:
+        tension *= .32
+    controls.pelvis.y += up * tension * 4.6
+    controls.lean += handed * tension * 2.0
+    controls.neck += up * tension * 3.2
+    controls.wl.y -= tension * (5.0 - handed * 2.5)
+    controls.wr.y -= tension * (5.0 + handed * 2.5)
+    if phase <= 1.0: return
+    # A held key stays loaded. Single and release strokes ring out quickly.
+    var s := phase - 1.0
+    var spring := sin(s * 15.0) * exp(-4.6 * s) * (1.0 - smoothstep(.72, 1, s))
+    var cap := sin(s * 12.5) * exp(-3.9 * s) * (1.0 - smoothstep(.72, 1, s))
+    var settle := up * spring * (.45 if move == "hold" else 1.0)
+    controls.neck -= 10 * settle
+    controls.pelvis.y += 4.0 * settle
+    controls.cap += 5.0 * handed * cap
+    controls.face += 2.5 * cap
+    controls.wl.y += settle * 5.0
+    controls.wr.y += cap * up * 5.0
+    controls.eyes -= .11 * spring
 
 
 func apply_controls()->void:

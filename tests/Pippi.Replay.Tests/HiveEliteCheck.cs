@@ -137,6 +137,9 @@ public static partial class ReplayCheck
         {
             var c=Live().Single(x=>x.Monster is HangingCherry);
             Check("cherry hp",c.MaxHp,Hp(34,55));
+            Check("one native minion power",c.GetPowerInstances<MinionPower>().Count(),1);
+            Yes("cherry is secondary and platter is primary",c.IsSecondaryEnemy&&boss.IsPrimaryEnemy);
+            Yes("cherry keeps pick power",c.HasPower<PickCherryPower>());
             var diff=c.GetCreatureNode()!.Position-boss.GetCreatureNode()!.Position;
             Yes("fruit above and separate "+diff,Math.Abs(diff.X-122)<1&&Math.Abs(diff.Y+314)<1);
             Yes("targetable fruit",c.IsAlive&&c.Monster!.NextMove.Id=="FALL_MOVE");
@@ -290,11 +293,13 @@ public static partial class ReplayCheck
                     await Play<RepeatSlider>();break;
                 case "skip":
                     // History is cleared on victory. Observe additions before teardown.
+                    var leftover=Live().Single(c=>c.Monster is HangingCherry);
                     var history=CombatManager.Instance.History;
                     int oldDraw=Draws(),maxDraw=oldDraw;
                     void Track()=>maxDraw=Math.Max(maxDraw,Draws());
                     history.Changed+=Track;
                     try{await Kill(boss);}finally{history.Changed-=Track;}
+                    Yes("native minion cleanup kills the cherry",leftover.IsDead);
                     Check("dismissed cherry does not draw",maxDraw-oldDraw,0);
                     if(flags.Contains("reward")){
                         await WaitFor(()=>NOverlayStack.Instance?.Peek() is NRewardsScreen,"native elite rewards");

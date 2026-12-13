@@ -144,14 +144,16 @@ func recovering(id: int) -> bool:
     return id==ticket and not dead and landed and TIMES.has(motion) and age<TIMES[motion].x+TIMES[motion].y
 
 func hurt() -> void:
-    if not dead: hit_age=0.0
+    if dead:return
+    art.impulse(species,hit_age)
+    hit_age=0.0
 
 func shed(removed: int) -> void:
     if dead: return
     lost=removed
     stack_height=float(removed-1)
     lost_age=0
-    hit_age=0
+    if hit_age>0: hurt()
     play("shed",-8.0,.88+.049*lost)
 
 func fall() -> void:

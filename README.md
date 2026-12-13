@@ -6,22 +6,22 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.0.1](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.0.1/Pippi-1.0.1.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.1.0](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.1.0/Pippi-1.1.0.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
-**1.0.1 已发布。** 新增 7 张联机专属卡牌和 5 项遭遇开关，调整多张卡牌，加入塔顶对话跳过按钮和 ppy 彩蛋。详见[本次更新](docs/CHANGELOG-1.0.1.md)。
+**1.1.0 · 25 张新卡，四幕新演出。** 新增 15 张白卡和 10 张蓝卡，调整 Vibro 和 Nightcore。125 张牌都有独立特效，四幕首领有了各自的舞台。详见[本次更新](docs/CHANGELOG-1.1.0.md)。
 
 ## 安装
 
-模组 **1.0.1 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.114.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.8 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.1.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
-- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.0.1.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
+- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.1.0.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
 
-同一模组只保留一份。联机前请全队更新至同一版本。用过 1.0.1 开发包的玩家也请换成正式包。
+同一模组只保留一份。联机前请全队更新至同一版本。如已订阅工坊版，请先移出旧的手动安装包。
 
 ## 这一局怎么打
 
-pippi 有 **100 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **17 张谱面牌**中的任意一张就会播放对应曲目。换一张谱面可以切歌，同一首会接着放。沿途还有 **51 件遗物**和 **16 个新事件**。
+pippi 有 **125 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **17 张谱面牌**中的任意一张就会播放对应曲目。换一张谱面可以切歌，同一首会接着放。沿途还有 **51 件遗物**和 **16 个新事件**。
 
 - **BPM** 决定下一张牌能省多少能量。本场达到过的最高 BPM 还会带来敏捷和力量。
 - **Combo** 随攻击累积，提供增伤、抽牌和能量。受伤会掉连击，首次达到 **1000 Combo** 解锁 **FC**。

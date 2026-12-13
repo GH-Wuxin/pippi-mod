@@ -40,10 +40,7 @@ func _configure(species: String) -> bool:
 				_clip = _sprite
 				_length = float(_sprite.sprite_frames.get_frame_count(&"defeat") - 1) / _sprite.sprite_frames.get_animation_speed(&"defeat")
 			"taiko":
-				var track := Taiko.new()
-				track.scale = Vector2.ONE * 0.52
-				track.position = -Vector2(687, 625) * track.scale
-				_clip = track
+				_clip = Taiko.new()
 				_length = 5.3
 				_shadow_width = 0.0
 			_:
@@ -63,6 +60,8 @@ func _use_animation(path: String, animation: StringName, ground: Vector2, size: 
 
 func begin(idle_clock: float) -> void:
 	_idle_clock = idle_clock
+	if _clip is Taiko:
+		_clip.take_pose(get_parent().get_node_or_null("LiveBattleRig"))
 	if _player != null:
 		_player.play(_animation)
 	show()

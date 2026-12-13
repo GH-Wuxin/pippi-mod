@@ -41,6 +41,8 @@ internal sealed class PippiPowerDisplay
     private static readonly AsyncLocal<Acquisition?> Current = new();
     private static readonly Dictionary<Type, PowerStyle> Styles = new()
     {
+        [typeof(HitSound)] = PowerStyle.Burst,
+        [typeof(MuscleMemory)] = PowerStyle.AiNoSukima,
         [typeof(BurningHeart)] = PowerStyle.BurningHeart,
         [typeof(Burst)] = PowerStyle.Burst,
         [typeof(BpFifty)] = PowerStyle.BpFifty,
@@ -89,7 +91,7 @@ internal sealed class PippiPowerDisplay
             stage.Call("set_back_layer", backLayer);
     }
 
-    internal static bool Supports(CardPlay play) => !TestMode.IsOn &&
+    internal static bool Supports(CardPlay play) => !TestMode.IsOn && !PippiCardFolio.OwnsCast(play) &&
         play.Player.Character is Pippi && Styles.ContainsKey(play.Card.GetType()) &&
         play.Player.Creature.GetCreatureNode()?.Body is Node2D body && body.HasMethod("begin_power_card") &&
         ResourceLoader.Exists(ScenePath);

@@ -1,17 +1,63 @@
 extends "res://Pippi/scenes/monsters/series_actor.gd"
 
 signal sound(cue: String)
-signal tap_sound(phase: int, beat_index: int)
+signal stop_wheel
 
 const Cels := preload("res://Pippi/scenes/act4/ppy_cels.gd")
+const Stance := preload("res://Pippi/scenes/act4/ppy_stance.gd")
 const Moves := preload("res://Pippi/scenes/act4/ppy_choreography.gd")
-const Effects := preload("res://Pippi/scenes/act4/ppy_effects.gd")
-const SOUNDS := {
-	"buff": "select", "timing": "select", "drain_energy": "select", "clear": "save",
-	"transfer": "save", "cards": "select", "unban": "save", "replay": "select",
-	"block": "block", "shell": "block", "spin": "spin", "spin_bonus": "perfect",
-	"boost": "charge", "rise": "rise",
+const Effects := preload("res://Pippi/scenes/act4/ppy_score_adapter.gd")
+# All gestures use one sound route. The wheel bed has a separate release.
+const SEAL := {
+	"buff":"edit_snap", "timing":"tape_mark", "drain_energy":"tape_mark",
+	"clear":"edit_clear", "transfer":"rank_transfer", "cards":"tape_feed",
+	"unban":"rank_unban", "shell":"shell_cast", "spin":"wheel_clutch",
+	"spin_bonus":"wheel_bonus", "boost":"rank_post", "empty":"tape_empty",
 }
+const LIFT := {
+	"buff":"edit_drag", "drive":"edit_swipe", "drop":"tape_suck",
+	"replay":"tape_rewind", "spin":"wheel_rev", "orbit":"wheel_sweep",
+	"collapse":"rank_swell", "unban":"rank_register", "transfer":"rank_lift"
+}
+var _wheel_run := false
+var _wheel_fast := false
+var _wheel_side := false
+var _wheel_wait := 0.0
+var _last_detail := -10.0
+var _last_pebble := -10.0
+var _last_award := -10.0
+var _last_note := -10.0
+var _last_ext := -10.0
+
+func _stop_wheel() -> void:
+	if _wheel_run:
+		_wheel_run = false
+		stop_wheel.emit()
+
+func _ribbon(fast: bool) -> void:
+	_stop_wheel()
+	_wheel_run = true
+	_wheel_fast = fast
+	_wheel_side = false
+	_wheel_wait = 0.0
+	_bed(0.0)
+
+func _bed(delta: float) -> void:
+	if not _wheel_run:
+		return
+	_wheel_wait -= delta
+	if _wheel_wait > .0001:
+		return
+	# Crossfade non-attacking portions of the recorded guiro. Only a
+	# spin_tick signal can play a pitched scoring notch.
+	if _wheel_fast:
+		sound.emit("wheel_fast_r" if _wheel_side else "wheel_fast_l")
+		_wheel_wait = .30
+	else:
+		sound.emit("wheel_soft_r" if _wheel_side else "wheel_soft_l")
+		_wheel_wait = .40
+	_wheel_side = not _wheel_side
+
 # In these four poses the fingers pass in front of the keys. Use the same
 # atlas pixels and the body's own transform, so the raised draw order cannot
 # displace the hands. Only the hand against the dark jacket needs a contour.
@@ -46,6 +92,8 @@ const KEY_FINGERS := {
 var _hand_layer := Node2D.new()
 var _fingers: Array[Polygon2D] = []
 var _body: Sprite2D
+var _stance := Stance.new()
+var _step_length := 0.0
 var _fx := Effects.new()
 var _phase := 0
 var _low := false
@@ -75,6 +123,7 @@ var _run_distance := 0.0
 
 func setup(body: Sprite2D, phase: int, low: bool) -> void:
 	_body = body
+	_stance.setup(body)
 	_phase = phase
 	_low = low
 	add_child(_fx)
@@ -82,10 +131,11 @@ func setup(body: Sprite2D, phase: int, low: bool) -> void:
 	_idle()
 
 
-func _pick(name: String, x := 0.0, angle := 0.0) -> void:
+func _pick(name: String, x := 0.0, angle := 0.0, resting := false) -> void:
 	_x = x
 	_tilt = angle
 	if name == _pose:
+		_stance.select_pose(name, resting)
 		return
 	var old_head := Vector2.ZERO
 	if Cels.HEAD.has(_pose):
@@ -93,6 +143,7 @@ func _pick(name: String, x := 0.0, angle := 0.0) -> void:
 	var leaving_pivot := _pose == "pivot"
 	_pose = name
 	Cels.show_pose(_body, name)
+	_stance.select_pose(name,resting)
 	_layer_fingers(name)
 	if name == "pivot":
 		_carry = 0
@@ -102,11 +153,11 @@ func _pick(name: String, x := 0.0, angle := 0.0) -> void:
 	elif leaving_pivot and name == "run_1":
 		sound.emit("run")
 	if not old_head.is_zero_approx() and Cels.HEAD.has(name):
-		var next_head: Vector2 = Vector2(Cels.HEAD[name]).rotated(_lean)
+		var next_head: Vector2 = (Vector2(Cels.HEAD[name])*_body.scale).rotated(_lean)
 		_carry = clampf(next_head.angle_to(old_head) * .69, -.062, .062)
 		_body.rotation = _lean + _carry
 	if name == "fall_08":
-		sound.emit("fall")
+		sound.emit(["edit_close","tape_eject","wheel_fall","rank_fall"][_phase])
 		_fx.impact_land()
 
 
@@ -132,7 +183,8 @@ func _layer_fingers(name: String) -> void:
 
 
 func _hand() -> Vector2:
-	return to_local(_body.to_global(Cels.hand(_pose)))
+	var point := _stance.hand() if _stance.visible else Cels.hand(_pose)
+	return to_local(_body.to_global(point))
 
 
 func _idle() -> void:
@@ -141,7 +193,7 @@ func _idle() -> void:
 	var name := Moves.rest(_phase, _low)
 	if name == "shift1" and fposmod(_clock + 0.67, 4.63) < .082:
 		name = "shift2"
-	_pick(name, 0.0, .36 * sin(_clock * 2.34) + (.18 if _low else 0.0))
+	_pick(name, 0.0, 0.0, true)
 
 
 func _play(steps: Array) -> void:
@@ -156,10 +208,14 @@ func _advance() -> void:
 	var step: Array = _sequence[_next]
 	_next += 1
 	_pick(step[0], float(step[2]) if step.size() > 2 else 0.0, float(step[3]) if step.size() > 3 else 0.0)
-	_left += float(step[1])
+	_step_length = float(step[1])
+	_left += _step_length
 
 
-func begin_move(move: String, phase: int, low: bool) -> int:
+func focus_target(at: Vector2) -> void:
+	_fx.focus_target(at)
+
+func begin_move(move: String, phase: int, low: bool, segments: int = 0) -> int:
 	_generation += 1
 	_phase = phase
 	_low = low
@@ -175,8 +231,19 @@ func begin_move(move: String, phase: int, low: bool) -> int:
 	_lead = not steps.is_empty()
 	_play(steps)
 	_fx.start(move, phase, duration)
-	if move in ["drop", "collapse", "orbit"]:
-		sound.emit("charge")
+	if _attack:
+		_fx.score.set_segments(segments)
+	if move in ["fall","escape","rise"]:
+		_stop_wheel()
+		_heard_shell = -1.0
+	if LIFT.has(move):
+		sound.emit(LIFT[move])
+	elif move == "block" and phase == 3:
+		sound.emit("rank_rally")
+	elif move == "rise":
+		sound.emit(["edit_drag","tape_load","wheel_wake","rank_procession"][phase])
+	elif move == "stream":
+		sound.emit(["edit_skim","tape_cue","wheel_rev","rank_lift"][phase])
 	return _generation
 
 
@@ -197,8 +264,22 @@ func _finish_phrase() -> void:
 		if _attack:
 			return
 		_fx.release(_move)
-		if SOUNDS.has(_move):
-			sound.emit(SOUNDS[_move])
+		if _move == "block":
+			if _phase == 3:
+				sound.emit("rank_block")
+				sound.emit("rank_wing")
+			else:
+				sound.emit("block")
+		elif _move == "rise":
+			sound.emit(["edit_snap","tape_on","wheel_engage","rank_post"][_phase])
+		elif _move == "cards" and _phase == 3:
+			sound.emit("rank_stamp")
+		elif _move == "boost" and _phase == 0:
+			sound.emit("edit_snap")
+		elif SEAL.has(_move):
+			sound.emit(SEAL[_move])
+			if _move == "spin":
+				_ribbon(false)
 		_play(Moves.settle(_move, _phase))
 		if not _sequence.is_empty():
 			return
@@ -223,17 +304,36 @@ func beat(index: int, total: int) -> void:
 		for frame in strokes:frame[1]*=.34
 	_play(strokes)
 	_fx.beat(_move, index, total, _hand())
+	# One cue per native Beat, never per target. Replays are driven by the
+	# recorded hit count rather than independent loops or invented echoes.
+	var last := index + 1 == total
+	var even := index % 2 == 0
+	var stroke := ""
 	match _move:
 		"stream":
-			if index == total - 1:
-				sound.emit("strike")
+			if _phase == 0:
+				stroke = "edit_l" if even else "edit_r"
+				if index % 4 == 0: stroke = "edit_down"
+				if last: stroke = "edit_end"
+			elif _phase == 1:
+				stroke = "tape_l" if even else "tape_r"
+				if index % 4 == 2: stroke = "tape_up"
+				if last: stroke = "tape_out"
 			else:
-				tap_sound.emit(_phase, index)
-		"collapse", "drop", "orbit":
-			sound.emit("heavy")
-		_:
-			if index == 0:
-				sound.emit("strike")
+				stroke = "rank_l" if even else "rank_r"
+				if index % 3 == 0: stroke = "rank_down"
+				if last: stroke = "rank_end"
+		"replay":
+			stroke = "tape_re_l" if even else "tape_re_r"
+			if last: stroke = "tape_re_end"
+		"drop": stroke = "tape_drop"
+		"accelerate": stroke = "wheel_kick"
+		"cash_out": stroke = "wheel_cash"
+		"orbit": stroke = "wheel_orbit"
+		"collapse": stroke = "rank_crash"
+		"drive": stroke = "edit_drive"
+		_: stroke = "edit_strike"
+	sound.emit(stroke)
 
 
 func contact(at: Vector2, feet: Vector2) -> void:
@@ -270,11 +370,41 @@ func send(effect: String, target: Vector2, index: int) -> void:
 				_last_cast = _clock
 				_settle_pending = false
 				_play([["cross6", .077, -2], ["cross5", .053], ["cross4", .077], ["ward4", .065]])
+	if effect in ["curse", "status"] and _clock - _last_note > .03:
+		_last_note = _clock
+		match _phase:
+			2: sound.emit("wheel_card")
+			3: sound.emit("rank_slip")
+			_: sound.emit("tape_card_a" if index % 2 == 0 else "tape_card_b")
+	elif effect == "energy" and _clock - _last_detail > .04:
+		_last_detail = _clock
+		sound.emit("tape_pull")
+	elif effect == "penalty" and _clock - _last_ext > .055:
+		_last_ext = _clock
+		sound.emit("rank_stamp")
+	elif effect == "fracture" and _clock - _last_pebble > .065:
+		_last_pebble = _clock
+		sound.emit("rank_shard")
+	elif effect in ["weak","vulnerable","frail","weaken"] and _clock - _last_detail > .04:
+		_last_detail = _clock
+		sound.emit("rank_slip" if _phase == 3 else ("edit_mark_b" if effect in ["vulnerable","weaken"] else "edit_mark_a"))
 	_fx.send(effect, target, index, _hand())
 
 
+var _heard_shell := -1.0
+
 func armor(remaining: float) -> void:
 	_fx.armor(remaining)
+	var prev := _heard_shell
+	_heard_shell = remaining
+	if remaining < 0.0 or prev < 0.0 or _grounded:
+		return
+	if remaining == 0.0:
+		sound.emit("shell_lock" if prev > 0.0 else "shell_sealed")
+	elif prev == 0.0:
+		sound.emit("shell_release")
+	elif remaining < prev:
+		sound.emit("shell_slide")
 
 
 func cue(which: String, count: int) -> void:
@@ -283,14 +413,31 @@ func cue(which: String, count: int) -> void:
 		_settle_pending = false
 		_play([["ward4", .047], ["ward5", .079], ["ward6", .083], ["ward3", .054], ["ward2", .054]])
 	_fx.cue(which, count)
-	if which in ["spin_tick", "ban", "perfect"]:
-		sound.emit(which)
+	match which:
+		"spin_tick":
+			if count >= 1 and count <= 4:
+				sound.emit("wheel_point_%d" % count)
+		"spin_bank":
+			sound.emit("wheel_gear")
+			_ribbon(true)
+		"spin_end":
+			_stop_wheel()
+			sound.emit("wheel_brake")
+		"ban": sound.emit("tape_stop" if _phase == 1 else "ban")
+		"perfect": sound.emit("tape_perfect")
+		"restore": sound.emit("wheel_return")
+		"vigor","strength","artifact":
+			if _clock - _last_award > .06:
+				_last_award = _clock
+				sound.emit(["edit_grant","tape_win","wheel_return","rank_grant"][_phase])
 
 
 func react(blocked: bool, low: bool) -> void:
 	_low = low
 	if _grounded or _move in ["fall", "escape"]:
 		return
+	if _phase == 3 and _heard_shell >= 0.0:
+		sound.emit("rank_brace" if blocked else "shell_impact")
 	_fx.recoil(blocked)
 	_impulse = minf(_impulse + (2.5 if blocked else 6.5), 9.0)
 	if _lead or _attack:
@@ -312,6 +459,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_body):
 		return
 	_clock += delta
+	_bed(delta)
 	_carry *= exp(-23.0 * delta)
 	if not _sequence.is_empty():
 		_left -= delta
@@ -325,6 +473,7 @@ func _process(delta: float) -> void:
 			_left = maxf(_left, 0.0)
 	elif not _attack and not _grounded:
 		_idle()
+	_stance.advance(delta,_clock)
 	_impulse *= exp(-18.0 * delta)
 	var follow := 1.0 - exp(-29.0 * delta)
 	if _move == "escape" and (_pose == "pivot" or _pose.begins_with("run_")):
@@ -335,7 +484,13 @@ func _process(delta: float) -> void:
 			-6 * absf(sin(stride * 6 * PI)))
 	else:
 		_body.position = _body.position.lerp(Vector2(_x + _impulse, 0), follow)
-	_lean = lerpf(_lean, deg_to_rad(_tilt + .23 * _impulse), follow)
+	# Let the wind-up keep gathering momentum during a long exposure.
+	# Rotate about the shoe pin; the key surface and fingers stay registered.
+	var gather := 0.0
+	if _lead and _attack and _step_length > .11:
+		var dt := clampf(1 - _left/_step_length,0,1)
+		gather = sin(PI*dt) * (1.95 if _move in ["drop","collapse","orbit"] else .98)
+	_lean = lerpf(_lean, deg_to_rad(_tilt + gather + .23 * _impulse), follow)
 	_body.rotation = _lean + _carry
 	if _hand_layer.visible:
 		_hand_layer.global_transform = _body.global_transform

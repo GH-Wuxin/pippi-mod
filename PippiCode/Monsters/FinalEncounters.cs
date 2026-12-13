@@ -110,6 +110,9 @@ public sealed class ChirouFight : FestivalBossFight
 }
 public sealed class TaikoFinalFight : FestivalBossFight
 {
+    public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
+        new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
+            [MainFile.ResPath + "/scenes/monsters/taiko_works/drum_loft.tscn"], null!);
     protected override string Portrait=>"taiko";
     protected override MonsterModel[] Cast=>[ModelDb.Monster<Taikonator>()];
     public override DominionModel GetDominion()=>ModelDb.Dominion<TaikoDominion>();

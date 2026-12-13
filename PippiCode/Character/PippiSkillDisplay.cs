@@ -40,6 +40,18 @@ internal sealed class PippiSkillDisplay
     private static readonly ConditionalWeakTable<CardModel, HashSet<int>> DoubletapRepeats = new();
     private static readonly Dictionary<Type, SkillStyle> Styles = new()
     {
+        [typeof(PenLift)] = SkillStyle.Defend,
+        [typeof(GripTape)] = SkillStyle.PenDefense,
+        [typeof(CountIn)] = SkillStyle.Flow,
+        [typeof(TempoBrake)] = SkillStyle.BreakSection,
+        [typeof(HitWindow)] = SkillStyle.Collection,
+        [typeof(GuideRing)] = SkillStyle.LowAr,
+        [typeof(NewCombo)] = SkillStyle.Warmup,
+        [typeof(SightRead)] = SkillStyle.Bookmark,
+        [typeof(PracticeLoop)] = SkillStyle.Flow,
+        [typeof(OffsetShift)] = SkillStyle.LowAr,
+        [typeof(ScorePush)] = SkillStyle.DoubleTime,
+        [typeof(MapEditor)] = SkillStyle.Collection,
         [typeof(DefendPippi)] = SkillStyle.Defend,
         [typeof(HandSpeed)] = SkillStyle.HandSpeed,
         [typeof(Warmup)] = SkillStyle.Warmup,
@@ -110,7 +122,7 @@ internal sealed class PippiSkillDisplay
     private SkillStyle Style { get; }
     private Creature Owner => _play.Player.Creature;
 
-    internal static bool Supports(CardPlay play) => Styles.ContainsKey(play.Card.GetType()) && ResourceLoader.Exists(ScenePath) &&
+    internal static bool Supports(CardPlay play) => !PippiCardFolio.OwnsCast(play) && Styles.ContainsKey(play.Card.GetType()) && ResourceLoader.Exists(ScenePath) &&
         play.Player.Creature.GetCreatureNode()?.Body is Node2D body && body.HasMethod("begin_skill");
 
     internal static bool Holding(Node2D? body) => body is not null && body.HasMethod("is_skill_active") &&
@@ -127,7 +139,7 @@ internal sealed class PippiSkillDisplay
     private static PippiSkillDisplay? Begin(CardPlay play)
     {
         var actor = play.Player.Creature;
-        return actor.Player?.Character is Pippi && !actor.IsDead &&
+        return actor.Player?.Character is Pippi && !actor.IsDead && !PippiCardFolio.OwnsCast(play) &&
             Styles.TryGetValue(play.Card.GetType(), out var style) &&
             actor.GetCreatureNode()?.Body is Node2D body && body.HasMethod("begin_skill") &&
             MakeStage(actor.GetVfxContainer(), "begin") is { } stage

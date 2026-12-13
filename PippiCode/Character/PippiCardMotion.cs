@@ -31,6 +31,17 @@ internal static class PippiCardMotion
 
     private static SignatureAttack StyleFor(PippiCard card) => card switch
     {
+        SnapStop => SignatureAttack.Strike,
+        Accelerando => SignatureAttack.Jump,
+        OffBeat => SignatureAttack.Fingerlock,
+        FollowPoints => SignatureAttack.Opener,
+        DoubleNote => SignatureAttack.Rapid,
+        CrossScreen => SignatureAttack.FullScreenJump,
+        KiaiTime => SignatureAttack.EndingSpike,
+        SliderTick => SignatureAttack.RepeatSlider,
+        Reupload => SignatureAttack.Rapid,
+        ChordSnap => SignatureAttack.FingerSwitch,
+        SliderTail => SignatureAttack.Jump,
         TouchDeviceMod => SignatureAttack.Touch,
         Ooparts => SignatureAttack.Ooparts,
         HardRockMod => SignatureAttack.HardRock,

@@ -80,18 +80,18 @@ internal static class UpdateChecks
             group.SetValue(approach, 0);
             for (int i = 0; i < 20; ++i)
                 ((Task)AccessTools.Method(approach.GetType(), "AfterFlush").Invoke(approach, [null, null, group, group])!).GetAwaiter().GetResult();
-            check(Value(approach, "Damage") == (light ? 336 : 840), "Twenty turns of retained damage");
+            check(Value(approach, "Damage") == (light ? 315 : 840), "Twenty turns of retained damage");
             Upgrade(approach);
-            check(Value(approach, "Damage") == (light ? 462 : 1260), "Mid-hand upgrade scales every stored turn");
+            check(Value(approach, "Damage") == (light ? 420 : 1260), "Mid-hand upgrade scales every stored turn");
             var use = Stub(G("Entities.Cards.CardPlay"));
             Prop(use, "Card", approach);
             Prop(use, "PlayCount", 2);
             var resolve = AccessTools.Method(approach.GetType(), "AfterCardPlayedLate");
             resolve.Invoke(approach, [null, use]);
-            check(Value(approach, "Damage") == (light ? 462 : 1260), "Replay retains the charged hit");
+            check(Value(approach, "Damage") == (light ? 420 : 1260), "Replay retains the charged hit");
             Prop(use, "PlayIndex", 1);
             resolve.Invoke(approach, [null, use]);
-            check(Value(approach, "Damage") == (light ? 22 : 60), "Only the last play clears stored damage");
+            check(Value(approach, "Damage") == (light ? 20 : 60), "Only the last play clears stored damage");
             var clover = Template("HarumachiClover", light);
             check(Value(clover, "Turns") == (light ? 3 : 4) && Value(clover, "Plays") == (light ? 1 : 2), "Clover rules");
             Upgrade(clover);
@@ -99,7 +99,7 @@ internal static class UpdateChecks
             foreach (var (name, key, normal, normalPlus, easy, easyPlus) in new[]
             {
                 ("HostRotate", "Cards", 4, 6, 2, 3), ("Mutual", "Guard", 6, 9, 5, 8),
-                ("Spectate", "Guard", 4, 6, 2, 3), ("Multiplayer", "Damage", 30, 40, 10, 14),
+                ("Spectate", "Guard", 4, 6, 2, 3), ("Multiplayer", "Damage", 30, 40, 15, 20),
                 ("Ready", "Guard", 20, 30, 8, 12), ("Collab", "Plays", 2, 2, 1, 1),
                 ("SlashAlt", "Times", 1, 2, 1, 2),
                 ("AddToCollection", "RetainCount", 1, 2, 1, 2), ("SeeYouNextTime", "Recovery", 8, 10, 6, 8)
@@ -113,7 +113,7 @@ internal static class UpdateChecks
         }
         var party = M("Cards.PartyCard");
         var cards = mod.GetTypes().Where(t => !t.IsAbstract && M("Cards.PippiCard").IsAssignableFrom(t)).ToArray();
-        check(cards.Length == 100, "Pippi has 100 cards");
+        check(cards.Length == 125, "Pippi has 125 cards");
         foreach (var card in cards)
             check(Get(Stub(card), "MultiplayerConstraint")!.ToString() == (party.IsAssignableFrom(card) ? "MultiplayerOnly" : "None"),
                 "Pool scope: " + card.Name);

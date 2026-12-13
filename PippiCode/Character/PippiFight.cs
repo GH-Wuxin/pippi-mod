@@ -104,17 +104,19 @@ internal sealed class PippiFight
         return Task.FromResult(lost);
     }
 
-    internal void ApplyInjury(Creature creature)
+    internal Task ApplyInjury(Creature creature)
     {
         if (creature.Player?.PlayerCombatState is not { } combat)
-            return;
+            return Task.CompletedTask;
         var turn = PippiTurnBonuses.For(combat);
         if (turn.InjuryComboPenaltyUsed)
-            return;
+            return Task.CompletedTask;
         // Reserve before notifications: a multi-hit and status damage share this entire turn cycle.
         turn.InjuryComboPenaltyUsed = true;
+        if (creature.GetPower<GripTapePower>() is { } tape)
+            return tape.PreventComboLoss();
         if (Peppy.Active(creature.Player))
-            return;
+            return Task.CompletedTask;
         bool protectedByLazer = creature.Player.GetRelic<Lazer>() is { IsMelted: false };
         if (protectedByLazer)
             creature.Player.GetRelic<Lazer>()!.Flash();
@@ -125,6 +127,7 @@ internal sealed class PippiFight
         Combo = next;
         if (change != 0)
             creature.GetPower<ComboPower>()?.NotifyComboChanged(change);
+        return Task.CompletedTask;
     }
     internal int RestDiscount => _restDiscount;
 

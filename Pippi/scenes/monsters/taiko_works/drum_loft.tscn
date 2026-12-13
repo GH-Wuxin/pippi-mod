@@ -1,0 +1,37 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/taiko_works/drum_loft.gd" id="1_loft"]
+[ext_resource type="Texture2D" path="res://Pippi/scenes/monsters/taiko_works/drum_loft.png" id="2_loft"]
+[ext_resource type="Shader" path="res://Pippi/scenes/monsters/taiko_works/lamplight.gdshader" id="3_light"]
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/taiko_works/chimes.gd" id="4_chimes"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lamp"]
+resource_local_to_scene = true
+shader = ExtResource("3_light")
+
+[node name="TaikoDrumLoft" type="Control"]
+z_index = -96
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1440.0
+offset_top = -675.0
+offset_right = 1440.0
+offset_bottom = 675.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_loft")
+
+[node name="Gallery" type="Node2D" parent="."]
+
+[node name="BellChamber" type="Sprite2D" parent="Gallery"]
+material = SubResource("ShaderMaterial_lamp")
+texture = ExtResource("2_loft")
+texture_filter = 2
+
+[node name="Chimes" type="Node2D" parent="Gallery"]
+script = ExtResource("4_chimes")
+texture_filter = 4
