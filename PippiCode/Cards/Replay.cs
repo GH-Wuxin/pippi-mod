@@ -19,9 +19,13 @@ public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, T
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 15)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         var skills = PileType.Discard.GetPile(Owner).Cards.Where(card => card.Type == CardType.Skill && card != this).ToArray();

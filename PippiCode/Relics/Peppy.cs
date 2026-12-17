@@ -3,6 +3,7 @@ using BaseLib.Utils;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes.Relics;
 using Pippi.PippiCode.Progression;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
@@ -16,8 +17,9 @@ public sealed class Peppy : PippiRelic
 {
     private static readonly SpireField<Player, bool> Fusing = new(() => false);
     public override RelicRarity Rarity => RelicRarity.Event;
-    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => LightMode.Current
+        ? [HoverTipFactory.FromPower<ComboPower>()]
+        : [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
 
     internal static bool Active(Player? player) => player?.GetRelic<Peppy>() is { IsMelted: false };
 

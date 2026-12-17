@@ -14,7 +14,10 @@ public sealed class SeeYouNextTime() : PippiCard(1, CardType.Power, CardRarity.R
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         Light ? [HoverTipFactory.FromPower<RegenPower>(DynamicVars["Recovery"].IntValue)] : [];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         decimal amount = DynamicVars["Recovery"].BaseValue;
         if (Light)

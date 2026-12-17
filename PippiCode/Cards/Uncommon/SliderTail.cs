@@ -14,7 +14,10 @@ public sealed class SliderTail() : PippiCard(1, CardType.Attack, CardRarity.Unco
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(16, Scaling), new BlockVar(8, ValueProp.Move)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         int retained = PileType.Hand.GetPile(Owner).Cards
             .Where(card => card != this && card.ShouldRetainThisTurn).Take(2).Count();

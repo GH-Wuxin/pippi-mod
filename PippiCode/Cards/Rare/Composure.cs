@@ -10,7 +10,10 @@ public sealed class Composure() : PippiCard(1, CardType.Power, CardRarity.Rare, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Bpm", 60), new DynamicVar("Combo", 100), new DynamicVar("Pp", 150)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         if (PippiEconomyClaims.TryClaim(this, "Composure"))
             PippiFight.For(Owner.Creature)?.AddPowerPp(PowerStyle.Composure, DynamicVars["Pp"].IntValue);

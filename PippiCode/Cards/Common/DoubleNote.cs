@@ -16,7 +16,10 @@ public sealed class DoubleNote() : PippiCard(1, CardType.Attack, CardRarity.Comm
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<ComboPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         int hits = CurrentCombo < 100 ? 2 : 1;
         await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus, hitCount: hits);

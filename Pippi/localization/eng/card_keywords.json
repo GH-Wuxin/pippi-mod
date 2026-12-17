@@ -4,5 +4,7 @@
   "PIPPI-BEATMAP.title": "Beatmap",
   "PIPPI-BEATMAP.description": "Play music",
   "PIPPI-DELETE.title": "Delete",
-  "PIPPI-DELETE.description": "Exhaust this card after playing it."
+  "PIPPI-DELETE.description": "Exhaust this card after playing it.",
+  "PIPPI-BEATMAP.description.light": "Play music. Gain 2 Block when you [gold]Switch Songs[/gold].",
+  "PIPPI-DELETE.description.light": "Remove from this combat."
 }

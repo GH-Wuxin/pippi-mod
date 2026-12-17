@@ -11,11 +11,18 @@ namespace Pippi.PippiCode.Cards;
 public sealed class OffsetShift() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AllEnemies)
 {
     private const int Payment = 30;
+    protected override bool IsPlayable => CombatState is null || !Light || Character.ChartRules.CanPay(Owner, Payment);
+    public override bool ShouldPlay(MegaCrit.Sts2.Core.Models.CardModel card, AutoPlayType autoPlayType) =>
+        card != this || IsPlayable;
+
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PowerVar<WeakPower>("Weak", 2), new PowerVar<VulnerablePower>("Vulnerable", 2)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         var self = Owner.Creature;
         var targets = CombatState!.HittableEnemies.ToArray();

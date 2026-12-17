@@ -21,7 +21,7 @@ public sealed class GripTape() : PippiCard(1, CardType.Skill, CardRarity.Common,
         await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
         var owner = Owner.Creature;
         if (owner.HasPower<ComboPower>() && !owner.HasPower<GripTapePower>() &&
-            Owner.PlayerCombatState is { } state && !PippiTurnBonuses.For(state).InjuryComboPenaltyUsed)
+            Owner.PlayerCombatState is { } state && (Light || !PippiTurnBonuses.For(state).InjuryComboPenaltyUsed))
             await PowerCmd.Apply<GripTapePower>(context, owner, 1, owner, this);
     }
 

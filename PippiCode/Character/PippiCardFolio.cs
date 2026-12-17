@@ -71,13 +71,13 @@ internal static class PippiCardFolio
         stage.Call("inscribe", key, from, to, index, flags);
     }
 
-    internal static bool Echo(Creature who, string key, Creature? source = null)
+    internal static bool Echo(Creature who, string key, Creature? source = null, int value = 0)
     {
         try
         {
             if (Stage() is not { } stage || who.GetCreatureNode() is not { } actor) return false;
             var at = actor.VfxSpawnPosition;
-            Draw(stage, key, source?.GetCreatureNode()?.VfxSpawnPosition ?? at, at, 0, 1 << 10);
+            Draw(stage, key, source?.GetCreatureNode()?.VfxSpawnPosition ?? at, at, value, (1 << 10) | (LightMode.For(who.Player ?? source?.Player) ? 4 : 0));
             return true;
         }
         catch (Exception ex) { Warn(ex); return false; }
@@ -94,9 +94,17 @@ internal static class PippiCardFolio
         if (card is ScorePush && combo < 50) return;
         int flags = (card.IsUpgraded ? 1 : 0) | (combo < 100 ? 2 : 0) |
             (LightMode.For(play.Player) ? 4 : 0) | (PippiBalance.IsManual(play) ? 0 : 8);
+        if (card.Light && play.Player.PlayerCombatState != null)
+        {
+            var info = ChartRules.For(play.Player).Info(play);
+            if (info.Sequence) flags |= 2048;
+            if (card is BeatmapCard && ChartRules.For(play.Player).IsChanging(card)) flags |= 1 << 18;
+            if (card is Reupload) flags |= Math.Min(63, PileType.Exhaust.GetPile(play.Player).Cards.Count + 1) << 12;
+            if (card is SnapStop) flags |= Math.Min(63, actor.Block) << 12;
+        }
         int bpm = actor.GetPowerAmount<BpmPower>();
-        if (card is OffsetShift && bpm >= 30 + (actor.HasPower<FreedomDivePower>() ?
-                FreedomDivePower.Floor : BpmPower.StartingBpm))
+        if (card is OffsetShift && (card.Light ? ChartRules.CanPay(play.Player,30) : bpm >= 30 + (actor.HasPower<FreedomDivePower>() ?
+                FreedomDivePower.Floor : BpmPower.StartingBpm)))
             flags |= 16;
         if (card is SliderTail)
             flags |= PileType.Hand.GetPile(play.Player).Cards.Where(c => c != card && c.ShouldRetainThisTurn)

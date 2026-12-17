@@ -36,7 +36,8 @@ public sealed class PeakDamageVar(decimal damage, int coefficient, int divisor =
     {
         bool owned = !card.IsCanonical && card.Owner is not null;
         bool useHooks = owned && runGlobalHooks && card.CombatState is not null;
-        decimal damage = owned ? WithPeak(card) : BaseValue;
+        decimal damage = card is Cards.StrikePippi { RiceActive: true } strike
+            ? strike.RiceHit : owned ? WithPeak(card) : BaseValue;
         if (damage == BaseValue)
         {
             base.UpdateCardPreview(card, previewMode, target, useHooks);

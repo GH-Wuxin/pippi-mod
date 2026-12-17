@@ -31,12 +31,18 @@ public sealed class RetryRelic : PippiRelic
                 { RequireManualConfirmation = true };
             chosen = (await CardSelectCmd.FromHand(context, player, prefs, null, this)).ToArray();
         }
-        if (CombatManager.Instance.IsOverOrEnding || player.Creature.IsDead || (!light && chosen.Length == 0))
+        if (CombatManager.Instance.IsOverOrEnding || player.Creature.IsDead || chosen.Length == 0)
             return;
 
         Flash();
+        int exhausted = 0;
         foreach (var card in chosen)
-            await CardCmd.Exhaust(context, card);
-        await CardPileCmd.Draw(context, light ? 2 : chosen.Length, player);
+        {
+            if (light && card.Pile?.Type != PileType.Hand) continue;
+            if ((await CardCmd.Exhaust(context, card))?.success == true) exhausted++;
+        }
+        int draw = light ? exhausted : chosen.Length;
+        if (draw > 0 && !CombatManager.Instance.IsOverOrEnding && player.Creature.IsAlive)
+            await CardPileCmd.Draw(context, draw, player);
     }
 }

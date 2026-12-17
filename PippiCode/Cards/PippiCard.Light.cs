@@ -17,8 +17,74 @@ public abstract partial class PippiCard
     protected virtual IEnumerable<DynamicVar> StandardVars => base.CanonicalVars;
     protected sealed override IEnumerable<DynamicVar> CanonicalVars => LightValues?.Create(StandardVars) ?? StandardVars;
     protected virtual IEnumerable<CardKeyword> StandardKeywords => base.CanonicalKeywords;
-    public sealed override IEnumerable<CardKeyword> CanonicalKeywords =>
-        Light && this is (Opener or HitThreeHundred or Ooparts or Miss) ? [.. StandardKeywords, CardKeyword.Exhaust] : StandardKeywords;
+    protected override bool ShouldGlowGoldInternal =>
+        IsMutable && Owner?.PlayerCombatState != null && Light && Pile?.Type == PileType.Hand
+            ? ChartRules.For(Owner).Highlights(this)
+            : base.ShouldGlowGoldInternal;
+
+    public override bool GainsBlock => this is (Replay or SkipIntro) && Light;
+
+    public override CardRarity Rarity => !Light ? base.Rarity : this switch
+    {
+        SidetrackedDay or CycleHit or SaveMe => CardRarity.Common,
+        WaitForApproach or KiaiTime => CardRarity.Uncommon,
+        MyLove or SpeedChange or PenDefense or BreakSection => CardRarity.Uncommon,
+        CrossScreen or FullScreenJump or TouchDeviceMod or SpunOutMod => CardRarity.Uncommon,
+        BoxSelect or EzPower or KeySequence or RestSlider => CardRarity.Rare,
+        _ => base.Rarity
+    };
+
+    public override TargetType TargetType => this is (SliderTick or FingerSwitch) && Light
+        ? TargetType.AnyEnemy : base.TargetType;
+
+    public sealed override IEnumerable<CardKeyword> CanonicalKeywords => !Light ? StandardKeywords : this switch
+    {
+        NewBeginnings => [BeatmapCard.Beatmap, CardKeyword.Exhaust, CardKeyword.Innate],
+        Circles or Quaver or SidetrackedDay or CycleHit => [BeatmapCard.Beatmap],
+        TearRain or TowerOfHeaven or AFoolMoonNight or CantDefeatAirman => [BeatmapCard.Beatmap],
+        Lionheart or FirstStorm or KyouranHeyKids or MouIiKai => [BeatmapCard.Beatmap],
+        MyLove or EverythingWillFreeze or Uta or AscensionToHeaven => [BeatmapCard.Beatmap],
+        BassdropFreaks or Gumbarlzo or Mmmmmmm or ImageMaterial => [BeatmapCard.Beatmap],
+        AiNoSukima or SoundChimera or Ooparts or ThroughTheFireAndFlames => [BeatmapCard.Beatmap],
+        OperationZenithfall or YuuakuNoInori or FreedomDive => [BeatmapCard.Beatmap],
+        KyuKurarin or Padoru or Down or NoTitle => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        HeatAbnormal => [BeatmapCard.Beatmap, Delete],
+        TrueDjMag or GenryuuKaiko or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        DaidaiGenome or Tsukinami or CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        SaveMe or AngeDuBlancPur => [BeatmapCard.Beatmap, CardKeyword.Retain],
+        Warmup or Miss or PenLift or NewCombo => [CardKeyword.Exhaust],
+        BonusPp or DeleteBeatmap or Opener or EndingSpike => [CardKeyword.Exhaust],
+        KiaiTime or AddToCollection or SongSelect or CampOvertime => [CardKeyword.Exhaust],
+        HitThreeHundred or PracticeLoop or MapBounty or DoubleTimeMod => [CardKeyword.Exhaust],
+        RelaxMod or CinemaMod or CommunityRhythmGame or AutoMod => [CardKeyword.Exhaust],
+        FlashlightMod => [CardKeyword.Exhaust],
+        CountIn or Replay or Stack or Flow => [],
+        LowAr or GripTape or TempoBrake or HitWindow => [],
+        GuideRing or Jump or RepeatSlider or global::Pippi.PippiCode.Cards.Stream => [],
+        FarmPp or SnapStop or Accelerando or OffBeat => [],
+        FollowPoints or DoubleNote or SliderTick or HighAr => [],
+        SpeedChange or PenDefense or BreakSection or Bookmark => [],
+        Doubletap or SalvageCombo or SkipIntro or SightRead => [],
+        OffsetShift or ScorePush or MapEditor or FingerSwitch => [],
+        PenPry or SideToSide or AimLock or Fingerlock => [],
+        CrossScreen or Reupload or FullScreenJump or ComboX2 => [],
+        Overaim or TouchDeviceMod or ChordSnap or BurningHeart => [],
+        Burst or BpFifty or SlashAlt or Supporter => [],
+        ComboBreak or SpunOutMod or HitSound or MuscleMemory => [],
+        BackhandFlick or Spectate or Mutual or BoxSelect => [],
+        KeySequence or AutopilotMod or PpRework or Composure => [],
+        NumberOne or RestSlider or HalfTimeMod => [],
+        PerfectMod or SeeYouNextTime => [BaseLib.Cards.BaseLibKeywords.Purge],
+        SuddenDeathMod or ModForm => [],
+        WaitForApproach or SliderTail => [CardKeyword.Retain],
+        DiscoPrince => [BeatmapCard.Beatmap, CardKeyword.Exhaust, CardKeyword.Retain],
+        TheUnforgiving => [BeatmapCard.Beatmap, CardKeyword.Retain, Delete],
+        FuriosoMelodia => [BeatmapCard.Beatmap, Delete],
+        BlueZenith => StandardKeywords,
+        EzPower => [Delete],
+        NoFailMod => [CardKeyword.Retain, Delete],
+        _ => StandardKeywords
+    };
     protected virtual void UpgradeStandard() => base.OnUpgrade();
     protected sealed override void OnUpgrade()
     {
@@ -71,7 +137,9 @@ public abstract partial class PippiCard
     {
         private static void Postfix(CardModel __instance, ref LocString __result)
         {
-            if (__instance is PippiCard { Light: true } card && LightCardValues.All.ContainsKey(card.GetType()))
+            if (__instance is StrikePippi { RiceActive: true } strike)
+                __result = new LocString("cards", strike.Id.Entry + ".riceDescription");
+            else if (__instance is PippiCard { Light: true } card && LightCardValues.All.ContainsKey(card.GetType()))
                 __result = new LocString("cards", card.Id.Entry + ".lightDescription");
         }
     }

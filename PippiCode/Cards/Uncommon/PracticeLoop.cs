@@ -10,7 +10,10 @@ public sealed class PracticeLoop() : PippiCard(1, CardType.Skill, CardRarity.Unc
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         int bonus = DynamicVars.Cards.IntValue;
         // Never discard during an Auto queue or a replay. Snapshot before Sly or

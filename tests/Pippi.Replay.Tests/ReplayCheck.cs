@@ -72,6 +72,12 @@ public static partial class ReplayCheck
             await WaitFor(() => NGame.Instance != null, "Game node");
             var game = NGame.Instance!;
             await game.GameStartupComplete;
+            // Startup can finish one frame before the common asset session is queued.
+            // Avoid starting a run or quitting in the middle of that background load.
+            var sceneTree = (SceneTree)Engine.GetMainLoop();
+            for (int i = 0; i < 2; i++)
+                await sceneTree.ToSignal(sceneTree, SceneTree.SignalName.ProcessFrame);
+            await WaitFor(() => !NAssetLoader.Instance.IsProcessing(), "initial asset preload");
             MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("combat_rules_ftue");
             MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("shuffle_ftue");
             var lightSetting = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
@@ -259,10 +265,36 @@ public static partial class ReplayCheck
                 : Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
             IReadOnlyList<ModifierModel> modifiers = suite == "light-custom-opening"
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
+            if (suite is "light-chart-pair" or "light-music-pair" or "light-r3-potions-pair")
+            {
+                PrepareChartPair();
+                modifiers=[ModelDb.Modifier<Pippi.PippiCode.Character.PippiLightRules>().ToMutable()];
+            }
             await game.StartNewSingleplayerRun(player, false,
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite.StartsWith("light-r3-trial"))
+            {
+                await CheckDanR3(player, suite.EndsWith("-yes"));
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.EndsWith("-r3-bancho", StringComparison.Ordinal))
+            {
+                await VerifyBanchoR3(player, suite);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.StartsWith("light-entry-"))
+            {
+                await ProfileRoomEntry(player,suite);
+                ReportLine("DONE failures=" + failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite == "light-115-merchant")
             {
                 await VerifyMerchant115(player);
@@ -297,6 +329,16 @@ public static partial class ReplayCheck
             CardModel? perfect = null;
             CardModel? zenith = null;
             CardModel? balanceBounty = null;
+            CardModel? farewell = null;
+            if (suite.StartsWith("light-r2-victory"))
+            {
+                perfect = player.RunState.CreateCard<PerfectMod>(player);
+                zenith = player.RunState.CreateCard<BlueZenith>(player);
+                farewell = player.RunState.CreateCard<SeeYouNextTime>(player);
+                if (!suite.EndsWith("base")) CardCmd.Upgrade(perfect);
+                CardCmd.Upgrade(farewell);
+                await CardPileCmd.Add([perfect,zenith,farewell], PileType.Deck);
+            }
             if (suite == "victory")
             {
                 perfect = player.RunState.CreateCard<PerfectMod>(player);
@@ -314,7 +356,15 @@ public static partial class ReplayCheck
             var choices = new Choices();
             using var scope = RunManager.Instance.CardSelectorStack.UseSelector(player, choices);
             var fixture = new CombatCheck(player, choices);
-            if (suite.EndsWith("-score-turns", StringComparison.Ordinal))
+            if (suite.StartsWith("light-r2-victory"))
+                await fixture.CheckVictoryR2(suite,perfect!,zenith!,farewell!);
+            else if (suite.Contains("-r3-gifts-")) await fixture.VerifyR3Gifts(suite);
+            else if (suite.Contains("-r3-potions")) await fixture.VerifyR3Potions(suite, light);
+            else if (suite.Contains("-music-")) await fixture.VerifyMusic(suite,light);
+            else if (suite=="light-chart-pair") await fixture.VerifyChartPair();
+            else if (suite.Contains("-charts-"))
+                await fixture.VerifyCharts(suite,light);
+            else if (suite.EndsWith("-score-turns", StringComparison.Ordinal))
                 await fixture.VerifyScoreTurns(light);
             else if (suite.EndsWith("-grip-tape", StringComparison.Ordinal))
                 await fixture.VerifyGripTape(light);

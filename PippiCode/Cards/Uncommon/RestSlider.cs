@@ -17,11 +17,14 @@ namespace Pippi.PippiCode.Cards;
 public sealed class RestSlider() : PippiCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<BufferPower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [] : [HoverTipFactory.FromPower<BufferPower>(), HoverTipFactory.FromPower<BpmPower>()];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PowerVar<BufferPower>("Buffer", 3), new DynamicVar("Bpm", 40)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PowerCmd.Apply<BufferPower>(context, Owner.Creature, DynamicVars["Buffer"].BaseValue, Owner.Creature, this);
         await GainBpm(context, DynamicVars["Bpm"].IntValue);

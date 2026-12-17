@@ -117,12 +117,17 @@ public abstract class BanchoGift : TwinRelic
     protected override string BigIconPath => PippiFourthAct.Images + "big/" + FileName + ".png";
     internal virtual bool CanOffer(Player player) => true;
     protected bool BossFight => Owner?.Creature.CombatState?.Encounter is PpyEncounter;
+    internal bool Reworked => IsMutable && LightHandLimit.Enabled(Owner);
     internal LocString Describe()
     {
         var owner = IsMutable ? Owner : null;
         bool light = LightMode.For(owner);
         string suffix = this switch
         {
+            BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) == BanchoMod.Hr => ".lightHrGift",
+            BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) != BanchoMod.None =>
+                "." + BanchoCombat.Chosen(owner!).ToString().ToLowerInvariant() + "Description",
+            _ when Reworked || owner == null && light => ".lightGift",
             BanchoHr when HardRockLobby.Active(owner?.RunState) => ".challengeDescription",
             BanchoDt when PippiChallengeModes.DoubleTime(owner?.RunState) => light ? ".lightDtDescription" : ".dtDescription",
             BanchoFreemod when owner != null && BanchoCombat.Chosen(owner) != BanchoMod.None =>
@@ -133,20 +138,21 @@ public abstract class BanchoGift : TwinRelic
     }
 }
 
-public sealed class BanchoStats : BanchoGift
+public sealed partial class BanchoStats : BanchoGift
 {
     protected override string FileName => "gift_stats";
-    public override bool HasUponPickupEffect => true;
+    public override bool HasUponPickupEffect => !Reworked;
 
     public override async Task AfterObtained()
     {
+        if (Reworked) return;
         var cards = Owner.Deck.Cards.OfType<AscendersBane>().Take(Light ? 1 : int.MaxValue).ToArray();
         if (cards.Length != 0)
             await CardPileCmd.RemoveFromDeck(cards);
     }
 }
 
-public sealed class BanchoHr : BanchoGift
+public sealed partial class BanchoHr : BanchoGift
 {
     private bool _latePaid;
     protected override string FileName => "gift_hr";
@@ -155,14 +161,14 @@ public sealed class BanchoHr : BanchoGift
     public override async Task BeforeCombatStart()
     {
         _latePaid = false;
-        if (BossFight && !Challenge)
+        if (!Reworked && BossFight && !Challenge)
             await Strengthen(Owner.Creature.CombatState!.Enemies, Light ? 3 : 5);
     }
 
     public override async Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState)
     {
-        if (side != CombatSide.Player || combatState.RoundNumber != 6 || _latePaid || !BossFight || !Challenge)
+        if (Reworked || side != CombatSide.Player || combatState.RoundNumber != 6 || _latePaid || !BossFight || !Challenge)
             return;
         _latePaid = true;
         await Strengthen(combatState.Enemies, 6, context);
@@ -176,29 +182,31 @@ public sealed class BanchoHr : BanchoGift
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
-        BossFight && dealer == Owner.Creature && target?.IsEnemy != false && props.IsPoweredAttack() && cardSource?.Type == CardType.Attack
+        !Reworked && BossFight && dealer == Owner.Creature && target?.IsEnemy != false && props.IsPoweredAttack() && cardSource?.Type == CardType.Attack
             ? Challenge || !Light ? 2m : 1.3m : 1m;
 }
 
-public sealed class BanchoKick : BanchoGift
+public sealed partial class BanchoKick : BanchoGift
 {
     protected override string FileName => "gift_kick";
 }
 
-public sealed class BanchoStart : BanchoGift
+public sealed partial class BanchoStart : BanchoGift
 {
     private int _remaining;
     protected override string FileName => "gift_start";
     public override Task BeforeCombatStart()
     {
         _remaining = 0;
+        _started = false;
         return Task.CompletedTask;
     }
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
-        if (player != Owner || !BossFight)
-            return Task.CompletedTask;
+        if (player != Owner) return Task.CompletedTask;
+        if (Reworked) return OpeningHand(context);
+        if (!BossFight) return Task.CompletedTask;
         _remaining = Turn <= (Light ? 1 : 2) ? (Light ? 4 : 12) : 0;
         return _remaining == 0 ? Task.CompletedTask : PlayerCmd.GainEnergy(_remaining, player);
     }
@@ -212,14 +220,14 @@ public sealed class BanchoStart : BanchoGift
     }
 }
 
-public sealed class BanchoDt : BanchoGift
+public sealed partial class BanchoDt : BanchoGift
 {
     protected override string FileName => "gift_dt";
     public override decimal ModifyMaxEnergy(Player player, decimal amount) =>
-        player == Owner && BossFight ? amount + (Light ? 1 : 2) : amount;
+        !Reworked && player == Owner && BossFight ? amount + (Light ? 1 : 2) : amount;
 
     public override bool ShouldTakeExtraTurn(Player player) =>
-        player == Owner && BossFight && Turn > 0 && Turn % 2 == 0 && PippiChallengeModes.DoubleTime(Owner.RunState);
+        !Reworked && player == Owner && BossFight && Turn > 0 && Turn % 2 == 0 && PippiChallengeModes.DoubleTime(Owner.RunState);
 
     // A personal DT skin replaces only the dial. Keep the same watch, winding
     // crown and silhouette in the relic bar, ancient offer and compendium.
@@ -276,7 +284,7 @@ public sealed class BanchoDt : BanchoGift
     }
 }
 
-public sealed class BanchoRoll : BanchoGift
+public sealed partial class BanchoRoll : BanchoGift
 {
     protected override string FileName => "gift_roll";
 
@@ -284,6 +292,7 @@ public sealed class BanchoRoll : BanchoGift
     {
         if (player != Owner || !BossFight || !player.Creature.IsAlive)
             return;
+        if (Reworked) return;
         var hand = PileType.Hand.GetPile(player);
         if (hand.Cards.Count == 0)
             return;
@@ -312,15 +321,15 @@ public sealed class BanchoRoll : BanchoGift
     }
 }
 
-public sealed class BanchoAbort : BanchoGift
+public sealed partial class BanchoAbort : BanchoGift
 {
     protected override string FileName => "gift_abort";
-    public override bool HasUponPickupEffect => true;
+    public override bool HasUponPickupEffect => !Reworked;
     internal override bool CanOffer(Player player) => !PippiChallengeModes.Perfect(player.RunState);
-    public override Task AfterObtained() => CreatureCmd.GainMaxHp(Owner.Creature, Light ? 50 : 150);
+    public override Task AfterObtained() => Reworked ? Task.CompletedTask : CreatureCmd.GainMaxHp(Owner.Creature, Light ? 50 : 150);
 }
 
-public sealed class BanchoMap : BanchoGift
+public sealed partial class BanchoMap : BanchoGift
 {
     protected override string FileName => "gift_map";
 
@@ -328,6 +337,11 @@ public sealed class BanchoMap : BanchoGift
     {
         if (player != Owner || !BossFight || !player.Creature.IsAlive)
             return;
+        if (Reworked)
+        {
+            await CopySong(context);
+            return;
+        }
         var pool = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<BeatmapCard>();
         var candidates = CardFactory.GetDistinctForCombat(player, pool, Light ? 3 : 5,
             player.RunState.Rng.CombatCardGeneration).ToList();
@@ -349,7 +363,7 @@ public sealed class BanchoMap : BanchoGift
     }
 }
 
-public sealed class BanchoFreemod : BanchoGift
+public sealed partial class BanchoFreemod : BanchoGift
 {
     protected override string FileName => "gift_freemod";
     public override bool HasUponPickupEffect => true;
@@ -358,6 +372,7 @@ public sealed class BanchoFreemod : BanchoGift
     public override Task AfterObtained()
     {
         var active = BanchoCombat.Cancellable(Owner.RunState);
+        if (Reworked) return ChooseChallenge(active);
         if (active.Count > 0)
         {
             var rng = new Rng(Owner.RunState.Rng.Seed ^ Owner.NetId, "PippiBanchoFreemod");
@@ -378,7 +393,7 @@ internal static class BanchoCombat
     internal static void Initialize() => _ = Cancel.Name;
 
     internal static bool HasKick(ICombatState? combat) =>
-        combat?.Encounter is PpyEncounter && combat.Players.Any(p => p.Relics.Any(r => r is BanchoKick));
+        combat?.Encounter is PpyEncounter && combat.Players.Any(p => p.Relics.Any(r => r is BanchoKick { Reworked: false }));
 
     internal static IReadOnlyList<BanchoMod> Cancellable(IRunState run)
     {
@@ -391,6 +406,10 @@ internal static class BanchoCombat
 
     internal static void SetCancel(Player player, BanchoMod mod) => Cancel[player] = (int)mod;
     internal static BanchoMod Chosen(Player player) => (BanchoMod)Cancel[player];
+
+    internal static bool SuppressesHealth(ICombatState combat) =>
+        combat.Encounter is PpyEncounter && combat.Players.Any(p =>
+            LightHandLimit.Enabled(p) && Chosen(p) == BanchoMod.Hr);
 
     internal static bool Suppresses(ICombatState? combat, BanchoMod mod) =>
         combat?.Encounter is PpyEncounter && combat.Players.Any(p => Cancel[p] == (int)mod);

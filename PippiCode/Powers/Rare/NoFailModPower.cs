@@ -11,7 +11,7 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class NoFailModPower : RareBuff
 {
-    public override PowerStackType StackType => PowerStackType.Single;
+    public override PowerStackType StackType => LightMode.Current ? PowerStackType.Counter : PowerStackType.Single;
     private bool _limitedNextHit;
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
@@ -58,5 +58,5 @@ public sealed class NoFailModPower : RareBuff
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext choiceContext, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>
-        side == CombatSide.Player && participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
+        side == CombatSide.Player && participants.Contains(Owner) ? (Amount > 1 && LightMode.For(Owner.Player) ? PowerCmd.Decrement(this) : PowerCmd.Remove(this)) : Task.CompletedTask;
 }

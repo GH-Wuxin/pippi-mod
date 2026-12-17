@@ -13,9 +13,12 @@ public sealed class NewCombo() : PippiCard(0, CardType.Skill, CardRarity.Common,
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Combo", 40), new DynamicVar("Bpm", 20)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         if (CurrentCombo < 100)
             await GainBpm(context, DynamicVars["Bpm"].IntValue);

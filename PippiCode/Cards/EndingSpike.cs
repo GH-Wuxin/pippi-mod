@@ -17,7 +17,10 @@ public sealed class EndingSpike() : PippiCard(0, CardType.Attack, CardRarity.Com
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(18, 5)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<EndingSpikePower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 5);

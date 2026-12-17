@@ -17,7 +17,7 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
         ArgumentNullException.ThrowIfNull(play.Target);
         var target = play.Target;
         var stripped = await HiddenCombat.StripBlock(context, target, DynamicVars["Percent"].IntValue, Owner.Creature);
-        if (stripped.Removed <= 0)
+        if (!Light && stripped.Removed <= 0)
         {
             PippiAttackAccents.Show(Owner.Creature, AttackAccent.PryGlance);
             return;
@@ -27,7 +27,8 @@ public sealed class PenPry() : PippiCard(1, CardType.Attack, CardRarity.Uncommon
             if (stripped.Removed >= 1000 && target.Monster is Act4.Ppy boss)
                 boss.Banter.Pried();
             int removed = (int)Math.Min(int.MaxValue, stripped.Removed);
-            int damage = !Light && IsUpgraded ? (int)Math.Min(int.MaxValue, 2L * stripped.Removed) : removed;
+            int damage = Light ? (int)Math.Min(int.MaxValue, removed + (long)DynamicVars.Damage.IntValue)
+                : IsUpgraded ? (int)Math.Min(int.MaxValue, 2L * stripped.Removed) : removed;
             var attack = DamageCmd.Attack(damage).FromCard(this, play).Targeting(target).WithPippiHitEffect();
             using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.PenPry,
                 PippiCardAttacks.EnemyHitEffect, [target], attack, removed);

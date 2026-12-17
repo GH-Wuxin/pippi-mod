@@ -14,6 +14,11 @@ func paint(id: String, t: float, src: Vector2, beats: int, flags: int) -> void:
 	var flip := 1.0 if beats % 2 == 0 else -1.0
 	var axis := src.normalized() if src.length() > 3.0 else Vector2.LEFT
 	var back := axis * minf(250.0, src.length())
+	if flags & 2048 and (id=="ending_spike" or id=="finger_switch"):
+		for j in 3:
+			var tap := Vector2((j-1)*44,-105+25*(1.0-f))
+			diamond(tap,23,ink(Y,a*f),PI/4,2)
+			label(tap,"X" if j==1 else "Z",22,ink(W,a))
 	match id:
 		"strike_pippi":
 			# One pink cursor splits the hit circle at the contact point.
@@ -202,7 +207,9 @@ func paint(id: String, t: float, src: Vector2, beats: int, flags: int) -> void:
 				var p := Vector2(0,22.0*i-11)
 				seg(p-slope*f,p+slope*f,ink(P if i else B,a),10,0.55)
 				note(p+(slope if i==1 else -slope)*f,22.0,ink(P if i else B,a),i+1)
-			if beats == 0:
+			if flags & 4:
+				trail(slope,-slope.orthogonal(),back,t,ink(Y,a),6,0.55)
+			elif beats == 0:
 				label(O,"2×",55,ink(W,a))
 			else:
 				for i in 2:

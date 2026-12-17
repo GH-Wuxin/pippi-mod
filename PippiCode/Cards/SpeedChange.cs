@@ -22,7 +22,10 @@ public sealed class SpeedChange() : PippiCard(2, CardType.Skill, CardRarity.Comm
         [new DynamicVar("Bpm", 70), new GrowthBlockVar(18)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);

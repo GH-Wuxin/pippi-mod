@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Random;
 using Pippi.PippiCode.Character;
@@ -16,6 +17,7 @@ public abstract class MochaRelic : PippiRelic
 {
     public override RelicRarity Rarity => RelicRarity.Ancient;
     protected bool Light => LightMode.For(Owner);
+    protected bool Revised => IsMutable && LightHandLimit.Enabled(Owner);
     protected int Turn => Owner.PlayerCombatState?.TurnNumber ?? 0;
     protected static bool IsBeat(CardType type) => type is CardType.Attack or CardType.Skill;
     internal virtual bool CanOffer(Player player) => true;
@@ -30,12 +32,34 @@ public sealed class ScoreSwap : MochaRelic
 
     internal override bool CanOffer(Player player)
     {
+        if (LightHandLimit.Enabled(player))
+        {
+            var charts = Charts(player);
+            return player.Deck.Cards.Any(c => c.IsTransformable && charts.Any(other => Match(c,other)));
+        }
         var pool = AvailableCards(player);
         return player.Deck.Cards.Any(card => CanSwap(card, pool, LightMode.For(player)));
     }
 
     public override async Task AfterObtained()
     {
+        if (Revised)
+        {
+            var charts = Charts(Owner);
+            var selected = (await CardSelectCmd.FromDeckGeneric(Owner,
+                new(new LocString("relics",Id.Entry + ".chartPrompt"),0,3)
+                    { Cancelable = true, RequireManualConfirmation = true },
+                c => c.IsTransformable && charts.Any(other => Match(c,other)))).ToArray();
+            var random = new Rng(Owner, Id);
+            foreach (var card in selected)
+            {
+                var options = charts.Where(other => Match(card,other)).ToArray();
+                var chart = Owner.RunState.CreateCard(options[random.NextInt(options.Length)], Owner);
+                if (card.IsUpgraded && chart.IsUpgradable) CardCmd.Upgrade(chart, CardPreviewStyle.None);
+                await CardCmd.Transform(card, chart, CardPreviewStyle.EventLayout);
+            }
+            return;
+        }
         var pool = AvailableCards(Owner);
         var originals = (await CardSelectCmd.FromDeckForRemoval(Owner, Choose(0, Light ? 2 : 3),
             card => CanSwap(card, pool, Light))).ToArray();
@@ -73,6 +97,15 @@ public sealed class ScoreSwap : MochaRelic
         }
     }
 
+    private static bool Match(CardModel card, CardModel other) =>
+        other.Rarity == card.Rarity && other.Id != card.Id;
+
+    private static CardModel[] Charts(Player player) =>
+        player.Character.CardPool.GetUnlockedCards(player.UnlockState,player.RunState.CardMultiplayerConstraint)
+            .OfType<Cards.BeatmapCard>().Cast<CardModel>()
+            .Append(ModelDb.Card<Cards.NewBeginnings>()).Append(ModelDb.Card<Cards.Circles>())
+            .DistinctBy(card => card.Id).OrderBy(card => card.Id.Entry,StringComparer.Ordinal).ToArray();
+
     private static CardModel[] AvailableCards(Player player) =>
         player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)
             .Where(card => card.Rarity is CardRarity.Uncommon or CardRarity.Rare)
@@ -99,12 +132,13 @@ public sealed class ScoreSwap : MochaRelic
 
 public sealed class Tuning : MochaRelic
 {
-    public override bool HasUponPickupEffect => true;
+    public override bool HasUponPickupEffect => !Revised;
 
-    internal override bool CanOffer(Player player) => player.Deck.Cards.Any(card => Eligible(card, LightMode.For(player)));
+    internal override bool CanOffer(Player player) => LightHandLimit.Enabled(player) || player.Deck.Cards.Any(card => Eligible(card, LightMode.For(player)));
 
     public override async Task AfterObtained()
     {
+        if (Revised) return;
         var selected = await CardSelectCmd.FromDeckGeneric(Owner, Light ? Choose(1, 1) : Choose(0, 3),
             card => Eligible(card, Light));
         foreach (var card in selected)
@@ -123,6 +157,24 @@ public sealed class FirstPick : MochaRelic
 
     public override async Task AfterObtained()
     {
+        if (Revised)
+        {
+            var opening = (await CardSelectCmd.FromDeckGeneric(Owner,
+                new(new LocString("relics", Id.Entry + ".innatePrompt"),0,2)
+                    { Cancelable = true, RequireManualConfirmation = true },
+                c => c.IsUpgradable || !c.Keywords.Contains(CardKeyword.Innate))).ToArray();
+            if (opening.Length == 0) return;
+            foreach (var card in opening) TwinDeckMarks.MakeInnate(card);
+            if (opening.Any(c => c.IsUpgradable))
+            {
+                var upgrade = await CardSelectCmd.FromDeckGeneric(Owner,
+                    new(new LocString("relics",Id.Entry + ".upgradePrompt"),1),
+                    c => c.IsUpgradable && opening.Contains(c));
+                foreach (var card in upgrade) CardCmd.Upgrade(card,CardPreviewStyle.None);
+            }
+            CardCmd.Preview(opening);
+            return;
+        }
         var selected = await CardSelectCmd.FromDeckGeneric(Owner, Choose(0, Light ? 2 : 3),
             card => card.IsUpgradable || !card.Keywords.Contains(CardKeyword.Innate));
         foreach (var card in selected)

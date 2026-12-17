@@ -32,23 +32,28 @@ internal static class PpWallet
         ? (int)Math.Min(int.MaxValue, ((long)price * 3 + 19) / 20 * 5) : price;
 
     public static int Balance(Player player) => SavedBalance[player];
-    internal static int BlueZenithCount(Player player) => ZenithContracts[player];
+    internal static int BlueZenithCount(Player player) => Character.LightMode.For(player) ? Math.Min(1, ZenithContracts[player]) : ZenithContracts[player];
 
     internal static void ActivateBlueZenith(Player player)
     {
+        if (Character.LightMode.For(player) && ZenithContracts[player] > 0) return;
         ZenithContracts[player]++;
         Changed?.Invoke(player);
     }
 
     internal static (int Normal, int Elite, int Boss) ZenithPayout(Player player)
     {
-        int total = ZenithContracts[player];
+        int total = BlueZenithCount(player);
         return Character.LightMode.For(player) ? (total * 7, total * 27, total * 72)
             : (total * BlueZenith.NormalPp, total * BlueZenith.ElitePp, total * BlueZenith.BossPp);
     }
 
     internal static int ZenithVictoryPp(Player player, RoomType room)
     {
+        if (Character.LightMode.For(player) && ZenithContracts[player] > 0)
+        {
+            return player.RunState.Rng.CombatCardGeneration.NextInt(3) switch { 0 => 7, 1 => 27, _ => 72 };
+        }
         var payout = ZenithPayout(player);
         return room switch
         {
@@ -97,7 +102,7 @@ internal static class PpWallet
     }
 
     internal static int EarnedAmount(Player player, int amount) =>
-        Character.LightMode.For(player) && player.GetRelic<TwinSticks>() is not null
+        Character.LightMode.For(player) && !LightHandLimit.Enabled(player) && player.GetRelic<TwinSticks>() is not null
             ? (int)((long)amount * 7 / 10) : amount;
 
     internal static void Grant(Player player, int amount) => Refund(player, EarnedAmount(player, amount));

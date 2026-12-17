@@ -28,7 +28,6 @@ public static class PippiBalance
         internal readonly HashSet<(CardModel Card, string Reward)> OriginalClaims = [];
         internal readonly Dictionary<CardModel, NextPlayCost> Costs = [];
         internal bool OpeningGuardGranted;
-        internal bool FirstBpmEnergyGranted;
         internal readonly HashSet<CardModel> RecoveredFromExhaust = [];
     }
 

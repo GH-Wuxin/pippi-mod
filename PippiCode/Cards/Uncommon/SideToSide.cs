@@ -19,9 +19,12 @@ public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Unco
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(18, 4), new DynamicVar("Combo", 40)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()];
+        Light ? [] : [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var enemies = PippiFight.EnemiesFromLeft(CombatState!).ToArray();
         if (enemies.Length == 0)

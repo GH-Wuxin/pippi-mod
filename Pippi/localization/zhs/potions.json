@@ -1,0 +1,9 @@
+{
+  "PIPPI-SPECIAL727.title": "727 特调",
+  "PIPPI-SPECIAL727.description": "获得{Bpm} [gold]BPM[/gold]和{Combo} [gold]Combo[/gold]。",
+  "PIPPI-WELCOME_TO_OSU.title": "Welcome to osu!",
+  "PIPPI-WELCOME_TO_OSU.description": "将{Cards}张已[gold]升级[/gold]的[gold]new beginnings[/gold]加入手牌。",
+  "PIPPI-OSU_DIRECT.title": "osu!direct",
+  "PIPPI-OSU_DIRECT.description": "选择你牌组中的1张牌，将其复制品加入手牌。",
+  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "选择1张牌，将其复制品加入手牌。"
+}

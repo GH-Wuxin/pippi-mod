@@ -27,12 +27,12 @@ public sealed class ModFormPower : InstancedPippiPower
             return;
         _lastGrant = turn;
         var mods = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<PippiModCard>();
-        var choices = CardFactory.GetDistinctForCombat(player, mods, LightMode.For(player) ? 2 : 3, player.RunState.Rng.CombatCardGeneration).ToList();
+        var choices = CardFactory.GetDistinctForCombat(player, mods, LightMode.For(player) && Amount < 2 ? 2 : 3, player.RunState.Rng.CombatCardGeneration).ToList();
         if (choices.Count == 0)
             return;
         foreach (var card in choices.OfType<PippiModCard>())
         {
-            if (Amount >= 2)
+            if (!LightMode.For(player) && Amount >= 2)
                 CardCmd.Upgrade(card);
             card.ApplyModFormKeywords();
         }

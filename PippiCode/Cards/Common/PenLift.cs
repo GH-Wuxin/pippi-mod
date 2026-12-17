@@ -13,6 +13,9 @@ public sealed class PenLift() : PippiCard(0, CardType.Skill, CardRarity.Common, 
         [new GrowthBlockVar(11, halfGrowth: true)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue, halfGrowth: true);
 
     protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(5);

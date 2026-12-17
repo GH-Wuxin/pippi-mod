@@ -12,7 +12,8 @@ namespace Pippi.PippiCode.Cards;
 public sealed class SidetrackedDay() : BeatmapCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ArtifactPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<ArtifactPower>()];
     protected override IEnumerable<DynamicVar> StandardVars => [new BlockVar(16, ValueProp.Move), new DynamicVar("Artifact", 1)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)

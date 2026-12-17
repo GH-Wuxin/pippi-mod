@@ -16,7 +16,7 @@ public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.R
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
         modifiedCost = originalCost;
-        if (card != this || originalCost <= 2)
+        if (Light || card != this || originalCost <= 2)
             return false;
         int plays = CombatManager.Instance.History.CardPlaysStarted.Count(e => e.CardPlay.Player == Owner && PippiBalance.IsManual(e.CardPlay));
         modifiedCost = Math.Max(2, originalCost - plays * DynamicVars["Discount"].IntValue);

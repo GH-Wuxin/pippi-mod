@@ -65,7 +65,7 @@ public static partial class ReplayCheck
             await PlayerCmd.SetEnergy(3, player);
             int first = State.TurnNumber;
             await ManualBalance(only);
-            Yes("Delete sends Score V2 to Exhaust", only.Pile?.Type == PileType.Exhaust);
+            Yes("Score V2 leaves play", light ? only.Pile == null : only.Pile?.Type == PileType.Exhaust);
             Check("Empty hand is valid", Credits(), 1);
             Check("No energy refill", State.Energy, 0);
             Check("No old draw effect", State.Hand.Cards.Count, 0);
@@ -87,8 +87,8 @@ public static partial class ReplayCheck
             var regular = await Add<ScoreV2Mod>();
             await PlayerCmd.SetEnergy(5, player);
             await ManualBalance(regular);
-            Yes("Entire original hand exhausted", new[] { curse, status, retained, regular }.All(c => c.Pile?.Type == PileType.Exhaust));
-            Check("Dark Embrace draws survive this play including Delete", State.Hand.Cards.Count, 4);
+            Yes("Entire original hand exhausted", new[] { curse, status, retained }.All(c => c.Pile?.Type == PileType.Exhaust) && (light ? regular.Pile == null : regular.Pile?.Type == PileType.Exhaust));
+            Check("Dark Embrace draws only on Exhaust", State.Hand.Cards.Count, light ? 3 : 4);
             Check("Unspent energy remains", State.Energy, 2);
             await PowerCmd.Remove<DarkEmbracePower>(Owner);
             await ManualBalance(await Add<DefendPippi>());
@@ -126,6 +126,21 @@ public static partial class ReplayCheck
             var boss = (Ppy)Enemy.Monster!;
             var forced = AccessTools.Field(typeof(Ppy), "_forcedTurn");
             await AdvanceBalance();
+            if (light)
+            {
+                Yes("No legacy DT turn", !NextFrom<BanchoDt>());
+                await EmptyHand();
+                var firstDefense = await Play<DefendPippi>();
+                Check("DT first on normal turn", Plays(firstDefense), 2);
+                await Play<ScoreV2Mod>();
+                Yes("Score V2 still grants its turn", NextFrom<ScoreV2Power>());
+                int previousRound = Combat.RoundNumber;
+                await AdvanceBalance();
+                Check("Extra turn before boss", Combat.RoundNumber, previousRound);
+                var extraDefense = await Play<DefendPippi>();
+                Check("DT first on extra turn", Plays(extraDefense), 2);
+                return;
+            }
             Yes("DT turn available", NextFrom<BanchoDt>());
             await EmptyHand();
             await Play<ScoreV2Mod>();

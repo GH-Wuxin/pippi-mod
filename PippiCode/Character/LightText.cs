@@ -8,8 +8,11 @@ internal static class LightText
 {
     private static readonly Dictionary<string, HashSet<string>> Keys = new(StringComparer.Ordinal)
     {
+        ["card_keywords"] = new(StringComparer.Ordinal) { "PIPPI-BEATMAP.description", "PIPPI-DELETE.description" },
         ["powers"] = new(StringComparer.Ordinal)
         {
+            "PIPPI-NO_FAIL_MOD_POWER.description",
+            "PIPPI-NO_FAIL_MOD_POWER.smartDescription",
             "PIPPI-UNFORGIVING_SHELL_POWER.description",
             "PIPPI-UNFORGIVING_SHELL_POWER.smartDescription",
             "PIPPI-AI_NO_SUKIMA_POWER.description",
@@ -24,6 +27,10 @@ internal static class LightText
             "PIPPI-MUTUAL_POWER.smartDescription",
             "PIPPI-READY_POWER.description",
             "PIPPI-READY_POWER.smartDescription",
+            "PIPPI-GRIP_TAPE_POWER.description",
+            "PIPPI-GRIP_TAPE_POWER.smartDescription",
+            "PIPPI-PRAYER_POWER.description",
+            "PIPPI-PRAYER_POWER.smartDescription",
             "PIPPI-FREEDOM_DIVE_POWER.description",
             "PIPPI-FREEDOM_DIVE_POWER.smartDescription",
             "PIPPI-BPM_POWER.description",
@@ -100,6 +107,7 @@ internal static class LightText
             "PIPPI-RICE.description",
             "PIPPI-SEVEN_KEY.description",
             "PIPPI-STACKING.description",
+            "PIPPI-WOOTING_KEYBOARD.description",
             "PIPPI-DRAWING_TABLET.description",
             "PIPPI-HEADPHONES.description",
             "PIPPI-LAZER.description",

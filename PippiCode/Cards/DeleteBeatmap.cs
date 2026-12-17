@@ -15,11 +15,14 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DeleteBeatmap() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => !Light;
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new CardsVar(2), new DynamicVar("ExhaustCount", 1), new GrowthBlockVar(8)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["ExhaustCount"].IntValue);

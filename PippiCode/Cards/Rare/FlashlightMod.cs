@@ -20,16 +20,22 @@ public sealed class FlashlightMod() : PippiModCard(3, CardType.Attack, TargetTyp
     public override TargetType TargetType => Light ? TargetType.AnyEnemy : base.TargetType;
     private int BpmCost => DynamicVars["Bpm"].IntValue;
     private int BpmFloor => Owner.Creature.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : 0;
-    protected override bool IsPlayable => CombatState is null || CurrentBpm - BpmFloor >= BpmCost;
+    protected override bool IsPlayable => CombatState is null || (Light ? ChartRules.CanPay(Owner,BpmCost) : CurrentBpm - BpmFloor >= BpmCost);
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        if (!IsPlayable || Owner.Creature.GetPower<BpmPower>() is not { } bpm)
-            return;
-        bool stunAll = !Light || CurrentBpm >= 300;
-        await PowerCmd.ModifyAmount(context, bpm, -BpmCost, Owner.Creature, this);
+        bool stunAll = !Light;
+        if (Light)
+        {
+            if (!await ChartRules.For(Owner).SpendBpm(context,this,BpmCost,play)) return;
+        }
+        else
+        {
+            if (!IsPlayable || Owner.Creature.GetPower<BpmPower>() is not { } bpm) return;
+            await PowerCmd.ModifyAmount(context, bpm, -BpmCost, Owner.Creature, this);
+        }
         if (PippiFight.For(Owner.Creature) is { } fight)
             fight.SilverGrade = true;
 

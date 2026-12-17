@@ -50,10 +50,17 @@ internal static class UpdateChecks
             Prop(warmup, "IsMutable", true);
             Set(warmup, "_lightTemplate", light);
             var keywords = ((IEnumerable)Get(warmup, "Keywords")!).Cast<object>().ToArray();
-            check(keywords.Contains(delete) && !keywords.Contains(Enum.Parse(keyword, "Exhaust")), "Delete is independent of Exhaust");
+            check(keywords.Contains(delete) == !light && keywords.Contains(Enum.Parse(keyword, "Exhaust")) == light,
+                "Warmup selects the correct keyword for each mode");
             var destination = AccessTools.Method(warmup.GetType(), "GetResultLocationForCardPlay").Invoke(warmup, null)!;
             check(AccessTools.Field(destination.GetType(), "pileType").GetValue(destination)!.ToString() == "Exhaust",
-                "Delete uses the native exhaust destination");
+                "Warmup enters Exhaust under both rules");
+            var noFail = Stub(M("Cards.NoFailMod"));
+            Prop(noFail,"IsMutable",true);
+            Set(noFail, "_lightTemplate",light);
+            var deletedLocation = AccessTools.Method(noFail.GetType(),"GetResultLocationForCardPlay").Invoke(noFail,null)!;
+            check(AccessTools.Field(deletedLocation.GetType(),"pileType").GetValue(deletedLocation)!.ToString() == (light?"None":"Exhaust"),
+                "Light deletion cannot be recovered from Exhaust");
         }
         object Template(string name, bool light)
         {
@@ -80,18 +87,18 @@ internal static class UpdateChecks
             group.SetValue(approach, 0);
             for (int i = 0; i < 20; ++i)
                 ((Task)AccessTools.Method(approach.GetType(), "AfterFlush").Invoke(approach, [null, null, group, group])!).GetAwaiter().GetResult();
-            check(Value(approach, "Damage") == (light ? 315 : 840), "Twenty turns of retained damage");
+            check(Value(approach, "Damage") == (light ? 254 : 840), "Twenty turns of retained damage");
             Upgrade(approach);
-            check(Value(approach, "Damage") == (light ? 420 : 1260), "Mid-hand upgrade scales every stored turn");
+            check(Value(approach, "Damage") == (light ? 338 : 1260), "Mid-hand upgrade scales every stored turn");
             var use = Stub(G("Entities.Cards.CardPlay"));
             Prop(use, "Card", approach);
             Prop(use, "PlayCount", 2);
             var resolve = AccessTools.Method(approach.GetType(), "AfterCardPlayedLate");
             resolve.Invoke(approach, [null, use]);
-            check(Value(approach, "Damage") == (light ? 420 : 1260), "Replay retains the charged hit");
+            check(Value(approach, "Damage") == (light ? 338 : 1260), "Replay retains the charged hit");
             Prop(use, "PlayIndex", 1);
             resolve.Invoke(approach, [null, use]);
-            check(Value(approach, "Damage") == (light ? 20 : 60), "Only the last play clears stored damage");
+            check(Value(approach, "Damage") == (light ? 18 : 60), "Only the last play clears stored damage");
             var clover = Template("HarumachiClover", light);
             check(Value(clover, "Turns") == (light ? 3 : 4) && Value(clover, "Plays") == (light ? 1 : 2), "Clover rules");
             Upgrade(clover);
@@ -99,10 +106,10 @@ internal static class UpdateChecks
             foreach (var (name, key, normal, normalPlus, easy, easyPlus) in new[]
             {
                 ("HostRotate", "Cards", 4, 6, 2, 3), ("Mutual", "Guard", 6, 9, 5, 8),
-                ("Spectate", "Guard", 4, 6, 2, 3), ("Multiplayer", "Damage", 30, 40, 15, 20),
+                ("Spectate", light ? "Combo" : "Guard", 4, 6, 8, 12), ("Multiplayer", "Damage", 30, 40, 15, 20),
                 ("Ready", "Guard", 20, 30, 8, 12), ("Collab", "Plays", 2, 2, 1, 1),
-                ("SlashAlt", "Times", 1, 2, 1, 2),
-                ("AddToCollection", "RetainCount", 1, 2, 1, 2), ("SeeYouNextTime", "Recovery", 8, 10, 6, 8)
+                ("SlashAlt", light ? "Cards" : "Times", 1, 2, 2, 3),
+                ("AddToCollection", "RetainCount", 1, 2, 1, 2), ("SeeYouNextTime", "Recovery", 8, 10, 5, 7)
             })
             {
                 var card = Template(name, light);
@@ -113,7 +120,7 @@ internal static class UpdateChecks
         }
         var party = M("Cards.PartyCard");
         var cards = mod.GetTypes().Where(t => !t.IsAbstract && M("Cards.PippiCard").IsAssignableFrom(t)).ToArray();
-        check(cards.Length == 125, "Pippi has 125 cards");
+        check(cards.Length == 157, "Pippi has 157 cards");
         foreach (var card in cards)
             check(Get(Stub(card), "MultiplayerConstraint")!.ToString() == (party.IsAssignableFrom(card) ? "MultiplayerOnly" : "None"),
                 "Pool scope: " + card.Name);

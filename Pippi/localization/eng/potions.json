@@ -1,0 +1,9 @@
+{
+  "PIPPI-SPECIAL727.title": "727 Special",
+  "PIPPI-SPECIAL727.description": "Gain {Bpm} [gold]BPM[/gold] and {Combo} [gold]Combo[/gold].",
+  "PIPPI-WELCOME_TO_OSU.title": "Welcome to osu!",
+  "PIPPI-WELCOME_TO_OSU.description": "Add {Cards} [gold]Upgraded[/gold] copies of [gold]new beginnings[/gold] to your Hand.",
+  "PIPPI-OSU_DIRECT.title": "osu!direct",
+  "PIPPI-OSU_DIRECT.description": "Choose 1 card in your Deck. Add a copy of it to your Hand.",
+  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "Choose a card to copy into your Hand."
+}

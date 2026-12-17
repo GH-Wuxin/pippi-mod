@@ -31,6 +31,11 @@ internal static class PippiCardMotion
 
     private static SignatureAttack StyleFor(PippiCard card) => card switch
     {
+        Circles or Uta or KyouranHeyKids => SignatureAttack.Strike,
+        Lionheart or CantDefeatAirman or Gumbarlzo => SignatureAttack.Jump,
+        Down or ImageMaterial or AscensionToHeaven or ThroughTheFireAndFlames => SignatureAttack.Rapid,
+        BassdropFreaks or FirstStorm => SignatureAttack.FullScreenJump,
+        OperationZenithfall or Mmmmmmm or AFoolMoonNight => SignatureAttack.FingerSwitch,
         SnapStop => SignatureAttack.Strike,
         Accelerando => SignatureAttack.Jump,
         OffBeat => SignatureAttack.Fingerlock,

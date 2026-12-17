@@ -19,7 +19,10 @@ public sealed class BonusPp() : PippiCard(1, CardType.Skill, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(12), new CardsVar(1), new DynamicVar("Pp", 12)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         if (PippiFight.For(Owner.Creature)?.RecordBonusPp(DynamicVars["Pp"].IntValue) == true)

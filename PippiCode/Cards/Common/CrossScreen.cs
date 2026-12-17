@@ -14,9 +14,12 @@ public sealed class CrossScreen() : PippiCard(1, CardType.Attack, CardRarity.Com
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(9, PeakBonus), new DynamicVar("Combo", 20)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>()];
+        Light ? [] : [HoverTipFactory.FromPower<ComboPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         var attack = await PippiCardAttacks.Create(this, play, PeakBonus)
             .TargetingAllOpponents(CombatState!).ExecutePresented(context, this);

@@ -13,7 +13,10 @@ public sealed class CountIn() : PippiCard(1, CardType.Skill, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(12), new CardsVar(2)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
         await PowerCmd.Apply<DrawCardsNextTurnPower>(context, Owner.Creature,

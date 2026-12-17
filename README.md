@@ -6,30 +6,32 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.1.0](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.1.0/Pippi-1.1.0.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.2.0](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.2.0/Pippi-1.2.0.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+
+**1.2.0 · 32 张新谱面，Light 重做。** 新增谱面构筑和三瓶专属药水，重做 Light 的 BPM、Combo、遗物和牌池。查看[中英更新日志](docs/CHANGELOG-1.2.0.md)与[规则详情](docs/LIGHT-V7.md)。
 
 **1.1.0 · 25 张新卡，四幕新演出。** 新增 15 张白卡和 10 张蓝卡，调整 Vibro 和 Nightcore。125 张牌都有独立特效，四幕首领有了各自的舞台。详见[本次更新](docs/CHANGELOG-1.1.0.md)。
 
 ## 安装
 
-模组 **1.1.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.2.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
-- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.1.0.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
+- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.2.0.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
 
 同一模组只保留一份。联机前请全队更新至同一版本。如已订阅工坊版，请先移出旧的手动安装包。
 
 ## 这一局怎么打
 
-pippi 有 **125 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **17 张谱面牌**中的任意一张就会播放对应曲目。换一张谱面可以切歌，同一首会接着放。沿途还有 **51 件遗物**和 **16 个新事件**。
+pippi 有 **157 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **49 张谱面牌**中的任意一张就会播放对应曲目。连续打出不同谱面会切歌；同一首会接着播放。沿途还有 **51 件遗物**和 **16 个新事件**。
 
-- **BPM** 决定下一张牌能省多少能量。本场达到过的最高 BPM 还会带来敏捷和力量。
-- **Combo** 随攻击累积，提供增伤、抽牌和能量。受伤会掉连击，首次达到 **1000 Combo** 解锁 **FC**。
+- **BPM** 在 Light 中用于支付谱面和技能效果。在普通模式，BPM 继续提供减费与峰值奖励。
+- **Combo** 随攻击累积。Light 的多数攻击不因当前 Combo 自动增伤，部分牌可以花 Combo。首次达到 **1000 Combo** 解锁 **FC**。
 - **pp** 来自战斗评级。打了多少回合、损失多少生命都会影响评级。pp 可以在商店抵扣金币，在休息处追加行动，也能用来支付部分事件选项。
 
-例如，默认规则下，直接打出「等缩圈」能造成 16 点基础伤害。每保留一回合，再加 16 点。你可以一直等下去，打出后才会重置。
+Light 可以从起手的 **new beginnings** 与 **circles!** 体验切歌。首次开始播曲不计作切歌。之后更换到另一首，获得 2 点格挡，接着结算切歌相关效果。
 
-带有「删除」的牌打出后进入消耗牌堆，仍会触发消耗相关效果。
+Light 的「删除」会将牌移出本场战斗，不计作消耗。普通模式仍按消耗结算。
 
 ### 联机专属牌
 
@@ -50,16 +52,13 @@ pippi 有 **125 张角色卡牌**，其中 **7 张仅在联机时出现**。打�
 | 规则 | Light（默认） | 普通 |
 | --- | --- | --- |
 | BPM 上限 | 600 | 1000 |
-| 峰值成长 | 从 120 起，每升 60 交替获得 1 敏捷或 1 力量 | 每升 25 交替获得 1 敏捷或 1 力量 |
-| 200 BPM | 本场首次达到时获得 1 能量。每回合首次达标的手动出牌使本回合下一张手动牌减 1 费 | 出牌交替触发和使用减 1 费 |
-| 300 BPM | 上述减费改为减 2 费 | 上述减费改为免费，每次抽牌多抽 1 张 |
-| 手动打出攻击牌 | 获得 10 Combo | 获得 20 Combo |
-| Combo 上限 | 10000 | 10000 |
-| Combo 抽牌 | 手动攻击前达到 100／500，抽 1／2 张，每回合一次 | 攻击累积到 100／500 后，抽 1／2 张，每回合一次 |
-| Combo 回能 | 手动攻击前达到 250，每回合一次 | 出牌前达到 200，每回合一次 |
-| FC | 立即获得 12 格挡，本场能量上限 +1，Combo 增伤固定为 50% | 立即获得 30 格挡，本场能量上限 +2，伤害额外 ×3 |
+| BPM 峰值奖励 | 首次达到 240 获得 1 敏捷，首次达到 600 获得手速 | 从 120 起，每升 25 交替获得 1 敏捷或 1 力量 |
+| BPM 减费 | 不自动减费；按牌面支付 | 200 BPM 起可交替减 1 费；300 BPM 起可交替免费，并在抽牌时多抽 1 张 |
+| 基础出牌奖励 | 攻击牌获得 10 Combo，技能牌获得 5 BPM | 手动攻击牌获得 20 Combo |
+| Combo 奖励 | 首次达到 200 Combo 获得 1 力量；每次受到未格挡的伤害扣 5 Combo | 连击增伤；达标抽牌、回能和获得格挡 |
+| FC（1000 Combo） | 攻击牌伤害提高 50%，每回合开始获得 1 力量 | 立即获得 30 格挡，本场能量上限 +2，伤害额外 ×3 |
 
-Light 的两档减费共用每回合一次的机会。用掉减费的牌结算后，200 档扣 15 BPM，300 档扣 30 BPM。比如本回合第一次在 300 BPM 出牌，接着手动打出一张 2 费牌，这张牌就免费。若没有其他变速效果，结算后剩 270 BPM。
+Light 与普通模式的 Combo 上限都是 10000。Light 另有 3 瓶角色专属药水。普通模式下新增谱面采用强化版，保留不同的费用和资源收益。
 
 恐惧模式还可以选择 HR、HD、DT、NC、FL、SD、PF 和白车等挑战。Light 也可以搭配挑战游玩。
 

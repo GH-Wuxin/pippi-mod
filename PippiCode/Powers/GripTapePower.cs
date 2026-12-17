@@ -20,5 +20,6 @@ public sealed class GripTapePower : PippiPower
     // A teammate's extra turn doesn't end the owner's protection.
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>
-        side == CombatSide.Player && participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
+        side == CombatSide.Player && participants.Contains(Owner) && !Character.LightMode.For(Owner.Player)
+            ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

@@ -15,7 +15,10 @@ public sealed class CinemaMod() : PippiModCard(3, CardType.Skill, TargetType.Sel
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> StandardVars => [new BlockVar(60, ValueProp.Move)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
         if (!Light)

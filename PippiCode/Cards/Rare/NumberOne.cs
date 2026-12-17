@@ -12,7 +12,10 @@ public sealed class NumberOne() : PippiCard(1, CardType.Power, CardRarity.Rare, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Combo", 20), new DynamicVar("InitialCombo", 50)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await GainCombo(choiceContext, cardPlay, DynamicVars["InitialCombo"].IntValue);
         await PowerCmd.Apply<NumberOnePower>(choiceContext, Owner.Creature, DynamicVars["Combo"].BaseValue, Owner.Creature, this);

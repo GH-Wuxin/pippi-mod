@@ -16,11 +16,15 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         bool free = CurrentCombo >= 100;
         var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card.Type == CardType.Attack).ToArray();

@@ -19,9 +19,13 @@ public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(35, 8), new PeakValueVar("Splash", 10, 2), new DynamicVar("Recoil", 5)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<VulnerablePower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<VulnerablePower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         var target = cardPlay.Target;

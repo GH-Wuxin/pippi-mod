@@ -4,5 +4,7 @@
   "PIPPI-BEATMAP.title": "谱面",
   "PIPPI-BEATMAP.description": "播放音乐",
   "PIPPI-DELETE.title": "删除",
-  "PIPPI-DELETE.description": "打出后消耗此牌。"
+  "PIPPI-DELETE.description": "打出后消耗此牌。",
+  "PIPPI-BEATMAP.description.light": "播放音乐，[gold]切歌[/gold]时获得2点格挡。",
+  "PIPPI-DELETE.description.light": "从本场战斗中移除。"
 }

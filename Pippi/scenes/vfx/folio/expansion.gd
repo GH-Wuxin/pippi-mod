@@ -16,7 +16,13 @@ func paint(id: String, t: float, src: Vector2, beats: int, flags: int) -> void:
 	var up := (flags & 1) != 0
 	var manual := (flags & 8) == 0
 	match id:
-		"snap_stop": _snap(t,src)
+		"snap_stop":
+			var shield := float((flags>>12)&63)
+			if shield>0:
+				var edge := Vector2(0,43)
+				for j in 3:
+					ring(edge,32+shield+j*8,ink(ICE,env(t)*(1.0-0.15*j)),3.6,PI*0.94,PI*1.12,0.5)
+			_snap(t,src)
 		"accelerando": _redline(t)
 		"off_beat": _missed(t,up)
 		"follow_points": _summits(t,src)
@@ -32,9 +38,13 @@ func paint(id: String, t: float, src: Vector2, beats: int, flags: int) -> void:
 		"guide_ring": _bend(t,src,up)
 		"new_combo": _reset(t,(flags & 2) != 0)
 		"chord_snap": _chord(t,beats)
-		"reupload": _upload(t,beats)
+		"reupload": _upload(t,beats,(flags>>12)&63)
 		"slider_tail": _catch(t,src,mini(2,(flags >> 5) & 3))
-		"map_editor": _editor(t,manual)
+		"map_editor":
+			if flags & 1024:
+				diamond(O,58*out3(t),ink(Y,env(t)),0.12,3)
+				label(O,"+",55,ink(W,env(t)))
+			else: _editor(t,manual)
 		"offset_shift": _calibrate(t,(flags & 16) != 0)
 		"sight_read": _read(t,manual)
 		"practice_loop": _loop(t,manual)
@@ -497,11 +507,11 @@ func _chord(t: float, beats: int) -> void:
 	burst(target,k(t,0.2,1),Y if beats > 1 else C,9,86,beats*0.76)
 
 
-func _upload(t: float, beats: int) -> void:
+func _upload(t: float, beats: int, total: int) -> void:
 	var a := env(t,0.05,0.75)
 	var f := out3(t/0.59)
 	var p := Vector2(0,63)
-	var slot := clampi(beats,0,3)
+	var slot := clampi(ceili(4.0*(beats+1)/total)-1,0,3) if total>0 else clampi(beats,0,3)
 	haze(p,158,46,ink(MINT,a*0.78))
 	seg(p-Vector2(106,0),p+Vector2(106,0),ink(DARK,a),21)
 	for i in 4:
@@ -754,4 +764,3 @@ func _echo(t: float, proc: bool) -> void:
 		diamond(p+Vector2(0,6),3,ink(P,a))
 	else:
 		burst(Vector2(0,-21),k(t,0.21,1),C,12,114)
-

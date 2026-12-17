@@ -19,7 +19,10 @@ public sealed class FarmPp() : PippiCard(1, CardType.Attack, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(20, 6), new DynamicVar("Pp", 10)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         // Reserve the finite reward before a potential killing blow.
         PippiFight? ticket = null;

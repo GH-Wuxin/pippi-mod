@@ -13,6 +13,9 @@ public sealed class HalfTimeMod() : PippiModCard(2, CardType.Power, TargetType.S
     protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Reduction", 8)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PowerCmd.Apply<HalfTimeModPower>(context, Owner.Creature,
             DynamicVars[Light ? "Hits" : "Reduction"].BaseValue, Owner.Creature, this);
 

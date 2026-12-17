@@ -50,6 +50,13 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 	var f := out3(t)
 	var d := src.limit_length(330.0)
 	match id:
+		"song_change":
+			var p := Vector2(66 + 43 * f, -114 - 20 * f)
+			plate(p, 26.0 * f, ink(C,a))
+			for j in 2:
+				var tip := p + Vector2(43+j*18,0)
+				chevron(tip,10.0,ink(W if j==1 else C,a),0.0)
+			ring(p, 40*f, ink(SKY,a),2, t*TAU, PI*1.45,0.6)
 		"defend_pippi":
 			# Two palms visibly meet around a curved rose screen, deflecting a streak.
 			for i in 2:
@@ -141,6 +148,20 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 				haze(p,r,19.0,ink(LIME,a*u*0.39))
 			note(Vector2(13,-19),27.0*f,ink(LIME,a),1,36.0*(1.0-f))
 		"box_select":
+			if flags & 4:
+				if flags & 1024:
+					for j in mini(10,_beats):
+						var loc := Vector2((j-(_beats-1)*0.5)*18,-76)
+						trail(loc,loc+Vector2(54,21),Vector2(18,26),f,ink(ROSE,a),5,0.47)
+					plate(Vector2(12,24),54*f,ink(C,a))
+					label(Vector2(12,24),"×"+str(_beats),31,ink(W,a))
+				else:
+					var half := Vector2(107,52)*f
+					var corner := Vector2(half.x,-half.y)
+					if f>0.02:
+						beam([-half,corner,half,-corner,-half],ink(SKY,a),3,0.7)
+					spark(half,12,21,ink(W,a))
+				return
 			# The cursor encloses 1–3; a grey fourth is deliberately outside the box.
 			var p := Vector2(-139,-58)
 			var q := p+Vector2(185.0,99.0)*f
@@ -307,6 +328,11 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 			seg(q-Vector2(0,14),q+Vector2(0,14),ink(W,a),4.5)
 			seg(q-Vector2(14,0),q+Vector2(14,0),ink(W,a),4.5)
 		"salvage_combo":
+			if flags & 4 and flags & 1024:
+				for sign_x in [-1,1]:
+					plate(Vector2(sign_x*83*(1-f),-13),64,ink(MINT,a),sign_x*0.34*(1-f))
+				label(O,"×2",43,ink(W,a*f))
+				return
 			# The weak 100/50 judgements are stitched back together instead of announcing a miss.
 			var left := Vector2(-125.0+78.0*f,-67.0+31*f)
 			var right := Vector2(123.0-74.0*f,-29)
@@ -330,7 +356,7 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 				poly([q+Vector2(-26,-26),q+Vector2(4,0),q+Vector2(-26,26)],ink(Y.lerp(ROSE,i/2.0),a))
 			var target := Vector2(115,-5)
 			slip(target,44.0*f,0.23,ink(SKY,a),2)
-			if not (flags&2):
+			if not (flags&2) and not (flags&4):
 				disc(target+Vector2(-25,-41),17,ink(Y,a),0.74)
 				label(target+Vector2(-25,-41),"0",19,ink(INK,a),0.0)
 		"camp_overtime":
@@ -548,6 +574,11 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 					var p := Vector2(-x,y+7*sin(i+7*t))
 					var q := Vector2(x,y-3*cos(i+4*t))
 					seg(p,p.lerp(q,out3(k(t,i*0.028,0.75))),ink(SKY.lerp(Y,1.0-i/6.0),a*(0.93-0.11*i)),3.04)
+			if flags & 4:
+				plate(O,51*f,ink(SKY,a))
+				if flags & (1<<18):
+					slip(Vector2(59,-127*f),32,0.17,ink(Y,a),1)
+				return
 			plate(Vector2(-65,0),42*f,ink(SKY,a),-0.25)
 			plate(Vector2(65,0),42*out3(k(t,0.19,0.79)),ink(ROSE,a),0.25)
 			diamond(O,23.0*f,ink(Y,a),PI*0.25,3.3)

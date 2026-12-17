@@ -15,7 +15,7 @@ public sealed class NoFailMod() : PippiModCard(1, CardType.Skill, TargetType.Sel
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PowerCmd.Apply<NoFailModPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
+        await PowerCmd.Apply<NoFailModPower>(choiceContext, Owner.Creature, Light ? DynamicVars["Turns"].IntValue : 1, Owner.Creature, this);
         if (!Light) await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 

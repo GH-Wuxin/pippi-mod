@@ -21,9 +21,9 @@ public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Unco
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         var owner = Owner.Creature;
-        var power = owner.GetPower<KeySequencePower>() ??
+        var power = (Light ? null : owner.GetPower<KeySequencePower>()) ??
             await PowerCmd.Apply<KeySequencePower>(context, owner, 1, owner, this);
-        power?.UpgradeDraw(DynamicVars.Cards.IntValue);
+        power?.UpgradeDraw(Light ? (IsUpgraded ? 2 : 1) : DynamicVars.Cards.IntValue);
     }
 
     protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(1);

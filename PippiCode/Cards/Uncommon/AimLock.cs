@@ -17,9 +17,13 @@ namespace Pippi.PippiCode.Cards;
 public sealed class AimLock() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(18, 8)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ArtifactPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<ArtifactPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
         await PippiArtifactDisplay.Gain(choiceContext, Owner.Creature, this);

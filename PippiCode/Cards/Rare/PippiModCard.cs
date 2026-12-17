@@ -16,7 +16,7 @@ public abstract class PippiModCard(int cost, CardType type, TargetType target)
 
     // Vanilla powers ordinarily go to None before checking the Exhaust keyword.
     protected override CardLocation GetResultLocationForCardPlay() =>
-        GeneratedByModForm && !IsDupe && Type == CardType.Power
+        GeneratedByModForm && !IsDupe && Type == CardType.Power && !Keywords.Contains(Delete)
             ? new CardLocation(Owner, PileType.Exhaust, CardPilePosition.Bottom)
             : base.GetResultLocationForCardPlay();
 }

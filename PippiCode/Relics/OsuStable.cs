@@ -12,7 +12,8 @@ namespace Pippi.PippiCode.Relics;
 public sealed class OsuStable : PippiRelic
 {
     public override RelicRarity Rarity => RelicRarity.Rare;
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        LightMode.Current ? [] : [HoverTipFactory.FromPower<BpmPower>()];
 
     public override Task AfterObtained() => Peppy.Fuse(this);
 

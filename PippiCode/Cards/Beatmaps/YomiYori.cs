@@ -8,6 +8,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class YomiYori() : BeatmapCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
+    protected override bool IsPlayable => CombatState is null || !Light || CurrentCombo >= 100;
+    public override bool ShouldPlay(MegaCrit.Sts2.Core.Models.CardModel card, AutoPlayType autoPlayType) =>
+        card != this || IsPlayable;
+
     protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(200, ValueProp.Move)];
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {

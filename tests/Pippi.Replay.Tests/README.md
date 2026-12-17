@@ -1,5 +1,25 @@
 # Pippi replay regression
 
+## Light V7
+
+Run one suite per isolated, offline game process with a dedicated user directory and a matching build of ReplayCheck. Use the same release DLL, PCK and manifest for all suites. Keep Steam disabled. The local setting is captured at the start of a new run.
+
+| Suites | Coverage |
+| --- | --- |
+| `light-charts-forms`, `normal-charts-forms`, `light-charts-english-forms`, `normal-charts-english-forms` | Registry, starting decks, descriptions before and after upgrade and loading each of 49 audio cues |
+| `light-charts-0` through `light-charts-5` | Controlled resolution of 148 non-party cards. Run The Unforgiving and Score V2 separately because they change turns |
+| `light-charts-guard`, `light-charts-costs`, `light-score-turns`, `normal-score-turns` | Enemy attacks, parries, hand discounts, glow and turn control |
+| `light-charts-hits`, `light-charts-sequence`, `light-charts-pay`, `light-charts-payments` | Per-hit block events, extra hits, stacking, overlapping combos, resource payments, empty BPM meter and refunds |
+| `light-charts-live`, `light-charts-cycle`, `light-charts-autoplay`, `light-charts-turns` | Native manual play, recovery, exhaust, automatic plays and cross-turn state |
+| `light-charts-bonus`, `normal-charts-bonus` | Separate costs and Normal's temporary BPM and Combo bonuses |
+| `light-chart-pair`, `light-network`, `light-catalog`, `assets` | Two simulated local seats, rule selection, catalog and resource checks |
+
+Run `light_v7_motion_check.gd` with a rendering backend and a 1000 × 760 viewport. Its 516 frames cover the 32 new tracks and selected changed effects. It also checks registration, visible strokes and the number of active canvases.
+
+## Earlier regression suites
+
+Some earlier Light expectations refer to released versions. Check their rules against the V7 design before using them as balance requirements.
+
 Run each of `normal-common-expansion`, `light-common-expansion`, `normal-uncommon-expansion` and `light-uncommon-expansion` in a fresh isolated session. These suites check solo pool membership, descriptions and controlled plays of the 15 Commons and 10 Uncommons. They do not measure how often cards are offered by rewards.
 
 Use a suite ending in `-score-turns` to test Score V2. Prefix it with `light-` for Light. Both modes exercise native hand exhaustion, Dark Embrace, upgrades, Mod Form keywords, replay, actual bonus turns, Nightcore and Bancho DT. The test also sets the ppy forced-action flag briefly to check that the credit survives the override.

@@ -118,6 +118,12 @@ public static partial class ReplayCheck
         if (!forced || (!light && !otherCharacter))
             return;
 
+        if (light && !otherCharacter)
+        {
+            await VerifyYuzuLight(player, manager, choices);
+            return;
+        }
+
         int originalSize = player.Deck.Cards.Count;
         int originalMaxHp = player.Creature.MaxHp;
         await RelicCmd.Obtain<Pitting>(player);

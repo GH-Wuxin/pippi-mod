@@ -18,7 +18,10 @@ public sealed class ComboBreak() : PippiCard(1, CardType.Power, CardRarity.Uncom
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new CardsVar(5), new DynamicVar("Combo", 150), new EnergyVar(2)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         var power = (ComboBreakPower)ModelDb.Power<ComboBreakPower>().ToMutable();
         power.Cards = DynamicVars.Cards.IntValue;

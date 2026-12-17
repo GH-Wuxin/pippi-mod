@@ -15,14 +15,15 @@ public sealed class BlueZenith() : BeatmapCard(0, CardType.Power, CardRarity.Rar
 {
     private static readonly SavedSpireField<CardModel, bool> ContractClaimed = new(() => false, "PippiBlueZenithClaimed");
     internal static void Initialize() => _ = ContractClaimed.Name;
-    internal bool AlreadyClaimed => IsMutable && Owner != null && ContractClaimed[PippiBalance.OriginalCard(this)];
+    internal bool AlreadyClaimed => IsMutable && Owner != null &&
+        (Light ? PpWallet.BlueZenithCount(Owner) > 0 : ContractClaimed[PippiBalance.OriginalCard(this)]);
     internal const int NormalPp = 7;
     internal const int ElitePp = 72;
     internal const int BossPp = 727;
 
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [BaseLibKeywords.Purge, Unupgradable];
     public override int MaxUpgradeLevel => 0;
-    protected override bool IsPlayable => CombatState is null || CurrentCombo > 1000;
+    protected override bool IsPlayable => CombatState is null || (Light ? CurrentCombo >= 1000 : CurrentCombo > 1000);
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
     // Older decks can contain an upgraded contract. Keep its identity and claims.

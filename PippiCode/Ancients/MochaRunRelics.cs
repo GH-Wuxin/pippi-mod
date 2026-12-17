@@ -1,4 +1,7 @@
 using BaseLib.Abstracts;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Progression;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -16,10 +19,29 @@ namespace Pippi.PippiCode.Ancients;
 
 public sealed class Rehearsal : MochaRelic
 {
-    public override bool HasUponPickupEffect => true;
+    public override bool HasUponPickupEffect => !Revised;
+    private readonly List<CardModel> _recent = [];
+    public override Task BeforeCombatStart() { _recent.Clear(); return Task.CompletedTask; }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        if (Revised && play.Player == Owner) _recent.Add(play.Card);
+        return Task.CompletedTask;
+    }
+
+    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combat)
+    {
+        if (!Revised || player != Owner) return;
+        var card = _recent.LastOrDefault(c => c.Pile?.Type == PileType.Discard);
+        _recent.Clear();
+        if (card == null || PileType.Hand.GetPile(player).Cards.Count >= LightHandLimit.For(player)) return;
+        Flash();
+        await CardPileCmd.Add(card,PileType.Hand);
+    }
 
     public override async Task AfterObtained()
     {
+        if (Revised) return;
         var selected = await CardSelectCmd.FromDeckForUpgrade(Owner, Choose(0, Light ? 3 : 4));
         foreach (var card in selected)
             CardCmd.Upgrade(card, CardPreviewStyle.EventLayout);
@@ -27,7 +49,7 @@ public sealed class Rehearsal : MochaRelic
 
     public override bool TryModifyRestSiteOptions(Player player, ICollection<RestSiteOption> options)
     {
-        if (player != Owner || options.Any(option => option is RehearsalRestOption))
+        if (Revised || player != Owner || options.Any(option => option is RehearsalRestOption))
             return false;
         options.Add(new RehearsalRestOption(player, PackedIconPath));
         return true;
@@ -75,12 +97,20 @@ internal sealed class RehearsalRestOption(Player owner, string iconPath) : Custo
 
 public sealed class PerformanceFee : MochaRelic
 {
-    public override bool HasUponPickupEffect => true;
-    public override Task AfterObtained() => PlayerCmd.GainGold(Light ? 350 : 500, Owner);
+    public override bool HasUponPickupEffect => !Revised;
+
+    public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combat)
+    {
+        if (!Revised || player != Owner || !PpWallet.TrySpend(Owner,7)) return Task.CompletedTask;
+        Flash();
+        return PlayerCmd.GainEnergy(1,Owner);
+    }
+
+    public override Task AfterObtained() => Revised ? Task.CompletedTask : PlayerCmd.GainGold(Light ? 350 : 500, Owner);
 
     public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
     {
-        if (player != Owner || room is not CombatRoom || Owner.RunState.CurrentActIndex != 1)
+        if (Revised || player != Owner || room is not CombatRoom || Owner.RunState.CurrentActIndex != 1)
             return false;
         bool changed = false;
         for (int index = rewards.Count - 1; index >= 0; index--)

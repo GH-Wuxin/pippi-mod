@@ -16,14 +16,18 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class BurningHeart() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => !Light;
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [] : [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Bpm", 20), new DynamicVar("Combo", 30), new GrowthBlockVar(12)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         if (await PowerCmd.Apply<BurningHeartPower>(choiceContext, Owner.Creature, DynamicVars["Bpm"].IntValue, Owner.Creature, this) is { } power)

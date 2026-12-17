@@ -16,6 +16,7 @@ public sealed class SayoKeypad : PippiRelic
     public override RelicRarity Rarity => RelicRarity.Uncommon;
 
     private int _streak;
+    private bool _earned;
     private int _strength;
     private int _dexterity;
     public override bool ShowCounter => _streak > 0;
@@ -26,6 +27,7 @@ public sealed class SayoKeypad : PippiRelic
     public override Task BeforeCombatStart()
     {
         _streak = _strength = _dexterity = 0;
+        _earned = false;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
     }
@@ -34,6 +36,28 @@ public sealed class SayoKeypad : PippiRelic
     {
         if (cardPlay.Player != Owner || !cardPlay.IsFirstInSeries || Owner.Creature.CombatState?.CurrentSide != CombatSide.Player)
             return;
+        if (LightMode.For(Owner))
+        {
+            if (_earned || IsMelted || !PippiBalance.IsManual(cardPlay)) return;
+            // An Attack after another Attack can start a fresh A-S-A.
+            _streak = (_streak, cardPlay.Card.Type) switch
+            {
+                (2, CardType.Attack) => 3,
+                (_, CardType.Attack) => 1,
+                (1, CardType.Skill) => 2,
+                _ => 0
+            };
+            _earned = _streak == 3;
+            if (_earned) _streak = 0;
+            InvokeDisplayAmountChanged();
+            if (!_earned) return;
+            Flash();
+            var ctx = new ThrowingPlayerChoiceContext();
+            await PowerCmd.Apply<StrengthPower>(ctx, Owner.Creature, 1, Owner.Creature, null);
+            await PowerCmd.Apply<DexterityPower>(ctx, Owner.Creature, 1, Owner.Creature, null);
+            return;
+        }
+
         var expected = _streak % 2 == 0 ? CardType.Skill : CardType.Attack;
         if (cardPlay.Card.Type != expected)
         {
@@ -43,7 +67,7 @@ public sealed class SayoKeypad : PippiRelic
         }
         _streak++;
         InvokeDisplayAmountChanged();
-        if (_streak < 3 || LightMode.For(Owner) && _streak is not (3 or 5))
+        if (_streak < 3)
             return;
 
         Flash();

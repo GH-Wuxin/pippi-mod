@@ -13,7 +13,7 @@ public sealed class NightcoreMod() : PippiModCard(3, CardType.Skill, TargetType.
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
-        await GainBpm(context, 300);
+        await GainBpm(context, Light ? 180 : 300);
         PippiPowerDisplay.Signal(Owner.Creature, PowerStyle.Nightcore);
     }
 

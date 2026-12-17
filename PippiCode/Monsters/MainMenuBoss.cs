@@ -32,13 +32,20 @@ namespace Pippi.PippiCode.Monsters;
 
 public sealed class MainMenuEncounter() : CustomEncounterModel(RoomType.Boss)
 {
+    private const string StageScene = MainFile.ResPath + "/scenes/monsters/main_menu/backstage.tscn";
+
+    // Name the stage for the camp warmup without generating a mutable encounter.
+    // The room loader deduplicates the background path when entering combat.
+    public override IEnumerable<string> ExtraAssetPaths =>
+        [StageScene, MainFile.ResPath + "/images/monsters/main_menu/cookie.png"];
+
     public override bool IsValidForAct(ActModel act) => act is Overgrowth or Underdocks;
     public override IEnumerable<MonsterModel> AllPossibleMonsters => [ModelDb.Monster<MainMenuBoss>()];
     protected override IReadOnlyList<(MonsterModel,string?)> GenerateMonsters() =>
         [(ModelDb.Monster<MainMenuBoss>().ToMutable(),null)];
     public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
         new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
-            [MainFile.ResPath + "/scenes/monsters/main_menu/backstage.tscn"], null!);
+            [StageScene], null!);
     public override string BossNodePath => MainFile.ResPath+"/images/monsters/main_menu/map";
     public override string CustomRunHistoryIconPath => BossNodePath+".png";
     public override string CustomRunHistoryIconOutlinePath => BossNodePath+"_outline.png";

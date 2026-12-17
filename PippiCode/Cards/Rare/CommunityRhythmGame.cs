@@ -11,7 +11,6 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class CommunityRhythmGame() : PippiCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    public override CardType Type => Light ? CardType.Power : base.Type;
     protected override IEnumerable<CardKeyword> StandardKeywords =>
         Light ? [CardKeyword.Ethereal] : [CardKeyword.Exhaust];
 
@@ -34,6 +33,11 @@ public sealed class CommunityRhythmGame() : PippiCard(1, CardType.Skill, CardRar
             new CardSelectorPrefs(SelectionScreenPrompt, 1))).FirstOrDefault();
         if (picked is null)
             return;
+        if (Light)
+        {
+            await CardCmd.AutoPlay(choiceContext, picked, null);
+            return;
+        }
         var moved = await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, Owner);
         if (moved.success)
         {

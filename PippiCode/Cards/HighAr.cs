@@ -19,10 +19,12 @@ public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 1)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-                Light ? [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<WeakPower>(), HoverTipFactory.FromPower<BpmPower>()]
-            : [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [HoverTipFactory.FromPower<BpmPower>()] : [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         var target = cardPlay.Target;

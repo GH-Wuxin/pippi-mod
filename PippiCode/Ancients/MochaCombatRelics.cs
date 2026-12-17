@@ -1,4 +1,7 @@
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Hooks;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -27,6 +30,11 @@ public sealed class DonKat : MochaRelic
     {
         if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead || !IsBeat(play.Card.Type))
             return;
+        if (Revised)
+        {
+            await ChartRules.For(Owner).ResolveAlternation(context, play);
+            return;
+        }
         if (Turn != _turn)
         {
             _turn = Turn;
@@ -64,7 +72,7 @@ public sealed class BigNote : MochaRelic
 
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead)
+        if (Revised || play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead)
             return;
         if (Turn != _turn)
         {
@@ -101,7 +109,7 @@ public sealed class BigNote : MochaRelic
 public sealed class DrumRoll : MochaRelic
 {
     private int _beats;
-    public override bool ShowCounter => IsMutable && CombatManager.Instance.IsInProgress;
+    public override bool ShowCounter => IsMutable && !Revised && CombatManager.Instance.IsInProgress;
     public override int DisplayAmount => _beats;
 
     public override Task BeforeCombatStart()
@@ -114,7 +122,7 @@ public sealed class DrumRoll : MochaRelic
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead ||
-            !IsBeat(play.Card.Type) || _beats == 3)
+            Revised || !IsBeat(play.Card.Type) || _beats == 3)
             return;
         _beats++;
         InvokeDisplayAmountChanged();
@@ -129,15 +137,35 @@ public sealed class DrumRoll : MochaRelic
 
 public sealed class Kiai : MochaRelic
 {
-    public override bool HasUponPickupEffect => true;
-    internal override bool CanOffer(Player player) => player.Creature.MaxHp > (LightMode.For(player) ? 5 : 8);
+    public override bool HasUponPickupEffect => !Revised;
+    private int _count;
+    public override bool ShowCounter => Revised && CombatManager.Instance.IsInProgress;
+    public override int DisplayAmount => _count;
+
+    public override Task BeforeCombatStart()
+    {
+        _count = 0;
+        InvokeDisplayAmountChanged();
+        return Task.CompletedTask;
+    }
+
+    internal Task Changed()
+    {
+        _count = (_count + 1) % 5;
+        InvokeDisplayAmountChanged();
+        if (_count != 0) return Task.CompletedTask;
+        Flash();
+        return PlayerCmd.GainEnergy(1,Owner);
+    }
+
+    internal override bool CanOffer(Player player) => LightHandLimit.Enabled(player) || player.Creature.MaxHp > (LightMode.For(player) ? 5 : 8);
 
     public override Task AfterObtained() =>
-        CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, Light ? 5 : 8, null);
+        Revised ? Task.CompletedTask : CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, Light ? 5 : 8, null);
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
-        if (player != Owner || Turn != 2)
+        if (Revised || player != Owner || Turn != 2)
             return Task.CompletedTask;
         Flash();
         return PlayerCmd.GainEnergy(Light ? 1 : 2, Owner);
@@ -145,12 +173,31 @@ public sealed class Kiai : MochaRelic
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
-        Turn == 2 && dealer == Owner.Creature && cardSource?.Type == CardType.Attack && props.IsPoweredAttack()
+        !Revised && Turn == 2 && dealer == Owner.Creature && cardSource?.Type == CardType.Attack && props.IsPoweredAttack()
             ? (Light ? 1.25m : 1.50m) : 1m;
 }
 
 public sealed class TwinSticks : MochaRelic
 {
     public override decimal ModifyMaxEnergy(Player player, decimal energy) =>
-        player == Owner ? energy + (Light ? 1 : 2) : energy;
+        !Revised && player == Owner ? energy + (Light ? 1 : 2) : energy;
+
+    private int _boosted = -1;
+    public override Task BeforeCombatStart() { _boosted = -1; return Task.CompletedTask; }
+
+    // The normal modifier receives a running hit count, which may already
+    // include DT. Check the native, unmodified count without consuming DT.
+    [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyAttackHitCount))]
+    private static class ExtraBeat
+    {
+        private static void Postfix(AttackCommand attackCommand, int originalHitCount, ref decimal __result)
+        {
+            if (originalHitCount != 1 || attackCommand.CardPlay is not { Card.Type: CardType.Attack } play ||
+                play.Card is Cards.SideToSide || play.Player.GetRelic<TwinSticks>() is not { IsMelted: false } sticks ||
+                !sticks.Revised || sticks._boosted == sticks.Turn) return;
+            sticks._boosted = sticks.Turn;
+            __result++;
+            sticks.Flash();
+        }
+    }
 }

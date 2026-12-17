@@ -23,7 +23,10 @@ public sealed class Doubletap() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new BlockVar(16, ValueProp.Move)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
         await PowerCmd.Apply<DoubletapPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);

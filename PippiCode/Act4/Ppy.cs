@@ -274,6 +274,7 @@ public sealed class Ppy : CustomMonsterModel
         if (Whitecar && Creature.GetPower<RitualPower>() is { } ritual)
             await ritual.AfterApplied(Creature, null);
         Rising = false;
+        await BanchoStats.PhaseChanged(CombatState);
         await PpyPresentation.Move(this, "rise");
     }
 
@@ -399,6 +400,8 @@ public sealed class Ppy : CustomMonsterModel
         }
         var recording = _lastTurn[RunRng.MonsterAi.NextInt(_lastTurn.Length)];
         await PpyPresentation.Replay(this, recording.Card, recording.Hits.Length);
+        var guard = await BanchoAbort.Guard(Creature, targets,
+            recording.Hits.Select(hit => (decimal)(hit / (Whitecar ? 5 : 10))), ValueProp.Unpowered);
         InSeries=recording.Hits.Length>1;
         try
         {
@@ -411,6 +414,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
+            guard?.Release();
             InSeries=false;
             PpyPresentation.ReleaseStrike(this);
         }
@@ -723,6 +727,8 @@ public sealed class Ppy : CustomMonsterModel
             : hits > 1 ? "stream" : "strike");
         bool custom = PpyPresentation.HasStage(this);
         await PpyPresentation.Move(this, motion, hits);
+        var guard = await BanchoAbort.Guard(Creature, CombatState.PlayerCreatures,
+            Enumerable.Repeat(amount, hits), ValueProp.Move);
         Banter.Heavy = heavy;
         InSeries=hits>1;
         try
@@ -743,6 +749,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
+            guard?.Release();
             Banter.Heavy = false;
             InSeries=false;
             PpyPresentation.ReleaseStrike(this);

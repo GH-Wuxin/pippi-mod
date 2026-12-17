@@ -1,4 +1,4 @@
-﻿using BaseLib.Abstracts;
+using BaseLib.Abstracts;
 using BaseLib.Utils.NodeFactories;
 using Pippi.PippiCode.Extensions;
 using Godot;
@@ -63,7 +63,8 @@ public class Pippi : PlaceholderCharacterModel
         ModelDb.Card<DefendPippi>(),
         ModelDb.Card<DefendPippi>(),
         ModelDb.Card<Combo>(),
-        ModelDb.Card<HandSpeed>()
+        ModelDb.Card<HandSpeed>(),
+        ..(LightMode.Current ? new CardModel[] { ModelDb.Card<NewBeginnings>(), ModelDb.Card<Circles>() } : [])
     ];
 
     public override IReadOnlyList<RelicModel> StartingRelics =>

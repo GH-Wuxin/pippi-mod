@@ -16,7 +16,10 @@ public sealed class TempoBrake() : PippiCard(1, CardType.Skill, CardRarity.Commo
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         if (Owner.Creature.GetPower<BpmPower>() is { Amount: > 1 } bpm)
         {

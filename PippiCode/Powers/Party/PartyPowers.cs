@@ -21,7 +21,8 @@ public sealed class SpectatePower : InstancedPippiPower
         if (hits == 0) return;
         Flash();
         if (watcher.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(context, hits * (LightMode.For(watcher.Player) ? 10 : 25));
+            await combo.GainCombo(context, hits * (LightMode.For(watcher.Player) ? Amount : 25));
+        if (LightMode.For(watcher.Player)) return;
         await CreatureCmd.GainBlock(Owner, hits * Amount, ValueProp.Unpowered, null);
     }
 
@@ -36,7 +37,7 @@ public sealed class MutualPower : InstancedPippiPower
         if (play.Card.Type != CardType.Attack || Applier is not { IsAlive: true } partner || Owner.IsDead) return;
         bool own = play.Player.Creature == Owner;
         if (!own && play.Player.Creature != partner) return;
-        if (LightMode.For(Owner.Player) && CombatManager.Instance.History.CardPlaysStarted.Any(entry =>
+        if (LightMode.For(Owner.Player) && !ChartRules.For(play.Player).Info(play).FirstAttack && CombatManager.Instance.History.CardPlaysStarted.Any(entry =>
             entry.CardPlay != play && entry.CardPlay.Player == play.Player &&
             entry.CardPlay.Card.Type == CardType.Attack && entry.HappenedThisTurn(CombatState))) return;
         Flash();

@@ -20,7 +20,10 @@ public sealed class MapBounty() : PippiCard(1, CardType.Attack, CardRarity.Uncom
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(30, ValueProp.Move), new DynamicVar("Turns", 3), new DynamicVar("Pp", 80)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         if (play.Target.IsHittable && (Light && PippiEconomyClaims.HasPersistentDeckSource(this)

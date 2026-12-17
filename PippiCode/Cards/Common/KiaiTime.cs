@@ -14,6 +14,9 @@ public sealed class KiaiTime() : PippiCard(2, CardType.Attack, CardRarity.Common
         [new PeakDamageVar(44, PeakBonus)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PippiCardAttacks.AttackTarget(context, this, play, PeakBonus);
 
     protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(12);

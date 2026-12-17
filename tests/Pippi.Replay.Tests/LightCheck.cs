@@ -142,19 +142,19 @@ public static partial class ReplayCheck
                     if(i==1) CardCmd.Upgrade(card);
                     string desc=card.GetDescriptionForPile(PileType.Deck,Enemy);
                     if (card is AutoMod)
-                        Check("Light Auto reads its draw pile limit", card.DynamicVars.Cards.IntValue, i == 0 ? 4 : 5);
+                        Check("Light Auto reads its draw pile limit", card.DynamicVars.Cards.IntValue, i == 0 ? 3 : 4);
                     if(string.IsNullOrWhiteSpace(desc) || desc.Contains('{') || desc.Contains(".lightDescription"))
                         throw new InvalidOperationException(card.Id+" unresolved: "+desc);
                     forms.Add(new { id=card.GetType().Name, level=i,cost=card.EnergyCost.GetWithModifiers(CostModifiers.Local),
                         desc,vars=card.DynamicVars.ToDictionary(x=>x.Key,x=>x.Value.BaseValue),keywords=card.Keywords.Select(k=>k.ToString()).ToArray()});
                 }
             }
-            Check("All 125 Light cards in base and upgraded forms",forms.Count,250);
+            Check("All 157 Light cards in base and upgraded forms",forms.Count,314);
             var pool = player.Character.CardPool;
-            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 118);
-            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 125);
-            Check("Warmup prints Delete",ModelDb.Card<Warmup>().Keywords.Contains(PippiCard.Delete) ? 1 : 0,1);
-            Check("Delete is distinct from Exhaust",ModelDb.Card<Warmup>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,0);
+            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 150);
+            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 157);
+            Check("Warmup now exhausts",ModelDb.Card<Warmup>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,1);
+            Check("Delete is distinct from Exhaust",ModelDb.Card<NoFailMod>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,0);
             File.WriteAllText(Report+".catalog.json",System.Text.Json.JsonSerializer.Serialize(forms));
             if(textOnly)return;
             var lm=typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;

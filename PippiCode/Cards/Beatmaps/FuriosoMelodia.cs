@@ -21,10 +21,10 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
-        if (!PippiBalance.IsManual(play) || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
+        if ((!Light && !PippiBalance.IsManual(play)) || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
             return;
         var cards = await CardSelectCmd.FromHand(context, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
-            card => card != this && (!Light || card.Type is CardType.Attack or CardType.Skill) && !card.Keywords.Contains(CardKeyword.Unplayable) &&
+            card => card != this && !card.Keywords.Contains(CardKeyword.Unplayable) &&
                 Hook.ShouldPlay(CombatState!, card, out _, AutoPlayType.Default), this);
         if (cards.FirstOrDefault() is not { } chosen || chosen.Pile?.Type != PileType.Hand)
             return;

@@ -17,7 +17,10 @@ public sealed class OffBeat() : PippiCard(1, CardType.Attack, CardRarity.Common,
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<WeakPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus);
         if (play.Target is { IsAlive: true } target)

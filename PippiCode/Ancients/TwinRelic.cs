@@ -21,6 +21,7 @@ public abstract class TwinRelic : PippiRelic
 {
     public override RelicRarity Rarity => RelicRarity.Ancient;
     protected bool Light => LightMode.For(Owner);
+    protected bool Revised => IsMutable && LightHandLimit.Enabled(Owner);
     protected int Turn => Owner.PlayerCombatState?.TurnNumber ?? 0;
 
     protected CardSelectorPrefs Choose(int min, int max) =>
@@ -67,7 +68,7 @@ internal static class TwinGiftText
 {
     private static void Postfix(RelicModel __instance, ref LocString __result)
     {
-        if (__instance is not (MagneticSwitch or Stacking or JudgmentLine or PracticeTicket) ||
+        if (__instance is not (TwinRelic or MochaRelic or YuzuRelic) || __instance is Act4.BanchoGift ||
             !__instance.IsMutable || __instance.Owner is not { } owner || owner.Character is PippiCharacter)
             return;
 
@@ -83,6 +84,7 @@ internal static class TwinGiftText
 internal static class TwinDeckMarks
 {
     private static readonly SavedSpireField<CardModel, bool> Innate = new(() => false, "TwinInnate");
+    private static readonly SavedSpireField<CardModel, bool> Missing = new(() => false, "TwinMissingKeys");
     private static readonly SavedSpireField<CardModel, bool> Free = new(() => false, "TwinFreeSkill");
     private static readonly SavedSpireField<CardModel, int> TuningReduction = new(() => 0, "MochaTuningReduction");
     private static readonly SavedSpireField<CardModel, bool> FreshBoxRetain = new(() => false, "YuzuFreshBoxRetain");
@@ -92,6 +94,7 @@ internal static class TwinDeckMarks
     {
         Innate.CopyOnClone();
         Free.CopyOnClone();
+        Missing.CopyOnClone();
         TuningReduction.CopyOnClone();
         FreshBoxRetain.CopyOnClone();
         _ = PairSlot.Name;
@@ -107,6 +110,13 @@ internal static class TwinDeckMarks
     {
         Free[card] = true;
         card.EnergyCost.SetCustomBaseCost(0);
+    }
+
+    internal static void MakeMissingKey(CardModel card)
+    {
+        MakeFree(card);
+        Missing[card] = true;
+        card.AddKeyword(CardKeyword.Exhaust);
     }
 
     internal static void MarkFreshBox(CardModel card)
@@ -133,6 +143,8 @@ internal static class TwinDeckMarks
             __result.AddKeyword(CardKeyword.Innate);
         if (FreshBoxRetain[__result])
             __result.AddKeyword(CardKeyword.Retain);
+        if (Missing[__result])
+            __result.AddKeyword(CardKeyword.Exhaust);
         if (Free[__result])
             __result.EnergyCost.SetCustomBaseCost(0);
         else if (TuningReduction[__result] > 0)

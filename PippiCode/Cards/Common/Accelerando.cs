@@ -16,7 +16,10 @@ public sealed class Accelerando() : PippiCard(1, CardType.Attack, CardRarity.Com
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus);
         await GainBpm(context, DynamicVars["Bpm"].IntValue);

@@ -18,9 +18,12 @@ public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(20, 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         int hits = (Light ? 2 : 1) + (CurrentCombo >= 200 && CurrentBpm >= 200 ? 1 : 0);
         await PippiCardAttacks.Create(this, cardPlay, 5).TargetingAllOpponents(CombatState!)

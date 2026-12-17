@@ -10,7 +10,10 @@ public sealed class ChordSnap() : PippiCard(2, CardType.Attack, CardRarity.Uncom
     private const int Scaling = 2;
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(14, Scaling)];
 
-    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         // Snapshot the chosen target before any hit can change its debuffs.

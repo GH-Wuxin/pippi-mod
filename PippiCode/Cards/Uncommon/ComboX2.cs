@@ -16,12 +16,16 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<BpmPower>()];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(18, ValueProp.Move), new DynamicVar("Combo", 60), new DynamicVar("Bpm", 20)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await AttackTarget(choiceContext, cardPlay);
         if (CombatState?.HittableEnemies.Any() == true)

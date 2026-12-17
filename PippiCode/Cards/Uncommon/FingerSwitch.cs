@@ -20,7 +20,10 @@ public sealed class FingerSwitch() : PippiCard(1, CardType.Attack, CardRarity.Un
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(8, ValueProp.Move), new DynamicVar("Hits", 3)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CreateAttack(cardPlay).TargetingRandomOpponents(CombatState!, allowDuplicates: true)
             .WithHitCount(DynamicVars["Hits"].IntValue).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);

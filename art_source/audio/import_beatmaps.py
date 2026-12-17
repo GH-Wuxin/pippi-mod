@@ -1,11 +1,13 @@
-"""Import the audio from each beatmap's highlight onward and its original background."""
+"""Import legacy music and portraits, or V7 portraits from the original beatmap BGs."""
 import argparse
 import csv
+import hashlib
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
-import soundfile as sf
 from PIL import Image, ImageOps
 
 
@@ -63,7 +65,89 @@ def preview_start(groups, duration):
     return choices[int(np.argmax(counts))], "hit density"
 
 
+# Horizontal framing for wide originals with a subject near the edge of the BG.
+FRAME_X = {
+    "kyu_kurarin": 0.12, "tower_of_heaven": 0.0, "first_storm": 0.0,
+    "kyouran_hey_kids": 0.1, "no_title": 0.06, "gumbarlzo": 0.92,
+    "mmmmmmm": 0.17, "capriccio_in_blue": 0.82,
+}
+
+
+def save_portrait(image, portraits, key):
+    """Use the original BG with just the two card frame sizes."""
+    large = ImageOps.fit(image, (1000, 760), method=Image.Resampling.LANCZOS,
+                         centering=(FRAME_X.get(key, 0.5), 0.5))
+    # A palette tRNS index can become a white color key after conversion to RGB.
+    # Card BGs are opaque. Keep white highlights intact when the game imports PNG.
+    large.info.pop("transparency", None)
+    large.save(portraits / "big" / f"{key}.png")
+    large.resize((250, 190), Image.Resampling.LANCZOS).save(portraits / f"{key}.png")
+
+
+def background_name(chart):
+    in_events = False
+    for line in chart.decode("utf-8-sig", errors="replace").splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            in_events = line == "[Events]"
+        elif in_events and line and not line.startswith("//"):
+            fields = next(csv.reader([line], skipinitialspace=True))
+            if len(fields) >= 3 and fields[0] in ("0", "Background"):
+                return fields[2].replace("\\", "/")
+    raise ValueError("No background event in this chart")
+
+
+def read_background(row, songs, archives):
+    # Several sets can share the same BG. Accept a different set only if the
+    # exact bytes match the chosen difficulty. Never change the chart itself.
+    expected = row["bg_sha256"]
+    for sid in dict.fromkeys([row["bg_set_id"], row["set_id"]]):
+        for folder in sorted(songs.glob(sid + " *")):
+            for path in sorted(folder.glob("*.osu")):
+                chart = path.read_bytes()
+                if sid == row["set_id"] and hashlib.md5(chart).hexdigest() != row["chart_md5"]:
+                    continue
+                try:
+                    bg = (folder / background_name(chart)).resolve()
+                except ValueError:
+                    continue
+                if bg.is_relative_to(folder.resolve()) and bg.is_file():
+                    data = bg.read_bytes()
+                    if hashlib.sha256(data).hexdigest() == expected:
+                        return data
+    if archives:
+        for path in sorted(archives.glob(row["set_id"] + "*.osz")):
+            with ZipFile(path) as archive:
+                files = {item.filename.replace("\\", "/").casefold(): item for item in archive.infolist()}
+                for name, item in files.items():
+                    if not name.endswith(".osu"):
+                        continue
+                    chart = archive.read(item)
+                    if hashlib.md5(chart).hexdigest() != row["chart_md5"]:
+                        continue
+                    member = (Path(name).parent / background_name(chart)).as_posix().casefold()
+                    if member in files:
+                        data = archive.read(files[member])
+                        if hashlib.sha256(data).hexdigest() == expected:
+                            return data
+    raise FileNotFoundError(f"No verified background for {row['key']} {row['url']}")
+
+
+def import_portraits(songs, archives, portraits):
+    with Path(__file__).with_name("light_v7.tsv").open(encoding="utf-8", newline="") as f:
+        rows = [row for row in csv.DictReader(f, delimiter="\t") if row["group"] == "v7"]
+    # Resolve every input first. A missing source must never become a placeholder.
+    backgrounds = [(row["key"], read_background(row, songs, archives)) for row in rows]
+    (portraits / "big").mkdir(parents=True, exist_ok=True)
+    for key, data in backgrounds:
+        with Image.open(BytesIO(data)) as background:
+            save_portrait(background.convert("RGB"), portraits, key)
+    print(f"Imported {len(backgrounds)} verified backgrounds in two sizes")
+
+
 def import_map(songs, resources, key, set_id, difficulty, audio_only=False):
+    import soundfile as sf
+
     matches = sorted(songs.glob(f"{set_id} *"), key=lambda path: (len(path.name), path.name))
     chart = next(path for directory in matches for path in directory.glob("*.osu")
                  if path.stem.endswith(f"[{difficulty}]"))
@@ -109,10 +193,7 @@ def import_map(songs, resources, key, set_id, difficulty, audio_only=False):
     background = next(row[2] for row in csv.reader(groups["Events"]) if len(row) >= 3 and row[0] in ("0", "Background"))
     with Image.open(chart.parent / background) as image:
         image = image.convert("RGB")
-        portraits = resources / "images/card_portraits"
-        large = ImageOps.fit(image, (1000, 760), method=Image.Resampling.LANCZOS)
-        large.save(portraits / "big" / f"{key}.png")
-        large.resize((250, 190), Image.Resampling.LANCZOS).save(portraits / f"{key}.png")
+        save_portrait(image, resources / "images/card_portraits", key)
         if key in POWERS:
             powers = resources / "images/powers"
             icon = ImageOps.fit(image, (256, 256), method=Image.Resampling.LANCZOS)
@@ -123,8 +204,17 @@ def import_map(songs, resources, key, set_id, difficulty, audio_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("songs", type=Path)
-    parser.add_argument("--audio-only", action="store_true", help="Update only the beatmap audio files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--audio-only", action="store_true", help="Update only the 17 legacy audio files")
+    mode.add_argument("--portraits-only", action="store_true", help="Import the 32 V7 BGs. Preserve the 17 existing portraits, music and icons.")
+    parser.add_argument("--osz", type=Path, help="Supplementary .osz directory for the portrait import")
+    parser.add_argument("--portraits", type=Path, help="Override the card portrait output folder for --portraits-only")
     args = parser.parse_args()
     resources = Path(__file__).resolve().parents[2] / "Pippi"
-    for key, (set_id, difficulty) in MAPS.items():
-        import_map(args.songs, resources, key, set_id, difficulty, args.audio_only)
+    if args.portraits_only:
+        import_portraits(args.songs, args.osz, args.portraits or resources / "images/card_portraits")
+    elif args.osz or args.portraits:
+        parser.error("--osz and --portraits require --portraits-only")
+    else:
+        for key, (set_id, difficulty) in MAPS.items():
+            import_map(args.songs, resources, key, set_id, difficulty, args.audio_only)

@@ -16,6 +16,9 @@ namespace Pippi.PippiCode.Cards;
 public sealed class BackhandFlick() : PippiCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PowerCmd.Apply<BackhandFlickPower>(context, Owner.Creature, 1, Owner.Creature, this);
 
     protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);

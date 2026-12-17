@@ -1,20 +1,28 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
+using Pippi.PippiCode.Progression;
 
 namespace Pippi.PippiCode.Ancients;
 
 public sealed class DanTrial : TwinRelic
 {
     private bool _hasTriggered;
+    public override bool HasUponPickupEffect => !Revised;
+    public override bool IsUsedUp => Revised ? TrialAct == Owner.RunState.CurrentActIndex + 1 : HasTriggered;
 
-    public override bool HasUponPickupEffect => true;
-    public override bool IsUsedUp => HasTriggered;
-
+    // The old field still belongs to non-Pippi and legacy runs.
     [SavedProperty]
     public bool HasTriggered
     {
@@ -23,17 +31,35 @@ public sealed class DanTrial : TwinRelic
         {
             AssertMutable();
             _hasTriggered = value;
-            Status = value ? RelicStatus.Disabled : RelicStatus.Normal;
+            Status = value && !Revised ? RelicStatus.Disabled : RelicStatus.Normal;
         }
     }
 
-    public override bool IsAllowedAtNeow(Player player) =>
-        base.IsAllowedAtNeow(player) && player.Creature.CurrentHp > 10;
+    [SavedProperty] public int TrialAct { get; set; }
+    [SavedProperty] public int TrialFloor { get; set; }
 
-    public override Task AfterObtained() => LoseHp(10);
+    public override bool IsAllowedAtNeow(Player player) =>
+        base.IsAllowedAtNeow(player) && (LightHandLimit.Enabled(player) || player.Creature.CurrentHp > 10);
+
+    public override Task AfterObtained() => Revised ? Task.CompletedTask : LoseHp(10);
+
+    internal static bool IsRematch(Player player, AbstractRoom? room) =>
+        room is CombatRoom { RoomType: RoomType.Elite } &&
+        player.GetRelic<DanTrial>() is { IsMelted: false, Revised: true } trial &&
+        trial.TrialAct == player.RunState.CurrentActIndex + 1 && trial.TrialFloor == player.RunState.TotalFloor;
 
     public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
     {
+        if (Revised)
+        {
+            if (player != Owner || !IsRematch(player,room)) return false;
+            int goldIndex = rewards.FindIndex(r => r is GoldReward gold && !gold.ToSerializable().WasGoldStolenBack);
+            if (goldIndex < 0) return false;
+            var amount = ((GoldReward)rewards[goldIndex]).Amount;
+            rewards[goldIndex] = new GoldReward(amount * 2, player);
+            Flash();
+            return true;
+        }
         if (player != Owner || room?.RoomType != RoomType.Elite ||
             (Light && (HasTriggered || Owner.RunState.CurrentActIndex != 0)))
             return false;
@@ -48,5 +74,100 @@ public sealed class DanTrial : TwinRelic
         }
         Flash();
         return true;
+    }
+
+    // Roll another set before reward-modifying hooks. Never duplicate the
+    // room's extra rewards, stolen gold, or the victory/after-combat hooks.
+    [HarmonyPatch(typeof(RewardsSet), nameof(RewardsSet.WithRewardsFromRoom))]
+    private static class DuplicateBase
+    {
+        private static readonly Func<RewardsSet,Player,AbstractRoom,List<Reward>> Generate =
+            AccessTools.DeclaredMethod(typeof(RewardsSet),"GenerateRewardsFor")
+                .CreateDelegate<Func<RewardsSet,Player,AbstractRoom,List<Reward>>>();
+
+        private static void Postfix(RewardsSet __instance, AbstractRoom room)
+        {
+            if (!IsRematch(__instance.Player,room)) return;
+            __instance.Rewards.AddRange(Generate(__instance,__instance.Player,room).Where(r => r is not GoldReward));
+        }
+    }
+
+    [HarmonyPatch(typeof(RunManager), nameof(RunManager.ProceedFromTerminalRewardsScreenAsync))]
+    private static class Challenge
+    {
+        private static readonly ConditionalWeakTable<CombatRoom,Task> Ballots = new();
+        private static bool Prefix(RunManager __instance, ref Task __result)
+        {
+            if (__instance.DebugOnlyGetState() is not { CurrentRoomCount: 1,
+                CurrentRoom: CombatRoom { RoomType: RoomType.Elite, IsPreFinished: true } room } run)
+                return true;
+            var trials = run.Players.Select(p => p.GetRelic<DanTrial>()).OfType<DanTrial>()
+                .Where(t => !t.IsMelted && t.Revised && t.TrialAct != run.CurrentActIndex + 1).ToArray();
+            if (trials.Length == 0) return true;
+            if (Ballots.TryGetValue(room, out var pending))
+            {
+                if (pending.IsCompleted) return true;
+                __result = pending;
+                return false;
+            }
+            __result = Ballots.GetValue(room,_ => Offer(__instance,run,room,trials));
+            return false;
+        }
+
+        private static async Task Offer(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials)
+        {
+            LocString Message(string key) => new("relics", trials[0].Id.Entry + "." + key);
+            var votes = await Task.WhenAll(run.Players.Select(p => PpSharedEvents.Confirm(p,
+                Message("title"),Message("trialPrompt"),Message("challenge"),Message("continue"))));
+            if (manager.DebugOnlyGetState() != run || run.CurrentRoom != room) return;
+            if (!votes.All(v => v))
+            {
+                manager.Proceed();
+                return;
+            }
+            await Rematch(manager,run,room,trials);
+        }
+    }
+
+    private static async Task Rematch(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials)
+    {
+        var repeat = new CombatRoom(ModelDb.GetById<EncounterModel>(room.Encounter.Id).ToMutable(), run)
+            { ShouldResumeParentEventAfterCombat = false };
+        foreach (var trial in trials)
+        {
+            trial.TrialAct = run.CurrentActIndex + 1;
+            trial.TrialFloor = run.TotalFloor;
+            trial.Flash();
+        }
+        NMapScreen.Instance?.SetTravelEnabled(false);
+        manager.RewardsSetSynchronizer.BeforeLeavingRoom();
+        await room.Exit(run);
+        await manager.EnterRoomWithoutExitingCurrentRoom(repeat, true);
+    }
+
+    // Persist the repeat before any draw, energy payment or turn start.
+    // The parent is a finished elite with no outstanding rewards, not an
+    // event. A resumed save needs only the new combat at the same map node.
+    [HarmonyPatch(typeof(Hook),nameof(Hook.BeforeRoomEntered))]
+    private static class Checkpoint
+    {
+        private static void Postfix(IRunState runState, AbstractRoom room, ref Task __result)
+        {
+            if (runState is RunState { CurrentRoomCount: > 1 } &&
+                room is CombatRoom { IsPreFinished:false, ShouldResumeParentEventAfterCombat:false } &&
+                runState.Players.Any(p => IsRematch(p,room)))
+                __result = Save(__result,room);
+        }
+
+        private static async Task Save(Task effects, AbstractRoom room)
+        {
+            await effects;
+            var manager = RunManager.Instance;
+            if (manager.ShouldSave) await SaveManager.Instance.SaveRun(room,saveProgress:false);
+            // A nested event battle normally inherits an open recording. Here
+            // the first elite has already ended and the writer has been reset.
+            if (manager.CombatReplayWriter.IsEnabled)
+                manager.CombatReplayWriter.RecordInitialState(manager.ToSave(room));
+        }
     }
 }

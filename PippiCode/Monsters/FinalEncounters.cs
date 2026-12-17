@@ -100,19 +100,31 @@ public abstract class FestivalBossFight() : LateEncounter(RoomType.Boss)
 }
 public sealed class ChirouFight : FestivalBossFight
 {
+    private const string StageScene = MainFile.ResPath + "/scenes/monsters/chirou_lab/theatre.tscn";
+
+    // The backdrop and rig load these at runtime, outside the encounter's dependency graph.
+    public override IEnumerable<string> ExtraAssetPaths =>
+        [StageScene, MainFile.ResPath + "/images/monsters/finale/chirou.png",
+            MainFile.ResPath + "/images/monsters/finale/icon_chirou.png"];
     public override bool IsValidForAct(ActModel act) => act is Hive;
     public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
         new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
-            [MainFile.ResPath + "/scenes/monsters/chirou_lab/theatre.tscn"], null!);
+            [StageScene], null!);
     protected override string Portrait=>"chirou";
     protected override MonsterModel[] Cast=>[ModelDb.Monster<Chirou>()];
     public override DominionModel GetDominion()=>ModelDb.Dominion<ChirouDominion>();
 }
 public sealed class TaikoFinalFight : FestivalBossFight
 {
+    private const string StageScene = MainFile.ResPath + "/scenes/monsters/taiko_works/drum_loft.tscn";
+
+    // The backdrop and rig load these at runtime, outside the encounter's dependency graph.
+    public override IEnumerable<string> ExtraAssetPaths =>
+        [StageScene, MainFile.ResPath + "/images/monsters/finale/taiko.png",
+            MainFile.ResPath + "/images/monsters/finale/icon_taiko.png"];
     public override BackgroundAssets? CustomEncounterBackground(ActModel parentAct, MegaCrit.Sts2.Core.Random.Rng rng) =>
         new BaseLib.Utils.CustomBackgroundAssets("res://BaseLib/scenes/dynamic_background.tscn",
-            [MainFile.ResPath + "/scenes/monsters/taiko_works/drum_loft.tscn"], null!);
+            [StageScene], null!);
     protected override string Portrait=>"taiko";
     protected override MonsterModel[] Cast=>[ModelDb.Monster<Taikonator>()];
     public override DominionModel GetDominion()=>ModelDb.Dominion<TaikoDominion>();

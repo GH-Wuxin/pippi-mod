@@ -5,6 +5,7 @@ const Skills := preload("res://Pippi/scenes/vfx/folio/skills.gd")
 const Party := preload("res://Pippi/scenes/vfx/folio/party.gd")
 const Powers := preload("res://Pippi/scenes/vfx/folio/powers.gd")
 const Expansion := preload("res://Pippi/scenes/vfx/folio/expansion.gd")
+const Charts := preload("res://Pippi/scenes/vfx/folio/charts.gd")
 const CAP := 12
 const SEQUENCES := [
 	"strike_pippi combo jump repeat_slider high_ar stream opener full_screen_jump ending_spike farm_pp finger_switch pen_pry combo_x2 side_to_side aim_lock overaim map_bounty fingerlock wait_for_approach hard_rock_mod flashlight_mod touch_device_mod daidai_genome ooparts the_big_black yomi_yori stream_attack",
@@ -12,10 +13,11 @@ const SEQUENCES := [
 	"host_rotate spectate mutual multiplayer tag_co_op ready collab",
 	"burning_heart burst bp_fifty slash_alt rest_slider key_sequence backhand_flick supporter combo_break ai_no_sukima autopilot_mod composure easy_mod half_time_mod hidden_mod mod_form nightcore_mod number_one perfect_mod pp_rework see_you_next_time spun_out_mod sudden_death_mod freedom_dive blue_zenith galaxy_collapse harumachi_clover vibro",
 	"snap_stop accelerando off_beat follow_points double_note cross_screen kiai_time slider_tick pen_lift grip_tape count_in tempo_brake hit_window guide_ring new_combo reupload chord_snap slider_tail sight_read practice_loop offset_shift score_push map_editor hit_sound muscle_memory",
+	"new_beginnings circles kyu_kurarin quaver padoru tear_rain tower_of_heaven ange_du_blanc_pur down a_fool_moon_night cant_defeat_airman lionheart first_storm kyouran_hey_kids no_title mou_ii_kai heat_abnormal everything_will_freeze true_dj_mag genryuu_kaiko rule_cut uta ascension_to_heaven bassdrop_freaks gumbarlzo mmmmmmm image_material sound_chimera capriccio_in_blue through_the_fire_and_flames operation_zenithfall yuuaku_no_inori",
 ]
-const HERO := ["yomi_yori", "the_big_black", "auto_mod", "ooparts", "furioso_melodia", "freedom_dive",
+const HERO := ["operation_zenithfall", "through_the_fire_and_flames", "yuuaku_no_inori", "sound_chimera", "yomi_yori", "the_big_black", "auto_mod", "ooparts", "furioso_melodia", "freedom_dive",
 	"harumachi_clover", "vibro", "galaxy_collapse", "blue_zenith", "the_unforgiving", "tsukinami", "kiai_time"]
-const QUICK := ["strike_pippi", "defend_pippi", "combo", "opener", "jump", "hand_speed", "warmup",
+const QUICK := ["circles", "new_beginnings", "uta", "heat_abnormal", "mmmmmmm", "quaver", "strike_pippi", "defend_pippi", "combo", "opener", "jump", "hand_speed", "warmup",
 	"stream_attack", "stream", "slider_tick", "follow_points", "pen_lift", "double_note", "finger_switch"]
 class Impression extends Node2D:
 	var painter: RefCounted
@@ -37,7 +39,7 @@ class Impression extends Node2D:
 			painter.call("paint", key, clampf(age / life, 0.0, 1.0), src, index, flags)
 
 var _pool: Array[Impression] = []
-var _brushes := [Attacks, Skills, Party, Powers, Expansion]
+var _brushes := [Attacks, Skills, Party, Powers, Expansion, Charts]
 var _set: Dictionary[String, int] = {}
 var _live: Array[Impression] = []
 
@@ -46,6 +48,7 @@ func _ready() -> void:
 		for key in SEQUENCES[group].split(" "):
 			assert(not _set.has(key), "duplicate folio: " + key)
 			_set[key] = group
+	_set["song_change"] = 1
 	set_process(false)
 
 func duration(key: String) -> float:
@@ -53,7 +56,7 @@ func duration(key: String) -> float:
 		return 0.93
 	if key in QUICK:
 		return 0.51
-	return [0.63, 0.71, 0.78, 0.79, 0.66][_set.get(key, 0)]
+	return [0.63, 0.71, 0.78, 0.79, 0.66, 0.69][_set.get(key, 0)]
 
 func inscribe(key: String, start: Vector2, at: Vector2, index: int, flags: int) -> void:
 	if not _set.has(key):
@@ -84,6 +87,8 @@ func inscribe(key: String, start: Vector2, at: Vector2, index: int, flags: int) 
 	item.rate = clampf(float(get_meta(&"pippi_motion_rate", 1.0)), 0.5, 3.0)
 	# Successive impacts retire their own tail without cutting away a neighbouring target.
 	for prev in _live:
+		# A triggered reaction may sit above the main cast without erasing it.
+		if flags & 1024 and not (prev.flags & 1024): continue
 		if prev.at.distance_squared_to(at) < 90.0 * 90.0:
 			prev.fading = true
 		elif prev.start.distance_squared_to(start) < 32.0 * 32.0 and prev.key != key:

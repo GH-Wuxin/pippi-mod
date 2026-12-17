@@ -20,7 +20,7 @@ public sealed class DrawingTablet : PippiRelic
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
 
-    internal int BpmCostReduction => LightMode.For(Owner) ? 5 : DynamicVars["BpmCostReduction"].IntValue;
+    internal int BpmCostReduction => LightMode.For(Owner) ? 0 : DynamicVars["BpmCostReduction"].IntValue;
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {
@@ -30,9 +30,9 @@ public sealed class DrawingTablet : PippiRelic
         Flash();
         var creature = player.Creature;
         if (creature.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(choiceContext, LightMode.For(Owner) ? 10 : DynamicVars["Combo"].IntValue);
+            await combo.GainCombo(choiceContext, DynamicVars["Combo"].IntValue);
 
-        int bpm = LightMode.For(Owner) ? 15 : DynamicVars["Bpm"].IntValue;
+        int bpm = LightMode.For(Owner) ? 20 : DynamicVars["Bpm"].IntValue;
         if (creature.GetPower<BpmPower>() is null)
             bpm += BpmPower.StartingBpm;
         await PowerCmd.Apply<BpmPower>(choiceContext, creature, bpm, creature, null);

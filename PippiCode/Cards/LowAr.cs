@@ -19,7 +19,10 @@ public sealed class LowAr() : PippiCard(1, CardType.Skill, CardRarity.Common, Ta
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new PowerVar<WeakPower>("Weak", 2)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);

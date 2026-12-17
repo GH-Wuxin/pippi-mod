@@ -19,6 +19,16 @@ public sealed class AddToCollection() : PippiCard(1, CardType.Skill, CardRarity.
             card => card != this, this)).ToArray();
         if (selected.Length == 0)
             return;
+        if (Light)
+        {
+            foreach (var card in selected)
+            {
+                if (!card.Keywords.Contains(CardKeyword.Retain)) card.AddKeyword(CardKeyword.Retain);
+                PippiSkillDisplay.MarkRetained(this, card);
+            }
+            PippiSkillDisplay.Confirm(this, selected.Length);
+            return;
+        }
         foreach (var card in selected)
         {
             card.GiveSingleTurnRetain();

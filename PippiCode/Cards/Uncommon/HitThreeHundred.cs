@@ -20,7 +20,10 @@ public sealed class HitThreeHundred() : PippiCard(1, CardType.Skill, CardRarity.
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(16), new CardsVar(2), new DynamicVar("Heal", 4)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);

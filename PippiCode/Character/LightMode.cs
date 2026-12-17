@@ -27,7 +27,7 @@ internal static class LightMode
     private static readonly ConditionalWeakTable<StartRunLobby, Choice> LobbyChoices = new();
     private static readonly ConditionalWeakTable<Player, Choice> StartingPlayers = new();
     private static readonly AsyncLocal<bool?> Context = new();
-    internal static bool Active(IRunState? run) => run?.Modifiers.Any(m => m is PippiLightRules) == true;
+    internal static bool Active(IRunState? run) => run?.Modifiers?.Any(m => m is PippiLightRules) == true;
     internal static bool IsPippiConfig(ModifierModel modifier) => modifier is PippiLightRules or PippiAncientRules or PippiBossRules;
     private static bool CanStartWithPippi(StartRunLobby lobby) =>
         lobby.Players.Any(p => p.character is Pippi or RandomCharacter or RotatingCharacter);

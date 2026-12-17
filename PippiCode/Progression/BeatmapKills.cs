@@ -23,11 +23,16 @@ internal static class BeatmapKills
     [HarmonyPrefix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterDeath))]
     private static void OnKill(ICombatState? combatState, Creature creature, CardModel? source, bool wasRemovalPrevented)
     {
-        if (source is not DaidaiGenome || combatState is null || wasRemovalPrevented ||
+        if (source is not (DaidaiGenome or MapBounty { Light:true }) || combatState is null || wasRemovalPrevented ||
             !creature.IsDead || creature.Monster is null || creature.Powers.Any(power => !power.ShouldOwnerDeathTriggerFatal()) ||
             !Counted[combatState]!.Add(creature))
             return;
         var player = source.Owner;
+        if (source is MapBounty)
+        {
+            PippiFight.For(player.Creature)?.AddCardPp(10 + ChartRules.For(player).Changes * 2);
+            return;
+        }
         if (CombatManager.Instance.IsEnding)
         {
             Pending[combatState]!.Add(player);

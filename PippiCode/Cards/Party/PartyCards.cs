@@ -47,7 +47,7 @@ public sealed class Spectate() : PartyCard(1, CardType.Skill, CardRarity.Uncommo
         [new DynamicVar("Combo", 25), new DynamicVar("Guard", 4)];
     protected override void UpgradeStandard() => DynamicVars["Guard"].UpgradeValueBy(2);
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        PowerCmd.Apply<SpectatePower>(context, play.Target!, DynamicVars["Guard"].BaseValue, Owner.Creature, this);
+        PowerCmd.Apply<SpectatePower>(context, play.Target!, DynamicVars[Light ? "Combo" : "Guard"].BaseValue, Owner.Creature, this);
 }
 
 public sealed class Mutual() : PartyCard(1, CardType.Power, CardRarity.Uncommon, TargetType.AnyAlly)

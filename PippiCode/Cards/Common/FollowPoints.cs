@@ -13,7 +13,10 @@ public sealed class FollowPoints() : PippiCard(1, CardType.Attack, CardRarity.Co
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(14, PeakBonus), new CardsVar(1)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus);
         if ((await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner)).Any())

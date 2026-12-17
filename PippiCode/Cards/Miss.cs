@@ -16,14 +16,18 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override bool IsPlayable => Owner.PlayerCombatState?.Hand.Cards.Any(card => card != this) == true;
+    protected override bool IsPlayable => Owner.PlayerCombatState?.Hand.Cards.Any(card => card != this) == true ||
+        (Light && IsUpgraded && PileType.Discard.GetPile(Owner).Cards.Count > 0);
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
     protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 30), new CardsVar(2)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 1);
         if (await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.Miss)) == 0)

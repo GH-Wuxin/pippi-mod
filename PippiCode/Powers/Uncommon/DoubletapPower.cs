@@ -33,8 +33,7 @@ public sealed class DoubletapPower : InstancedPippiPower
 
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount)
     {
-        if (card.Owner.Creature != Owner || card.Type != CardType.Attack ||
-            (LightMode.For(Owner.Player) && card != _manual))
+        if (card.Owner.Creature != Owner || card.Type != CardType.Attack)
             return playCount;
         _replayIndex = playCount;
         return playCount + 1;

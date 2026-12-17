@@ -18,7 +18,10 @@ public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, 
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(7, 3)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var combat = CombatState!;
         bool firstAttack = PippiBalance.FirstResolution(cardPlay) && !CombatManager.Instance.History.CardPlaysStarted.Any(entry =>

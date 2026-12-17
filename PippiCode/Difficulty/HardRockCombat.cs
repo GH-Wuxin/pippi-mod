@@ -48,6 +48,7 @@ internal static class HardRockCombat
     private static MethodInfo Method(string name) => AccessTools.Method(typeof(HardRockCombat), name);
 
     private static decimal HealthFactor(ICombatState combat) =>
+        Act4.BanchoCombat.SuppressesHealth(combat) ? 1m :
         PippiChallengeSchedule.HealthFactor(combat.Encounter is Act4.PpyEncounter ? 3 : combat.RunState.CurrentActIndex,
             combat.Encounter?.RoomType switch { RoomType.Boss => 2, RoomType.Elite => 1, _ => 0 },
             PippiChallengeModes.Whitecar(combat.RunState));

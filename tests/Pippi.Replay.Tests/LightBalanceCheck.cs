@@ -348,14 +348,13 @@ public static partial class ReplayCheck
             await RelicCmd.Obtain<BanchoStart>(player);
             await RunManager.Instance.EnterRoomDebug(RoomType.Boss,MapPointType.Boss,ModelDb.Encounter<PpyEncounter>().ToMutable(),false);
             await WaitFor(()=>player.Creature.CombatState?.Encounter is PpyEncounter&&State.Phase==PlayerTurnPhase.Play,"Bancho start");
-            Check("!mp start gives four extra energy",State.Energy,7);
+            Check("!mp start no extra energy",State.Energy,3);
+            Check("!mp start choose three",choices.LastLimit,3);
+            Check("!mp start three then normal draw",State.Hand.Cards.Count,8);
             await EmptyHand();
-            for(int i=0;i<8;i++)await Add<DefendPippi>(PileType.Draw);
-            for(int i=0;i<5;i++){
-                int hand=State.Hand.Cards.Count;
-                await ManualBalance(await Add<DefendPippi>());
-                Check("!mp start draw "+(i+1),State.Hand.Cards.Count-hand,i<4?1:0);
-            }
+            await Add<DefendPippi>(PileType.Draw);
+            await ManualBalance(await Add<DefendPippi>());
+            Check("!mp start no draws on play",State.Hand.Cards.Count,0);
             await AdvanceBalance();
             Check("!mp start ends after turn one",State.Energy,3);
         }

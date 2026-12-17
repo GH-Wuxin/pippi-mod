@@ -17,7 +17,10 @@ public sealed class EzPower() : PippiCard(1, CardType.Skill, CardRarity.Uncommon
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         var used = Light ? PippiBalance.For(Owner)?.RecoveredFromExhaust : null;
         var candidates = CardPile.GetCards(Owner, PileType.Draw, PileType.Discard, PileType.Exhaust)

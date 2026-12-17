@@ -18,6 +18,9 @@ public sealed class BpFifty() : PippiCard(1, CardType.Power, CardRarity.Uncommon
     protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Pp", 5)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PowerCmd.Apply<BpFiftyPower>(context, Owner.Creature, DynamicVars["Pp"].BaseValue, Owner.Creature, this);
 
     protected override void UpgradeStandard() => DynamicVars["Pp"].UpgradeValueBy(3);

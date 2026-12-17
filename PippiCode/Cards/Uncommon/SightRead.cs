@@ -12,7 +12,10 @@ public sealed class SightRead() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(14)];
 
-    protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
         if (!PippiBalance.IsManual(play)) return;

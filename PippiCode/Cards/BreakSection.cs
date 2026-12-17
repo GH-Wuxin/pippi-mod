@@ -19,7 +19,10 @@ public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Com
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(24)];
 
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
+        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+
+    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
