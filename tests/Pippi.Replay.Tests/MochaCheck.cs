@@ -271,12 +271,12 @@ public static partial class ReplayCheck
             tree.Root.FindChild("MochaRoomCue", true, false) is AudioStreamPlayer cue &&
             cue.Stream?.ResourcePath.EndsWith("/mocha_confirm.wav", StringComparison.Ordinal) == true ? 1 : 0, 1);
 
-        var upgraded = run.CreateCard(ModelDb.Card<Stream>(), player);
-        var unupgraded = run.CreateCard(ModelDb.Card<FollowPoints>(), player);
+        var upgraded = player.Deck.Cards.OfType<StrikePippi>().First();
+        var defendStarter = player.Deck.Cards.OfType<DefendPippi>().First();
+        var uncommon = run.CreateCard(ModelDb.Card<NoTitle>(), player);
         CardCmd.Upgrade(upgraded);
-        await CardPileCmd.Add([upgraded, unupgraded], PileType.Deck);
-        var basic = player.Deck.Cards.OfType<StrikePippi>().First();
-        var originals = new CardModel[] { upgraded, unupgraded, basic };
+        await CardPileCmd.Add(uncommon, PileType.Deck);
+        var originals = new CardModel[] { upgraded, defendStarter, uncommon };
         var deckBefore = player.Deck.Cards.ToArray();
 
         var scoreChoices = new MochaDeckChoices(originals);
@@ -289,9 +289,11 @@ public static partial class ReplayCheck
             deckBefore.Length == player.Deck.Cards.Count ? 1 : 0, 1);
         var replacement = player.Deck.Cards.Except(deckBefore).ToArray();
         Check("All 3 replacements are actual Beatmap cards", replacement.OfType<BeatmapCard>().Count(), 3);
-        Check("New Score preserves the selected cards' rarities and upgrades",
+        Check("New Score changes Basic strike/defend into Common Beatmaps and keeps other rarities and upgrades",
             replacement.Select(card => (card.Rarity, card.IsUpgraded)).Order()
-                .SequenceEqual(originals.Select(card => (card.Rarity, card.IsUpgraded)).Order()) ? 1 : 0, 1);
+                .SequenceEqual(originals.Select(card => (card.Rarity == CardRarity.Basic ? CardRarity.Common : card.Rarity, card.IsUpgraded)).Order()) ? 1 : 0, 1);
+        Check("New Score excludes every starter and the same uncommon card",
+            replacement.All(card => card.Rarity != CardRarity.Basic && card.Id != uncommon.Id) ? 1 : 0, 1);
         foreach (var chart in replacement)
         {
             var reloaded = CardModel.FromSerializable(chart.ToSerializable());

@@ -45,6 +45,9 @@ internal sealed class RattlePattern(int perPlayer, IEnumerable<ulong> living)
             side==DrumSide.Red?DrumSide.Blue:DrumSide.Red);
     }
 
+    internal bool WeakensOnTap(ulong player, DrumSide side) =>
+        Tangled && seats.Contains(player) && side != DrumSide.Either && last.GetValueOrDefault(player) != side;
+
     internal bool Tap(ulong player, DrumSide side)
     {
         if (side==DrumSide.Either) return false;

@@ -10,8 +10,10 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Encounters;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
 using MegaCrit.Sts2.Core.Rooms;
@@ -45,21 +47,71 @@ public sealed class RattleOni : RhythmMonster
     protected override string Art => "rattle_oni";
     public override int MinInitialHp => Drum.Health;
     public override float DeathAnimLengthOverride => 1.13f;
+    // PowerModel.SetAmount clamps to this range. Forecasts must obey the same cap.
+    private const int MaxPowerAmount = 999_999_999;
     private RattlePattern? pattern;
     private bool gained;
+    private int tiedStrengthLost;
     private bool Tangled => pattern?.Tangled == true;
-    internal override int GainBeforeBonus(string move) => move==Finish && !gained ? Drum.Gain : 0;
+    private int CurrentStrength => Creature.GetPowerAmount<StrengthPower>();
 
-    private void StartCycle()
+    private static int StrengthAfter(int before, int delta) =>
+        (int)Math.Clamp((long)before + delta, -MaxPowerAmount, MaxPowerAmount);
+
+    private static int AddLoss(int accrued, int loss) => (int)Math.Min(int.MaxValue, (long)accrued + loss);
+
+    internal override int GainBeforeBonus(string move)
+    {
+        // DT/NC's extra attack doesn't use DisplayIntents: project the hovered
+        // tap here too, and on the closing beat include the post-attack refund.
+        var view = Local();
+        if (move != Finish || gained) return view.StrengthShift;
+        int before = CurrentStrength;
+        int afterGain = StrengthAfter(before + view.StrengthShift, Drum.Gain);
+        return StrengthAfter(afterGain, view.PendingRefund) - before;
+    }
+
+    private async Task StartCycle()
     {
         pattern = new RattlePattern(Drum.Goal,CombatState.Players.Where(p=>p.Creature.IsAlive).Select(p=>p.NetId));
+        await RefundTiedStrength();
         Sync(Stage);
+    }
+
+    private async Task RefundTiedStrength()
+    {
+        int refund = tiedStrengthLost;
+        tiedStrengthLost = 0;
+        if (refund == 0 || !Creature.IsAlive || Creature.CombatState is not { } combat) return;
+
+        // A refund reverses only our temporary loss. It is not a fresh Strength
+        // grant to multiply, and must not reset Strength from other sources.
+        var power = Creature.GetPower<StrengthPower>();
+        int before = power?.Amount ?? 0;
+        int after = StrengthAfter(before, refund);
+        if (after == before) return;
+        var context = Context();
+        if (power == null)
+        {
+            power = (StrengthPower)ModelDb.Power<StrengthPower>().ToMutable();
+            power.Applier = Creature;
+            power.ApplyInternal(Creature, after);
+        }
+        else
+        {
+            power.SetAmount(after);
+        }
+        int restored = after - before;
+        CombatManager.Instance.History.PowerReceived(combat, power, restored, Creature);
+        await Hook.AfterPowerAmountChanged(combat, context, power, restored, Creature, null);
+        if (Creature.GetPower<StrengthPower>() == power && power.ShouldRemoveDueToAmount())
+            await PowerCmd.Remove(power);
     }
 
     public override async Task AfterAddedToRoom()
     {
         await base.AfterAddedToRoom();
-        StartCycle();
+        await StartCycle();
         await PowerCmd.Apply<AlternatingBeatsPower>(Context(),Creature,1,Creature,null);
     }
 
@@ -76,10 +128,17 @@ public sealed class RattleOni : RhythmMonster
         Sync(Stage);
         _=Refresh();
     }
-    private (int Pins,int Beats,DrumSide Next) Local()
+    private (int Pins,int Beats,DrumSide Next,int StrengthShift,int PendingRefund) Local()
     {
+        if (pattern == null) return default;
         ulong id=LocalContext.GetMe(CombatState)?.NetId??0;
-        return pattern?.Preview(id,FlashlightDisplay.MaskIntent(Creature)||IsPerformingMove?DrumSide.Either:hover)??default;
+        var side=FlashlightDisplay.MaskIntent(Creature)||IsPerformingMove?DrumSide.Either:hover;
+        var (pins,beats,next)=pattern.Preview(id,side);
+        int before = CurrentStrength;
+        bool untying = Tangled && pins != pattern.Goal;
+        bool weakens = pattern.WeakensOnTap(id,side) && !Creature.HasPower<ArtifactPower>();
+        int after = StrengthAfter(before, untying ? tiedStrengthLost : weakens ? -1 : 0);
+        return (pins,beats,next,after-before,pins==pattern.Goal ? AddLoss(tiedStrengthLost, Math.Max(0,before-after)) : 0);
     }
 
     internal override void Sync(Node2D? stage)
@@ -97,14 +156,15 @@ public sealed class RattleOni : RhythmMonster
         var view=Local();
         bool tied=view.Pins==pattern.Goal;
         var intents=new List<AbstractIntent>();
-        if(move.Id==Opening)intents.Add(One(Drum.Opening));
-        else if(move.Id==Roll)intents.Add(Many(Drum.Roll,()=>Drum.Strikes));
+        int ForecastTap(int damage) => damage + view.StrengthShift;
+        if(move.Id==Opening)intents.Add(One(ForecastTap(Drum.Opening)));
+        else if(move.Id==Roll)intents.Add(Many(ForecastTap(Drum.Roll),()=>Drum.Strikes));
         else
         {
-            intents.Add(One(Drum.Finish(tied)));
-            if(Rules.White && !tied)intents.Add(One(Drum.Bounce));
+            intents.Add(One(ForecastTap(Drum.Finish(tied))));
+            if(Rules.White && !tied)intents.Add(One(ForecastTap(Drum.Bounce)));
         }
-        if(view.Beats!=0)intents.Add(view.Beats==1?One(Drum.Echo):Many(Drum.Echo,()=>view.Beats));
+        if(view.Beats!=0)intents.Add(view.Beats==1?One(ForecastTap(Drum.Echo)):Many(ForecastTap(Drum.Echo),()=>view.Beats));
         if(move.Id==Roll)intents.Add(new StatusIntent(Drum.Dazed));
         if(move.Id==Finish)intents.Add(new BuffIntent());
         return intents;
@@ -115,7 +175,24 @@ public sealed class RattleOni : RhythmMonster
         if(pattern==null || !Creature.IsAlive || !PippiBalance.IsManual(cardPlay))return;
         hover=DrumSide.Either;
         var side=Side(cardPlay.Card.Type);
-        if(!pattern.Tap(cardPlay.Player.NetId,side))return;
+        // Read the shared lock and this seat's last color before counting the tap.
+        // The card that finishes tying him up, or re-ties him, does not drain Strength.
+        var playerId=cardPlay.Player.NetId;
+        bool wasTangled = Tangled;
+        bool weakens=pattern.WeakensOnTap(playerId,side);
+        if(!pattern.Tap(playerId,side))return;
+        if (wasTangled && !Tangled)
+        {
+            await RefundTiedStrength();
+        }
+        else if (weakens)
+        {
+            int before = CurrentStrength;
+            await Strength(Creature,-1);
+            // Artifact, the native floor or another prevention can leave this tap
+            // with no actual Strength loss. Never grant an unearned refund.
+            tiedStrengthLost = AddLoss(tiedStrengthLost, Math.Max(0,before-CurrentStrength));
+        }
         Stage?.Call("tap",(int)side,Tangled);
         Sync(Stage);
         await Refresh();
@@ -172,7 +249,9 @@ public sealed class RattleOni : RhythmMonster
         await Gesture("unwind",[],async ()=>{
             gained=true;
             await Strength(Creature,Drum.Gain);
-            if(Creature.IsAlive)StartCycle();
+            // The finisher and stored extra beats have already hit at the
+            // reduced Strength. Refund only now, when the knot unwinds.
+            if(Creature.IsAlive)await StartCycle();
         });
     }
 

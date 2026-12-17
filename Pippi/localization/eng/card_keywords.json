@@ -1,6 +1,8 @@
 {
   "PIPPI-UNUPGRADABLE.title": "Unupgradable",
   "PIPPI-UNUPGRADABLE.description": "This card cannot be upgraded.",
+  "PIPPI-RECOVER.title": "Recover",
+  "PIPPI-RECOVER.description": "Add a card from your Exhaust Pile to your hand.",
   "PIPPI-BEATMAP.title": "Beatmap",
   "PIPPI-BEATMAP.description": "Play music",
   "PIPPI-DELETE.title": "Delete",

@@ -97,14 +97,17 @@ public sealed class ScoreSwap : MochaRelic
         }
     }
 
+    // Basic deck cards use the common reward tier, not the two starter tracks.
     private static bool Match(CardModel card, CardModel other) =>
-        other.Rarity == card.Rarity && other.Id != card.Id;
+        card.Type is not (CardType.Status or CardType.Curse) &&
+        other.Rarity == (card.Rarity == CardRarity.Basic ? CardRarity.Common : card.Rarity) &&
+        other.Id != card.Id;
 
     private static CardModel[] Charts(Player player) =>
-        player.Character.CardPool.GetUnlockedCards(player.UnlockState,player.RunState.CardMultiplayerConstraint)
-            .OfType<Cards.BeatmapCard>().Cast<CardModel>()
-            .Append(ModelDb.Card<Cards.NewBeginnings>()).Append(ModelDb.Card<Cards.Circles>())
-            .DistinctBy(card => card.Id).OrderBy(card => card.Id.Entry,StringComparer.Ordinal).ToArray();
+        player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)
+            .OfType<Cards.BeatmapCard>()
+            .Where(card => card.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+            .DistinctBy(card => card.Id).OrderBy(card => card.Id.Entry, StringComparer.Ordinal).Cast<CardModel>().ToArray();
 
     private static CardModel[] AvailableCards(Player player) =>
         player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)

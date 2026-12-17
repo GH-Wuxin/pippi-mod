@@ -265,7 +265,7 @@ public static partial class ReplayCheck
                 : Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
             IReadOnlyList<ModifierModel> modifiers = suite == "light-custom-opening"
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
-            if (suite is "light-chart-pair" or "light-music-pair" or "light-r3-potions-pair")
+            if (suite is "light-chart-pair" or "light-music-pair" or "light-music-relics-pair" or "light-r3-potions-pair")
             {
                 PrepareChartPair();
                 modifiers=[ModelDb.Modifier<Pippi.PippiCode.Character.PippiLightRules>().ToMutable()];
@@ -361,6 +361,7 @@ public static partial class ReplayCheck
             else if (suite.Contains("-r3-gifts-")) await fixture.VerifyR3Gifts(suite);
             else if (suite.Contains("-r3-potions")) await fixture.VerifyR3Potions(suite, light);
             else if (suite.Contains("-music-")) await fixture.VerifyMusic(suite,light);
+            else if (suite.Contains("-hotfix-cards")) await fixture.VerifyHotfixCards(light);
             else if (suite=="light-chart-pair") await fixture.VerifyChartPair();
             else if (suite.Contains("-charts-"))
                 await fixture.VerifyCharts(suite,light);

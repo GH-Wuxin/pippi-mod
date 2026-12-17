@@ -1,5 +1,7 @@
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 
 namespace Pippi.PippiCode.Character;
 
@@ -8,6 +10,10 @@ namespace Pippi.PippiCode.Character;
 internal sealed partial class BeatmapPlayerStrip : Control
 {
     private const float Width = 284f;
+    private const float DockInset = 20f;
+    private const float ButtonHeight = 82f;
+    private const float PlayerTop = ButtonHeight + 7f;
+    private const float PlayerHeight = 44f;
     private const float TextWidth = Width - 64;
     private const float TextSpeed = 34f;
     private static readonly Color Pink = new("#ff8dba");
@@ -17,7 +23,7 @@ internal sealed partial class BeatmapPlayerStrip : Control
     private static readonly Color Muted = new("#bcb1c9");
     private readonly Button _button = new()
     {
-        Name = "LockMusic", Position = new((Width - 152) / 2, 0), Size = new(152, 36),
+        Name = "LockMusic", Position = Vector2.Zero, Size = new(72, ButtonHeight),
         FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
         MouseFilter = MouseFilterEnum.Stop, ShortcutFeedback = false
     };
@@ -41,9 +47,9 @@ internal sealed partial class BeatmapPlayerStrip : Control
     {
         _player = player;
         MouseFilter = MouseFilterEnum.Ignore;
-        Size = new Vector2(Width, 82);
+        Size = new Vector2(Width, PlayerTop + PlayerHeight);
         _button.Pressed += toggle;
-        _button.AddThemeFontSizeOverride("font_size", 19);
+        _button.AddThemeFontSizeOverride("font_size", 18);
         _button.AddThemeStyleboxOverride("normal", Capsule(new Color("#2b2035f2"),new Color("#ab879c"),17));
         _button.AddThemeStyleboxOverride("hover", Capsule(new Color("#4b3047"),Pink,17));
         _button.AddThemeStyleboxOverride("pressed", Capsule(new Color("#643750"),Pink,17));
@@ -53,7 +59,7 @@ internal sealed partial class BeatmapPlayerStrip : Control
         var viewport = new Control
         {
             Name = "TitleWindow", MouseFilter = MouseFilterEnum.Ignore, ClipContents = true,
-            Position = new Vector2(45, 42), Size = new Vector2(TextWidth, 32)
+            Position = new Vector2(45, PlayerTop + 4), Size = new Vector2(TextWidth, 32)
         };
         AddChild(viewport);
         _title.AddThemeFontSizeOverride("font_size", 20);
@@ -63,11 +69,37 @@ internal sealed partial class BeatmapPlayerStrip : Control
     public override void _Ready()
     {
         _chinese = LocManager.Instance.Language == "zhs";
-        SetAnchorsPreset(LayoutPreset.CenterTop);
-        OffsetLeft = -Width / 2;
-        OffsetRight = Width / 2;
-        OffsetTop = 108;
-        OffsetBottom = 190;
+        SetAnchorsPreset(LayoutPreset.TopLeft, keepOffsets: true);
+        UpdateDock();
+    }
+
+    private void UpdateDock()
+    {
+        // Keep the whole player below the native relic rows, including after
+        // an acquisition or resize. Inventory is positioned in the global HUD.
+        float y = 158f;
+        if (NRun.Instance?.GlobalUi is { } ui && GetParent() is CanvasItem room)
+        {
+            var canvasToRoom = room.GetGlobalTransformWithCanvas().AffineInverse();
+            if (ui.RelicInventory is { } relics && IsInstanceValid(relics) && relics.GetParent() is CanvasItem parent)
+            {
+                var hudToRoom = canvasToRoom * parent.GetGlobalTransformWithCanvas();
+                y = Mathf.Max(y, (hudToRoom * relics.GetBottomOfInventory()).Y + 12f);
+            }
+            // Party panes are immediately beneath the relics, at the same
+            // left edge. Follow their actual input rectangles too.
+            if (ui.MultiplayerPlayerContainer is { } party && IsInstanceValid(party) && party.IsVisibleInTree())
+                foreach (var seat in party.GetChildren().OfType<NMultiplayerPlayerState>())
+                {
+                    if (seat.Hitbox is not { } hitbox || !hitbox.IsVisibleInTree()) continue;
+                    var hitToRoom = canvasToRoom * hitbox.GetGlobalTransformWithCanvas();
+                    var start = hitToRoom * Vector2.Zero;
+                    var end = hitToRoom * hitbox.Size;
+                    if (end.X > DockInset && start.X < DockInset + Width)
+                        y = Mathf.Max(y, end.Y + 12f);
+                }
+        }
+        Position = new Vector2(DockInset, y);
     }
 
     private static StyleBoxFlat Capsule(Color fill, Color stroke, int radius)
@@ -85,7 +117,7 @@ internal sealed partial class BeatmapPlayerStrip : Control
         _showAudioProgress = audioMatchesChart && _length > 0;
         _position = _player.GetPlaybackPosition();
         string title = chartTitle.Length > 0 ? chartTitle : (_chinese ? "尚未选择曲目" : "No chart selected");
-        _button.Text = _chinese ? (locked ? "解除锁定" : "锁定音乐") : (locked ? "Unlock music" : "Lock music");
+        _button.Text = _chinese ? (locked ? "解除\n锁定" : "锁定\n音乐") : (locked ? "Unlock\nmusic" : "Lock\nmusic");
         _button.TooltipText = (_chinese ? "当前曲目：" : "Current chart: ") + title + "\n"
             + (_chinese ? "正在播放：" : "Audio playing: ") + audioTitle + "\n"
             + (_chinese ? "锁定只影响音乐播放，不影响切歌效果。"
@@ -118,15 +150,16 @@ internal sealed partial class BeatmapPlayerStrip : Control
         _refresh += delta;
         if (_refresh < 1.0 / 24) return;
         _refresh = 0;
+        UpdateDock();
         _position = _player.GetPlaybackPosition();
         QueueRedraw();
     }
 
     public override void _Draw()
     {
-        DrawStyleBox(_panel, new Rect2(0, 38, Width, 44));
+        DrawStyleBox(_panel, new Rect2(0, PlayerTop, Width, PlayerHeight));
         var accent = _locked ? Gold : Pink;
-        var center = new Vector2(23,60);
+        var center = new Vector2(23,PlayerTop + 22);
         DrawCircle(center,14, Dark);
         DrawArc(center,13,0,Mathf.Tau,44,Muted,1,true);
         DrawArc(center,10,_position * 2, _position * 2 + 2.2f, 22, accent,1.8f,true);
@@ -135,7 +168,7 @@ internal sealed partial class BeatmapPlayerStrip : Control
         // Do not put the locked (or an ally's) audio progress under another chart.
         if (_showAudioProgress)
         {
-            var start = new Vector2(45,73);
+            var start = new Vector2(45,PlayerTop + 35);
             DrawLine(start,start+new Vector2(TextWidth,0),new Color("#ffffff3d"),2);
             DrawLine(start,start+new Vector2(TextWidth * Mathf.Clamp(_position/_length,0,1),0),accent,2);
         }

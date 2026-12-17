@@ -1,9 +1,15 @@
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -46,14 +52,232 @@ public static partial class ReplayCheck
             ActModel.FromSave(act.ToSave()).GetRoomsDebug().eliteEncounters.Select(x=>x.Id))?1:0,1);
     }
 
+    // Our faux remote seat gets native actions but has no remote card-intent
+    // widget in the single-player UI. Don't animate that nonexistent widget.
+    private static bool RenderRattleProbeQueue(GameAction action) =>
+        action is not PlayCardAction play || LocalContext.IsMe(play.Player);
+
+    private static async Task VerifyRattleDrain(Player player, bool duo, bool settle, bool white)
+    {
+        var manager = RunManager.Instance;
+        await manager.EnterRoomDebug(RoomType.Elite, MapPointType.Elite, ModelDb.Encounter<RattleOniFight>().ToMutable(), false);
+        await WaitFor(() => player.PlayerCombatState?.Phase == PlayerTurnPhase.Play, "drain encounter active");
+        var me = player.Creature;
+        var combat = me.CombatState!;
+        var enemy = combat.Enemies.Single();
+        var monster = (RattleOni)enemy.Monster!;
+        var node = enemy.GetCreatureNode()!;
+        var body = node.Visuals.GetNode<Node2D>("%Visuals");
+        var ctx = new ThrowingPlayerChoiceContext();
+        var tree = (SceneTree)Engine.GetMainLoop();
+        await CreatureCmd.GainMaxHp(enemy,1000);
+        await CreatureCmd.Heal(enemy,1000);
+        foreach (var seat in combat.Players)
+        {
+            await CardPileCmd.Add(seat.PlayerCombatState!.Hand.Cards.ToArray(),PileType.Discard);
+            await PlayerCmd.GainEnergy(30,seat);
+        }
+        Check("Native seats", combat.Players.Count, duo ? 2 : 1);
+        int Goal() => body.Get("goal").AsInt32();
+        int Pins() => Goal() - body.Get("remaining").AsInt32();
+        int Strength() => enemy.GetPowerAmount<StrengthPower>();
+        int[] Intents(bool extra = false)
+        {
+            var result = extra
+                ? AccessTools.Method(ModType("Difficulty.PippiTempoCombat"),"ForecastFor").Invoke(null,[monster.NextMove,enemy])
+                : AccessTools.Method(typeof(RattleOni),"DisplayIntents").Invoke(monster,[monster.NextMove]);
+            return ((IReadOnlyList<AbstractIntent>)result!).OfType<AttackIntent>().Select(intent => intent.GetTotalDamage([me],enemy)).ToArray();
+        }
+        var language = LocManager.Instance.Language;
+        string description = enemy.GetPower<AlternatingBeatsPower>()!.Description.GetFormattedText();
+        Check("Localized untie rule", (language == "zhs" ? description.Contains("松绑时，恢复因此失去的") :
+            description.Contains("When untied, he regains")) ? 1 : 0, 1);
+        async Task PlaySeat<T>(Player seat, bool replay=false, bool auto=false) where T : CardModel
+        {
+            var card = combat.CreateCard<T>(seat);
+            card.BaseReplayCount=replay?1:0;
+            await CardPileCmd.AddGeneratedCardToCombat(card,PileType.Hand,seat);
+            var target = card.TargetType == TargetType.AnyEnemy ? enemy : null;
+            if (auto)
+            {
+                await CardCmd.AutoPlay(ctx,card,target);
+                return;
+            }
+            var action = new PlayCardAction(card,target);
+            manager.ActionQueueSynchronizer.RequestEnqueue(action);
+            await WaitFor(() => action.State.ToString() is "Finished" or "Canceled","native manual card");
+            Check(typeof(T).Name + " manually played by seat " + seat.NetId,action.State.ToString()=="Finished"?1:0,1);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+        }
+        for(int i=0;i<Goal();i++)
+        {
+            if(i%2==0) await PlaySeat<StrikePippi>(player);
+            else await PlaySeat<DefendPippi>(player);
+            Check("No Strength penalty on approach/tying tap",Strength(),0);
+        }
+        Check("Pin goal is reached",Pins(),Goal());
+        int untapped = Intents().Sum();
+        var aim = AccessTools.Method(typeof(RattleOni),"Aim")!;
+        bool nextIsAttack = Goal() % 2 == 0;
+        CardType firstColor = nextIsAttack ? CardType.Attack : CardType.Skill;
+        CardType otherColor = nextIsAttack ? CardType.Skill : CardType.Attack;
+        aim.Invoke(monster,[firstColor]);
+        Check("Hover predicts minus 1 against an already-tied monster",Intents().Sum(),untapped-1);
+        Check("Hover does not apply actual Strength",Strength(),0);
+        aim.Invoke(monster,[null]);
+        await PlaySeat<StrikePippi>(player,auto:true);
+        Check("Autoplay doesn't drain Strength",Strength(),0);
+        Check("Autoplay doesn't break the knot",Pins(),Goal());
+
+        async Task NextColor(bool replay = false)
+        {
+            if (nextIsAttack) await PlaySeat<StrikePippi>(player,replay:replay);
+            else await PlaySeat<DefendPippi>(player,replay:replay);
+        }
+        async Task OtherColor()
+        {
+            if (nextIsAttack) await PlaySeat<DefendPippi>(player);
+            else await PlaySeat<StrikePippi>(player);
+        }
+        async Task<int[]> SettleTurn(string label)
+        {
+            var expected = Intents(extra:true);
+            if (me.Block>0) await CreatureCmd.LoseBlock(ctx,me,me.Block,null);
+            int hp=me.CurrentHp;
+            int prior=CombatManager.Instance.History.Entries.Count();
+            int turn=player.PlayerCombatState!.TurnNumber;
+            PlayerCmd.EndTurn(player,canBackOut:false);
+            await WaitFor(() => player.PlayerCombatState!.TurnNumber > turn &&
+                player.PlayerCombatState.Phase == PlayerTurnPhase.Play, "Rattle turn " + label);
+            var dealt=CombatManager.Instance.History.Entries.Skip(prior).OfType<DamageReceivedEntry>()
+                .Where(e=>e.Receiver==me && e.Dealer==enemy).Select(e=>e.Result.UnblockedDamage).ToArray();
+            Check(label + " real hit total matches forecasts",hp-me.CurrentHp,expected.Sum());
+            ReportLine($"{label} intents {string.Join(",",expected)} vs hits {string.Join(",",dealt)}; post-turn Strength {Strength()}");
+            return dealt;
+        }
+
+        if (duo)
+        {
+            var ally=combat.Players.Single(p=>p!=player);
+            // This is a REAL manual action on a simulated remote seat, not autoplay.
+            await PlaySeat<DefendIronclad>(ally);
+            Check("Other seat's first manual beat drains shared Strength",Strength(),-1);
+            await PlaySeat<StrikePippi>(player);
+            Check("Both players contribute to the same loss ledger",Strength(),-2);
+            await PlaySeat<DefendIronclad>(ally);
+            Check("Other seat unties and restores both players' losses",Strength(),0);
+            Check("Other seat breaks shared knot",Pins(),Goal()-1);
+            await PlaySeat<DefendPippi>(player);
+            Check("Seat 1 re-ties with no new loss",Strength(),0);
+            await PlaySeat<StrikeIronclad>(ally);
+            Check("A new loss starts afresh",Strength(),-1);
+            return;
+        }
+        if (settle)
+        {
+            // Keep two ties across actual native enemy turns. With White+DT,
+            // the extra action after the finisher must see restored Strength.
+            await CreatureCmd.SetMaxHp(me,500);
+            await CreatureCmd.Heal(me,500);
+            await NextColor();
+            Check("First tied tap takes one Strength",Strength(),-1);
+            await SettleTurn("Opening");
+            Check("Opening doesn't refund a knot that stays tied",Strength(),-1);
+            await SettleTurn("Roll");
+            Check("Roll doesn't refund a knot that stays tied",Strength(),-1);
+
+            await PlayerCmd.GainEnergy(8,player);
+            await NextColor(); // wrong, unbind: enables one extra beat this turn
+            Check("Wrong third-turn tap restores prior turn's loss",Strength(),0);
+            Check("Wrong third-turn tap unties",Pins(),Goal()-1);
+            await OtherColor(); // re-tie, kept extra beat
+            Check("Third-turn retie doesn't drain",Strength(),0);
+            await NextColor();
+            await OtherColor();
+            Check("Two fresh losses before the finisher",Strength(),-2);
+            Check("Finisher actually tied",Pins(),Goal());
+            await PowerCmd.Apply<StrengthPower>(ctx,enemy,3,me,null);
+            Check("Unrelated Strength makes the net value +1",Strength(),1);
+
+            var finish = Intents(extra:true);
+            Check("Expected finisher + one stored bad beat + optional tempo action",finish.Length,white?3:2);
+            aim.Invoke(monster,[firstColor]);
+            var nextCorrect = Intents(extra:true);
+            Check("Hovered correct tap weakens finishing hit",nextCorrect[0],finish[0]-1);
+            Check("Hovered correct tap weakens stored bad beat",nextCorrect[1],finish[1]-1);
+            if(white) Check("Post-untie DT attack preview counts refund and retained +2 once",nextCorrect[^1],finish[^1]);
+            aim.Invoke(monster,[null]);
+
+            var hits = await SettleTurn("Finisher");
+            Check("Each hit lands at its own forecasted Strength",hits.SequenceEqual(finish)?1:0,1);
+            Check("Finish restores the two losses and gives +2 above unrelated +3",Strength(),5);
+            Check("New cycle opens with no pins",Pins(),0);
+            await SettleTurn("Next opening after refund");
+            Check("Refund does not apply again",Strength(),5);
+            return;
+        }
+
+        await NextColor(replay:true);
+        Check("Correct manual tap drains once, not on replay",Strength(),-1);
+        Check("Post-tap battle intent agrees with hover",Intents().Sum(),untapped-1);
+        await PlaySeat<Composure>(player);
+        Check("Power doesn't drain Strength",Strength(),-1);
+        await PowerCmd.Apply<StrengthPower>(ctx,enemy,4,me,null);
+        await PowerCmd.Apply<StrengthPower>(ctx,enemy,-2,me,null);
+        Check("External buffs and debuffs apply normally while tied",Strength(),1);
+        await OtherColor();
+        Check("Second loss tracked even when Strength power reaches zero",Strength(),0);
+        await PowerCmd.Apply<ArtifactPower>(ctx,enemy,1,enemy,null);
+        aim.Invoke(monster,[firstColor]);
+        Check("Artifact cancels hypothetical drain",Intents()[0],untapped);
+        aim.Invoke(monster,[null]);
+        await NextColor();
+        Check("Artifact blocks the next drain",Strength(),0);
+        Check("That tap consumed Artifact",enemy.GetPowerAmount<ArtifactPower>(),0);
+
+        aim.Invoke(monster,[firstColor]);
+        var restoredIntent = Intents();
+        Check("Wrong repeated card predicts the exact +2 restored before the enemy hits",restoredIntent[0],untapped+2);
+        Check("Hover did not actually restore",Strength(),0);
+        await NextColor();
+        Check("Actual wrong tap refunds both real losses, not Artifact-blocked one",Strength(),2);
+        Check("Wrong repeat unties",Pins(),Goal()-1);
+        Check("Wrong tap forecast agrees with current attacks",Intents().SequenceEqual(restoredIntent)?1:0,1);
+        await NextColor();
+        Check("Wrong again while untied can't add the same Strength twice",Strength(),2);
+        await OtherColor();
+        await NextColor();
+        Check("Re-tying doesn't drain",Strength(),2);
+        Check("Re-tied",Pins(),Goal());
+        await OtherColor();
+        Check("Next correct beat starts a separate ledger",Strength(),1);
+        await SettleTurn("Opening while re-tied");
+    }
+
     private static async Task VerifyRattle(NGame game,bool light,string suite)
     {
         var tree=(SceneTree)Engine.GetMainLoop();
         bool movie=!string.IsNullOrWhiteSpace(Engine.GetWriteMoviePath());
+        bool duo = suite == "drain-pair";
+        if (duo)
+        {
+            PrepareChartPair();
+            new Harmony("qa.rattle.offline-ui").Patch(AccessTools.Method(typeof(NCardPlayQueue), "OnActionEnqueued"),
+                prefix:new HarmonyMethod(typeof(ReplayCheck), nameof(RenderRattleProbeQueue)));
+        }
         var player=Player.CreateForNewRun<PippiCharacter>(UnlockState.all,1);
         ActModel act=light?ModelDb.Act<Underdocks>():ModelDb.Act<Overgrowth>();
+        IReadOnlyList<ModifierModel> modifiers = duo && light ? [ModelDb.Modifier<PippiLightRules>().ToMutable()] : [];
         var run=await game.StartNewSingleplayerRun(player,false,
-            [act,ModelDb.Act<Hive>(),ModelDb.Act<Glory>()],[],"RATTLEONI",GameMode.Standard,false,0,null);
+            [act,ModelDb.Act<Hive>(),ModelDb.Act<Glory>()],modifiers,"RATTLEONI",GameMode.Standard,false,0,null);
+        if (suite is "drain" or "drain-pair" or "untie-cycle" or "untie-white-cycle")
+        {
+            Check("Correct native mode marker", run.Modifiers.Any(modifier => modifier is PippiLightRules) ? 1 : 0, light ? 1 : 0);
+            bool white = suite == "untie-white-cycle";
+            if (white) SetChallenges(run,64|2);
+            await VerifyRattleDrain(player, duo, suite.Contains("cycle"), white);
+            return;
+        }
         var me=player.Creature;
         var ctx=new ThrowingPlayerChoiceContext();
         SaveManager.Instance.PrefsSave.FastMode=FastModeType.Normal;

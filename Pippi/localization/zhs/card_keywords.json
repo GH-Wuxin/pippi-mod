@@ -1,6 +1,8 @@
 {
   "PIPPI-UNUPGRADABLE.title": "不可升级",
   "PIPPI-UNUPGRADABLE.description": "这张牌无法升级。",
+  "PIPPI-RECOVER.title": "回收",
+  "PIPPI-RECOVER.description": "从消耗牌堆加入手牌",
   "PIPPI-BEATMAP.title": "谱面",
   "PIPPI-BEATMAP.description": "播放音乐",
   "PIPPI-DELETE.title": "删除",

@@ -13,6 +13,8 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Rewards;
@@ -235,6 +237,11 @@ public sealed class Hyperdash : YuzuRelic
 {
     private int _turn;
     private int _draws;
+
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => (IsMutable ? Reworked : Light)
+        ? [new HoverTip(new LocString("card_keywords", "PIPPI-RECOVER.title"),
+            new LocString("card_keywords", "PIPPI-RECOVER.description"))]
+        : [];
 
     public override bool ShowCounter => IsMutable && !Reworked && CombatManager.Instance.IsInProgress;
     public override int DisplayAmount => _draws;

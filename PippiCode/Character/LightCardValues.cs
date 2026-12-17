@@ -127,7 +127,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(HitThreeHundred)] = new(1, 1, ("Block", 8, 12), ("Heal", 3, 3)),
         [typeof(ComboBreak)] = new(1, 1, ("Guard", 5, 7)),
         [typeof(DaidaiGenome)] = new(1, 1, ("Damage", 12, 16)),
-        [typeof(CycleHit)] = new(1, 1, ("Vulnerable", 2, 2), ("Weak", 2, 2)),
+        [typeof(CycleHit)] = new(1, 1, ("Vulnerable", 2, 3), ("Weak", 2, 3)),
         [typeof(SaveMe)] = new(1, 1, ("Block", 6, 9)),
         [typeof(AiNoSukima)] = new(1, 1, ("Hit", 6, 9)),
         [typeof(EasyMod)] = new(2, 1),

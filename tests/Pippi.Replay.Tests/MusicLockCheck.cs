@@ -6,6 +6,8 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Models.Relics;
 using Pippi.PippiCode.Cards;
 
 public static partial class ReplayCheck
@@ -56,6 +58,21 @@ public static partial class ReplayCheck
             var strip = room.GetNode<Control>("PippiNowPlaying");
             var button = strip.GetNode<Button>("LockMusic");
             var title = strip.GetNode<Label>("TitleWindow/TrackTitle");
+            var inventory = NRun.Instance!.GlobalUi.RelicInventory;
+            bool crowded = suite.Contains("relics");
+            if (crowded)
+            {
+                // Register actual relics so the native multiplayer hover sync
+                // can resolve the owner/index. Anchor's combat-start hook has passed.
+                for (int i=0; i<42; i++) player.AddRelicInternal(ModelDb.Relic<Anchor>().ToMutable());
+                await Frame(14);
+                Check("Native relic inventory wraps to multiple rows", inventory.GetLineCount() > 1 ? 1 : 0, 1);
+                float lowest = inventory.RelicNodes.Max(holder => holder.GetGlobalRect().End.Y);
+                Check("Vertical lock and title clear the lowest native relic row", button.GetGlobalRect().Position.Y > lowest
+                    && title.GetGlobalRect().Position.Y > lowest ? 1 : 0, 1);
+                ReportLine($"LOWEST RELIC y={lowest}; rows={inventory.GetLineCount()}");
+            }
+            Check("Lock is at left and vertical", button.GetGlobalRect().Position.X < 80 && button.Size.Y > button.Size.X ? 1 : 0, 1);
             string firstTitle = title.Text;
             var a = cue.Stream;
             var state = AccessTools.Method(ModType("Character.ChartRules"),"For").Invoke(null,[player])!;
@@ -76,15 +93,33 @@ public static partial class ReplayCheck
             if (!follow)
             {
                 // Use an actual pointer event: a drawing above a blocked input layer isn't a button.
-                var point = button.GetGlobalRect().GetCenter();
-                foreach(bool down in new[]{true,false})
+                async Task Click(Vector2 at)
                 {
-                    room.GetViewport().PushInput(new InputEventMouseButton
-                    {
-                        ButtonIndex=MouseButton.Left, Position=point, GlobalPosition=point, Pressed=down
-                    },true);
+                    room.GetViewport().PushInput(new InputEventMouseMotion { Position=at, GlobalPosition=at },true);
                     await Frame();
+                    var focus = room.GetViewport().GuiGetHoveredControl();
+                    ReportLine($"DOCK CLICK {focus?.GetPath()} position={button.GetGlobalRect()}");
+                    foreach(bool down in new[]{true,false})
+                    {
+                        room.GetViewport().PushInput(new InputEventMouseButton
+                        {
+                            ButtonIndex=MouseButton.Left, Position=at, GlobalPosition=at, Pressed=down
+                        },true);
+                        await Frame();
+                    }
                 }
+                var point = button.GetGlobalRect().GetCenter();
+                if (crowded)
+                {
+                    var added = inventory.RelicNodes[^1];
+                    var atRelic = added.GetGlobalRect().GetCenter();
+                    // Move across a real icon and check that the HUD has not stolen its input.
+                    room.GetViewport().PushInput(new InputEventMouseMotion { Position=atRelic, GlobalPosition=atRelic }, true);
+                    await Frame();
+                    var hover = room.GetViewport().GuiGetHoveredControl();
+                    Check("Native relic still takes hover", hover == added || hover != null && added.IsAncestorOf(hover) ? 1 : 0, 1);
+                }
+                await Click(point);
                 Check("Lock accepts pointer",Locked()?1:0,1);
                 if(!Locked()) Toggle();
             }
