@@ -6,7 +6,7 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.3.0](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.3.0/Pippi-1.3.0.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.3.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
 > 两种模式的角色强度均较高。**Pippi Light（默认）强度参考蕾忍。普通模式无对标，极度超模，不保证游戏平衡性及正常的游戏体验。** 在模组设置中关闭 Pippi Light 即可切换到普通模式，联机时以房主设置为准。
@@ -22,7 +22,7 @@
 模组 **1.3.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
-- **手动安装**　装好 BaseLib，关闭游戏，将发行附件 `Pippi-1.3.0.zip` 中的整个 `Pippi` 文件夹解压到游戏的 `mods` 目录。解压后应能直接看到 `mods/Pippi/Pippi.dll`、`Pippi.pck` 和 `Pippi.json`。GitHub 自动生成的 Source code 压缩包供开发使用。
+- **GitHub 源码**　1.3.0 的安装包通过创意工坊发布。GitHub 上的 v1.3.0 标签供开发使用，需要自行[构建](docs/BUILD.md)。
 
 同一模组只保留一份。联机前请全队更新至同一版本。如已订阅工坊版，请先移出旧的手动安装包。
 
