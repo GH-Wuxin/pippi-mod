@@ -163,11 +163,11 @@ public static partial class ReplayCheck
             await EmptyHand();
             await PlayerCmd.GainEnergy(8,player);
             foreach(var e in Combat.HittableEnemies.ToArray()){await CreatureCmd.LoseBlock(_context,e,e.Block,null);await CreatureCmd.SetCurrentHp(e,1);}
+            int ppBeforeWin=LightPpBalance(player);
             var finish=await Add<FullScreenJump>();
             if(!finish.TryManualPlay(null))throw new InvalidOperationException("Cannot finish");
-            await WaitFor(()=>room.ExtraRewards.ContainsKey(player),"Light pp reward");
-            var reward=room.ExtraRewards[player].Single(x=>x.GetType().Name=="PpCombatReward").ToSerializable();
-            Check("Supporter boosts the base grade only",reward.GoldAmount,(int)(42*1.15m)+bpFiftyTotal+composureBase);
+            await WaitFor(()=>LightPpBalance(player)>ppBeforeWin,"Light pp auto-credit");
+            Check("Supporter boosts the base grade only",LightPpBalance(player)-ppBeforeWin,(int)(42*1.15m)+bpFiftyTotal+composureBase);
         }
     }
 }

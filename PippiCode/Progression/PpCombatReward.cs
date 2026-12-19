@@ -1,6 +1,7 @@
 using BaseLib.Abstracts;
 using BaseLib.Patches.Content;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Rewards;
@@ -98,6 +99,41 @@ internal sealed class PpCombatReward(Player player, PpResult result, bool hasFar
         tween.TweenProperty(ticket, "rotation_degrees", 0f, 0.32);
         tween.Chain().TweenProperty(ticket, "modulate:a", 0f, 0.16);
         tween.Chain().TweenCallback(Callable.From(ticket.QueueFree));
+    }
+
+    internal void AnimateAt(TextureRect icon)
+    {
+        if (!GodotObject.IsInstanceValid(icon) || !icon.IsInsideTree()) return;
+        if (hasFarmTicket) AnimateTicket(icon);
+        if (hasGradeBonus || hasScoreBonus) AnimateScore(icon);
+        if (powerStamps is { Length: > 0 })
+            for (int i = 0; i < powerStamps.Length; i++) PippiPowerDisplay.Reward(icon, powerStamps[i], i);
+        var pulse = icon.CreateTween();
+        icon.SelfModulate = new Color(1.55f, 1.4f, 0.75f);
+        pulse.TweenProperty(icon, "self_modulate", Colors.White, .65);
+    }
+
+    internal void AutoClaim(CombatRoom room)
+    {
+        if (_claimed) return;
+        _claimed = true;
+        if (room.ExtraRewards.TryGetValue(Player, out var extras)) extras.Remove(this);
+        PpWallet.Award(Player, result);
+        PpWallet.PlaySettlementFx(Player, this);
+    }
+
+    // Upgrade a previously saved Light reward at the room boundary, before the
+    // native reward screen is constructed. Nothing else in ExtraRewards is removed.
+    [HarmonyPatch(typeof(CombatRoom), nameof(CombatRoom.EnterInternal))]
+    private static class RestoreUnclaimed
+    {
+        private static void Prefix(CombatRoom __instance)
+        {
+            if (!__instance.IsPreFinished) return;
+            foreach (var (player, entries) in __instance.ExtraRewards)
+                if (PpWallet.AutoFor(player))
+                    foreach (var legacy in entries.OfType<PpCombatReward>().ToArray()) legacy.AutoClaim(__instance);
+        }
     }
 
     public override void Populate() { }

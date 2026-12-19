@@ -113,7 +113,15 @@ func _paint_stroke(s: Stroke, t: float) -> void:
 			angle += side * (travel - 0.45) * 0.19
 		Path.IMPACT:
 			reveal = Reveal.OUT
-			scale_by *= 0.52 + 0.67 * (1.0 - pow(1.0 - t, 4.0))
+			# A fast expansion gives way to a softer rebound instead of a held stamp.
+			var kick := smoothstep(0.0, 0.29, t)
+			var settle := smoothstep(0.24, 0.61, t)
+			scale_by *= 0.53 + 0.65 * kick - 0.18 * settle + 0.21 * smoothstep(0.58, 1.0, t)
+			if s.image == &"GroundFracture":
+				scale_by.y = 0.82 + 0.16 * bell
+			else:
+				angle += side * (0.19 * kick - 0.34 * settle + 0.18 * t)
+				at.y -= 7.0 * t * t
 		Path.RISE:
 			reveal = Reveal.UP
 			scale_by *= 0.76 + 0.29 * travel
@@ -147,7 +155,10 @@ func _paint_stroke(s: Stroke, t: float) -> void:
 			scale_by *= 0.69 + 0.39 * bell
 		Path.HEARTH:
 			reveal = Reveal.FLAME
-			scale_by.y = 0.90 + 0.10 * smoothstep(0.0, 0.12, t)
+			var flicker := sin(t * 13.8 + s.seed_value % 7)
+			scale_by.y = 0.90 + 0.10 * smoothstep(0.0, 0.12, t) + 0.055 * flicker
+			at += Vector2(3.0 * flicker, -8.0 * bell)
+			angle += 0.045 * flicker
 			opacity = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.79, 1.0, t))
 		Path.PRESS:
 			var press := smoothstep(0.0, 0.19, t) * (1.0 - smoothstep(0.21, 0.54, t))

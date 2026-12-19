@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
+using Pippi.PippiCode.Ancients;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
@@ -25,14 +26,26 @@ internal sealed partial class ChartRules
 {
     internal void Moved(CardModel card, PileType old)
     {
-        if (card.Pile?.Type == PileType.Exhaust && old == PileType.Hand) _handExhaust.Add(card);
+        if (!Light && (old is PileType.Exhaust or PileType.Hand or PileType.Discard || card.Pile?.Type is PileType.Exhaust or PileType.Hand or PileType.Discard))
+            RefreshNormalPreviews();
         if (old == PileType.Hand && _ange.Remove(card)) card.InvokeEnergyCostChanged();
-        if (old == PileType.Play) _auto.Remove(card);
+        if (old == PileType.Play)
+        {
+            _auto.Remove(card);
+            if (ReferenceEquals(_magnetReturning, card))
+            {
+                _magnetReturning = null;
+                if (!_magnetUsed && card.Pile?.Type == PileType.Hand)
+                {
+                    _magnetUsed = true;
+                    player.GetRelic<MagneticSwitch>()?.Flash();
+                }
+            }
+        }
     }
 
     internal async Task Exhausted(PlayerChoiceContext ctx, CardModel card)
     {
-        bool fromHand = _handExhaust.Remove(card);
         if (!Live) return;
         if (Light)
         {
@@ -45,6 +58,11 @@ internal sealed partial class ChartRules
                 await ComboGain(ctx,card,gain);
             }
         }
+        else
+        {
+            _normalExhausts++;
+            RefreshNormalPreviews();
+        }
         var discard = Pile(PileType.Discard);
         foreach (var uta in discard.Cards.OfType<Uta>().ToArray())
             if (uta.Pile == discard)
@@ -52,10 +70,13 @@ internal sealed partial class ChartRules
                 await CardPileCmd.Add(uta,PileType.Hand);
                 if (uta.Pile?.Type == PileType.Hand) PippiCardFolio.Echo(Self,"uta");
             }
-        if (!fromHand || !Light) return;
-        foreach (var kiai in Pile(PileType.Exhaust).Cards.OfType<KiaiTime>().ToArray())
+        if (!Light) return;
+        // AfterCardExhausted fires once per actual exhaust, regardless of the source pile.
+        var exhaust = Pile(PileType.Exhaust);
+        foreach (var kiai in exhaust.Cards.OfType<KiaiTime>().ToArray())
         {
-            if (card == kiai || !Live || !Combat.HittableEnemies.Any()) continue;
+            if (card == kiai || kiai.Pile != exhaust) continue;
+            if (!Live || !Combat.HittableEnemies.Any()) break;
             var target = player.RunState.Rng.CombatTargets.NextItem(Combat.HittableEnemies);
             if (target == null) continue;
             PippiCardFolio.Echo(target,"kiai_time",Self);
@@ -65,27 +86,34 @@ internal sealed partial class ChartRules
 
     private async Task DrawOtherSong(PlayerChoiceContext ctx, CardModel played)
     {
-        // Targeted draw: never move a card to the top (including when the hand is full
-        // or drawing is blocked), and never reshuffle while searching for a match.
+        if (_drewOtherChartThisTurn || _drawingOtherChart) return;
+        RelicModel? relic = Peppy.Active(player) ? player.GetRelic<Peppy>() : player.GetRelic<OsuStable>();
+        if (relic is not { IsMelted: false }) return;
+        // Do not shuffle merely to search. A full hand, blocked draw or no valid
+        // target leaves this turn's opportunity for the next independent chart.
         var card = Pile(PileType.Draw).Cards.FirstOrDefault(c => c is BeatmapCard && c.GetType() != played.GetType());
-        if (card == null || Hand.Count >= Ancients.LightHandLimit.For(player)) return;
-        if (!Hook.ShouldDraw(Combat, player, false, out var blocker))
+        if (card == null || Hand.Count >= LightHandLimit.For(player)) return;
+        _drawingOtherChart = true;
+        try
         {
-            if (blocker != null) await Hook.AfterPreventingDraw(Combat, blocker);
-            return;
+            if (!Hook.ShouldDraw(Combat, player, false, out var blocker))
+            {
+                if (blocker != null) await Hook.AfterPreventingDraw(Combat, blocker);
+                return;
+            }
+            var add = await CardPileCmd.Add(card, PileType.Hand);
+            if (!add.success || card.Pile?.Type != PileType.Hand) return;
+            _drewOtherChartThisTurn = true;
+            relic.Flash();
+            await YuzuDraw.TargetedCardDrawn(ctx, Combat, card);
         }
-        if (Peppy.Active(player)) player.GetRelic<Peppy>()?.Flash();
-        else player.GetRelic<OsuStable>()?.Flash();
-        // Preserve draw history and draw-triggered powers, just like CardPileCmd.Draw.
-        if (!(await CardPileCmd.Add(card, PileType.Hand)).success || card.Pile?.Type != PileType.Hand) return;
-        CombatManager.Instance.History.CardDrawn(Combat, card, false);
-        await Hook.AfterCardDrawn(Combat, ctx, card, false);
-        card.InvokeDrawn();
+        finally { _drawingOtherChart = false; }
     }
 
     internal async Task EndPlay(PlayerChoiceContext ctx, CardPlay play)
     {
-        if (!Light || !Live) return;
+        if (!Light) { await NormalLibrary(ctx,play); return; }
+        if (!Live) return;
         if (Info(play).DrawOtherSong) await DrawOtherSong(ctx, play.Card);
         if (play.Card.Type != CardType.Attack || !Live) return;
         if (_redirected.Remove(play.Card))
@@ -95,15 +123,18 @@ internal sealed partial class ChartRules
         }
         if (!Info(play).Sequence || Amount<SwapCostPower>() is not (> 0 and var draw)) return;
         await CardPileCmd.Draw(ctx,draw,player);
-        if (Hand.Count(c=>!c.EnergyCost.CostsX) < 2) return;
+        bool HasCost(CardModel c) => !c.EnergyCost.CostsX && !c.Keywords.Contains(CardKeyword.Unplayable)
+            && c.EnergyCost.GetWithModifiers(CostModifiers.All) >= 0;
+        if (Hand.Where(HasCost).Select(c => c.EnergyCost.GetWithModifiers(CostModifiers.All)).Distinct().Take(2).Count() < 2)
+            return;
         var prefs = new CardSelectorPrefs(new LocString("cards","PIPPI-V7_SWAP.selectionScreenPrompt"),2)
-            { Cancelable = true };
-        var chosen = (await CardSelectCmd.FromHand(ctx,player,prefs,c => !c.EnergyCost.CostsX,
+            { Cancelable = true, RequireManualConfirmation = true };
+        var chosen = (await CardSelectCmd.FromHand(ctx,player,prefs,HasCost,
             Self.GetPower<SwapCostPower>()!)).ToList();
         if (chosen.Count != 2 || chosen.Any(c=>c.Pile?.Type!=PileType.Hand)) return;
         int a=chosen[0].EnergyCost.GetWithModifiers(CostModifiers.All);
         int b=chosen[1].EnergyCost.GetWithModifiers(CostModifiers.All);
-        if (a<0 || b<0) return;
+        if (a < 0 || b < 0 || a == b) return;
         chosen[0].EnergyCost.SetThisTurn(b);
         chosen[1].EnergyCost.SetThisTurn(a);
         foreach (var c in chosen) PippiPowerDisplay.CostRework(c);
@@ -116,7 +147,15 @@ internal sealed partial class ChartRules
         if (card.Type != CardType.Attack || location.pileType != PileType.Discard ||
             location.player != player) return location;
         if (!autoPlay || !Self.HasPower<MuscleTopPower>())
-            return Magnet(card) ? new CardLocation(player, PileType.Hand, CardPilePosition.Bottom) : location;
+        {
+            // Commit only when the selected return actually reaches hand. An
+            // exhausted/deleted card isn't a discard candidate and cannot spend this.
+            if (!Magnet(card) || Hand.Count >= LightHandLimit.For(player)) return location;
+            if (_magnetReturning is { } pending && pending != card && pending.Pile?.Type == PileType.Play)
+                return location;
+            _magnetReturning = card;
+            return new CardLocation(player, PileType.Hand, CardPilePosition.Bottom);
+        }
         _redirected.Add(card);
         return new CardLocation(player,PileType.Draw,CardPilePosition.Top);
     }
@@ -143,8 +182,6 @@ internal sealed partial class ChartRules
             var note = Info(play);
             return step * (note.CompletedHits + (note.Attack?.Results.Count() ?? 0));
         }
-        if (target==Self && dealer is { Side:CombatSide.Enemy } && !_attacked.Contains(dealer))
-            return -Amount<FirstBeatPower>();
         return 0;
     }
 
@@ -167,7 +204,21 @@ internal sealed partial class ChartRules
             note.CompletedHits += attack.Results.Count();
             note.Attack = null;
             if (note.CompletedHits > 1) _multiple = true;
-            if (!Light) return;
+            if (!Light)
+            {
+                // Native hit commands aggregate here: AoE counts each enemy, multi-hit
+                // counts each contact, and fixed incidental damage does not mint Combo.
+                int contacts = attack.Results.SelectMany(row => row).Count(r =>
+                    r.OriginalTarget.Side != Self.Side && r.TotalDamage > 0);
+                note.TargetHits += contacts;
+                if (play.Card.Type == CardType.Attack && contacts > 0 &&
+                    player.GetRelic<Mouse>() is { IsMelted: false } mouse)
+                {
+                    int energy = mouse.CountHits(contacts) / 20;
+                    if (energy > 0) await PlayerCmd.GainEnergy(energy, player);
+                }
+                return;
+            }
             var hits = attack.Results.SelectMany(x=>x).Where(x=>x.OriginalTarget.Side != Self.Side && x.TotalDamage>0).ToArray();
             await RegisterAttackHits(ctx, play, hits.Length);
             if (play.Card is AFoolMoonNight && hits.Length > 0)
@@ -184,7 +235,6 @@ internal sealed partial class ChartRules
         if (!Light || attack.Attacker is not { Side: CombatSide.Enemy } enemy) return;
         var received = attack.Results.SelectMany(x=>x).Where(h=>h.Receiver==Self).ToArray();
         if (received.Length==0) return;
-        _attacked.Add(enemy);
         if (!received.Any(h=>h.BlockedDamage>0) || received.Any(h=>h.UnblockedDamage>0)) return;
         _blocked=true;
         if (enemy.IsHittable && Amount<ParryInkPower>() is >0 and var damage)
@@ -206,23 +256,25 @@ internal sealed partial class ChartRules
         finally { _countering.Remove(enemy); }
     }
 
-    internal async Task TriggerHundred(PlayerChoiceContext ctx)
+    internal async Task ComboGainedForNumberOne(PlayerChoiceContext ctx, int gained)
     {
-        if (Amount<CrossHundredPower>() is >0 and var hit)
+        if (Self.GetPower<CrossHundredPower>() is not { Amount: > 0 } power || gained <= 0) return;
+        int procs = power.RecordGain(gained);
+        for (int i = 0; i < procs && Live; i++)
         {
             PippiCardFolio.Echo(Self,"number_one");
-            await Pulse(ctx,hit);
+            await Pulse(ctx,power.Amount);
         }
     }
     internal async Task Finish(PlayerChoiceContext ctx)
     {
-        if (Light && Live && Fight.Combo >= 50)
+        if (Live && Fight.Combo >= 50)
         {
             RelicModel? shield = Peppy.Active(player) ? player.GetRelic<Peppy>() : player.GetRelic<Lazer>();
             if (shield is { IsMelted: false })
             {
                 shield.Flash();
-                await BonusBlock(Fight.Combo / 50);
+                await BonusBlock(Fight.Combo / 50 * (Light ? 1 : 2));
             }
         }
         for (int i=0; i<_heat && Self.GetPower<BpmPower>() is { } bpm; i++)
@@ -235,7 +287,7 @@ internal sealed partial class ChartRules
         _doubleBlock=0;
         if (doubles>0) PippiCardFolio.Echo(Self,"salvage_combo");
         for (int i=0; i<doubles && Self.Block>0; i++) await BonusBlock(Self.Block);
-        _extraHits = _doubleTime = 0;
-        _doubleTimePlays.Clear();
+        if (!Light) SetQuaver(false);
+        NextExtraHits = _doubleTime = 0;
     }
 }

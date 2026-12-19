@@ -904,10 +904,9 @@ func _wheel_field(a: float) -> void:
 		_ln(p+dir*(r-12),p+dir*(r-(22 if j%4==0 else 16)),PAPER,2.2 if j%4==0 else 1.3,a*.48)
 	for j in range(4):
 		var theta := -PI/2.0+PI*.5*j
-		var c := SKY if j<2 else GOLD
-		var filled := j<_circles if _bank<0 else (j<_bank if j<2 else j-2<_circles-_bank)
-		var locked := _bank>=0 and j<2
-		var bright: float = .96 if filled else (.065 if locked else .19)
+		var c := SKY if j<2 else (GOLD if j==2 else ROSE)
+		var filled := j<_circles
+		var bright: float = .96 if filled else .19
 		var gap := .065 if j%2==0 else .027
 		var gap_out := .065 if j%2==1 else .027
 		_arc(p,r-5,theta+gap,theta+PI*.5-gap_out,c,9.0,a*bright)
@@ -933,9 +932,12 @@ func _wheel_field(a: float) -> void:
 	_txt("SPIN",p+Vector2(0,24),17,col,a,true)
 	if shine>.01:
 		_ring(p,r*(1.0+.30*(1.0-shine)),col,2.5,shine*a)
-	if _bank>=0 and _circles<4:
-		for slot in range(2):
-			_disc(p+Vector2(15*slot-7.5,r+17),4.5,SKY if slot<_bank else INK,a*.90)
+	for slot in range(2):
+		var marker := p+Vector2.from_angle((slot+2.5)*PI*.5-PI/2.0)*(r-5)
+		_disc(marker,12,INK,a)
+		_txt("+" if slot==0 else "!",marker,17,GOLD if slot==0 else ROSE,a,true)
+		if _circles>=slot+3:
+			_ln(marker-Vector2(9,-9),marker+Vector2(9,-9),PAPER,2.3,a)
 
 func _ladder(a: float,t: float) -> void:
 	var no := _mode=="unban"

@@ -270,8 +270,7 @@ internal sealed class PippiPowerDisplay
             switch (style)
             {
                 case PowerStyle.BurningHeart:
-                    Mark(style, _owner.HasPower<BurningHeartPower>() ? (light ? 1 : 2) -
-                        CommonCardBudget.TurnUses(_owner, "BurningHeart") : -1);
+                    Mark(style, (light ? _owner.HasPower<EmberGuardPower>() : _owner.HasPower<BurningHeartPower>()) ? 1 : -1);
                     break;
                 case PowerStyle.Burst:
                     var burst = _owner.GetPower<BurstHitPower>();
@@ -300,7 +299,7 @@ internal sealed class PippiPowerDisplay
                     Mark(style, fight?.HasPpMultiplier == true ? 1 : -1, wallet);
                     break;
                 case PowerStyle.ComboBreak:
-                    Mark(style, _owner.HasPower<ComboBreakPower>() ? 1 : -1);
+                    Mark(style, _owner.HasPower<BreakGuardPower>() ? 1 : -1);
                     break;
                 case PowerStyle.AiNoSukima:
                     var ai = _owner.GetPower<AiNoSukimaPower>();

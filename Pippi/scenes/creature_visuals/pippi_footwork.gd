@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Ballistic := preload("res://Pippi/scenes/creature_visuals/pippi_ballistic.gd")
-const HOME_BREATH := 0.12
+const HOME_BREATH := 0.075
 const HOME_STEP := 8.0
 
 var grounded := Vector2.ZERO
@@ -64,7 +64,9 @@ func advance(delta: float) -> void:
 			var elapsed := -_home_after
 			_home_after = -1.0
 			if absf(grounded.x) > 0.01:
-				_take_off(0.0, HOME_STEP, true)
+				# A long lunge needs more air time on the return than a short shuffle.
+				var height := clampf(absf(grounded.x) * 0.26, HOME_STEP, 32.0)
+				_take_off(0.0, height, true)
 				_fly_for(elapsed)
 
 
@@ -73,7 +75,7 @@ func _fly_for(delta: float) -> float:
 	_time += elapsed
 	offset = Ballistic.point(_from, _velocity, Ballistic.GRAVITY, _time)
 	if _time >= _duration:
-		grounded = Vector2(offset.x, 0.0)
+		grounded = Vector2(0.0 if _returning else offset.x, 0.0)
 		offset = grounded
 		_duration = 0.0
 		landed = true

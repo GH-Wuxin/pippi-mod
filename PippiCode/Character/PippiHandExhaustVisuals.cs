@@ -57,7 +57,10 @@ internal static class PippiHandExhaustVisuals
             yield return AccessTools.Method(typeof(NCardExhaustVfx), nameof(NCardExhaustVfx.Create));
         }
 
-        private static void Postfix(NCard cardNode, Control? __result)
+        private static void Prefix(NCard cardNode, out Vector2? __state) =>
+            __state=cardNode?.IsInsideTree()==true ? cardNode.GlobalPosition : null;
+
+        private static void Postfix(NCard cardNode, Control? __result, Vector2? __state)
         {
             if (__result == null || cardNode.Model is not { } model || cardNode.GetParent() is not { } parent)
                 return;
@@ -67,6 +70,7 @@ internal static class PippiHandExhaustVisuals
             lifetime.HasExhaustLease = true;
             Effects.AddOrUpdate(__result, new Lease(cardNode, model, parent, lifetime.Generation, ++lifetime.LeaseSerial));
             PippiSkillDisplay.AnimateSelectedExhaust(cardNode, __result);
+            SongDeletion.TryShow(model, __result, __state);
         }
     }
 

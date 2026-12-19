@@ -21,8 +21,8 @@ public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, Tar
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Bpm", 30), new CardsVar(2)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light ? [HoverTipFactory.FromPower<BpmPower>()] : [];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -32,20 +32,11 @@ public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, Tar
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 1);
         if (await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.Miss)) == 0)
             return;
-        await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        if (Light)
-        {
-            int before = Owner.PlayerCombatState?.Energy ?? 0;
-            await PlayerCmd.GainEnergy(1, Owner);
-            if (Owner.PlayerCombatState?.Energy > before)
-                PippiSkillDisplay.ConfirmEnergy(this);
-        }
-        else await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
     protected override void UpgradeStandard()
     {
-        DynamicVars["Bpm"].UpgradeValueBy(10);
         DynamicVars.Cards.UpgradeValueBy(1);
     }
 }

@@ -1,11 +1,7 @@
-using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.MonsterMoves.MonsterMoveStateMachine;
-using MegaCrit.Sts2.Core.Nodes.Vfx;
-using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 
 namespace Pippi.PippiCode.Monsters;
 
@@ -13,72 +9,51 @@ public sealed class GhostCursor : HiveEliteActor
 {
     protected override string Art => "cursor";
     public override int MinInitialHp => Values.CursorHp;
-    private int combo;
-    private bool commented;
-    protected override int Progress => combo;
-    protected override Task AddRule() => Rule<ReplayComboPower>();
+    private Dictionary<ulong,int> leaks=new();
+    protected override void DeepCloneFields(){base.DeepCloneFields();leaks=new();}
+    protected override int Progress => IsMutable && Creature.CombatState!=null
+        ? leaks.GetValueOrDefault(LocalContext.GetMe(CombatState)?.NetId??0) : 0;
+
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
     {
-        var point = new MoveState("POINT_MOVE", t => Play(t, "point", Values.Point, 1), One(Values.Point));
-        var stream = new MoveState("STREAM_MOVE", t => Play(t, "stream", Values.Stream, Values.StreamHits),
-            Many(Values.Stream, () => Values.StreamHits));
-        var finale = new MoveState("FINALE_MOVE", Finish, Many(Values.Tap,()=>combo), Many(Values.Jump,()=>2),new BuffIntent());
-        var echo = new MoveState("ECHO_MOVE", t => Play(t,"point",Values.Point,1),One(Values.Point));
-        point.FollowUpState = stream;
-        stream.FollowUpState = finale;
-        finale.FollowUpState = point;
+        var point = new MoveState("POINT_MOVE", async t=>{
+            await Play(t,"point",Values.Point,1);
+            if(Creature.IsAlive)await Rule<ReplayComboPower>();
+        },One(Values.Point));
+        var stream = new MoveState("STREAM_MOVE", async t=>{
+            leaks.Clear();
+            await Play(t,"stream",Values.Stream,Values.StreamHits);
+            if(Creature.IsAlive)await RemoveRule<ReplayComboPower>();
+            Sync(Stage);
+        },Many(Values.Stream,()=>Values.StreamHits));
+        var finale = new MoveState("FINALE_MOVE", Finish, Many(Values.Tap,()=>Values.FinaleHits(Progress)));
+        var echo = new MoveState("ECHO_MOVE",t=>Play(t,"point",Values.Point,1),One(Values.Point));
+        point.FollowUpState=stream;stream.FollowUpState=finale;finale.FollowUpState=point;
         return new MonsterMoveStateMachine([point,stream,finale,echo],point);
     }
 
-    internal override IReadOnlyList<AbstractIntent> DisplayIntents(MoveState move) =>
-        move.Id=="FINALE_MOVE" && combo==0 ? move.Intents.Skip(1).ToArray() : move.Intents;
-
     private async Task Play(IReadOnlyList<Creature> targets,string move,int damage,int hits)
     {
-        try { await Attack(targets,move,damage,hits,i=>move+(i+1)); }
+        try {
+            await Attack(targets,move,damage,hits,i=>move+(i+1),results=>{
+                if(move!="stream")return;
+                foreach(var hit in results)
+                    if(hit.UnblockedDamage>0 && hit.Receiver.Player is { } player)
+                        leaks[player.NetId]=leaks.GetValueOrDefault(player.NetId)+1;
+            });
+        }
         finally { Stage?.Call("end_run"); }
-        if (!Creature.IsAlive) return;
-        combo=Values.Add(combo);
-        Sync(Stage);
     }
 
     private async Task Finish(IReadOnlyList<Creature> targets)
     {
-        int fire=combo;
-        bool lost;
-        try
-        {
-            lost=await Volley(targets,new Part(Values.Tap,fire,"finale#"),new Part(Values.Jump,2,"finale#"));
+        // Share the first two hits. For each extra beat target only the players who missed it.
+        var beats=new List<Part>{new(Values.Tap,2,"finale#")};
+        for(int i=1;i<=Values.StreamHits;i++){
+            var hit=targets.Where(c=>c.Player!=null && leaks.GetValueOrDefault(c.Player.NetId)>=i).ToArray();
+            if(hit.Length>0)beats.Add(new(Values.Tap,1,"finale#",hit));
         }
-        finally { Stage?.Call("end_run"); }
-        if (!Creature.IsAlive) return;
-        var result=Values.Resolve(fire,lost);
-        combo=result.Fire;
-        Follow(lost?"FINALE_MOVE":"POINT_MOVE");
-        Sync(Stage);
-        if (result.Strength!=0) await Strength(Creature,result.Strength);
-        if (!lost && !commented && Creature.IsAlive)
-        {
-            commented=true;
-            var pippi=CombatState.Players.FirstOrDefault(p=>p.Character is PippiCharacter && p.Creature.IsAlive);
-            if (pippi!=null && pippi.Creature.GetCreatureNode()!=null)
-                TalkCmd.Play(new LocString("monsters","PIPPI-GHOST_CURSOR.quip"),pippi.Creature,
-                    pippi.Character.SpeechBubbleColor,VfxDuration.Standard);
-        }
-    }
-
-    internal AttackIntent EchoForecast() => new ConditionalPoint(()=>Values.Point-combo,()=>Values.Point+Values.FinaleGain);
-    private sealed class ConditionalPoint(Func<decimal> miss,Func<decimal> hit) : SingleAttackIntent(hit)
-    {
-        private LocString Label(string key,IEnumerable<Creature> targets,Creature owner)
-        {
-            var group=targets.ToArray();
-            var label=new LocString("intents","PIPPI-CURSOR_ECHO."+key);
-            label.Add("Miss",new SingleAttackIntent(miss).GetSingleDamage(group,owner));
-            label.Add("Hit",GetSingleDamage(group,owner));
-            return label;
-        }
-        public override LocString GetIntentLabel(IEnumerable<Creature> targets,Creature owner)=>Label("label",targets,owner);
-        protected override LocString GetIntentDescription(IEnumerable<Creature> targets,Creature owner)=>Label("description",targets,owner);
+        try { await Volley(targets,beats.ToArray()); }
+        finally { Stage?.Call("end_run");leaks.Clear();Sync(Stage); }
     }
 }

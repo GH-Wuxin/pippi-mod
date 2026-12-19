@@ -43,11 +43,11 @@ public static partial class ReplayCheck
                 await AdvanceBalance();
                 Check("Farewell+ at end of turn",Owner.CurrentHp,37);
             }
-            var room = (MegaCrit.Sts2.Core.Rooms.CombatRoom)player.RunState.CurrentRoom!;
+            int ppBefore = LightPpBalance(player);
             await CreatureCmd.Kill(Combat.Enemies.Where(e=>e.IsAlive).ToArray(),force:true);
             await CombatManager.Instance.CheckWinCondition();
             int removed = lose ? 3 : 2 + (suite.EndsWith("base") ? 2 : 3);
-            await WaitFor(() => room.ExtraRewards.ContainsKey(player) &&
+            await WaitFor(() => LightPpBalance(player)>ppBefore &&
                 player.Deck.Cards.Count <= before-removed, "R2 victory deck");
             Check("R2 removals incl. purged cards",before-player.Deck.Cards.Count,removed);
         }

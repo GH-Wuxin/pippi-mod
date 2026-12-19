@@ -1,4 +1,6 @@
+using MegaCrit.Sts2.Core.Rooms;
 using BaseLib.Cards;
+using MegaCrit.Sts2.Core.Localization;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using HarmonyLib;
@@ -20,10 +22,30 @@ public sealed class BlueZenith() : BeatmapCard(0, CardType.Power, CardRarity.Rar
     internal const int NormalPp = 7;
     internal const int ElitePp = 72;
     internal const int BossPp = 727;
+    private const int LightThreshold = 727;
+    private const int NormalThreshold = 1001;
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        if (Light) return;
+        bool inHand = IsMutable && Pile?.Type == PileType.Hand && Owner?.PlayerCombatState != null;
+        int missing = inHand ? Math.Max(0, NormalThreshold - CurrentCombo) : NormalThreshold;
+        description.Add("InHand", inHand);
+        description.Add("NeedsCombo", missing > 0);
+        description.Add("MissingCombo", missing);
+        int payout = inHand && Owner!.RunState.CurrentRoom is CombatRoom room ? room.RoomType switch
+        {
+            RoomType.Elite => ElitePp,
+            RoomType.Boss => BossPp,
+            _ => NormalPp,
+        } : NormalPp;
+        description.Add("RoomPp", payout);
+    }
 
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [BaseLibKeywords.Purge, Unupgradable];
     public override int MaxUpgradeLevel => 0;
-    protected override bool IsPlayable => CombatState is null || (Light ? CurrentCombo >= 1000 : CurrentCombo > 1000);
+    protected override bool IsPlayable => CombatState is null ||
+        (Light ? CurrentBpm + CurrentCombo >= LightThreshold : CurrentCombo >= NormalThreshold);
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
 
     // Older decks can contain an upgraded contract. Keep its identity and claims.

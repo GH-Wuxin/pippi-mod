@@ -14,7 +14,7 @@ public sealed class SalvageComboPower : InstancedPippiPower
         if (!participants.Contains(Owner))
             return;
         int block = Owner.Block;
-        await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, Math.Min(Amount, Owner.Block));
+        await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, Owner.Block);
         if (Owner.Block > block)
             PippiSkillDisplay.SetWear(Owner, SkillStyle.Salvage, Amount, reacted: true);
         await PowerCmd.Remove(this);

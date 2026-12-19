@@ -18,7 +18,7 @@ public sealed class SuddenDeathModPower : RareBuff
     public override CardLocation ModifyCardPlayResultLocation(CardModel card, bool isAutoPlay, ResourceInfo resources, CardLocation cardLocation)
     {
         if (card.Owner == Owner.Player)
-            _manualAttack = (LightMode.For(Owner.Player) || (!isAutoPlay && !card.IsDupe)) && card.Type == CardType.Attack &&
+            _manualAttack = card.Type == CardType.Attack &&
                 (!LightMode.For(Owner.Player) || _lastLightTurn != Owner.Player!.PlayerCombatState!.TurnNumber) ? card : null;
         return cardLocation;
     }

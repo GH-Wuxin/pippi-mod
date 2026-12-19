@@ -24,14 +24,42 @@ public sealed class FourKey : TwinRelic
 {
     public override bool HasUponPickupEffect => !Revised;
     private int _count;
+    private bool _inCombat;
+    private CardPlay? _fourth;
+    public override bool ShowCounter => Revised && (_inCombat || CombatManager.Instance.IsInProgress);
+    public override int DisplayAmount => _count;
 
-    public override Task BeforeCombatStart() { _count = 0; return Task.CompletedTask; }
+    public override Task BeforeCombatStart()
+    {
+        _inCombat = Revised;
+        ResetCounter();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCombatEnd(CombatRoom room)
+    {
+        if (Revised)
+        {
+            _inCombat = false;
+            ResetCounter();
+        }
+        return Task.CompletedTask;
+    }
+
+    private void ResetCounter()
+    {
+        _count = 0;
+        _fourth = null;
+        if (!Revised) return;
+        Status = RelicStatus.Normal;
+        InvokeDisplayAmountChanged();
+    }
     public override Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combat)
     {
         if (Revised && side == CombatSide.Player && participants.Contains(Owner.Creature))
         {
-            _count = 0;
+            ResetCounter();
             PippiFight.RefreshHandCosts(Owner);
         }
         return Task.CompletedTask;
@@ -41,8 +69,25 @@ public sealed class FourKey : TwinRelic
     {
         if (Revised && play.Player == Owner)
         {
-            if (++_count == 4) Flash();
+            _count++;
+            InvokeDisplayAmountChanged();
+            if (_count == 3) Status = RelicStatus.Active;
+            if (_count == 4)
+            {
+                _fourth = play;
+                Flash();
+            }
             if (_count is 3 or 4) PippiFight.RefreshHandCosts(Owner);
+        }
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (ReferenceEquals(play, _fourth))
+        {
+            _fourth = null;
+            Status = RelicStatus.Normal;
         }
         return Task.CompletedTask;
     }

@@ -34,7 +34,7 @@ internal sealed class PippiFight
     }
     internal int HighestCombo { get; private set; }
     public int HealthLost { get; private set; }
-    // Spending Combo is separate from injury: neither Peppy nor the injury floor refunds a payment.
+    // Light injuries are not payments and never count for refunds.
     internal int ComboSpent { get; private set; }
     internal bool ComboStrengthUnlocked { get; set; }
     internal bool FullComboUnlocked { get; set; }
@@ -56,15 +56,28 @@ internal sealed class PippiFight
         _perfectRewards.Add(source);
         if (LightMode.For(card.Owner) && card.IsUpgraded) _upgradedPerfect.Add(source);
     }
+    internal bool Scored => _scored;
+    private const decimal SilverPpMultiplier = 1.05m;
+    private decimal SilverBonus(string grade) => grade is "SSH" or "SH" ? SilverPpMultiplier : 1m;
+
+    // Preview reads only the grade-table payout; no card/drop/contract RNG or settlement.
+    internal PpResult PreviewBase(Player player, CombatRoom room, int round)
+    {
+        var result = PpResult.FromVictory(room.RoomType, round, HealthLost, true);
+        string grade = SilverGrade && result.Grade is "SS" or "S" ? result.Grade + "H" : result.Grade;
+        decimal points = result.Points * (Ancients.DanTrial.IsRematch(player, room) ? 2m : 1m) * SilverBonus(grade);
+        return new(grade, (int)Math.Floor(points));
+    }
+
     internal bool HasPpMultiplier => _ppMultiplier > 1;
 
     internal void MultiplyPp(decimal multiplier, bool light) => _ppMultiplier = Math.Min(int.MaxValue,
         light ? _ppMultiplier + multiplier - 1 : _ppMultiplier * multiplier);
     internal bool RecordBonusPp(int points)
     {
-        if (points <= _gradePpBonus)
+        if (points <= 0)
             return false;
-        _gradePpBonus = points;
+        _gradePpBonus += points;
         return true;
     }
 
@@ -100,6 +113,8 @@ internal sealed class PippiFight
         if (lost <= 0)
             return Task.FromResult(0);
         Combo -= lost;
+        if (creature.Player?.PlayerCombatState is { } state && !LightMode.For(creature.Player))
+            PippiTurnBonuses.For(state).RefundableCombo += lost;
         ComboSpent = (int)Math.Min(int.MaxValue, (long)ComboSpent + lost);
         creature.GetPower<ComboPower>()?.NotifyComboChanged(-lost);
         return Task.FromResult(lost);
@@ -107,30 +122,12 @@ internal sealed class PippiFight
 
     internal Task ApplyInjury(Creature creature)
     {
-        if (creature.Player?.PlayerCombatState is not { } combat)
+        if (creature.Player?.PlayerCombatState == null || !LightMode.For(creature.Player) ||
+            Peppy.Active(creature.Player) || Combo == 0)
             return Task.CompletedTask;
-        bool light = LightMode.For(creature.Player);
-        if (light)
-        {
-            if (Peppy.Active(creature.Player) || Combo == 0)
-                return Task.CompletedTask;
-        }
-        else
-        {
-            // Only Normal shares one penalty across the entire turn cycle.
-            var turn = PippiTurnBonuses.For(combat);
-            if (turn.InjuryComboPenaltyUsed) return Task.CompletedTask;
-            turn.InjuryComboPenaltyUsed = true;
-        }
         if (creature.GetPower<GripTapePower>() is { } tape)
             return tape.PreventComboLoss();
-        if (Peppy.Active(creature.Player))
-            return Task.CompletedTask;
-        bool protectedByLazer = !light && creature.Player.GetRelic<Lazer>() is { IsMelted: false };
-        if (protectedByLazer)
-            creature.Player.GetRelic<Lazer>()!.Flash();
-        int next = light ? Math.Max(0, Combo - 5)
-            : PippiBalanceRules.ComboAfterInjury(Combo, HighestCombo, protectedByLazer);
+        int next = Math.Max(0, Combo - 5);
         int change = next - Combo;
         Combo = next;
         if (change != 0)
@@ -148,6 +145,8 @@ internal sealed class PippiFight
 
         foreach (var card in combat.Hand.Cards)
             card.InvokeEnergyCostChanged();
+        if (LightMode.For(player)) ChartRules.For(player).RefreshLightPreviews();
+        else ChartRules.For(player).RefreshNormalPreviews();
     }
 
     // These base-game rooms either omit Slots or declare the summoner first.
@@ -240,19 +239,27 @@ internal sealed class PippiFight
             var fights = Fights[combatState]!;
             foreach (var player in combatState.Players)
             {
+                // Native order: victory hooks, then MarkPreFinished, then save wallet
+                // AND the finished room together. A loaded finished room reopens
+                // rewards and never represents another win. Each rematch has a new room.
+                bool light = LightMode.For(player);
+                bool auto = PpWallet.AutoFor(player);
+                if (auto && !PpWallet.TryStartSettlement(player, room)) continue;
                 int zenith = PpWallet.ZenithVictoryPp(player, room.RoomType);
                 if (!fights.TryGetValue(player, out var fight))
                 {
                     if (zenith > 0)
-                        room.AddExtraReward(player, new PpCombatReward(player, new PpResult("Blue Zenith", zenith),
-                            powerStamps: [PowerStyle.BlueZenith]));
+                    {
+                        var reward = new PpCombatReward(player, new PpResult("Blue Zenith", zenith),
+                            powerStamps: [PowerStyle.BlueZenith]);
+                        if (auto) reward.AutoClaim(room); else room.AddExtraReward(player, reward);
+                    }
                     continue;
                 }
                 if (fight._scored)
                     continue;
 
                 fight._scored = true;
-                bool light = LightMode.For(player);
                 var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost, light);
                 int gradeBonus = result.Points > 0 ? fight._gradePpBonus : 0;
                 int bonus = fight._cardPp + zenith + gradeBonus;
@@ -260,7 +267,10 @@ internal sealed class PippiFight
                 if (grade is "SS" or "SSH" && fight._perfectRewards.Count > 0)
                     __state.Add((player, fight._perfectRewards, fight._upgradedPerfect));
                 PpWallet.BankCoupons(player, 0, fight._restDiscount);
-                int points = (int)Math.Min(int.MaxValue, Math.Floor(light ? result.Points * (Ancients.DanTrial.IsRematch(player, room) ? 2m : 1m) * fight._ppMultiplier + bonus : (result.Points + (decimal)bonus) * fight._ppMultiplier));
+                decimal graded = result.Points * fight.SilverBonus(grade);
+                int points = (int)Math.Min(int.MaxValue, Math.Floor(light
+                    ? graded * (Ancients.DanTrial.IsRematch(player, room) ? 2m : 1m) * fight._ppMultiplier + bonus
+                    : (result.Points + (decimal)bonus) * fight._ppMultiplier));
                 var payout = new PpResult(grade, points);
                 if (payout.Points > 0)
                 {
@@ -269,8 +279,9 @@ internal sealed class PippiFight
                     if (fight.ComposurePp > 0) stamps.Add(PowerStyle.Composure);
                     if (zenith > 0) stamps.Add(PowerStyle.BlueZenith);
                     if (points > (long)result.Points + bonus) stamps.Add(PowerStyle.Supporter);
-                    room.AddExtraReward(player, new PpCombatReward(player, payout, fight._farmTicket, gradeBonus > 0,
-                        false, stamps.ToArray()));
+                    var reward = new PpCombatReward(player, payout, fight._farmTicket, gradeBonus > 0,
+                        false, stamps.ToArray());
+                    if (auto) reward.AutoClaim(room); else room.AddExtraReward(player, reward);
                 }
                 else
                     PpWallet.Award(player, payout);

@@ -7,14 +7,13 @@ using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
-using Pippi.PippiCode.Powers;
 using Pippi.PippiCode.Difficulty;
 
 namespace Pippi.PippiCode.Character;
 
 /// <summary>
 /// Native SpendEnergy captures exactly the amount paid. Never replace it with the energy left
-/// in the pool: BPM-free X cards have X=0, before explicit native X-value modifiers.
+/// in the pool: free X cards have X=0, before explicit native X-value modifiers.
 /// </summary>
 [HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetAmountToSpend))]
 internal static class PippiEnergyXCost
@@ -34,12 +33,8 @@ internal static class PippiEnergyXCost
         }
         else
         {
-            // Ordinary native X ignores normal cost modifiers such as Borrowed Time
-            // and Tangled. Apply only Pippi's explicitly supported discount and BPM
-            // benefits, both of which can only reduce the energy actually available.
+            // Native X spends only real energy, never the BPM reserve.
             cost = PippiBalance.ApplyNextPlayCost(____card, __result);
-            if (____card.Owner.Creature.GetPower<BpmPower>() is { } bpm)
-                cost = bpm.ApplyEnergyBenefit(cost);
         }
         __result = Math.Max(0, (int)cost);
     }
@@ -65,7 +60,7 @@ internal static class PippiRerolledXCost
             if (modifiers.HasFlag(CostModifiers.Global) && ____card.CombatState is { } combat)
             {
                 // Match GetAmountToSpend exactly, including the temporary permission
-                // and any remaining BPM benefit. This is a pure quote: no budget is used.
+                // and any rerolls. This is a pure quote: no budget is used.
                 int availableEnergy = ____card.Owner.PlayerCombatState?.Energy ?? 0;
                 __result = Math.Max(0, (int)Hook.ModifyEnergyCostInCombat(combat, ____card, availableEnergy));
             }

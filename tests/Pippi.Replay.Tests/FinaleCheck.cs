@@ -22,6 +22,7 @@ using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Audio;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -30,6 +31,7 @@ using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.Unlocks;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Act4;
 using Pippi.PippiCode.Monsters;
 using PippiCharacter=Pippi.PippiCode.Character.Pippi;
 
@@ -147,6 +149,7 @@ public static partial class ReplayCheck
             MarkDrum("BEGIN "+id);
             foreach(var c in Live()){
                 ReportLine($"ACTOR {c.Monster!.Id} {c.Monster.Title.GetFormattedText()} hp={c.MaxHp}");
+                if(c.Monster is Ppy)continue;
                 Yes("loaded scene",Body(c).HasMethod("contact"));
                 Yes("bestiary",c.Monster.GenerateBestiaryMoveList(c.GetCreatureNode()!.Visuals).Count>0);
                 foreach(var p in c.Powers.OfType<LateRule>())
@@ -210,6 +213,13 @@ public static partial class ReplayCheck
             }
             MarkDrum($"RESOLVED {room} {r}");
         }
+        async Task<T> AddHand<T>() where T:CardModel
+        {
+            var card=me.CombatState!.CreateCard<T>(player);
+            await CardPileCmd.AddGeneratedCardToCombat(card,PileType.Hand,player);
+            return card;
+        }
+        int Price(CardModel card)=>card.EnergyCost.GetWithModifiers(CostModifiers.All);
         async Task Card<T>(Creature? c=null) where T:CardModel
         {
             var hand=player.PlayerCombatState!.Hand;
@@ -225,6 +235,43 @@ public static partial class ReplayCheck
             await WaitFor(()=>action.State.ToString() is "Finished" or "Canceled","play "+typeof(T).Name);
             Yes("card played",action.State.ToString()=="Finished");
             await Pause(.14);
+        }
+        async Task AimAt(Creature enemy,CardModel card,int expected,int original)
+        {
+            var hand=NCombatRoom.Instance!.Ui.Hand;
+            await Pause(.28);
+            var holder=(NHandCardHolder)hand.GetCardHolder(card)!;
+            var pos=holder.Position;var scale=holder.Scale;
+            var input=NControllerCardPlay.Create(holder);hand.AddChild(input);
+            var node=enemy.GetCreatureNode()!;
+            var target=NTargetManager.Instance;
+            var before=enemy.Monster!.NextMove;
+            int Total()=>node.IntentContainer.GetChildren().OfType<NIntent>()
+                .Select(n=>(AbstractIntent)AccessTools.Field(typeof(NIntent),"_intent").GetValue(n)!)
+                .OfType<AttackIntent>().Sum(a=>a.GetTotalDamage([me],enemy));
+            var on=Callable.From(AccessTools.Method(typeof(NCardPlay),"OnCreatureHover")
+                .CreateDelegate<Action<MegaCrit.Sts2.Core.Nodes.Combat.NCreature>>(input));
+            var off=Callable.From(AccessTools.Method(typeof(NCardPlay),"OnCreatureUnhover")
+                .CreateDelegate<Action<MegaCrit.Sts2.Core.Nodes.Combat.NCreature>>(input));
+            target.Connect(NTargetManager.SignalName.CreatureHovered,on);
+            target.Connect(NTargetManager.SignalName.CreatureUnhovered,off);
+            try {
+                AccessTools.Method(typeof(NCardPlay),"CenterCard").Invoke(input,null);
+                await Pause(.12);
+                target.StartTargeting(TargetType.AnyEnemy,holder.CardNode!,TargetMode.Controller,null,null);
+                target.OnNodeHovered(node);
+                await Pause(.35);
+                Check("hover damage",Total(),expected);
+                target.OnNodeUnhovered(node);target.CancelTargeting();
+                await Pause(.35);
+                Check("restored damage",Total(),original);
+                Yes("forecast doesn't commit",ReferenceEquals(before,enemy.Monster.NextMove));
+            } finally {
+                if(target.IsConnected(NTargetManager.SignalName.CreatureHovered,on))target.Disconnect(NTargetManager.SignalName.CreatureHovered,on);
+                if(target.IsConnected(NTargetManager.SignalName.CreatureUnhovered,off))target.Disconnect(NTargetManager.SignalName.CreatureUnhovered,off);
+                if(GodotObject.IsInstanceValid(input))input.QueueFree();
+                if(GodotObject.IsInstanceValid(holder)){holder.SetTargetPosition(pos);holder.SetTargetScale(scale);}
+            }
         }
         async Task Finish(){
             MarkDrum("FINISH "+room);
@@ -252,6 +299,186 @@ public static partial class ReplayCheck
         foreach(string id in suite.Split('-')){
             Creature b;
             switch(id){
+                case "serpent":
+                    b=await Enter<ReturnSerpentWeak>(id);
+                    await Turn("SLIDE");await Turn("REVERSE");
+                    Check("no permanent coil strength",b.GetPowerAmount<StrengthPower>(),0);
+                    await Turn("BITE");break;
+                case "nest":
+                    b=await Enter<SliderNest>(id);
+                    await Turn();await Turn();await Turn();
+                    await CreatureCmd.Kill(Live().Single(c=>c.Monster is ReturnSerpent));
+                    Yes("only bounce without serpent",Live().All(c=>c.Monster!.NextMove.Id=="BOUNCE_MOVE"));
+                    await Turn();await Turn();break;
+                case "band":
+                    b=await Enter<HitSoundBand>(id);
+                    Check("three in band",Live().Length,3);
+                    await Turn();await Turn();await Turn();break;
+                case "twodrums":
+                    b=await Enter<DrumBeastPair>(id);
+                    await Turn();
+                    Yes("early blue guard",Live().Single(c=>c.Monster is RedDrumBeast).Block>0);
+                    await Turn();await Turn();break;
+                case "orange":
+                    b=await Enter<FruitPack>(id);
+                    var orange=Live().Single(c=>c.Monster!.NextMove.Id=="CLIMB_MOVE");
+                    await Turn();
+                    var cherry=Live().Single(c=>c.Monster is DashCherry);
+                    Check("linked dive",cherry.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,2);
+                    await CreatureCmd.Kill(orange);
+                    Check("unlinked dive",cherry.Monster.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,1);
+                    await Turn();break;
+                case "banana":
+                    b=await Enter<BananaRain>(id);
+                    Check("staggered bananas",Live().Count(c=>c.Monster!.NextMove.Id=="RAIN_MOVE"),1);
+                    await Turn();
+                    int oldBlock=me.Block;
+                    await CreatureCmd.Kill(b);
+                    Check("death block",me.Block-oldBlock,T(13,17));
+                    await Turn();break;
+                case "giant":
+                    b=await Enter<BigDrumDuo>(id);
+                    await Turn();
+                    await CreatureCmd.Kill(Live().Single(c=>c.Monster is not FestivalDrum));
+                    Check("no duo accent",Live().Single().Monster!.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,1);
+                    await Turn();await Turn();break;
+                case "zx":
+                    b=await Enter<KeyPair>(id);
+                    await Turn();
+                    await CreatureCmd.Kill(Live().Single(c=>c.Monster is ZKey));
+                    await Turn("PRESS");await Turn("RELEASE");await Turn("PRESS");break;
+                case "aimhold":
+                    b=await Enter<NotePair>(id);
+                    b=Live().Single(c=>c.Monster is LongNote);
+                    await Turn();
+                    var breaker=await AddHand<StrikeIronclad>();
+                    breaker.DynamicVars.Damage.BaseValue=b.Block+1;
+                    await AimAt(b,breaker,T(12,17),T(30,42));
+                    Yes("holding after cancel",b.HasPower<HoldNotePower>());
+                    await Card<StrikeIronclad>(b);
+                    Yes("hold broken",!b.HasPower<HoldNotePower>());
+                    await Turn();
+                    break;
+                case "aimlane":
+                    b=await Enter<FourKeys>(id);
+                    var killer=await AddHand<StrikeIronclad>();killer.DynamicVars.Damage.BaseValue=250;
+                    Check("two active lanes",Body(b).Get("values").AsInt32Array()[3],T(28,40));
+                    await AimAt(b,killer,0,T(14,20));
+                    await Card<StrikeIronclad>(b);
+                    await Pause(.35);
+                    Check("one lane left this row",Body(Live()[0]).Get("values").AsInt32Array()[3],T(14,20));
+                    await Turn();break;
+                case "aimstack":
+                    b=await Enter<StackedBugFight>(id);
+                    await AimAt(b,await AddHand<StrikeIronclad>(),3*T(4,5),4*T(4,5));
+                    await Card<StrikeIronclad>(b);
+                    Check("one disk lost",b.GetPowerAmount<CircleStackPower>(),3);
+                    await Turn();break;
+                case "knots":
+                    b=await Enter<RattleOniFight>(id);
+                    await Card<StrikePippi>(b);await Card<StrikePippi>(b);await Card<DefendPippi>();
+                    await Turn("OPENING");
+                    await Card<StrikePippi>(b);
+                    await Turn("ROLL");
+                    Check("two knots",b.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,3);
+                    await Card<DefendPippi>();await Card<DefendPippi>();
+                    Check("capped after same color",b.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,2);
+                    await Turn("FINISH");break;
+                case "revive":
+                    b=await Enter<GraveyardPair>(id);
+                    var friend=Live()[1];
+                    await CreatureCmd.Kill(friend);
+                    Check("no instant return",Live().Length,1);
+                    await Turn();
+                    Check("one warning turn",Live().Length,1);
+                    await Turn("RETURN");
+                    Check("partner returns",Live().Length,2);
+                    Yes("only once",Live().All(c=>!c.HasPower<GraveUpdatePower>()));
+                    break;
+                case "fourlife":
+                    b=await Enter<PpyEncounter>(id);
+                    var boss=(Ppy)b.Monster!;
+                    Task HitBoss(int damage)=>CreatureCmd.Damage(ctx,new[]{b},damage,
+                        ValueProp.Unpowered|ValueProp.Unblockable,me,null,null);
+                    async Task EndBeat(string move){
+                        var t=player.PlayerCombatState!.TurnNumber;
+                        CombatManager.Instance.SetReadyToEndTurn(player,canBackOut:false);
+                        await WaitFor(()=>player.PlayerCombatState is {Phase:PlayerTurnPhase.Play} pc &&
+                            pc.TurnNumber>t,"phase turn "+move);
+                        ReportLine("PPY "+boss.NextMove.Id);
+                        Yes("next "+move,boss.NextMove.Id==move);
+                    }
+                    Yes("first life marks a card",b.HasPower<PpyTimingPower>() && !b.HasPower<PpyBanPower>());
+                    await EndBeat("CALIBRATE");
+                    Check("no missed beat strength",b.GetPowerAmount<StrengthPower>(),0);
+                    await EndBeat("WARMUP_STREAM");
+                    Yes("no opening debuffs",!me.HasPower<VulnerablePower>()&&!me.HasPower<FrailPower>()&&!me.HasPower<WeakPower>());
+                    await HitBoss(99999);await EndBeat("TIMING_OPEN");
+                    Yes("empty replay rests",boss.NextMove.Intents.Single() is StunIntent);
+                    Yes("first life clears",!b.HasPower<PpyTimingPower>() && !b.HasPower<PpyBanPower>());
+                    await EndBeat("TIMING_STREAM");
+                    await EndBeat("REPLAY");
+                    await Card<StrikePippi>(b);
+                    var iron=await AddHand<StrikeIronclad>();
+                    iron.DynamicVars.Damage.BaseValue=52;
+                    await Card<StrikeIronclad>(b);
+                    await Card<DefendPippi>();
+                    var echo=boss.NextMove.Intents.OfType<AttackIntent>().Single();
+                    var copied=echo.GetTotalDamage([me],b);
+                    Check("replay selected last attack",copied,5);
+                    int hp=me.CurrentHp,block=me.Block;
+                    await EndBeat("TIMING_HEAVY");
+                    Check("replay matches intent",hp-me.CurrentHp,Math.Max(0,copied-block));
+                    await HitBoss(99999);await EndBeat("SPIN_OPEN");await EndBeat("SPIN_ACCELERATE");
+                    int unit=(int)Math.Ceiling(b.MaxHp*(light?.12m:.15m));
+                    Check("first spin threshold",b.GetPower<PpySpinnerPower>()!.DisplayAmount,unit*3);
+                    await HitBoss(4*unit);
+                    Yes("one hit crosses both",!b.HasPower<PpySpinnerPower>());
+                    await EndBeat("SPIN_FINISH");
+                    Yes("both canceled",boss.NextMove.Intents.Single() is StunIntent);
+                    await EndBeat("SPIN_HEAVY");
+                    await HitBoss(99999);await EndBeat("RANK_OPEN");await EndBeat("RANK_STREAM");
+                    Yes("no shell or drain",!b.HasPower<HardenedShellPower>()&&!b.HasPower<PpyComboDrainPower>());
+                    Check("earlier life top attack gets +1",Price(await AddHand<StrikeIronclad>()),2);
+                    Check("others unchanged",Price(await AddHand<StrikePippi>()),1);
+                    await EndBeat("UNBAN");
+                    Check("expiry",Price(await AddHand<StrikeIronclad>()),1);
+                    // Victory is checked at the end of a queued player action.
+                    if(b.Block>0)await CreatureCmd.LoseBlock(ctx,b,b.Block,me);
+                    await CreatureCmd.SetCurrentHp(b,1);
+                    await Card<StrikePippi>(b);
+                    await WaitFor(()=>!CombatManager.Instance.IsInProgress,"fourth defeat");
+                    return;
+                case "deletefx":
+                    b=await Enter<OffsetFight>(id);
+                    var ui=NCombatRoom.Instance!.Ui;
+                    var song=await AddHand<TheUnforgiving>();
+                    song.BaseReplayCount=1;
+                    int presentations=0;
+                    string[] list=[];
+                    void Observe(Node view){
+                        if(view.Name!="PippiSongDelete")return;
+                        presentations++;
+                        Callable.From(()=>{
+                            if(!GodotObject.IsInstanceValid(view))return;
+                            list=view.Get("songs").AsGodotArray().Select(v=>v.AsGodotArray()[0].AsString()).ToArray();
+                            ReportLine("CHARTS "+string.Join(" / ",list));
+                        }).CallDeferred();
+                    }
+                    ui.ChildEnteredTree+=Observe;
+                    try {
+                        await CardCmd.Exhaust(ctx,await AddHand<DefendPippi>());
+                        Check("ordinary exhaust has no delete",presentations,0);
+                        await Card<TheUnforgiving>();
+                        await Pause(1.3);
+                        Check("one deletion",presentations,1);
+                        Check("distinct songs",list.Distinct().Count(),3);
+                        Yes("own track",list.FirstOrDefault()?.Contains("unforgiving",StringComparison.OrdinalIgnoreCase)==true);
+                        Yes("correct result",light?song.Pile==null:song.Pile?.Type==PileType.Exhaust);
+                        Yes("removed overlay",ui.GetNodeOrNull<Node>("PippiSongDelete")==null);
+                        await WaitFor(()=>player.PlayerCombatState?.Phase==PlayerTurnPhase.Play,"after end turn");
+                    } finally {ui.ChildEnteredTree-=Observe;}
+                    break;
                 case "menufield":
                 {
                     run.SetDominion(ModelDb.Dominion<MainMenuDominion>());
@@ -346,17 +573,19 @@ public static partial class ReplayCheck
                     await Turn("POINT");await CreatureCmd.GainBlock(me,300,ValueProp.Unpowered,null,fast:true);
                     await Turn("STREAM");
                     int fire=Body(b).Get("progress").AsInt32();
-                    Check("fire through block",fire,white?T(3,4):dt||flags.Contains("nc")?3:2);
+                    Check("fully blocked stream",fire,0);
+                    await Turn("FINALE");
+                    Check("no strength for finale",b.GetPowerAmount<StrengthPower>(),0);
+                    await Turn("POINT");
                     if(id=="cursornew"){
                         if(me.Block>0)await CreatureCmd.LoseBlock(ctx,me,me.Block,null);
+                        await CreatureCmd.GainBlock(me,T(5,7),ValueProp.Unpowered,null,fast:true);
+                        await Turn("STREAM");
+                        Check("only leaked hits",Body(b).Get("progress").AsInt32(),white?3:2);
                         await Turn("FINALE");
-                        Check("strength on leak",b.GetPowerAmount<StrengthPower>(),T(3,5));
-                        fire=Body(b).Get("progress").AsInt32();
+                        Check("leaks reset",Body(b).Get("progress").AsInt32(),0);
                     }
-                    await CreatureCmd.GainBlock(me,900,ValueProp.Unpowered,null,fast:true);
-                    await Turn("FINALE",true);
-                    Check("strength on MISS",b.GetPowerAmount<StrengthPower>(),(id=="cursornew"?T(3,5):0)-fire);
-                    await Turn("POINT");break;
+                    break;
                 case "denied":
                     b=await Enter<HungryPlatterFight>(id);
                     await CreatureCmd.Kill(Live()[1]);await Turn("CATCH");await Turn("POUNCE");await Turn("TOSS");
@@ -365,7 +594,7 @@ public static partial class ReplayCheck
                 case "solokey":
                     b=await Enter<FourKeys>(id);await Turn("ROW_1");
                     foreach(var c in Live().Where(c=>c.Monster is not GuardF).ToArray())await CreatureCmd.Kill(c);
-                    await Turn("ROW_2");await Turn("SOLO_LIFT");await Turn("SOLO_TAP");await Turn("SOLO_JACK");break;
+                    await Turn("ROW_2");await Turn("ROW_3");await Turn("ROW_4");await Turn("ROW_5");break;
                 case "bownew":
                     b=await Enter<OuendanFight>(id);await Turn("STOMP");await Turn("CLAP");
                     await Turn("SHOUT");await Turn("STOMP");await Turn("CLAP");
@@ -376,31 +605,58 @@ public static partial class ReplayCheck
                     b=await Enter<AgentsFight>(id);await Turn("POINT");await Turn("DANCE");
                     for(int i=0;i<(white?4:3);i++)await Card<DefendPippi>();
                     Check("pose lit",Body(b).Get("values").AsInt32Array()[1],white?4:3);
-                    await Turn("POSE");Check("pose gained strength",b.GetPowerAmount<StrengthPower>(),T(3,4));
+                    var chaseUI=NCombatRoom.Instance!.Ui.Hand;
+                    var picked=await AddHand<StrikeIronclad>();
+                    await Pause(.22);
+                    int Attacks()=>b.GetCreatureNode()!.IntentContainer.GetChildren().OfType<NIntent>()
+                        .Count(n=>AccessTools.Field(typeof(NIntent),"_intent").GetValue(n) is AttackIntent);
+                    Check("perfect pose leaves main hit",Attacks(),1);
+                    var drag=NControllerCardPlay.Create((NHandCardHolder)chaseUI.GetCardHolder(picked)!);
+                    chaseUI.AddChild(drag);await Pause(.22);
+                    Check("preview breaking pose",Attacks(),2);
+                    drag.QueueFree();await Pause(.25);
+                    Check("putting it back keeps pose",Attacks(),1);
+                    await Turn("POSE");Check("no pose growth",b.GetPowerAmount<StrengthPower>(),0);
                     await Turn("POINT");await Turn("DANCE");await Turn("POSE");break;
                 case "gemnew":
                     b=await Enter<ChirouFight>(id);await Turn("DON");await Turn("RIM");await Turn("CUT");
                     var gems=Body(b).Get("values").AsInt32Array();
                     await CreatureCmd.SetCurrentHp(b,b.MaxHp/2);
                     Check("locked gems",Body(b).Get("values").AsInt32Array()[0],white?4:3);
-                    for(int i=0;i<gems[0];i++)
+                    var attackA=await AddHand<StrikePippi>();var attackB=await AddHand<StrikePippi>();
+                    var defense=await AddHand<DefendPippi>();
+                    Check("two attacks at zero",Price(attackA)+Price(attackB),0);
+                    Check("skill unchanged",Price(defense),1);
+                    await Card<DefendPippi>();
+                    Check("wrong type preserves first gem",Body(b).Get("values").AsInt32Array()[1],0);
+                    int energy=player.PlayerCombatState!.Energy;
+                    await Card<StrikePippi>(b);
+                    Check("charged shown price",player.PlayerCombatState!.Energy,energy);
+                    Check("other strike restored",Price(attackB),1);
+                    var newSkill=await AddHand<DefendPippi>();
+                    Check("new card follows gem",Price(newSkill),0);
+                    await Card<DefendPippi>();
+                    Check("strike now free",Price(attackB),0);
+                    for(int i=2;i<gems[0];i++)
                         if((gems[3]&(1<<i))==0)await Card<StrikePippi>(b);else await Card<DefendPippi>();
-                    await Turn("FACET");Check("perfect gain",b.GetPowerAmount<StrengthPower>(),T(3,5)+(dread?1:0));
+                    Yes("gems removed",!b.HasPower<GemJudgementPower>());
+                    await Turn("FACET");Check("no facet growth",b.GetPowerAmount<StrengthPower>(),0);
                     await Turn("DON");await Turn("RIM");await Turn("CUT");
                     Check("second chart",Body(b).Get("values").AsInt32Array()[0],white?5:4);
                     await Card<StrikePippi>(b);await Turn("FACET");break;
                 case "taikonew":
                     b=await Enter<TaikoFinalFight>(id);
                     await Turn("PAIR");await CreatureCmd.SetCurrentHp(b,b.MaxHp*2/3);
-                    await Turn("ROLL");await Turn("BALLOON");await Turn("CRUSH");await Turn("BASS");
+                    await Turn("ROLL");await Turn("BALLOON");await Turn("CRUSH");
                     await CreatureCmd.SetCurrentHp(b,b.MaxHp/3);
                     await Turn("PAIR");await Turn("ROLL");
                     int pop=Body(b).Get("values").AsInt32Array()[0];
-                    Check("gear three balloon",pop,6+(white?1:0)+(dread?1:0));
+                    Check("gear three balloon",pop,T(44,76)+(white?10:0)+(dread?6:0));
                     await CreatureCmd.GainBlock(b,500,ValueProp.Unpowered,null,fast:true);
-                    for(int i=0;i<pop;i++)await Card<StrikePippi>(b);
+                    for(int i=0;i<16 && b.HasPower<DrumBalloonPower>();i++)await Card<StrikePippi>(b);
+                    Yes("balloon gone",!b.HasPower<DrumBalloonPower>());
                     Check("popped",Body(b).Get("values").AsInt32Array()[1],pop);
-                    await Turn("CRUSH");await Turn("BASS");break;
+                    await Turn("CRUSH");Check("no recovery",b.Monster!.NextMove.Id=="PAIR_MOVE"?1:0,1);break;
                 case "dom":
                     b=await Enter<NotePair>(id);
                     await Turn();
@@ -430,10 +686,10 @@ public static partial class ReplayCheck
                 case "medley":
                     b=await Enter<ModeMedley>(id);Check("four modes",Live().Length,4);
                     Check("hp sum",Live().Sum(c=>c.MaxHp),T(212,390));
-                    await Turn();await Turn();await Turn();break;
+                    await Turn();await Turn();await Turn();await Turn();break;
                 case "mage":
                     b=await Enter<OffsetFight>(id);
-                    foreach(var move in new[]{"EARLY","LATER","LATE","LATE_AGAIN","EARLIER","EARLY_AGAIN"})await Turn(move);break;
+                    foreach(var move in new[]{"EARLY","LATER","LATE","EARLIER","EARLY","LATER"})await Turn(move);break;
                 case "keys":
                     b=await Enter<FourKeys>(id);Check("four lanes",Live().Length,4);
                     for(int i=1;i<=6;i++){await Turn("ROW_"+i);if(i==2)await CreatureCmd.Kill(Live()[1]);}break;

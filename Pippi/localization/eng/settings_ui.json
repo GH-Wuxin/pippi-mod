@@ -19,6 +19,11 @@
   "PIPPI-EXCLUDE_PPY.title": "Never Encounter ppy",
   "PIPPI-EXCLUDE_PPY.hover.desc": "Skip Pippi’s fourth act and proceed to the original ending after Act 3. Applies to new runs. The host decides in multiplayer.",
   "PIPPI-BEATMAP_VOLUME.title": "Beatmap Volume",
+  "PIPPI-BEATMAP_LISTENING.title": "Beatmap Audio Source",
+  "PIPPI-BEATMAP_LISTENING.hover.desc": "Only Me: mute teammates’ tracks. Prefer Mine: hear teammates until you play your own beatmap. Everyone: teammates may also switch your audio. Lock overrides all three. Local audio only.",
+  "PIPPI-BEATMAP_LISTENING.OwnOnly": "Only Me",
+  "PIPPI-BEATMAP_LISTENING.PreferOwn": "Prefer Mine (Default)",
+  "PIPPI-BEATMAP_LISTENING.Everyone": "Everyone",
   "PIPPI-LIGHT_MODE.title": "Pippi Light",
   "PIPPI-LIGHT_MODE.hover.desc": "A more balanced pippi"
 }

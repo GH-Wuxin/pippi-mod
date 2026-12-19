@@ -121,14 +121,20 @@ public sealed class DrumRoll : MochaRelic
 
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
+        bool repeat = !Light && Owner.Character is Character.Pippi;
         if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead ||
-            Revised || !IsBeat(play.Card.Type) || _beats == 3)
+            Revised || !IsBeat(play.Card.Type) || (!repeat && _beats == 3))
             return;
         _beats++;
         InvokeDisplayAmountChanged();
         if (_beats != 3)
             return;
 
+        if (repeat)
+        {
+            _beats = 0;
+            InvokeDisplayAmountChanged();
+        }
         Flash();
         await PlayerCmd.GainEnergy(Light ? 2 : 4, Owner);
         await CardPileCmd.Draw(context, Light ? 3 : 4, Owner);
@@ -184,6 +190,8 @@ public sealed class TwinSticks : MochaRelic
 
     private int _boosted = -1;
     public override Task BeforeCombatStart() { _boosted = -1; return Task.CompletedTask; }
+    internal bool CanBoost(CardModel card, int hits) => hits == 1 && card.Type == CardType.Attack &&
+        card is not Cards.SideToSide && !IsMelted && Revised && _boosted != Turn;
 
     // The normal modifier receives a running hit count, which may already
     // include DT. Check the native, unmodified count without consuming DT.
@@ -192,12 +200,12 @@ public sealed class TwinSticks : MochaRelic
     {
         private static void Postfix(AttackCommand attackCommand, int originalHitCount, ref decimal __result)
         {
-            if (originalHitCount != 1 || attackCommand.CardPlay is not { Card.Type: CardType.Attack } play ||
-                play.Card is Cards.SideToSide || play.Player.GetRelic<TwinSticks>() is not { IsMelted: false } sticks ||
-                !sticks.Revised || sticks._boosted == sticks.Turn) return;
+            if (attackCommand.CardPlay is not { } play || play.Player.GetRelic<TwinSticks>() is not { } sticks ||
+                !sticks.CanBoost(play.Card, originalHitCount)) return;
             sticks._boosted = sticks.Turn;
             __result++;
             sticks.Flash();
+            ChartRules.For(play.Player).RefreshLightPreviews(refreshAttackBonus: true);
         }
     }
 }

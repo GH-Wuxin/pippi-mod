@@ -16,6 +16,8 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Monsters;
 using Pippi.PippiCode.Act4;
@@ -71,7 +73,14 @@ internal static class FastPresentation
         return count;
     }
 
-    internal static void Pace(Node node) => node.SetMeta("pippi_motion_rate", Current.Value?.MotionRate ?? 1f);
+    private static float MotionRate => Current.Value?.MotionRate ?? SaveManager.Instance.PrefsSave.FastMode switch
+    {
+        FastModeType.Instant => 2.25f,
+        FastModeType.Fast => 1.55f,
+        _ => 1f
+    };
+
+    internal static void Pace(Node node) => node.SetMeta("pippi_motion_rate", MotionRate);
     internal static float OopartSpacing => Current.Value is { } play ? .065f * play.Scale : 0;
     internal static Task Windup(float fast, float normal) => Current.Value is { } play
         ? Short(fast, normal, .11f * play.Scale, false, default) : Cmd.CustomScaledWait(fast, normal);
@@ -111,9 +120,15 @@ internal static class FastPresentation
     [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
     private static class HitCount
     {
-        private static void Prefix(int ____hitCount)
+        private static void Prefix(AttackCommand __instance, int ____hitCount, bool ____playOnEveryHit,
+            bool ____shouldPlayAnimation, float[] ____waitBeforeHit, ref float ____attackerAnimDelay)
         {
-            if (Current.Value is { } p) p.Hits = Math.Max(1, ____hitCount);
+            var play = Current.Value;
+            if (play != null) play.Hits = Math.Max(1, ____hitCount);
+            if (!____shouldPlayAnimation || __instance.Attacker?.Player?.Character is not Pippi ||
+                ____waitBeforeHit.Any(t => t > 0)) return;
+            PippiSignatureAttack.Schedule(__instance, ____hitCount, ____playOnEveryHit, MotionRate,
+                play == null ? null : Math.Min(.088f, play.Beat * .58f) * play.Scale, ref ____attackerAnimDelay);
         }
     }
 

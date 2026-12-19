@@ -14,14 +14,18 @@ public sealed class GripTape() : PippiCard(1, CardType.Skill, CardRarity.Common,
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(12)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>()];
+        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
+        if (!Light)
+        {
+            await PowerCmd.Apply<MegaCrit.Sts2.Core.Models.Powers.BlurPower>(context, Owner.Creature, 1, Owner.Creature, this);
+            return;
+        }
         var owner = Owner.Creature;
-        if (owner.HasPower<ComboPower>() && !owner.HasPower<GripTapePower>() &&
-            Owner.PlayerCombatState is { } state && (Light || !PippiTurnBonuses.For(state).InjuryComboPenaltyUsed))
+        if (owner.HasPower<ComboPower>() && !owner.HasPower<GripTapePower>())
             await PowerCmd.Apply<GripTapePower>(context, owner, 1, owner, this);
     }
 

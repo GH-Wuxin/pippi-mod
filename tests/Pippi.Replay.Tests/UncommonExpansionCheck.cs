@@ -67,7 +67,7 @@ public static partial class ReplayCheck
                 if (count > 0) await Add<DefendPippi>(PileType.Exhaust);
                 int hits = Hits();
                 await Play<Reupload>(upgrade: count == 4);
-                Check("Reupload exhaust pile " + count, Hits() - hits, 1 + Math.Min(3, count));
+                Check("Reupload exhaust pile " + count, Hits() - hits, 1 + (light ? Math.Min(3, count) : count));
             }
 
             // The opening Dread encounter can leave Frail on the player and
@@ -112,7 +112,7 @@ public static partial class ReplayCheck
             await Add<WaitForApproach>();
             block = Owner.Block;
             await Play<SliderTail>(upgrade: true);
-            Check("Two retained cards max", Owner.Block - block, light ? 12 : 20);
+            Check("Three retained cards in hand", Owner.Block - block, light ? 12 : 30);
 
             await EmptyHand();
             var original = player.Deck.Cards.First(c => c is StrikePippi && c.IsUpgradable);
@@ -186,29 +186,36 @@ public static partial class ReplayCheck
             await ManualBalance(await Add<MuscleMemory>());
             await ManualBalance(await Add<StrikePippi>());
             Check("Manual play alone never triggers Muscle Memory", Bpm, 120);
-            // One manual hit has already spent one of the three guard slots.
             block = Owner.Block;
             await CreatureCmd.Damage(_context, Enemy, 1, ValueProp.Unpowered, Owner);
             Check("Unpowered Spun Out-style damage gives no guard", Owner.Block - block, 0);
+            before = Hits();
             await Play<Reupload>(extra: 1);
-            Check("Eight hits use only remaining two slots", Owner.Block - block, light ? 4 : 8);
-            Check("One Auto + Replay gives BPM once", Bpm, 120 + (light ? 25 : 40));
+            Check("Hit Sound on automatic hits", Owner.Block - block, light ? 4 : (Hits() - before) * 4);
+            Check("Memory on Auto and Replay", Bpm, 120 + (light ? 25 : 2 * 40));
+            if (!light) await SetBpm(120);
             await Play<HitSound>(upgrade: true);
             await Play<MuscleMemory>(upgrade: true);
+            before = Hits();
+            if (!light) block = Owner.Block;
             await Play<Reupload>();
-            Check("Adding a stack never refreshes HitSound", Owner.Block - block, light ? 4 : 8);
-            Check("Adding a stack never refreshes Memory", Bpm, 120 + (light ? 25 : 40));
+            Check("Stacked Hit Sound on the next attack", Owner.Block - block, light ? 4 : (Hits() - before) * 9);
+            Check("Stacked Memory excludes itself", Bpm, 120 + (light ? 25 : 40 + 40 + 60));
 
             await AdvanceBalance();
             await EmptyHand();
             await SetBpm(120);
             var repeat = await Add<Reupload>();
             repeat.BaseReplayCount = 1;
+            if (!light) SetReviewedCombo(0);
             block = Owner.Block;
+            before = Hits();
             await ManualBalance(repeat);
-            Check("New turn: manual Replay spends one combined Memory slot", Bpm, 120 + (light ? 60 : 100));
-            Check("New turn: three combined guards", Owner.Block - block, light ? 15 : 27);
+            Check("Only the replay of a manual attack pays Memory", Bpm, 120 + (light ? 60 : 100));
+            Check("Stacked guards next turn", Owner.Block - block, light ? 15 : (Hits() - before) * 9);
 
+            // Test the BPM floor without Memory refilling it after each automatic Offset Shift.
+            if (!light) await PowerCmd.Remove<MuscleMemoryPower>(Owner);
             await PowerCmd.Apply<FreedomDivePower>(_context, Owner, 1, Owner, null);
             await SetBpm(251);
             int vulnerable = Enemy.GetPowerAmount<VulnerablePower>();

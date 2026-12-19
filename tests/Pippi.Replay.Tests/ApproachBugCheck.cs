@@ -71,7 +71,7 @@ public static partial class ReplayCheck
             Check("visible attacks including extra", hits.Length, attacks);
             Check("rendered intent nodes", c.GetCreatureNode()!.IntentContainer.GetChildCount(),
                 m.Intents.Count + Math.Max(0, attacks - 1));
-            if (hits.Length > 0) Check("main attack with Strength", hits[0].GetTotalDamage([player.Creature], c), firstDamage);
+            if (hits.Length > 0) Check("main attack with Vigor", hits[0].GetTotalDamage([player.Creature], c), firstDamage);
         }
         async Task<Creature[]> Enter(EncounterModel encounter, int mask)
         {
@@ -118,11 +118,11 @@ public static partial class ReplayCheck
             await Turn();
             Intent(solo, "CLOSE_MOVE", 0);
             await Turn();
-            Check("normal charge", solo.GetPowerAmount<StrengthPower>(), 2);
+            Check("normal charge", solo.GetPowerAmount<VigorPower>(), 2);
             Check("ring seated after charge", solo.GetCreatureNode()!.Body.Get("charged").AsBool() ? 1 : 0, 1);
             Intent(solo, "PERFECT_MOVE", 1, heavy + 2);
             await Turn();
-            Intent(solo, "TAP_MOVE", 1, tap + 2);
+            Intent(solo, "TAP_MOVE", 1, tap);
             Check("ring reopens after 300", solo.GetCreatureNode()!.Body.Get("charged").AsBool() ? 1 : 0, 0);
             await Finish(solo);
             take = "";
@@ -146,19 +146,19 @@ public static partial class ReplayCheck
             await Turn();
             Check(speed + " first turn after starting Block", hp - player.Creature.CurrentHp,
                 Math.Max(0, tap * (light ? 2 : 1) - block));
-            Check("whitecar charge", right.GetPowerAmount<StrengthPower>(), 4);
+            Check("whitecar charge", right.GetPowerAmount<VigorPower>(), 4);
             Intent(left, "CLOSE_MOVE", 0);
             Intent(right, "PERFECT_MOVE", 2, heavy + 4);
             hp = player.Creature.CurrentHp;
             block = player.Creature.Block;
             await Turn();
-            Check("300 followed by tap", hp - player.Creature.CurrentHp, Math.Max(0, heavy + tap + 8 - block));
-            Check("left charge only once", left.GetPowerAmount<StrengthPower>(), 4);
+            Check("300 followed by tap", hp - player.Creature.CurrentHp, Math.Max(0, heavy + tap + 4 - block));
+            Check("left charge only once", left.GetPowerAmount<VigorPower>(), 4);
             Intent(left, "PERFECT_MOVE", light ? 1 : 2, heavy + 4);
-            Intent(right, "TAP_MOVE", light ? 1 : 2, tap + 4);
+            Intent(right, "TAP_MOVE", light ? 1 : 2, tap);
             await Finish(left);
             Check("survivor keeps number", right.GetCreatureNode()!.Visuals.GetNode<Node2D>("%Visuals").Get("number").AsInt32(), 2);
-            Intent(right, "TAP_MOVE", light ? 1 : 2, tap + 4);
+            Intent(right, "TAP_MOVE", light ? 1 : 2, tap);
             await Finish(right);
             take = "";
             await Pause(.8);

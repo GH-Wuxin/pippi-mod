@@ -236,9 +236,10 @@ public static partial class ReplayCheck
                 await CreatureCmd.LoseBlock(_context,enemy,enemy.Block,null);
                 await CreatureCmd.SetCurrentHp(enemy,1);
             }
+            int ppBefore=LightPpBalance(player);
             var finisher = await Add<FullScreenJump>();
             if (!finisher.TryManualPlay(null)) throw new InvalidOperationException("Could not play the winning attack");
-            await WaitFor(()=>firstRoom.ExtraRewards.ContainsKey(player),"First victory and pp reward");
+            await WaitFor(()=>LightPpBalance(player)>ppBefore,"First victory and pp reward");
             await RunManager.Instance.EnterRoomDebug(RoomType.Monster,MapPointType.Monster,ModelDb.Encounter<BowlbugsWeak>().ToMutable(),false);
             await WaitFor(()=>CombatManager.Instance.IsInProgress && State.Phase==PlayerTurnPhase.Play,"Second Light fight");
             start=State.Energy;

@@ -34,8 +34,4 @@ public sealed class FullComboPower : PippiPower
         Flash();
         await PowerCmd.Apply<StrengthPower>(context, Owner, 1, Owner, null);
     }
-
-    public override decimal ModifyMaxEnergy(Player player, decimal energy) =>
-        player == Owner.Player && !LightMode.For(player) && PippiFight.For(Owner)?.FullComboUnlocked == true
-            ? energy + 2 : energy;
 }

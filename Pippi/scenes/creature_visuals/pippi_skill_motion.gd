@@ -7,7 +7,7 @@ const Cue = Profiles.Cue
 const STAND := [&"bend_knees", 0.0, -4.0, 5.0, -1.0]
 const RISE := [&"lower_hands", 0.0, -2.0, 2.0, 0.0]
 const AUTO_EXIT := [[&"offer", 0, -48, 2, -6], [&"gather", 0, -29, 2, -4], [&"brace_open", 0, -11, 1, -1]]
-const REST_FRAMES := {&"cast": 78.0, &"block": 66.0, &"tap": 58.0, &"arc": 58.0,
+const REST_FRAMES := {&"cast": 78.0, &"block": 66.0, &"guard": 66.0, &"tap": 58.0, &"arc": 58.0,
 	&"hop": 58.0, &"hurt": 52.0, &"power": 94.0}
 
 var kind := 0

@@ -17,9 +17,9 @@ namespace Pippi.PippiCode.Cards;
 public sealed class RestSlider() : PippiCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [] : [HoverTipFactory.FromPower<BufferPower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [] : [HoverTipFactory.FromPower<BufferPower>()];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PowerVar<BufferPower>("Buffer", 3), new DynamicVar("Bpm", 40)];
+        [new PowerVar<BufferPower>("Buffer", 3)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -27,12 +27,10 @@ public sealed class RestSlider() : PippiCard(2, CardType.Power, CardRarity.Uncom
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await PowerCmd.Apply<BufferPower>(context, Owner.Creature, DynamicVars["Buffer"].BaseValue, Owner.Creature, this);
-        await GainBpm(context, DynamicVars["Bpm"].IntValue);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars["Buffer"].UpgradeValueBy(1);
-        DynamicVars["Bpm"].UpgradeValueBy(20);
     }
 }

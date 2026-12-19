@@ -20,13 +20,15 @@ public sealed class WootingKeyboard : PippiRelic
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
         Creature? applier, CardModel? cardSource)
     {
-        const int threshold = 260;
-        if (power is not BpmPower || power.Owner != Owner.Creature || !LightMode.For(Owner) || IsMelted ||
-            Owner.Creature.IsDead || amount <= 0 || power.Amount < threshold || power.Amount - amount >= threshold)
-            return Task.CompletedTask;
-
+        if (power is not BpmPower || power.Owner != Owner.Creature || IsMelted ||
+            Owner.Creature.IsDead || amount <= 0) return Task.CompletedTask;
+        int before = Math.Max(0, power.Amount - (int)amount);
+        int crossed = LightMode.For(Owner)
+            ? (before < 260 && power.Amount >= 260 ? 1 : 0)
+            : power.Amount / 100 - Math.Max(BpmPower.StartingBpm, before) / 100;
+        if (crossed <= 0) return Task.CompletedTask;
         Flash();
-        return PlayerCmd.GainEnergy(1, Owner);
+        return PlayerCmd.GainEnergy(crossed, Owner);
     }
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)

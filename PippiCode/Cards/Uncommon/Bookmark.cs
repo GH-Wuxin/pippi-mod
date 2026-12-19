@@ -14,20 +14,17 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Bookmark() : PippiCard(3, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class Bookmark() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    public override bool GainsBlock => !Light;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new BlockVar(28, ValueProp.Move), new CardsVar(3), new DynamicVar("Percent", 50)];
+        [new DynamicVar("Percent", 50)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);
-        await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
         if (play.Target is { IsHittable: true } target)
             await PowerCmd.Apply<BookmarkPower>(context, target, DynamicVars["Percent"].BaseValue, Owner.Creature, this);
     }

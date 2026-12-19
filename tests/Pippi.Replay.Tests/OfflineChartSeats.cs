@@ -26,7 +26,8 @@ public static partial class ReplayCheck
         foreach(var prm in __originalMethod.GetParameters())
             if(__args[prm.Position] is IEnumerable<Player> source && source.Count()==1)
             {
-                var second=Player.CreateForNewRun<Ironclad>(UnlockState.all,2);
+                var second=System.Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE") is "light-pp-experience-pair" or "light-music-mixed-host" or "light-pair-guard-r3-bancho"
+                    ? Player.CreateForNewRun<Pippi.PippiCode.Character.Pippi>(UnlockState.all,2) : Player.CreateForNewRun<Ironclad>(UnlockState.all,2);
                 var pair=new[] {source.Single(),second};
                 if(prm.ParameterType.IsInstanceOfType(pair)) __args[prm.Position]=pair;
                 else if (prm.ParameterType.IsInstanceOfType(pair.ToList())) __args[prm.Position]=pair.ToList();

@@ -230,6 +230,19 @@ public static partial class ReplayCheck
         await CreatureCmd.SetMaxHp(player.Creature, 50_000_000);
         await CreatureCmd.Heal(player.Creature, 50_000_000);
 
+        var hand = NCombatRoom.Instance!.Ui.Hand;
+        async Task CheckMark()
+        {
+            await WaitFor(() => hand.FindChild("Pippi300Target", true, false) is Node2D { Visible: true },
+                "300 places its number over the local hand");
+            var targetMarker = hand.GetNode<Node2D>("Pippi300Target");
+            Check("300 displays the requested play number",
+                targetMarker.GetNode<Label>("Beat").Text == boss.GetPower<PpyTimingPower>()!.DisplayAmount.ToString() ? 1 : 0, 1);
+            Check("The approach circle has a drawable area",
+                targetMarker.GetNode<Control>("Approach").Size.X > 0 && targetMarker.GetNode<Control>("Approach").Size.Y > 0 ? 1 : 0, 1);
+            Check("Only one card has the pink rim", hand.FindChildren("Pippi300Rim", "TextureRect", true, false).Count, 1);
+        }
+        if (!wc) await CheckMark();
         Check("Opening !ban scope", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         if (wc) Check("Whitecar opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 108);
         await Hurt(100000);
@@ -288,7 +301,7 @@ public static partial class ReplayCheck
             Check("Opening heal", boss.CurrentHp, boss.MaxHp * 65 / 100);
             await Opening("WARMUP_FINISH");
             Check("Opening Ritual", boss.GetPowerAmount<RitualPower>(), 4);
-            Check("!ban is active on the first bar", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+            Check("!ban is active on the first bar", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
             await PowerCmd.Decrement(boss.GetPower<ArtifactPower>()!);
         }
         await PowerCmd.Apply<StrengthPower>(context, boss, 7, boss, null);
@@ -328,17 +341,10 @@ public static partial class ReplayCheck
         }
         int contactsBeforeStream = performance.Get("_contacts").AsInt32();
         int beatsBeforeStream = performance.Get("_beats").AsInt32();
-        Check("Timing and !ban appear on the first action", boss.HasPower<PpyTimingPower>() && boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        Check("Only Whitecar retains timing in replay", boss.HasPower<PpyTimingPower>() ? 1 : 0, wc ? 1 : 0);
+        Check("Only Whitecar forces a turn end", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         // NCard itself is zero-sized. Check the visible cue, not only the power on ppy.
-        var hand = NCombatRoom.Instance!.Ui.Hand;
-        await WaitFor(() => hand.FindChild("Pippi300Target", true, false) is Node2D { Visible: true },
-            "300 places its number over the local hand");
-        var targetMarker = hand.GetNode<Node2D>("Pippi300Target");
-        Check("300 displays the requested play number",
-            targetMarker.GetNode<Label>("Beat").Text == boss.GetPower<PpyTimingPower>()!.DisplayAmount.ToString() ? 1 : 0, 1);
-        Check("The approach circle has a drawable area",
-            targetMarker.GetNode<Control>("Approach").Size.X > 0 && targetMarker.GetNode<Control>("Approach").Size.Y > 0 ? 1 : 0, 1);
-        Check("Only one card has the pink rim", hand.FindChildren("Pippi300Rim", "TextureRect", true, false).Count, 1);
+        if (wc) await CheckMark();
         var attack = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
         attack.DynamicVars.Damage.BaseValue = decimal.Floor(boss.MaxHp * 0.78m);
         await CardPileCmd.AddGeneratedCardToCombat(attack, PileType.Hand, player);
@@ -346,6 +352,11 @@ public static partial class ReplayCheck
         manager.ActionQueueSynchronizer.RequestEnqueue(action);
         await WaitFor(() => action.State.ToString() is "Finished" or "Canceled", "!ban test card resolves");
         ReportLine($"Threshold play {action.State}, HP {boss.CurrentHp}/{boss.MaxHp}, turn {player.PlayerCombatState!.TurnNumber}, next {ppy.NextMove.Id}");
+        if (!wc)
+        {
+            Check("Crossing lines preserves player control", ppy.NextMove.Id == "TIMING_STREAM" ? 1 : 0, 1);
+            await MoveTo("REPLAY");
+        }
         await WaitFor(() => player.PlayerCombatState!.TurnNumber > 3 && ppy.NextMove.Id == "REPLAY" &&
             player.PlayerCombatState.Phase == PlayerTurnPhase.Play, "threshold attack resolves and !ban advances once");
         Check("A single attack crosses both lines and leaves the boss alive", boss.CurrentHp * 3 <= boss.MaxHp && boss.IsAlive ? 1 : 0, 1);
@@ -357,7 +368,7 @@ public static partial class ReplayCheck
         await WaitFor(() => hand.FindChild("Pippi300Target", true, false) == null &&
             hand.FindChild("Pippi300Rim", true, false) == null, "300 clears the marker and rim after the phase change");
         Check("Third bar has the approved HP", boss.MaxHp, light ? 500 : 1400);
-        Check("!ban survives into the spinner", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        Check("!ban survives into the spinner", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         int inherited = boss.GetPowerAmount<RitualPower>();
         if (wc) Check("A missed beat grants persistent Ritual", inherited >= 14 ? 1 : 0, 1);
         await MoveTo("SPIN_ACCELERATE");
@@ -385,13 +396,13 @@ public static partial class ReplayCheck
         await MoveTo("RANK_OPEN");
         int expectedFinal = light ? 600 : 1700;
         if (wc) Check("Spinner Ritual survives", boss.GetPowerAmount<RitualPower>(), inherited + 25);
-        Check("!ban persists into the final bar", boss.HasPower<PpyBanPower>() ? 1 : 0, 1);
+        Check("!ban persists into the final bar", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         Check("Final bar has the approved HP", boss.MaxHp, expectedFinal);
         if (player.GetRelic<BanchoKick>() == null)
             await RelicCmd.Obtain<BanchoKick>(player);
         await MoveTo("RANK_STREAM");
-        Check("Kick doubles the Hardened Shell limit", boss.GetPowerAmount<HardenedShellPower>(), (int)(expectedFinal * (wc ? .16m : .4m)));
-        Check("Kick halves the Combo drain", boss.GetPowerAmount<PpyComboDrainPower>(), wc ? 75 : light ? 25 : 50);
+        Check("No Hardened Shell", boss.GetPowerAmount<HardenedShellPower>(), 0);
+        Check("No passive Combo drain", boss.GetPowerAmount<PpyComboDrainPower>(), 0);
         await PlayStrike(11);
         Check("Attack damage is recorded during the final phase", boss.CurrentHp < boss.MaxHp ? 1 : 0, 1);
         if (wc) await PowerCmd.Apply<ArtifactPower>(context, player.Creature, 20, player.Creature, null);
@@ -406,14 +417,14 @@ public static partial class ReplayCheck
         var penaltyPreview = combat.CreateCard(ModelDb.Card<StrikeIronclad>(), player);
         await CardPileCmd.AddGeneratedCardToCombat(penaltyPreview, PileType.Hand, player);
         Check("!unban applies a player debuff", penalty != null ? 1 : 0, 1);
-        Check("!unban doubles the recorded Attack's cost", penaltyPreview.EnergyCost.GetWithModifiers(CostModifiers.All), 2);
+        Check("!unban adds one to the recorded Attack's cost", penaltyPreview.EnergyCost.GetWithModifiers(CostModifiers.All), 2);
         var penaltyText = penalty?.SmartDescription;
         if (penaltyText != null)
             penalty!.DynamicVars.AddTo(penaltyText);
         Check("!unban names the affected card", penaltyText?.GetFormattedText().Contains(penaltyPreview.Title) == true ? 1 : 0, 1);
         if (wc)
         {
-            Check("Penalty percentage", penalty!.DynamicVars["Percent"].IntValue, 30);
+            Check("Unaffected attack damage", (int)penalty!.ModifyDamageMultiplicative(boss, 10, ValueProp.Move, player.Creature, penaltyPreview, null), 1);
             int strength = boss.GetPowerAmount<StrengthPower>();
             Check("Heavy base plus native Strength", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!() + strength,
                 strength * boss.GetPowerAmount<RitualPower>() * 10);
@@ -422,7 +433,9 @@ public static partial class ReplayCheck
         Check("!unban expires at the end of its player turn", player.Creature.HasPower<PpyScorePenaltyPower>() ? 1 : 0, 0);
         await MoveTo("RANK_SHIELD");
         await MoveTo("RANK_REPEAT");
-        Check("The final shield obeys the Kick reduction", boss.Block, wc ? 50 : (expectedFinal + 1) / 2);
+        // Light Kick is now an active card recovery relic. Only passive Kick halves Block.
+        int shield = wc ? 100 : light ? 38 : 70;
+        Check("The final shield reflects this mode's Kick", boss.Block, light ? shield : (shield + 1) / 2);
         if (wc)
         {
             Check("Final shield grants Intangible", boss.HasPower<IntangiblePower>() ? 1 : 0, 1);
@@ -430,12 +443,6 @@ public static partial class ReplayCheck
             Check("Intangible expires after protecting one player turn", boss.HasPower<IntangiblePower>() ? 1 : 0, 0);
             Check("Repeated Ritual with Kick", boss.GetPowerAmount<RitualPower>(), inherited + 27);
             await VerifyFinalExtras(ppy, player, context);
-        }
-        int shell = boss.GetPowerAmount<HardenedShellPower>();
-        while (boss.CurrentHp > shell)
-        {
-            await Hurt(100000);
-            await MoveTo(null);
         }
         await CreatureCmd.LoseBlock(context, boss, boss.Block, null);
         // Watch the same sprite from the killing blow through the exit.

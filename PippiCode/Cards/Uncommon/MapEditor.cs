@@ -8,21 +8,18 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class MapEditor() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class MapEditor() : PippiCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => Light;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(10), new DynamicVar("Edits", 2)];
+        [new DynamicVar("Edits", 2)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
-        if (!PippiBalance.IsManual(play)) return;
-
         // Upgrade only the live hand instance. Never dereference DeckVersion
         // or OriginalCard: permanent upgrades are reserved for other effects.
         bool Eligible(CardModel card) => card != this && card.Owner == Owner &&
@@ -42,7 +39,6 @@ public sealed class MapEditor() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
 
     protected override void UpgradeStandard()
     {
-        DynamicVars.Block.UpgradeValueBy(4);
         DynamicVars["Edits"].UpgradeValueBy(1);
     }
 }

@@ -33,11 +33,25 @@ public static partial class ReplayCheck
             await ManualBalance(tape);
             Check("Adds Block over starter Block", Owner.Block - startBlock, frail ? printed * 3 / 4 : printed);
             Check("No free Combo", ComboAmount, startCombo);
+            if (!light)
+            {
+                Check("No injury protection needed", Protection(), 0);
+                Check("Normal Grip Tape carries Block", Owner.GetPowerAmount<BlurPower>(), 1);
+                await CreatureCmd.Damage(_context, Owner, 1, piercing, Enemy);
+                Check("Normal injury never spends Combo", ComboAmount, startCombo);
+                await PowerCmd.Remove<FrailPower>(Owner);
+                int initial = Owner.Block;
+                await Play<GripTape>(true, extra:1);
+                Check("Upgraded Grip Tape replay", Owner.Block-initial, 32);
+                await AdvanceBalance();
+                Check("Guard survived turn start",Owner.Block>0 ? 1 : 0,1);
+                return;
+            }
             Check("Protection with starting Block", Protection(), 1);
             await CreatureCmd.Damage(_context, Owner, 1, ValueProp.Unpowered, Enemy);
             Check("Blocked hit leaves protection intact", Protection(), 1);
             await PowerCmd.Remove<FrailPower>(Owner);
-            // The normal 150 BPM opening awards Dexterity. Isolate the upgraded card's own Block.
+            // Isolate the upgraded card’s own Block.
             ReportLine("Opening Dexterity: " + Owner.GetPowerAmount<DexterityPower>());
             await PowerCmd.Remove<DexterityPower>(Owner);
             int beforeReplay = Owner.Block;
@@ -254,7 +268,7 @@ public static partial class ReplayCheck
             int before = Owner.Block, targetHp = Enemy.CurrentHp;
             await Play<SnapStop>(extra: 1);
             Check("Snap Stop peak on both hits", targetHp - Enemy.CurrentHp, light ? 20 : 36);
-            Check("Snap Stop half growth only once", Owner.Block - before, light ? 10 : 15);
+            Check("Snap Stop has no hidden growth", Owner.Block - before, light ? 10 : 14);
         }
     }
 }

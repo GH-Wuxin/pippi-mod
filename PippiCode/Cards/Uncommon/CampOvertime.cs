@@ -13,12 +13,12 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class CampOvertime() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class CampOvertime() : PippiCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new CardsVar(3), new DynamicVar("Discount", 40)];
+        [new CardsVar(1), new DynamicVar("Discount", 40)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
@@ -35,6 +35,5 @@ public sealed class CampOvertime() : PippiCard(1, CardType.Skill, CardRarity.Unc
     protected override void UpgradeStandard()
     {
         DynamicVars["Discount"].UpgradeValueBy(20);
-        DynamicVars.Cards.UpgradeValueBy(1);
     }
 }

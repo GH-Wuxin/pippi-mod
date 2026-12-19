@@ -15,25 +15,29 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DeleteBeatmap() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override bool GainsBlock => !Light;
+    protected override bool IsPlayable => !Light || CombatState is null ||
+        Owner.PlayerCombatState?.Hand.Cards.Any(card => card != this) == true;
+    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new CardsVar(2), new DynamicVar("ExhaustCount", 1), new GrowthBlockVar(8)];
+        [new CardsVar(2)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["ExhaustCount"].IntValue);
-        await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.DeleteBeatmap));
+        foreach (var card in Owner.PlayerCombatState!.Hand.Cards
+            .Where(c => c.Type is CardType.Status or CardType.Curse).ToArray())
+        {
+            if (card.Pile?.Type != PileType.Hand) continue;
+            using var visual = PippiSkillDisplay.TrackExhaust(card, SkillStyle.DeleteBeatmap);
+            await CardCmd.Exhaust(choiceContext, card);
+        }
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars.Cards.UpgradeValueBy(1);
-        DynamicVars["ExhaustCount"].UpgradeValueBy(1);
-        DynamicVars.Block.UpgradeValueBy(4);
     }
 }

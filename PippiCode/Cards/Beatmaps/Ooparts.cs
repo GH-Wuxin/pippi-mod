@@ -14,8 +14,9 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(10, ValueProp.Move),
-        new DynamicVar("Times", 5)];
+    protected override IEnumerable<DynamicVar> StandardVars => Light
+        ? [new DamageVar(9, ValueProp.Move), new DynamicVar("Times", 2)]
+        : [new DamageVar(20, ValueProp.Move)];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         HoverTipFactory.FromPowerWithPowerHoverTips<OopartPower>(Light ? 3 : 7);
@@ -37,6 +38,7 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
             int loss = OopartPower.Loss(Light, enemy.GetPowerAmount<OopartPower>());
             if (loss > 0)
                 await PowerCmd.Apply<OopartPower>(context, enemy, loss, Owner.Creature, this);
+            if (!Light) continue;
             // Resolve stat loss first. Remaining Artifact must still intercept
             // each individual application, in the original alternating order.
             int times = DynamicVars["Times"].IntValue;
@@ -63,6 +65,5 @@ public sealed class Ooparts() : BeatmapCard(1, CardType.Attack, CardRarity.Rare,
     protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(10);
-        DynamicVars["Times"].UpgradeValueBy(2);
     }
 }

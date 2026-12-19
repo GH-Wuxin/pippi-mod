@@ -29,6 +29,8 @@ internal static class LightText
             "PIPPI-READY_POWER.smartDescription",
             "PIPPI-GRIP_TAPE_POWER.description",
             "PIPPI-GRIP_TAPE_POWER.smartDescription",
+            "PIPPI-CHIMERA_POWER.description",
+            "PIPPI-CHIMERA_POWER.smartDescription",
             "PIPPI-PRAYER_POWER.description",
             "PIPPI-PRAYER_POWER.smartDescription",
             "PIPPI-FREEDOM_DIVE_POWER.description",
@@ -61,6 +63,12 @@ internal static class LightText
             "PIPPI-KEY_SEQUENCE_POWER.smartDescription",
             "PIPPI-MOD_FORM_POWER.description",
             "PIPPI-MOD_FORM_POWER.smartDescription",
+            "PIPPI-COMPOSE_POWER.description",
+            "PIPPI-COMPOSE_POWER.smartDescription",
+            "PIPPI-BACKHAND_FLICK_POWER.description",
+            "PIPPI-BACKHAND_FLICK_POWER.smartDescription",
+            "PIPPI-SPUN_OUT_MOD_POWER.description",
+            "PIPPI-SPUN_OUT_MOD_POWER.smartDescription",
             "PIPPI-PEN_DEFENSE_POWER.description",
             "PIPPI-PEN_DEFENSE_POWER.smartDescription",
             "PIPPI-PERFECT_MOD_POWER.description",
@@ -118,6 +126,10 @@ internal static class LightText
             "PIPPI-RETRY_RELIC.description",
             "PIPPI-SAYO_KEYPAD.description",
             "PIPPI-TABLET_STYLUS.description",
+        },
+        ["potions"] = new(StringComparer.Ordinal)
+        {
+            "PIPPI-SPECIAL727.description", "PIPPI-WELCOME_TO_OSU.description", "PIPPI-OSU_DIRECT.description",
         },
         ["gameplay_ui"] = new(StringComparer.Ordinal)
         {

@@ -24,7 +24,6 @@ public sealed class HungryPlatter : HiveEliteActor
         CombatState.Enemies.FirstOrDefault(c => c.IsAlive && c.Monster is HangingCherry)?.Monster as HangingCherry;
     internal bool HasFruit => Fruit != null;
     protected override int Progress => fed ? 2 : HasFruit ? 1 : 0;
-    internal override int GainAfter(string id) => id == "CATCH_MOVE" && HasFruit ? Values.MealGain : 0;
 
     public override async Task BeforeCombatStart()
     {
@@ -47,9 +46,9 @@ public sealed class HungryPlatter : HiveEliteActor
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
     {
         var eat = new MoveState("CATCH_MOVE", Catch, One(Values.Catch), new BuffIntent());
-        var leap = new MoveState("POUNCE_MOVE", t => Attack(t, "pounce", Values.Pounce(fed), Values.Bites(fed),
-            i => "pounce" + (i + 1)), Difficulty.TempoForecast.Counted(() => Values.Pounce(fed), () => Values.Bites(fed)));
-        var toss = new MoveState("TOSS_MOVE", Toss, new DefendIntent(), new BuffIntent(), new SummonIntent());
+        var leap = new MoveState("POUNCE_MOVE", t => Attack(t, "pounce", Values.Pounce, Values.Bites(fed),
+            i => "pounce" + (i + 1)), Difficulty.TempoForecast.Counted(() => Values.Pounce, () => Values.Bites(fed)));
+        var toss = new MoveState("TOSS_MOVE", Toss, new DefendIntent(), new SummonIntent());
         var graze = new MoveState("GRAZE_MOVE", t => Attack(t, "graze", Values.Graze), One(Values.Graze));
         eat.FollowUpState = leap;
         leap.FollowUpState = toss;
@@ -57,6 +56,8 @@ public sealed class HungryPlatter : HiveEliteActor
         return new MonsterMoveStateMachine([eat, leap, toss, graze], eat);
     }
 
+    internal override IReadOnlyList<AbstractIntent> DisplayIntents(MoveState move)=>
+        move.Id=="CATCH_MOVE" && !HasFruit ? [One(Values.Catch)] : move.Intents;
     private async Task Catch(IReadOnlyList<Creature> targets)
     {
         var marked = Fruit;
@@ -73,20 +74,20 @@ public sealed class HungryPlatter : HiveEliteActor
             await CreatureCmd.Escape(marked.Creature);
             fed = true;
             Sync(Stage);
-            await Strength(Creature, Values.MealGain);
+            await RemoveRule<FruitMealPower>();
         });
     }
 
     private Task Toss(IReadOnlyList<Creature> targets) => Gesture("toss", [], async () =>
     {
         await Block(Creature, Values.Guard);
-        await Strength(Creature, Values.TossGain);
         if (!Creature.IsAlive) return;
         fed = false;
         if (!HasFruit)
         {
             await CreatureCmd.Add<HangingCherry>(CombatState);
             Place(initial: false);
+            if(HasFruit && Creature.GetPower<FruitMealPower>()==null)await Rule<FruitMealPower>();
         }
         Sync(Stage);
     });
@@ -96,6 +97,7 @@ public sealed class HungryPlatter : HiveEliteActor
     {
         // The game kills surviving minions when the platter dies. Only a live platter awards a draw.
         if (prevented || !Creature.IsAlive || dead.Monster is not HangingCherry fruit || !fruit.Claim()) return;
+        await RemoveRule<FruitMealPower>();
         Sync(Stage);
         await Refresh();
         var state = CombatState;

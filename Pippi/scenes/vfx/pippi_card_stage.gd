@@ -47,6 +47,10 @@ var _accent_point := Vector2.ZERO
 var _accent_size := 1.0
 var _last_wave := -1
 var _target_hits: Dictionary[int, int] = {}
+var _lead := 0.36
+var _spacing := 0.22
+var _slider_start := 0.0
+var _slider_from := 0.0
 var _slider_distance := 0.0
 var _slider_arrival := -1.0
 var _paint := Paint.new()
@@ -69,6 +73,11 @@ func begin(kind: int, actor_floor: Vector2, centers: Array[Vector2], feet: Array
 		_black_wave = BlackWave.new()
 		for at in centers:
 			_black_wave.add_target(at, _rear_for(at))
+
+
+func time_attack(lead: float, spacing: float) -> void:
+	_lead = maxf(0.06, lead)
+	_spacing = maxf(0.10, spacing)
 
 
 func attach_targets(positions: Array[Vector2], layers: Array) -> void:
@@ -96,6 +105,10 @@ func strike(point: Vector2, beat := -1) -> void:
 		beat = _target_hits.get(target_id, 0)
 		_target_hits[target_id] = beat + 1
 	_strike_marks.append(Hit.new(point, _floor_for(point), _source_point(), _age, beat, rear, beat != _last_wave))
+	if style == Moves.Style.REPEAT_SLIDER and beat != _last_wave:
+		_slider_start = _age
+		_slider_from = _slider_distance
+		_slider_arrival = -1.0
 	_last_wave = beat
 	if _black_wave != null:
 		_black_wave.hit(point, _age)
@@ -160,9 +173,10 @@ func _process(delta: float) -> void:
 	if style == Moves.Style.REPEAT_SLIDER and _last_wave >= 0:
 		var goal := float(_last_wave + 1)
 		if _slider_distance < goal:
-			var speed := maxf(6.6, (goal - _slider_distance) * 9.5)
-			_slider_distance = move_toward(_slider_distance, goal, delta * speed)
-			_slider_arrival = _age if _slider_distance >= goal else -1.0
+			var t := clampf((_age - _slider_start) / (_spacing * 0.89), 0.0, 1.0)
+			_slider_distance = lerpf(_slider_from, goal, lerpf(t, smoothstep(0.0, 1.0, t), 0.52))
+			if t == 1.0:
+				_slider_arrival = _age
 	var recovery := 0.78 if _black_wave != null else 0.66
 	if _finished >= 0.0 and _age - _finished >= recovery:
 		queue_free()
@@ -199,7 +213,7 @@ func _draw() -> void:
 	if style == Special.FLASHLIGHT:
 		_flashlight()
 	elif strike_count == 0 and _finished < 0.0 and not _centers.is_empty():
-		Painting.windup(self, style, to_local(_source_point()), to_local(_centers[0]), _age / 0.36)
+		Painting.windup(self, style, to_local(_source_point()), to_local(_centers[0]), _age / _lead)
 	if style == Moves.Style.REPEAT_SLIDER and _last_wave >= 0 and not _centers.is_empty():
 		var left := _centers[0]
 		var right := left

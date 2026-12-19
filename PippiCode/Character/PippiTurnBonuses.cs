@@ -9,10 +9,8 @@ internal sealed class PippiTurnBonuses(int turnNumber)
         new(state => new PippiTurnBonuses(state.TurnNumber));
 
     private readonly int _turnNumber = turnNumber;
-    internal int ComboBlocksRemaining { get; set; } = 5;
-    internal bool ComboEnergyUsed { get; set; }
-    internal bool ComboDrawUsed { get; set; }
-    internal bool InjuryComboPenaltyUsed { get; set; }
+    // Combo x2 may return each real payment once, including through replays.
+    internal int RefundableCombo { get; set; }
 
     internal static PippiTurnBonuses For(PlayerCombatState state)
     {

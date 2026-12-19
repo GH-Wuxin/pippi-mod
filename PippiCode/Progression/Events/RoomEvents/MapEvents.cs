@@ -38,6 +38,7 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
         var near = Nearest();
         var free = Choice("NEAR", () => ListenFree(near),
             Text("NEAR_RULE", ("Row", near.Row + 1), ("Column", near.Column + 1)));
+        if (_candidates.Count == 1) return [free, Leave()];
         return Player.RunState.Players.All(p => p.Gold >= 20)
             ? [free, .. Selections(), Leave()] : [free, Choice("PAY", null), Leave()];
     }
@@ -83,11 +84,25 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
         return Task.CompletedTask;
     }
 
-    private static IEnumerable<MapPoint> Available(IRunState run, bool all)
+    internal static IEnumerable<MapPoint> Available(IRunState run, bool all)
     {
         int row = run.CurrentMapCoord?.row ?? 0;
+        // Light: follow actual outgoing edges. Adjacent columns can belong to
+        // a completely separate route, including routes which merge much later.
+        HashSet<MapPoint>? accessible = null;
+        if (!all)
+        {
+            if (run.CurrentMapPoint is not { } current) yield break;
+            accessible = [];
+            var queue = new Queue<MapPoint>(current.Children);
+            while (queue.TryDequeue(out var next))
+            {
+                if (next.coord.row > row + 2 || !accessible.Add(next)) continue;
+                foreach (var child in next.Children) queue.Enqueue(child);
+            }
+        }
         for (int i = row + 1; i < run.Map.GetRowCount() && (all || i <= row + 2); ++i)
-            foreach (var point in run.Map.GetPointsInRow(i).Where(p => p.PointType == MapPointType.Unknown &&
+            foreach (var point in run.Map.GetPointsInRow(i).Where(p => p.PointType == MapPointType.Unknown && (accessible == null || accessible.Contains(p)) &&
                              RoomEventMap.Find(run, p.coord) == null)
                          .OrderBy(p => p.coord.col))
                 yield return point;

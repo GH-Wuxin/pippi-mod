@@ -21,24 +21,19 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
     var elite = new HiveEliteRules(rules);
     int EliteHp(int n) => (int)Math.Round(n*(ascension>=8?1.08m:1m));
     Equal(elite.PlateHp,EliteHp(light?159:292),"platter "+mode);
-    Equal(elite.CherryHp,EliteHp(light?34:55),"fruit "+mode);
+    Equal(elite.CherryHp,EliteHp(light?20:32),"fruit "+mode);
     Equal(elite.CursorHp,EliteHp(light?184:325),"cursor "+mode);
-    Equal(elite.Pounce(false)*elite.Bites(false),((light?14:20)+(whitecar?1:0)+bonus)*2,"denied meal");
-    Equal((elite.Pounce(true)+elite.MealGain)*elite.Bites(true),
-        (light?(whitecar?56:42):(whitecar?80:60))+bonus*(whitecar?4:3),"first fed pounce");
+    Equal(elite.Pounce,(light?11:15)+bonus,"pounce");
+    Equal(elite.Bites(false),whitecar?3:2,"denied meal");
+    Equal(elite.Bites(true)-elite.Bites(false),1,"meal adds a single hit");
     Equal(elite.Guard,light?15:21,"toss block");
-    Equal(elite.TossGain,light?2:3,"toss gain");
     Equal(elite.Catch,(light?16:22)+bonus,"catch");
-    Equal(elite.Point,(light?20:27)+bonus,"point and echo");
+    Equal(elite.Point,(light?14:19)+bonus,"point");
     Equal(elite.StreamHits,whitecar?4:3,"stream hits");
-    Equal(elite.FinaleGain,light?3:5,"finale strength");
-    int fire=elite.Add(elite.Add(0));
-    Equal(fire,whitecar?(light?3:4):2,"first finale flames");
-    Equal(elite.Tap*fire+2*elite.Jump,(light?(whitecar?62:52):(whitecar?102:74))+bonus*(fire+2),"first finale");
-    Equal(elite.Resolve(fire,false).Strength,-fire,"MISS can turn strength negative");
-    Equal(elite.Resolve(fire,false).Fire,0,"MISS clears");
-    Equal(elite.Resolve(fire,true).Fire,Math.Min(elite.Limit,fire+elite.Step),"repeat with more fire");
-    Equal(elite.Resolve(elite.Limit,true).Strength,light?3:5,"strength even at cap");
+    Equal(elite.Stream,(light?5:7)+bonus,"stream");
+    Equal(elite.FinaleHits(0),2,"all blocked");
+    Equal(elite.FinaleHits(2)*elite.Tap,4*((light?7:9)+bonus),"two leaks");
+    Equal(elite.FinaleHits(99),2+elite.StreamHits,"one per stream hit");
     var oni = new RattleRules(rules);
     var hive = new SecondActRules(rules);
     Equal(hive.LinkedHits(false),1,"broken fruit link / lone drum");
@@ -47,12 +42,9 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
     Equal(hive.RollHit,(light?3:4)+bonus,"per beat");
     Equal(hive.KeyBlock,light?9:13,"X release");
     Equal(hive.KeyVigor,whitecar?2:1,"Z release");
-    Equal(hive.SoloHit(true),(light?7:9)+bonus,"X solo");
-    Equal(hive.SoloHit(false),(light?5:7)+bonus,"Z solo");
     Equal(hive.DrumTap(true),(light?9:12)+bonus,"opening rim");
     Equal(hive.DrumTap(false),(light?8:11)+bonus,"opening don");
     Equal(hive.DrumBlock,light?7:9,"blue guard");
-    Equal(hive.ReturnStrength,whitecar?(light?3:4):0,"fresh ghost strength");
     int length=3;
     foreach(int expected in whitecar?new[]{5,7,7,7,7}:new[]{4,5,6,7,7})
     {
@@ -67,8 +59,8 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
         Equal(linked+hive.Hit(11,15),light?(whitecar?35:27):(whitecar?48:37),"pair round 2");
         Equal(linked+hive.Hit(11,15)+hive.Hit(7,10)+hive.Climb*(whitecar?2:1),
             light?(whitecar?48:37):(whitecar?66:51),"pack round 2");
-        Equal((hive.Hit(11,16)+hive.Tier(3,5))*hive.Beats+hive.Hit(11,16),
-            light?(whitecar?53:39):(whitecar?79:58),"giant and grub round 2");
+        Equal(hive.Hit(6,9)*hive.Beats+hive.Hit(11,16),
+            light?(whitecar?29:23):(whitecar?43:34),"giant and grub round 2");
     }
     foreach(bool dread in new[]{false,true})
     {
@@ -95,49 +87,21 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
     Equal(oni.Health,ascension>=8?(light?134:171):(light?124:158),"rattle HP");
     Equal(oni.Opening,(light?13:16)+bonus,"opening");
     Equal(oni.Roll*oni.Strikes,((light?5:6)+bonus)*(whitecar?4:3),"drum roll");
-    Equal(oni.Finish(false),(light?29:37)+bonus,"full finish");
-    Equal(oni.Finish(true),(light?18:24)+bonus,"tangled finish");
-    Equal(oni.Gain,light?2:3,"gain");
-    Equal(oni.Goal,(light?4:5)+(whitecar?1:0),"goal");
-    foreach(int seats in new[]{1,2,3,4})
-    {
-        var ids=Enumerable.Range(1,seats).Select(i=>(ulong)i).ToArray();
-        var r=new RattlePattern(oni.Goal,ids);
-        Equal(r.Goal,oni.Goal*seats,"per-player target");
-        for(int beat=0;beat<oni.Goal;beat++)
-        foreach(var id in ids)
-        {
-            var color=(beat+(int)id)%2==0?DrumSide.Blue:DrumSide.Red;
-            Equal(r.Next(id)==(beat==0?DrumSide.Either:color),true,"individual next color");
-            Equal(r.Tap(id,color),true,"independent alternating play");
-            Equal(r.Tap(id,DrumSide.Either),false,"ignore other card types");
-
-        }
-        Equal(r.Tangled,true,"lock on final beat");
-        var repeat=r.Next(1)==DrumSide.Red?DrumSide.Blue:DrumSide.Red;
-        Equal(r.Preview(1,repeat).Pins,r.Goal-1,"hover shows loose");
-        Equal(r.Tangled,true,"preview not committed");
-        r.Tap(1,repeat);
-        Equal(r.Tangled,false,"reopen");
-        Equal(r.Extra(1),1,"personal extra");Equal(r.Extra(2),0,"no teammate hit");
-        r.Tap(1,r.Next(1));
-        Equal(r.Extra(1),1,"retie retains echo");
-        for(int i=0;i<5;i++)r.Tap(1,repeat);
-        Equal(r.Extra(1),2,"cap");
-        r.NewTurn();Equal(r.Extra(1),0,"new turn");
-        while(!r.Tangled)r.Tap(1,r.Next(1));
-        Equal(r.Left,0,"no overfill");
-    }
-    var shared=new RattlePattern(oni.Goal,new ulong[]{1,2,3});
-    shared.Tap(1,DrumSide.Red);
-    shared.Tap(2,DrumSide.Red);
-    shared.LostPlayer(2);
-    Equal(shared.Left,oni.Goal*2-2,"death lowers target and preserves progress");
-    Equal(shared.Tap(2,DrumSide.Blue),true,"revived player can contribute");
-    Equal(shared.LostPlayer(2),false,"no double discount");
-    while(shared.Count<oni.Goal)shared.Tap(1,shared.Next(1));
-    shared.LostPlayer(3);
-    Equal(shared.Tangled,true,"party reduction can lock the finish");
+    Equal(oni.Goal,3,"three knots");
+    var r=new RattlePattern();
+    Equal(r.Hits,5,"fresh finish");
+    Equal(r.Tap(1,DrumSide.Red),true,"remember first color");
+    Equal(r.Tap(1,DrumSide.Red),false,"no penalty on repeats");
+    r.Tap(1,DrumSide.Blue);
+    r.Tap(1,DrumSide.Either);
+    r.Tap(1,DrumSide.Red);
+    Equal(r.Hits,3,"strike strike defend power strike");
+    r.Tap(2,DrumSide.Blue);
+    Equal(r.Count,2,"team shares knots but not last color");
+    r.Tap(2,DrumSide.Red);
+    Equal(r.Hits,2,"team locks three knots");
+    Equal(r.Tap(1,DrumSide.Blue),false,"no overfill");
+    Equal(r.Tangled,true,"locked until finish");
     foreach (var (l,n) in new[] { (47,54),(11,13),(67,80),(22,26),(20,24),(23,27),(25,29),(68,81) })
         Equal(rules.Hp(l,n),(int)Math.Round((light?l:n)*(ascension>=8?1.08m:1m)), "first act HP");
     Equal(rules.DoubleHits,whitecar?3:2,"bite and clap hits");
@@ -171,49 +135,33 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
         (light ? 16 : 19) + 2 * bonus, drums + " third round before post-hit Strength");
 }
 
-foreach (var (combo, expected) in new (int, decimal)[]
+int carry = 0;
+foreach (var (gained, draws, left) in new[] { (30,0,30), (60,0,90), (20,1,10), (360,3,70), (230,3,0) })
 {
-    (0, 1m), (9, 1m), (10, 1.01m), (500, 1.5m), (999, 1.99m),
-    (1000, 2m), (1001, 2m), (10000, 2m), (int.MaxValue, 2m)
-}) Equal(PippiBalanceRules.ComboMultiplier(combo), expected, $"Combo multiplier at {combo}");
-
-foreach (var (combo, peak, lazer, expected) in new (int, int, bool, int)[]
-{
-    (0, 0, false, 0), (1, 1, false, 0), (9, 9, false, 7), (100, 100, false, 80),
-    (600, 600, false, 480), (1000, 1000, false, 880), (2000, 2000, false, 1880),
-    (600, 1000, false, 500), (500, 1000, false, 500),
-    (400, 1000, false, 320), (0, 1000, false, 0), // Active payment never refunded by an injury.
-    (1000, 1000, true, 980), (500, 1000, true, 500), (400, 1000, true, 380)
-}) Equal(PippiBalanceRules.ComboAfterInjury(combo, peak, lazer), expected, $"Injury at {combo}/{peak}, Lazer={lazer}");
-
-for (int peak = 0; peak <= 2500; peak += 10)
-for (int combo = 0; combo <= peak; combo += 7)
-{
-    int next = PippiBalanceRules.ComboAfterInjury(combo, peak, false);
-    Equal(next <= combo, true, "Injury cannot refund resources");
-    Equal(combo - next <= 120, true, "Injury loss cap");
-    Equal(next >= 0, true, "Combo stays nonnegative");
+    Equal(PippiBalanceRules.ComboDraws(gained, ref carry), draws, $"Draws for {gained}");
+    Equal(carry, left, $"Remainder after {gained}");
 }
+for (int bpm = 0; bpm <= 1000; bpm++)
+foreach (int floor in new[] { 0, 222 })
+foreach (int printed in new[] { 0, 20, 40, 100 })
+{
+    int energy = PippiBalanceRules.AvailableEnergy(bpm, floor, printed);
+    int after = bpm - energy * 50;
+    Equal(energy >= 0, true, "No negative credit");
+    Equal(energy == 0 || (after >= 150 && after - printed >= floor), true, "Protect meter and card payments");
+    Equal(after - 50 < 150 || after - 50 - printed < floor, true, "Full usable reserve");
+}
+foreach (var (bpm, energy) in new[] { (150,0), (199,0), (200,1), (300,3), (400,5), (600,9), (1000,17) })
+    Equal(PippiBalanceRules.AvailableEnergy(bpm), energy, $"Reserve at {bpm}");
 
 foreach (var (peak, expected) in new (int, int)[] { (120, 0), (150, 0), (179, 0), (180, 1), (449, 9), (450, 10), (900, 10) })
     Equal(PippiBalanceRules.GrowthTier(peak), expected, $"Peak growth at {peak}");
-Equal(PippiBalanceRules.Growth(0, 150), 0, "Act I cold start");
-Equal(PippiBalanceRules.Growth(2, 150), 12, "Act III cold start");
-Equal(PippiBalanceRules.Growth(2, 450), 42, "Act III mature growth");
-// Required defensive checkpoints before native debuffs, excluding the separate manual-play shields.
-int g = PippiBalanceRules.Growth(2, 450);
-Equal(9 + g / 2 + 6, 36, "Defend+ mature block");
-Equal(18 + g + 6, 66, "Low AR+ mature block");
-Equal((int)Math.Floor((18 + g + 6) * .75m), 49, "Low AR+ under Frail");
-Equal((int)Math.Floor((3 + g + 6) * .75m) + 3 * (int)Math.Floor((3 + 6) * .75m), 56, "Stack+ grants G only on first native segment");
-Equal(20 * (int)Math.Floor((1 + 6) * .75m), 100, "My Love+ keeps Dexterity per segment, without G");
-
-foreach (var (bpm, reduction, waived, expected) in new (int, int, bool, int)[]
-{
-    (120, 0, false, 0), (199, 0, false, 0), (200, 0, false, 15), (299, 0, false, 15),
-    (300, 0, false, 35), (600, 0, false, 35), (200, 5, false, 10), (300, 10, false, 25),
-    (200, 15, false, 0), (299, 40, false, 0), (200, 0, true, 0), (600, 0, true, 0)
-}) Equal(PippiBalanceRules.BpmPlayCost(bpm, reduction, waived), expected, $"Card BPM cost at {bpm}");
+foreach(int act in new[] {0,1,2,3})
+foreach(int peak in new[] {0,120,180,450,600,1000,int.MaxValue})
+    Equal(PippiBalanceRules.Growth(act,peak), 0, $"Retired shield growth at act={act}, peak={peak}");
+// Native Dexterity/Frail still apply to every shield segment.
+Equal((int)Math.Floor((18 + 6) * .75m), 18, "Low AR+ native Frail and Dexterity");
+Equal(4 * (int)Math.Floor((3 + 6) * .75m), 24, "Stack+ native modifiers on all segments");
 
 // Compare actual active rounds rather than only testing positive examples.
 var roundRange = Enumerable.Range(-2, 15).ToArray();

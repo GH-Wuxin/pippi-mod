@@ -14,23 +14,19 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Doubletap() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class Doubletap() : PippiCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
-    public override bool GainsBlock => true;
-
-    protected override IEnumerable<DynamicVar> StandardVars =>
-        [new BlockVar(16, ValueProp.Move)];
+    public override bool GainsBlock => Light;
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
         await PowerCmd.Apply<DoubletapPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
-    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(4);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Retain);
 }

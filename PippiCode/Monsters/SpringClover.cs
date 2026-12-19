@@ -1,3 +1,7 @@
+using MegaCrit.Sts2.Core.Entities.Powers;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Models;
+using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
@@ -10,6 +14,11 @@ public sealed class SpringClover : RhythmMonster
     protected override string Art => "clover";
     public override int MinInitialHp => Rules.Hp(68,81);
     private int leaves = 4;
+    public override async Task AfterAddedToRoom()
+    {
+        await base.AfterAddedToRoom();
+        await PowerCmd.Apply<CloverBloomPower>(Context(),Creature,1,Creature,null);
+    }
     internal override int Count => leaves;
 
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
@@ -41,5 +50,24 @@ public sealed class SpringClover : RhythmMonster
         if (!Creature.IsAlive || !targets.Any(c => c.IsAlive)) return;
         await Gesture("wither",[],() => Task.CompletedTask);
         if (Creature.IsAlive) await CreatureCmd.Escape(Creature);
+    }
+}
+
+public sealed class CloverBloomPower : PippiPower
+{
+    public override PowerType Type=>PowerType.Buff;
+    public override PowerStackType StackType=>PowerStackType.Single;
+    public override string CustomPackedIconPath=>MainFile.ResPath+"/images/powers/harumachi_clover_power.png";
+    public override string CustomBigIconPath=>CustomPackedIconPath;
+    protected override IEnumerable<DynamicVar> CanonicalVars=>[new DynamicVar("Turns",4)];
+    protected override string SmartDescriptionLocKey
+    {
+        get {
+            if(IsMutable && Owner?.Monster is SpringClover clover){
+                DynamicVars["Turns"].BaseValue=clover.Count;
+                if(clover.Count==1)return Id.Entry+".last";
+            }
+            return base.SmartDescriptionLocKey;
+        }
     }
 }

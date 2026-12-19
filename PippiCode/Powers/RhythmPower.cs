@@ -3,7 +3,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 
 namespace Pippi.PippiCode.Powers;
 
-/// <summary>Displays the existing growth bonus, without granting any gameplay effect.</summary>
+/// <summary>Legacy save ID only. Combat setup removes the retired shield-growth marker.</summary>
 public sealed class RhythmPower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;

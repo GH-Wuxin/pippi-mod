@@ -15,10 +15,11 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class HitThreeHundred() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     public override bool GainsBlock => true;
 
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(16), new CardsVar(2), new DynamicVar("Heal", 4)];
+        [new GrowthBlockVar(16), new DynamicVar("Heal", 3)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -26,15 +27,12 @@ public sealed class HitThreeHundred() : PippiCard(1, CardType.Skill, CardRarity.
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.IntValue, Owner);
-        if (PippiFight.For(Owner.Creature)?.HealthLost > 0)
-            await CreatureCmd.Heal(Owner.Creature, DynamicVars["Heal"].IntValue);
+        await CreatureCmd.Heal(Owner.Creature, DynamicVars["Heal"].IntValue);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(4);
-        DynamicVars.Cards.UpgradeValueBy(1);
         DynamicVars["Heal"].UpgradeValueBy(2);
     }
 }

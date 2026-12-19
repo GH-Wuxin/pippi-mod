@@ -16,8 +16,8 @@ public sealed class OffsetShift() : PippiCard(1, CardType.Skill, CardRarity.Unco
         card != this || IsPlayable;
 
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PowerVar<WeakPower>("Weak", 2), new PowerVar<VulnerablePower>("Vulnerable", 2)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<BpmPower>()];
+        [new PowerVar<WeakPower>("Weak", 2)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light ? [HoverTipFactory.FromPower<BpmPower>()] : [];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -29,18 +29,12 @@ public sealed class OffsetShift() : PippiCard(1, CardType.Skill, CardRarity.Unco
         if (targets.Length == 0) return;
         await PowerCmd.Apply<WeakPower>(context, targets, DynamicVars["Weak"].IntValue, self, this);
 
-        int floor = self.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : BpmPower.StartingBpm;
-        int before = CurrentBpm;
-        if (before < floor + Payment || self.GetPower<BpmPower>() is not { } bpm) return;
-        await PowerCmd.ModifyAmount(context, bpm, -Payment, self, this);
-        if (before - CurrentBpm >= Payment)
-            await PowerCmd.Apply<VulnerablePower>(context, targets.Where(t => t.IsHittable),
-                DynamicVars["Vulnerable"].IntValue, self, this);
+        await PowerCmd.Apply<VulnerablePower>(context, targets.Where(t => t.IsHittable),
+            DynamicVars["Weak"].IntValue, self, this);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars["Weak"].UpgradeValueBy(1);
-        DynamicVars["Vulnerable"].UpgradeValueBy(1);
     }
 }

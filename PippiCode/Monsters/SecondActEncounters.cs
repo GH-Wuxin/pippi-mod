@@ -48,8 +48,9 @@ public sealed class FruitPack : FruitEncounter
     public override IEnumerable<MonsterModel> AllPossibleMonsters => [ModelDb.Monster<DashCherry>(),ModelDb.Monster<RollingOrange>()];
     protected override IReadOnlyList<(MonsterModel,string?)> GenerateMonsters()
     {
-        var left=Orange();var right=Orange(true);var c=New<DashCherry>();
+        var left=Orange();var right=Orange();var c=New<DashCherry>();
         c.Link=Rng.NextInt(2)==0?left:right;
+        c.Link.High=true;
         return [(left,null),(c,null),(right,null)];
     }
 }

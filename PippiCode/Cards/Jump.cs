@@ -1,7 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Character;
@@ -14,32 +10,27 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Jump() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class Jump() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     internal const int LightComboCost = 15;
-    protected override bool IsPlayable => CombatState is null || !Light || CurrentCombo >= LightComboCost;
+    protected override bool IsPlayable => CombatState is null || CurrentCombo >= DynamicVars["ComboCost"].IntValue;
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
-
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+        Light ? [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()] : [HoverTipFactory.FromPower<ComboPower>()];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PeakDamageVar(18, 6), new DynamicVar("Combo", 30)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light
-        ? [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<VulnerablePower>()]
-        : [HoverTipFactory.FromPower<ComboPower>()];
+        [new DamageVar(30, ValueProp.Move), new DynamicVar("ComboCost", 30)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+        Light ? ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 6);
-        if (Light && cardPlay.Target is { IsAlive: true } target)
-            await PippiAttackAccents.ApplyVulnerable(choiceContext, target, DynamicVars["Vulnerable"].IntValue, Owner.Creature, this);
-        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
+        if (!await ChartRules.For(Owner).SpendCombo(context, DynamicVars["ComboCost"].IntValue, play)) return;
+        await AttackTarget(context, play);
     }
 
     protected override void UpgradeStandard()
     {
-        DynamicVars.Damage.UpgradeValueBy(6);
-        DynamicVars["Combo"].UpgradeValueBy(20);
+        DynamicVars.Damage.UpgradeValueBy(12);
     }
 }

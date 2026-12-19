@@ -37,13 +37,39 @@ public sealed partial class ComboPower
 
     public override Task AfterCardChangedPiles(CardModel card,PileType oldPileType,AbstractModel? clonedBy)
     {
-        if (card.Owner==Owner.Player && Owner.Player?.PlayerCombatState!=null) Chart.Moved(card,oldPileType);
+        if (card.Owner == Owner.Player && Owner.Player?.PlayerCombatState != null)
+        {
+            Chart.Moved(card, oldPileType);
+            Chart.RefreshLightPreviews();
+        }
         return Task.CompletedTask;
     }
     public override Task AfterCardExhausted(PlayerChoiceContext ctx,CardModel card,bool causedByEthereal) =>
         card.Owner==Owner.Player ? Chart.Exhausted(ctx,card) : Task.CompletedTask;
-    public override Task AfterCardPlayedLate(PlayerChoiceContext ctx,CardPlay play) =>
-        play.Player==Owner.Player ? Chart.EndPlay(ctx,play) : Task.CompletedTask;
+    public override async Task AfterCardPlayedLate(PlayerChoiceContext ctx, CardPlay play)
+    {
+        if (play.Player != Owner.Player) return;
+        await Chart.EndPlay(ctx, play);
+        Chart.RefreshLightPreviews();
+    }
+
+    private void RefreshBlockCards()
+    {
+        if (LightMode.For(Owner.Player)) Chart.RefreshLightPreviews();
+        else Chart.RefreshNormalPreviews();
+    }
+
+    public override Task AfterBlockGained(Creature creature, decimal amount, ValueProp props, CardModel? cardSource)
+    {
+        if (creature == Owner && Owner.Player?.PlayerCombatState != null) RefreshBlockCards();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterBlockCleared(Creature creature)
+    {
+        if (creature == Owner && Owner.Player?.PlayerCombatState != null) RefreshBlockCards();
+        return Task.CompletedTask;
+    }
     public override CardLocation ModifyCardPlayResultLocation(CardModel card,bool autoPlay,ResourceInfo resources,CardLocation location) =>
         card.Owner==Owner.Player && LightMode.For(Owner.Player) ? Chart.Redirect(card,autoPlay,location) : location;
     public override int ModifyCardPlayCount(CardModel card,Creature? target,int count) =>
@@ -63,8 +89,13 @@ public sealed partial class ComboPower
     public override bool TryModifyEnergyCostInCombat(CardModel card,decimal originalCost,out decimal modifiedCost)
     {
         modifiedCost=originalCost;
-        if (card is not (ImageMaterial or AngeDuBlancPur) || card.Owner!=Owner.Player ||
-            Owner.Player?.PlayerCombatState==null || originalCost<=0) return false;
+        if (card.Owner!=Owner.Player || Owner.Player?.PlayerCombatState==null || originalCost<=0) return false;
+        if (Chart.FreeFromQuaver(card))
+        {
+            modifiedCost = 0;
+            return true;
+        }
+        if (card is not (ImageMaterial or AngeDuBlancPur)) return false;
         modifiedCost=Math.Max(0,originalCost-Chart.HeldDiscount(card));
         return modifiedCost!=originalCost;
     }

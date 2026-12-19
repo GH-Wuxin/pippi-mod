@@ -17,9 +17,9 @@ namespace Pippi.PippiCode.Cards;
 public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 1)];
+        [new PeakDamageVar(28, 10), new DynamicVar("Vulnerable", 2)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [HoverTipFactory.FromPower<BpmPower>()] : [HoverTipFactory.FromPower<VulnerablePower>(), HoverTipFactory.FromPower<BpmPower>()];
+        Light ? [HoverTipFactory.FromPower<BpmPower>()] : [HoverTipFactory.FromPower<VulnerablePower>()];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -27,22 +27,8 @@ public sealed class HighAr() : PippiCard(2, CardType.Attack, CardRarity.Common, 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        var target = cardPlay.Target;
-        int bpm = CurrentBpm;
-        bool highBpm = bpm >= 200;
-        int vulnerable = DynamicVars["Vulnerable"].IntValue;
-        if (!Light)
-        {
-            await PippiAttackAccents.ApplyVulnerable(choiceContext, target, vulnerable + (highBpm ? 1 : 0), Owner.Creature, this);
-            await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10, phase: highBpm ? 1 : 0);
-            return;
-        }
-
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10, phase: highBpm ? 1 : 0);
-        if (!target.IsAlive) return;
-        await PippiAttackAccents.ApplyVulnerable(choiceContext, target, vulnerable, Owner.Creature, this);
-        if (bpm > 200)
-            await PowerCmd.Apply<WeakPower>(choiceContext, target, 1, Owner.Creature, this);
+        await PippiAttackAccents.ApplyVulnerable(choiceContext, cardPlay.Target, DynamicVars["Vulnerable"].IntValue, Owner.Creature, this);
+        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 10);
     }
 
     protected override void UpgradeStandard()

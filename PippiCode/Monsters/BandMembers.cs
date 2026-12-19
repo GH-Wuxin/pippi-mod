@@ -13,7 +13,7 @@ public sealed class BeatMouse : RhythmMonster
     public override int MinInitialHp => Rules.Hp(22,26);
     protected override MonsterMoveStateMachine GenerateMoveStateMachine() => Loop(
         new MoveState("KEEP_MOVE", Keep, One(Rules.Hit(4,5)), new DefendIntent()),
-        new MoveState("STAMP_MOVE", t => Attack(t,"stamp",Rules.Hit(7,8)), One(Rules.Hit(7,8))));
+        new MoveState("STAMP_MOVE", t => Attack(t,"stamp",Rules.Hit(5,6)), One(Rules.Hit(5,6))));
 
     private async Task Keep(IReadOnlyList<Creature> targets)
     {
@@ -69,12 +69,8 @@ public sealed class ClapMonkey : RhythmMonster
         var clap = new MoveState("CLAP_MOVE", t => Attack(t,"clap",Rules.Hit(5,6)), One(Rules.Hit(5,6)));
         var twice = new MoveState("DOUBLE_MOVE", t => Attack(t,"clap",Rules.Hit(2,3),Rules.DoubleHits,
             i => i == 0 ? "overhead" : i == 1 ? "down" : "encore"), Many(Rules.Hit(2,3), () => Rules.DoubleHits));
-        var next = new RandomBranchState("AFTER_DOUBLE");
-        next.AddBranch(clap,MoveRepeatType.CanRepeatForever);
-        next.AddBranch(twice,2);
-        clap.FollowUpState = twice;
-        twice.FollowUpState = next;
-        return new MonsterMoveStateMachine([clap,twice,next],clap);
+        // The cymbal crashes on even beats. The monkey starts with its double clap.
+        return Loop(twice,clap);
     }
 }
 

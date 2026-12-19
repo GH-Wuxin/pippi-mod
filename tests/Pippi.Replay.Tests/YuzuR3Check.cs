@@ -37,7 +37,8 @@ public static partial class ReplayCheck
         var box = await RelicCmd.Obtain<FreshBox>(player);
         Yes("no Light pickup effect", !pitting.HasUponPickupEffect && !box.HasUponPickupEffect);
         Yes("neither HP nor the permanent deck changes", creature.MaxHp == hp && deck.SequenceEqual(player.Deck.Cards));
-        Yes("Pitting unavailable outside combat", !pitting.CanActivate);
+        Yes("Pitting no longer implements the manual relic action", (object)pitting is not ILightActiveRelic);
+        await RelicCmd.Remove(pitting); // Its native opening choices have their own real multi-turn suite.
 
         var harvest = await RelicCmd.Obtain<Harvest>(player);
         var elite = new CombatRoom(ModelDb.Encounter<KnightsElite>().ToMutable(), run);
@@ -119,24 +120,6 @@ public static partial class ReplayCheck
         Check("Catcher only picks 1", choices.LastLimit, 1);
         Yes("Catcher grants no free energy cost", hand.Cards.All(c => LocalCost(c) == c.EnergyCost.GetWithModifiers(CostModifiers.None)));
         Yes("Hyperdash no longer counts draws", !hyper.ShowCounter);
-        Yes("Pitting available on turn 1", pitting.CanActivate);
-        choices.Count = 0;
-        await pitting.Activate(context);
-        Yes("Cancel leaves the charge intact", pitting.CanActivate && hand.Cards.Count == 6);
-        var deleted = hand.Cards.First(c => c.DeckVersion != null);
-        var original = deleted.DeckVersion!;
-        var replacement = draw.Cards[0];
-        choices.Preferred = deleted;
-        // Trigger the same handler called by the inventory button. The shared net action and
-        // CardSelectorStack, not an ad-hoc test path, must apply the chosen deletion.
-        AccessTools.Method(typeof(NRelicInventory), "OnRelicClicked").Invoke(NRun.Instance!.GlobalUi.RelicInventory, [pitting]);
-        await WaitFor(() => !pitting.CanActivate && deleted.Pile == null && replacement.Pile == hand, "Pitting inventory click");
-        Yes("Pitting deletes in combat only, without Exhaust", deleted.Pile == null && player.Deck.Cards.Contains(original)
-            && !state.ExhaustPile.Cards.Contains(deleted));
-        Yes("Pitting then draws one", hand.Cards.Count == 6 && replacement.Pile == hand);
-        await pitting.Activate(context);
-        Yes("Cannot activate twice", !pitting.CanActivate && hand.Cards.Count == 6);
-
         var full = await RelicCmd.Obtain<FullPlatter>(player);
         var bash = await Add<Bash>();
         Check("Seven cards: normal price", bash.EnergyCost.GetAmountToSpend(), 2);
@@ -173,7 +156,6 @@ public static partial class ReplayCheck
         Check("Hyperdash expires at end of turn", LocalCost(recycle), 2);
         Check("Empty Platter limits hand to 5", hand.Cards.Count, 5);
         Check("Native draw obeys the cap", (await CardPileCmd.Draw(context, 2, player)).Count(), 0);
-        Yes("Turn 2 refreshes Pitting", pitting.CanActivate);
         var ordered = draw.Cards.Take(3).ToArray();
         choices.Preferred = ordered[2];
         await CardCmd.AutoPlay(context, recycle, creature.CombatState!.HittableEnemies.First());
@@ -207,14 +189,8 @@ public static partial class ReplayCheck
         Yes("Can decline all retention", !left.Any(c => c.Pile == hand));
         Check("No Empty bonus on turn-end cleanup", state.Energy, state.MaxEnergy);
         Check("Turn 3 returns to normal hand draw", hand.Cards.Count, 5);
-        Yes("Turn 3 still allows Pitting", pitting.CanActivate);
-        choices.Count = 1;
-        await pitting.Activate(context);
-        Yes("Skipping turn 2 does not bank charges", !pitting.CanActivate);
         choices.Count = 0;
         await Advance(4);
-        Yes("Pitting ends on turn 4", !pitting.CanActivate);
-
         var finalCard = hand.Cards.First();
         await CardPileCmd.RemoveFromCombat(state.AllCards.Where(c => c != finalCard).ToArray(), skipVisuals: true);
         finalCard.AddKeyword(CardKeyword.Ethereal);

@@ -18,14 +18,16 @@ public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(20, 5)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<ComboPower>(), HoverTipFactory.FromPower<BpmPower>()];
+        [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
+    internal static int HitsFor(int combo) => combo >= 200 ? 3 : 2;
+
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        int hits = (Light ? 2 : 1) + (CurrentCombo >= 200 && CurrentBpm >= 200 ? 1 : 0);
+        int hits = HitsFor(CurrentCombo);
         await PippiCardAttacks.Create(this, cardPlay, 5).TargetingAllOpponents(CombatState!)
             .WithHitCount(hits).OnlyPlayAnimOnce().ExecutePresented(choiceContext, this);
     }

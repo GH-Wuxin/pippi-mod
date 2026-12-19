@@ -21,8 +21,19 @@ public static partial class ReplayCheck
             Check("registered cards",all.Length,157);
             Check("beatmaps",all.OfType<BeatmapCard>().Count(),49);
             Check("new songs",all.OfType<SetlistCard>().Count(),32);
-            Check("starting deck",player.Deck.Cards.OfType<PippiCard>().Count(),light ? 12 : 10);
-            Check("innate tutorial",State.Hand.Cards.OfType<NewBeginnings>().Count(),light ? 1 : 0);
+            Check("starting deck",player.Deck.Cards.OfType<PippiCard>().Count(),12);
+            Check("innate tutorial",State.Hand.Cards.OfType<NewBeginnings>().Count(),1);
+            Check("starting circles!",player.Deck.Cards.OfType<Circles>().Count(),1);
+            if (suite.EndsWith("-starter-cycle"))
+            {
+                await VerifyStarterCycle();
+                return;
+            }
+            if (suite.EndsWith("-starter"))
+            {
+                await VerifySongStarter(light);
+                return;
+            }
             if (light)
             {
                 foreach(var (rank,count,music) in new[]{(CardRarity.Common,43,15),(CardRarity.Uncommon,63,17),(CardRarity.Rare,43,15)})
@@ -68,7 +79,28 @@ public static partial class ReplayCheck
             await PowerCmd.Remove<DexterityPower>(Owner);
             await PowerCmd.Remove<FrailPower>(Owner);
             await PowerCmd.Remove<WeakPower>(Owner);
+            if (suite.Contains("-charts-motion-"))
+            {
+                await VerifyCardMotion(suite, light);
+                return;
+            }
+            if (suite.Contains("-charts-flow-"))
+            {
+                await VerifyFlow(suite);
+                return;
+            }
+            if (suite.EndsWith("-setlist-chain"))
+            {
+                await VerifySetlistChain();
+                return;
+            }
             await PlayerCmd.GainEnergy(30,player);
+            if (suite.Contains("-charts-short-")) { await VerifyShortCards(suite); return; }
+            if (suite.Contains("-charts-links-")) { await VerifySongLinks(suite); return; }
+            if (suite.Contains("-charts-normalpass-")) { await VerifyNormalPass(suite, light); return; }
+            if (suite.Contains("-charts-noon-")) { await VerifyNoonCards(suite); return; }
+            if (suite.Contains("-charts-experience-")) { await VerifyExperience29(suite); return; }
+            if (suite.Contains("-charts-three-")) { await VerifyThreeLightCards(suite, light); return; }
             if (suite.Contains("-charts-r3char-")) { await CheckCharacterR3(suite); return; }
             if (suite.Contains("-charts-r2-"))
             {
@@ -79,7 +111,7 @@ public static partial class ReplayCheck
             if (suite.EndsWith("bonus"))
             {
                 var circles = await Add<Circles>();
-                Check("mode cost", circles.EnergyCost.GetWithModifiers(CostModifiers.Local), light ? 1 : 0);
+                Check("Circles costs one in both modes", circles.EnergyCost.GetWithModifiers(CostModifiers.Local), 1);
                 for (int i = 0; i < 2; i++)
                 {
                     var tutorial = await Add<NewBeginnings>();
@@ -89,8 +121,8 @@ public static partial class ReplayCheck
                     SetReviewedCombo(0);
                     int tempo = Bpm;
                     await ManualBalance(tutorial);
-                    Check("bonus BPM " + i, Bpm - tempo, light ? 5 : (i == 0 ? 60 : 90));
-                    Check("bonus Combo " + i, ComboAmount, light ? 0 : (i == 0 ? 100 : 150));
+                    Check("bonus BPM " + i, Bpm - tempo, light ? 5 : 10);
+                    Check("bonus Combo " + i, ComboAmount, 0);
                 }
                 return;
             }
@@ -144,11 +176,12 @@ public static partial class ReplayCheck
                 Check("Kiai exhausted",kiai.Pile?.Type==PileType.Exhaust ? 1:0,1);
                 int hp=Combat.HittableEnemies.Sum(c=>c.CurrentHp);
                 await CardCmd.Exhaust(_context,strike);
-                Check("hand-only chase",hp-Combat.HittableEnemies.Sum(c=>c.CurrentHp),4);
+                Check("Kiai reacts to a hand exhaust",hp-Combat.HittableEnemies.Sum(c=>c.CurrentHp),4);
                 Check("pp from self and hand",CardPp(),6);
                 hp=Combat.HittableEnemies.Sum(c=>c.CurrentHp);
-                await Play<NewBeginnings>();
-                Check("no chase on self",hp-Combat.HittableEnemies.Sum(c=>c.CurrentHp),0);
+                var song=await Play<NewBeginnings>();
+                Check("played song exhausts",song.Pile?.Type==PileType.Exhaust ? 1:0,1);
+                Check("Kiai reacts once to a played song exhausting",hp-Combat.HittableEnemies.Sum(c=>c.CurrentHp),4);
                 return;
             }
             if(suite.EndsWith("hits"))
@@ -217,11 +250,13 @@ public static partial class ReplayCheck
                 int hp=attacker.CurrentHp;
                 int shield=Owner.Block;
                 await DamageCmd.Attack(4).FromMonster(attacker.Monster!).WithNoAttackerAnim().WithHitCount(2).Execute(_context);
-                Check("half time first two-hit attack",shield-Owner.Block,4);
+                Check("Half Time does not preserve Block on two fully blocked hits",shield-Owner.Block,8);
                 Check("one counter per attack",hp-attacker.CurrentHp,10);
+                await CreatureCmd.LoseBlock(_context, Owner, Owner.Block, null);
+                int selfHp = Owner.CurrentHp;
                 await DamageCmd.Attack(4).FromMonster(attacker.Monster!).WithNoAttackerAnim().Execute(_context);
-                Check("second attack at full power",shield-Owner.Block,8);
-                Check("separate attacks counter separately",hp-attacker.CurrentHp,20);
+                Check("Half Time reduces unblocked HP loss", selfHp - Owner.CurrentHp, 2);
+                Check("taking HP damage does not count as a full parry",hp-attacker.CurrentHp,10);
                 await Play<TheUnforgiving>();
                 await WaitFor(()=>State.TurnNumber>1&&State.Phase==PlayerTurnPhase.Play,"The Unforgiving end");
                 Check("parry expires",Owner.GetPowerAmount<ParryInkPower>(),0);
@@ -281,11 +316,15 @@ public static partial class ReplayCheck
                 SetReviewedCombo(90);
                 hp=Enemy.CurrentHp;
                 await Play<NewCombo>();
-                Check("crossing 100",hp-Enemy.CurrentHp,12);
+                Check("Held Combo predating Number One does not count",hp-Enemy.CurrentHp,0);
                 await Play<NewCombo>();
                 Check("recrossable",ComboAmount,70);
                 await Play<NewCombo>();
-                Check("crossing again",hp-Enemy.CurrentHp,24);
+                Check("Spending and returning to 100 is only 60 earned Combo",hp-Enemy.CurrentHp,0);
+                await EmptyHand();
+                await Play<NewCombo>();
+                await Play<NewCombo>(upgrade:true);
+                Check("First 110 genuinely earned Combo",hp-Enemy.CurrentHp,12);
                 await EmptyHand();
                 await PowerCmd.ModifyAmount(_context,Owner.GetPower<BpmPower>()!,20-Bpm,Owner,null);
                 await Play<Quaver>();

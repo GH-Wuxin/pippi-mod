@@ -1,9 +1,12 @@
 {
   "PIPPI-SPECIAL727.title": "727 Special",
-  "PIPPI-SPECIAL727.description": "Gain {Bpm} [gold]BPM[/gold] and {Combo} [gold]Combo[/gold].",
+  "PIPPI-SPECIAL727.description": "Gain {Bpm} BPM and {Combo} Combo; raise either meter still below 727 to 727.",
   "PIPPI-WELCOME_TO_OSU.title": "Welcome to osu!",
-  "PIPPI-WELCOME_TO_OSU.description": "Add {Cards} [gold]Upgraded[/gold] copies of [gold]new beginnings[/gold] to your Hand.",
+  "PIPPI-WELCOME_TO_OSU.description": "Add {Cards} upgraded new beginnings to your Hand, then play each that is still in your Hand for free.",
   "PIPPI-OSU_DIRECT.title": "osu!direct",
-  "PIPPI-OSU_DIRECT.description": "Choose 1 card in your Deck. Add a copy of it to your Hand.",
-  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "Choose a card to copy into your Hand."
+  "PIPPI-OSU_DIRECT.description": "Choose a card in your Deck. Add two upgraded copies to your Hand. Non-X copies cost 0 this combat.",
+  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "Choose a card to copy into your Hand.",
+  "PIPPI-SPECIAL727.description.light": "Gain {Bpm} [gold]BPM[/gold] and {Combo} [gold]Combo[/gold].",
+  "PIPPI-WELCOME_TO_OSU.description.light": "Add {Cards} [gold]Upgraded[/gold] copies of [gold]new beginnings[/gold] to your Hand.",
+  "PIPPI-OSU_DIRECT.description.light": "Choose 1 card in your Deck. Add a copy of it to your Hand."
 }

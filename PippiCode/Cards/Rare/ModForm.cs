@@ -8,12 +8,12 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class ModForm() : PippiCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class ModForm() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var power = await PowerCmd.Apply<ModFormPower>(choiceContext, Owner.Creature, IsUpgraded ? 2 : 1, Owner.Creature, this);
-        if (power is null)
+        if (!Light || power is null)
             return;
 
         // The power takes over the choice after the card has started leaving the play pile.

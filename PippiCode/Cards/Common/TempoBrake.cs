@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -10,9 +11,11 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class TempoBrake() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
+    protected override bool IsPlayable => Light || CombatState is null || ChartRules.CanPay(Owner, DynamicVars["Bpm"].IntValue);
+    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(20), new DynamicVar("Bpm", 20)];
+        [new GrowthBlockVar(22), new DynamicVar("Bpm", 20)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>()];
 
@@ -21,13 +24,9 @@ public sealed class TempoBrake() : PippiCard(1, CardType.Skill, CardRarity.Commo
 
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        if (Owner.Creature.GetPower<BpmPower>() is { Amount: > 1 } bpm)
-        {
-            int loss = Math.Min(bpm.Amount - 1, DynamicVars["Bpm"].IntValue);
-            await PowerCmd.ModifyAmount(context, bpm, -loss, Owner.Creature, this);
-        }
+        if (!await ChartRules.For(Owner).SpendBpm(context, this, DynamicVars["Bpm"].IntValue, play)) return;
         await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
     }
 
-    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(7);
+    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(8);
 }

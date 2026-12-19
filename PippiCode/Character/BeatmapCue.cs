@@ -4,9 +4,12 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Platform;
 using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
 using Pippi.PippiCode.Settings;
 
 namespace Pippi.PippiCode.Character;
@@ -22,6 +25,10 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
     private string? _chartPath;
     private string _chartTitle = "";
     private BeatmapPlayerStrip? _strip;
+    private LightBeatmapPlayerStrip? _playerStrip;
+    private bool _pippiListener;
+    // Null identifies our own soundtrack; empty is an unnamed remote player.
+    private string? _allyName;
     private bool _locked;
     // Retain one prior stream for back-and-forth switches.
     private string? _lastPath;
@@ -29,9 +36,10 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
 
     public override void _EnterTree()
     {
-        Bus = BeatmapSfxBus.GetOrCreate();
+        Bus = _pippiListener ? BeatmapSfxBus.GetChartBus() : BeatmapSfxBus.GetOrCreate();
         SetCueVolume(PippiAudioSettings.BeatmapVolume);
         PippiAudioSettings.BeatmapVolumeChanged += SetCueVolume;
+        if (_pippiListener) PippiAudioSettings.BeatmapListeningChanged += OnListeningChanged;
         CombatManager.Instance.CombatEnded += OnCombatEnded;
         Finished += OnFinished;
     }
@@ -40,6 +48,7 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
     {
         CombatManager.Instance.CombatEnded -= OnCombatEnded;
         PippiAudioSettings.BeatmapVolumeChanged -= SetCueVolume;
+        if (_pippiListener) PippiAudioSettings.BeatmapListeningChanged -= OnListeningChanged;
         Finished -= OnFinished;
         ClearCombat();
     }
@@ -72,14 +81,14 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
         // must not abort BeatmapCard.OnPlay before it reaches the player's ChartRules.
         try
         {
-            var cue = room.GetNodeOrNull<BeatmapCue>(CueName);
-            if (cue is null)
-            {
-                cue = new BeatmapCue { Name = CueName };
-                room.AddChild(cue);
-            }
+            // Presentation follows the listener, not the owner of the chart.
+            // Keep the original panel and audio bus on a non-Pippi teammate's client.
+            bool pippiListener = LocalContext.GetMe(combat)?.Character is Pippi;
+            var cue = GetCue(room, pippiListener);
             string path = $"{MainFile.ResPath}/audio/beatmaps/{play.Card.Id.Entry.RemovePrefix().ToLowerInvariant()}.ogg";
-            cue.PlayTrack(combat, path, play.Card.CanonicalInstance.Title, LocalContext.IsMe(play.Player));
+            string title = play.Card.CanonicalInstance.Title;
+            if (cue._pippiListener) cue.PlayPlayerTrack(combat, path, title, play.Player);
+            else cue.PlayTrack(combat, path, title, LocalContext.IsMe(play.Player));
         }
         catch (Exception ex)
         {
@@ -87,6 +96,166 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
         }
     }
 
+    private static BeatmapCue GetCue(NCombatRoom room, bool pippiListener)
+    {
+        if (room.GetNodeOrNull<BeatmapCue>(CueName) is { } existing) return existing;
+        var cue = new BeatmapCue { Name = CueName, _pippiListener = pippiListener };
+        room.AddChild(cue);
+        return cue;
+    }
+
+    // Called after the one authoritative model increment. Do not recompute
+    // song-change rules for the UI or let presentation affect a combat hook.
+    internal static void ShowChangeCount(Player owner, ICombatState combat, int count) =>
+        PresentPlayerHud(owner, combat, count);
+
+    private static void PresentPlayerHud(Player owner, ICombatState combat, int? count = null)
+    {
+        if (owner.Character is not Pippi || !LocalContext.IsMe(owner) ||
+            NCombatRoom.Instance is not { } room || !room.IsInsideTree()) return;
+        try
+        {
+            var cue = GetCue(room, pippiListener: true);
+            cue.SetCombat(combat);
+            cue.EnsurePlayerStrip(combat);
+            if (count is { } changes) cue._playerStrip!.ShowChanges(changes);
+            cue.RefreshPlayerStrip();
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[Pippi] Could not present Pippi player HUD: {ex.Message}");
+        }
+    }
+
+    private void SetCombat(ICombatState combat)
+    {
+        if (_combat == combat) return;
+        ClearCombat();
+        _combat = combat;
+    }
+
+    private void EnsurePlayerStrip(ICombatState combat)
+    {
+        if (IsInstanceValid(_playerStrip)) return;
+        _playerStrip = new LightBeatmapPlayerStrip { Name = "PippiNowPlaying" };
+        _playerStrip.Attach(this, PlayerAction);
+        GetParent().AddChild(_playerStrip);
+        if (LocalContext.GetMe(combat) is { PlayerCombatState: not null } owner)
+            _playerStrip.ShowChanges(ChartRules.For(owner).Changes, animate: false);
+    }
+
+    private void PlayPlayerTrack(ICombatState combat, string path, string title, Player source)
+    {
+        SetCombat(combat);
+        EnsurePlayerStrip(combat);
+        bool local = LocalContext.IsMe(source);
+        if (local)
+        {
+            _chartPath = path;
+            _chartTitle = title;
+        }
+
+        // Lock wins over both the chart owner and this listener's preference.
+        if (!_locked && (local || AllowAllyAudio) && StartAudio(path, title))
+            _allyName = local ? null : GetAllyName(source);
+        RefreshPlayerStrip();
+    }
+
+    private bool AllowAllyAudio => PippiAudioSettings.BeatmapListening switch
+    {
+        BeatmapListeningMode.Everyone => true,
+        BeatmapListeningMode.PreferOwn => _chartPath == null,
+        _ => false
+    };
+
+    private void OnListeningChanged()
+    {
+        if (_combat == null || _locked || _allyName == null || AllowAllyAudio) return;
+        FollowOwnOrClearAudio();
+        RefreshPlayerStrip();
+    }
+
+    private void FollowOwnOrClearAudio()
+    {
+        if (_chartPath != null && StartAudio(_chartPath, _chartTitle))
+        {
+            _allyName = null;
+            return;
+        }
+        Stop();
+        Stream = null;
+        _trackPath = null;
+        _trackTitle = "";
+        _allyName = null;
+    }
+
+    private static string GetAllyName(Player source)
+    {
+        try
+        {
+            return PlatformUtil.GetPlayerName(RunManager.Instance.NetService.Platform, source.NetId)?.Trim() ?? "";
+        }
+        catch
+        {
+            // Standalone and disconnected peers may not have a platform name.
+            return "";
+        }
+    }
+
+    private bool StartAudio(string path, string title)
+    {
+        if (_trackPath == path && Stream != null)
+        {
+            if (!Playing) Play();
+            return true;
+        }
+        var track = path == _lastPath ? _lastTrack as AudioStreamOggVorbis :
+            ResourceLoader.Exists(path) ? GD.Load<AudioStreamOggVorbis>(path) : null;
+        if (track == null) return false;
+
+        _lastPath = _trackPath;
+        _lastTrack = Stream;
+        Stop();
+        // Keep locked looping local to this cue; never edit the imported resource.
+        if (track.Loop)
+        {
+            track = (AudioStreamOggVorbis)track.Duplicate();
+            track.Loop = false;
+        }
+        Stream = track;
+        _trackPath = path;
+        _trackTitle = title;
+        Play();
+        return true;
+    }
+
+    private void RefreshPlayerStrip()
+    {
+        if (IsInstanceValid(_playerStrip))
+            _playerStrip!.ShowChart(_chartTitle, _trackTitle, _allyName,
+                (_chartPath != null && _trackPath == _chartPath) || (_chartPath == null && _allyName != null), _locked, _trackPath != null);
+    }
+
+    private void PlayerAction()
+    {
+        if (_trackPath == null || _combat == null || Stream == null) return;
+        if (!Playing && !_locked)
+        {
+            // The ended cue owns its stream. Replaying it is not playing a card.
+            Play();
+        }
+        else
+        {
+            _locked = !_locked;
+            // Unpinning always goes back to the current own chart (without
+            // restarting if it is already audible). A later play can interrupt.
+            if (!_locked && (_chartPath != null || (_allyName != null && !AllowAllyAudio)))
+                FollowOwnOrClearAudio();
+        }
+        RefreshPlayerStrip();
+    }
+
+    // Non-Pippi listeners only get the passive teammate panel.
     private void PlayTrack(ICombatState combat, string path, string title, bool local)
     {
         if (_combat != combat)
@@ -164,7 +333,8 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
             Play();
             return;
         }
-        ClearPlayback();
+        if (_pippiListener) RefreshPlayerStrip();
+        else ClearPlayback();
     }
 
     private void OnCombatEnded(CombatRoom room)
@@ -188,6 +358,7 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
         _lastPath = null;
         _lastTrack = null;
         _trackTitle = "";
+        _allyName = null;
         _locked = false;
         if (IsInstanceValid(_strip))
         {
@@ -195,6 +366,21 @@ internal sealed partial class BeatmapCue : AudioStreamPlayer
             _strip.QueueFree();
         }
         _strip = null;
+        if (IsInstanceValid(_playerStrip))
+        {
+            _playerStrip!.Hide();
+            _playerStrip.QueueFree();
+        }
+        _playerStrip = null;
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterPlayerTurnStart))]
+    private static class ShowAtTurnStart
+    {
+        private static void Postfix(ICombatState combatState, Player player)
+        {
+            PresentPlayerHud(player, combatState);
+        }
     }
 
     // Victory can wait on card choices before CombatEnded is raised.

@@ -107,13 +107,23 @@ public sealed class BananaCatchPower : HiveRulePower
 {
     protected override string ArtIcon=>"catch";
     protected override int Value=>HiveActor.R.BananaBlock;
+    protected override string SmartDescriptionLocKey=>IsMutable && Owner?.CombatState?.Players.Count>1
+        ? Id.Entry+".party" : base.SmartDescriptionLocKey;
 }
 public sealed class KeyPartnerPower : HiveRulePower { protected override string ArtIcon=>"key"; }
 public sealed class GraveUpdatePower : HiveRulePower
 {
     protected override string ArtIcon=>"stone";
     protected override int Value=>HiveActor.R.ReturnPercent;
-    protected override string SmartDescriptionLocKey => HiveActor.R.White?Id.Entry+".white":base.SmartDescriptionLocKey;
+    protected override string SmartDescriptionLocKey {
+        get {
+            if(IsMutable && Owner?.Monster is OldMapGhost ghost && ghost.ReturnHp>0){
+                DynamicVars["Value"].BaseValue=ghost.ReturnHp;
+                return Id.Entry+".revive";
+            }
+            return base.SmartDescriptionLocKey;
+        }
+    }
 }
 public sealed class PendingMapPower : HiveRulePower { protected override string ArtIcon=>"star"; }
 

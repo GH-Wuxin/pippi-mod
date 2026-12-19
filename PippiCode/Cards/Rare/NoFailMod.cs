@@ -11,12 +11,10 @@ public sealed class NoFailMod() : PippiModCard(1, CardType.Skill, TargetType.Sel
 {
     protected override IEnumerable<CardKeyword> StandardKeywords =>
         Light ? [CardKeyword.Retain] : [CardKeyword.Retain, Delete];
-    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<NoFailModPower>(choiceContext, Owner.Creature, Light ? DynamicVars["Turns"].IntValue : 1, Owner.Creature, this);
-        if (!Light) await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
     }
 
     protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);

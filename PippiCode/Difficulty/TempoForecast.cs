@@ -40,7 +40,6 @@ internal static class TempoForecast
                     HiveActor h=>h.GainAfter(first.Id),
                     RhythmMonster m=>m.GainBeforeBonus(first.Id),
                     _=>0 });
-            if (actor.Monster is GhostCursor cursor && first.Id=="FINALE_MOVE") return cursor.EchoForecast();
             if(attack is MultiAttackIntent multi)
                 return Counted(AfterMain,()=>hive?.BonusHits(first.Id,multi.Repeats)??multi.Repeats);
             return new SingleAttackIntent(AfterMain);

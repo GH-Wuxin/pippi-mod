@@ -21,9 +21,7 @@ public sealed class SpectatePower : InstancedPippiPower
         if (hits == 0) return;
         Flash();
         if (watcher.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(context, hits * (LightMode.For(watcher.Player) ? Amount : 25));
-        if (LightMode.For(watcher.Player)) return;
-        await CreatureCmd.GainBlock(Owner, hits * Amount, ValueProp.Unpowered, null);
+            await combo.GainCombo(context, hits * Amount);
     }
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants) =>
@@ -65,8 +63,8 @@ public sealed class ReadyPower : InstancedPippiPower
         foreach (var player in CombatState.Players.Where(p => p.Creature.IsAlive).ToArray())
         {
             await CreatureCmd.GainBlock(player.Creature, Amount, ValueProp.Unpowered, null);
-            await PowerCmd.Apply<DrawCardsNextTurnPower>(context, player.Creature,
-                LightMode.For(Owner.Player) ? 1 : 2, Owner, null);
+            if (LightMode.For(Owner.Player))
+                await PowerCmd.Apply<DrawCardsNextTurnPower>(context, player.Creature, 1, Owner, null);
         }
     }
 }

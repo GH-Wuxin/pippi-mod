@@ -20,7 +20,7 @@ using MegaCrit.Sts2.Core.Nodes.Vfx.Ui;
 
 public static partial class ReplayCheck
 {
-    private static async Task VerifyNativeFeedback(Player player)
+    private static async Task VerifyNativeFeedback(Player player, bool light)
     {
         Engine.TimeScale = 1;
         SaveManager.Instance.PrefsSave.FastMode = FastModeType.Normal;
@@ -50,13 +50,22 @@ public static partial class ReplayCheck
             await Hold(1.36);
         }
 
+        // Both cards grant the standard Skill BPM. Warmup also grants its printed BPM
+        // during play. Only the guard should hide the large metronome over the actor.
+        int BpmEffects() => trace.Applied.Count(x => x.Target == me && x.Power == typeof(BpmPower));
         ReportLine("VIDEO_BEGIN " + Engine.GetProcessFrames());
         await Play<DefendPippi>();
         Check("Native shield during the dedicated block pose", trace.Block, 1);
+        int afterGuard = BpmEffects();
+        Check("Skill BPM on Defend", afterGuard, 1);
+        Check("Guard hides only the large BPM icon", trace.BpmIcons.Count(x => x.Target == me && !x.Visible), 1);
         await Play<Warmup>();
-        Check("Native BPM on Warmup", trace.Applied.Count(x => x.Target == me && x.Power == typeof(BpmPower)), 1);
+        Check("Warmup BPM plus Skill BPM", BpmEffects() - afterGuard, 2);
+        Check("Warmup still shows native BPM icons", trace.BpmIcons.Count(x => x.Target == me && x.Visible), 2);
         await Play<AimLock>(target);
-        Check("Native Artifact and the worn seal", trace.Applied.Count(x => x.Target == me && x.Power == typeof(ArtifactPower)), 1);
+        int artifacts = light ? 0 : 1; // Light Aim Lock draws when switching targets.
+        Check("Aim Lock Artifact stacks", me.GetPowerAmount<ArtifactPower>(), artifacts);
+        Check("Native Aim Lock Artifact feedback", trace.Applied.Count(x => x.Target == me && x.Power == typeof(ArtifactPower)), artifacts);
         await Play<HiddenMod>();
         Check("Native Intangible on Hidden", trace.Applied.Count(x => x.Target == me && x.Power == typeof(IntangiblePower)), 1);
         Check("Native buff particles", trace.Buff >= 3 ? 1 : 0, 1);
@@ -75,6 +84,7 @@ public static partial class ReplayCheck
     {
         private readonly SceneTree _tree = (SceneTree)Engine.GetMainLoop();
         public List<(Creature Target, Type Power)> Applied { get; } = [];
+        public List<(Creature Target, bool Visible)> BpmIcons { get; } = [];
         public int Buff, Debuff, Flash, Removal, Block;
 
         public NativePowerTrace() => _tree.NodeAdded += OnAdded;
@@ -87,6 +97,8 @@ public static partial class ReplayCheck
                 case NPowerAppliedVfx:
                     var power = (PowerModel)AccessTools.Field(typeof(NPowerAppliedVfx), "_power").GetValue(node)!;
                     Applied.Add((power.Owner, power.GetType()));
+                    if (power is BpmPower)
+                        node.Ready += () => BpmIcons.Add((power.Owner, node.GetNode<TextureRect>("Icon").Visible));
                     detail = power.GetType().Name + " " + power.Owner.Monster?.Id.Entry;
                     break;
                 case NPowerAppliedBuffVfx: Buff++; break;

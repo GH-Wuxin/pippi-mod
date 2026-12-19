@@ -1,5 +1,16 @@
 extends Node2D
 
+# Keep the packed scenes resident for this rig's lifetime. Otherwise the first
+# guard and strike parse their entire effect scripts in the middle of a frame.
+# Only resources are loaded here. Live stages still belong to the card command.
+const CARD_SCENES := [
+	preload("res://Pippi/scenes/vfx/pippi_skill_stage.tscn"),
+	preload("res://Pippi/scenes/vfx/pippi_card_stage.tscn"),
+	preload("res://Pippi/scenes/vfx/pippi_power_stage.tscn"),
+	preload("res://Pippi/scenes/vfx/folio/folio.tscn"),
+	preload("res://Pippi/scenes/vfx/pippi_card_trail.tscn"),
+]
+
 const Motions = preload("res://Pippi/scenes/creature_visuals/pippi_battle_motions.gd")
 const Stylus = preload("res://Pippi/scenes/creature_visuals/pippi_stylus_motions.gd")
 const Signature = preload("res://Pippi/scenes/creature_visuals/pippi_signature_poses.gd")
@@ -38,13 +49,18 @@ const ROSE := Color("#f99fc3")
 const LILAC := Color("#d8c6ff")
 const GOLD := Color("#ffdbac")
 const TEAR := Color("#a9dff8")
-const AIR_CENTER := Vector2(8, -151)
+const TUCK_CENTER_Y := -149.0
+const Style := Signature.CardMotion.Style
+# Distance and apex in local units. The third component is the push-off time.
 const ATTACK_STEPS := {
-	Signature.Attack.YOMI: Vector3(54, 14, 0.13),
-	Signature.Attack.BLACK: Vector3(11, 18, 0.095),
-	Signature.CardMotion.Style.SIDE_TO_SIDE: Vector3(27, 11, 0.12),
-	Signature.CardMotion.Style.JUMP: Vector3(80, 38, 0.10),
-	Signature.CardMotion.Style.FULL_SCREEN_JUMP: Vector3(14, 18, 0.12),
+	Signature.Attack.YOMI: Vector3(104, 23, 0.19),
+	Signature.Attack.BLACK: Vector3(35, 30, 0.15),
+	Signature.Attack.STREAM: Vector3(26, 7, 0.14),
+	Style.SIDE_TO_SIDE: Vector3(50, 15, 0.14),
+	Style.FULL_SCREEN_JUMP: Vector3(58, 58, 0.12),
+	Style.RAPID: Vector3(25, 7, 0.12),
+	Style.COMBO: Vector3(34, 9, 0.17),
+	Style.ENDING_SPIKE: Vector3(63, 26, 0.16),
 }
 const SKILL_STEPS := {
 	SkillPoses.Style.HIT_300: Vector3(27, 22, 0.15),
@@ -225,7 +241,11 @@ func _on_animation_started(motion: StringName) -> void:
 		_animator.stop(true)
 		return
 	_holding_toss_recoil = false
-	_motion_entry.clear()
+	if motion == &"block":
+		_capture_motion_entry()
+	else:
+		_motion_entry.clear()
+	_stylus.free_hands = false
 	_signature.kind = 0
 	_skill.kind = 0
 	_power_card.kind = 0
@@ -276,15 +296,35 @@ func begin_signature(kind: int, phase: int) -> int:
 	_auto_return = 0.0
 	_signature_id += 1
 	_hop_landing_age = INF
+	if kind == Style.STRIKE:
+		phase = _pick_attack_variant()
+	_stylus.free_hands = kind in [Style.FINGER_SWITCH, Style.SIDE_TO_SIDE, Style.ENDING_SPIKE, Style.COMBO_X2, Style.OPENER]
 	_signature.start(kind, phase)
-	var step: Vector3 = ATTACK_STEPS.get(kind, Vector3.ZERO)
-	if kind == Signature.CardMotion.Style.SIDE_TO_SIDE and phase == 1:
-		step = Vector3.ZERO
-	_start_footwork(step)
+	_start_footwork(_attack_step(kind, phase))
 	_apply_signature()
 	if kind == Signature.CardMotion.Style.OVERAIM:
 		_tossed_stylus.begin(self)
 	return _signature_id
+
+
+func time_signature(id: int, lead: float, interval: float, count := 1) -> void:
+	if id == _signature_id and _signature.kind != 0:
+		_signature.schedule(lead, interval, count)
+
+
+func _attack_step(kind: int, phase: int) -> Vector3:
+	if kind == Style.SIDE_TO_SIDE and phase == 1:
+		return Vector3.ZERO
+	if kind in [Style.STRIKE, Style.HARD_ROCK, Style.JUMP, Style.DAIDAI_GENOME,
+			Style.FARM_PP, Style.FINGERLOCK, Style.MAP_BOUNTY]:
+		# Move the feet on a single arc. Applying the raw offset to a grounded
+		# drawing every frame would slide both shoes through the floor.
+		var keys := Signature.CardMotion.keys_for(kind, phase)
+		var impact: Vector4 = keys[2]
+		if keys[0] == &"hop":
+			return Vector3(impact.y * 0.74, -impact.z * 1.92, 0.12)
+		return Vector3(impact.y * 0.67, clampf(impact.y * 0.13, 8.0, 18.0), 0.17)
+	return ATTACK_STEPS.get(kind, Vector3.ZERO)
 
 
 func queue_stylus_impact(id: int, point: Vector2, beat: int, stage: Node2D = null) -> bool:
@@ -372,6 +412,7 @@ func _start_skill(kind: int, return_only := false) -> int:
 	_tossed_stylus.cancel()
 	_auto_return = 0.0
 	_skill_id += 1
+	_stylus.free_hands = false
 	_skill.start(kind, visible_pose, Vector2.ZERO, visible_angle, return_only)
 	_start_footwork(SKILL_STEPS.get(kind, Vector3.ZERO))
 	_apply_skill()
@@ -655,6 +696,7 @@ func _play_power(kind: int, rescue: bool) -> void:
 	_signature.kind = 0
 	_tossed_stylus.cancel()
 	_auto_return = 0.0
+	_stylus.free_hands = false
 	_power_card.acquire(kind, rescue)
 	_start_footwork(Vector3.ZERO if rescue else POWER_STEPS.get(kind, Vector3.ZERO))
 	_apply_pose(_power_card)
@@ -684,21 +726,21 @@ func _start_footwork(step: Vector3) -> void:
 
 
 func _place_stylus(lean: float) -> void:
-	var rotation_limit := 5.5 if _footwork.airborne() else 4.0
+	var airborne := _footwork.airborne()
+	var rotation_limit := 8.5 if airborne else 5.5
+	if _stylus._skill_cel != null and _stylus._skill_cel.fixed_contacts and not _stylus.free_hands:
+		lean = 0.0
 	_stylus.rotation_degrees = clampf(lean, -rotation_limit, rotation_limit)
-	if _stylus._skill_cel != null and _stylus._skill_cel.fixed_contacts:
-		_stylus.rotation = 0.0
 	var planted := PoseFrame.stance_origin(_stylus.shoes(), Vector2.ZERO, _stylus.rotation)
 	var origin := planted + _footwork.offset
-	if _footwork.airborne() and not _footwork.returning():
-		# Keep the torso on the arc when knees tuck and the feet rise toward it.
+	if airborne and not _footwork.returning() and _stylus.costume_pose().texture == Stylus.Art.SHEETS[
+			&"wounded_hop" if _low_health else &"hop"][0]:
+		# Tucking raises the shoes, never pull the torso backwards against its launch.
 		var center := _stylus.waist_position().lerp(_stylus.head_center, 0.32)
 		center = center.rotated(_stylus.rotation) + planted
 		var t := _footwork.progress()
-		var unweighted := smoothstep(0.0, 0.23, t) * (1.0 - smoothstep(0.77, 1.0, t))
-		var lift := (AIR_CENTER - center) * unweighted
-		lift.y = minf(lift.y, -_footwork.offset.y)
-		origin += lift
+		var tuck := smoothstep(0.0, 0.30, t) * (1.0 - smoothstep(0.70, 1.0, t))
+		origin.y += minf(0.0, TUCK_CENTER_Y - center.y) * tuck
 	_stylus.position = origin
 
 
@@ -741,10 +783,14 @@ func power_key_contact() -> int:
 	return striking_key() if _power_card.kind == PowerPoses.Power.KEY_SEQUENCE else -1
 
 
-func defend_palm() -> Vector2:
-	if _skill.kind != SkillPoses.Style.DEFEND or _stylus._skill_cel != Paint.layer(&"palm_guard", _low_health)[0]:
+func is_guarding() -> bool:
+	return _skill.kind in [SkillPoses.Style.DEFEND, SkillPoses.Style.PEN_DEFENSE] or _animator.current_animation == &"block"
+
+
+func guard_tip(style: int) -> Vector2:
+	if _skill.kind != style or not _stylus.visible:
 		return Vector2.INF
-	return action_hand_position()
+	return _stylus.to_global(_stylus.nib)
 
 
 func skill_hand(style: int) -> Vector2:
@@ -797,7 +843,7 @@ func _apply_skill() -> void:
 	if _stylus.visible:
 		var seat_head := (SEATED_FACE.get_center() - SEATED_FLOOR) * SEATED_SCALE + SEATED_OFFSET
 		_stylus.display_skill(_skill.samples, _low_health, seated, seat_head)
-		_place_stylus(_skill.lean)
+		_place_stylus(_skill.lean + clampf(_skill.shift.x * 0.065, -1.6, 1.6))
 
 
 func _apply_pose(motion: SkillPoses) -> void:
@@ -813,7 +859,7 @@ func _apply_pose(motion: SkillPoses) -> void:
 		_skill_seat.texture = WOUNDED_SEATED if _low_health else SEATED
 	else:
 		_draw_entering_motion(motion.clip, motion.frame, motion.carry_pen, motion.transition)
-		_place_stylus(_motion_entry.lean_to(motion.lean))
+		_place_stylus(_motion_entry.lean_to(motion.lean + clampf(motion.shift.x * 0.065, -1.6, 1.6)))
 
 
 func _draw_entering_motion(clip: StringName, frame: float, carry: bool, transition: Array) -> void:
@@ -848,6 +894,8 @@ func _apply_signature() -> void:
 	_stylus.show()
 	_skill_seat.hide()
 	_painted_pose.hide()
+	if clip == &"tap" and _signature.frame < 15.0:
+		end = 0
 	var frame := lerpf(_signature.frame, float(end), recover)
 	var transition: Array = _signature.transition
 	if _signature.kind == Signature.CardMotion.Style.OVERAIM:
@@ -867,10 +915,12 @@ func _apply_signature() -> void:
 			var settle := smoothstep(0.0, 0.22, _hop_landing_age)
 			frame = lerpf(31.0, frame, settle)
 			transition = []
+		elif _signature.age <= 0.12:
+			frame = 7.0 * smoothstep(0.0, 0.12, _signature.age)
 		elif frame >= 10.0 and frame < 24.0:
-			frame = 7.0
-	if recover > 0.64 and clip != &"idle":
-		var rest := smoothstep(0.64, 1.0, recover)
+			frame = 31.0 if _signature.hits > 0 else 7.0
+	if recover > 0.42 and clip != &"idle" and _signature.kind != Style.OVERAIM:
+		var rest := smoothstep(0.42, 1.0, recover)
 		var standby := &"gather" if _ending_rest else &"idle"
 		if rest < 0.5:
 			transition = [standby, 0.0, rest]
@@ -881,7 +931,8 @@ func _apply_signature() -> void:
 	var carry := _signature.kind not in [Signature.CardMotion.Style.FULL_SCREEN_JUMP, Signature.CardMotion.Style.COMBO_X2,
 		Signature.CardMotion.Style.SIDE_TO_SIDE, Signature.CardMotion.Style.FINGER_SWITCH]
 	_draw_entering_motion(clip, frame, carry, transition)
-	_place_stylus(_motion_entry.lean_to(_signature.lean * (1.0 - recover)))
+	var weight_shift := clampf(_signature.shift.x * 0.046, -1.7, 1.7)
+	_place_stylus(_motion_entry.lean_to((_signature.lean + weight_shift) * (1.0 - recover)))
 
 
 func _apply_drawing() -> void:
@@ -915,7 +966,12 @@ func _apply_drawing() -> void:
 		if recoil:
 			var slip := smoothstep(0.0, 12.0, frame) * (1.0 - smoothstep(20.0, 49.0, frame))
 			lean = -4.0 * slip
-		_stylus.display(frame, clip, _low_health)
+		if clip == &"block":
+			var brace := smoothstep(0.0, 14.0, frame) * (1.0 - smoothstep(22.0, 52.0, frame))
+			_draw_entering_motion(&"guard", frame, true, [])
+			lean = _motion_entry.lean_to(-3.5 * brace)
+		else:
+			_stylus.display(frame, clip, _low_health)
 		_place_stylus(lean)
 		if attacking and frame + 0.001 >= Stylus.CONTACT_FRAME:
 			if not _note_released:
@@ -966,6 +1022,8 @@ func _process(delta: float) -> void:
 			_start_skill(SkillPoses.Style.AUTO, true)
 	if _signature.kind != 0:
 		if _signature.advance(delta, _holding_signature_prop()):
+			if _signature.released >= 0.0 and _signature.released <= delta:
+				_footwork.return_home()
 			_apply_signature()
 		else:
 			_signature.kind = 0
@@ -1149,17 +1207,19 @@ func _draw_effects() -> void:
 		var t := _landing_age / 0.18
 		DeckArt.stamp(_effects, &"DustLick", _landing_at + Vector2(0, -7),
 			Vector2(77.0 + 51.0 * t, 22.0 + 12.0 * t), 0.0, 0.62 * sin(PI * t))
-	if _signature.kind == Signature.CardMotion.Style.FINGER_SWITCH:
-		var beat := sin(_signature.age * 28.0)
-		var at := to_local(action_hand_position()) + Vector2(19.0 + 9.0 * beat, 12.0)
-		DeckArt.stamp(_effects, &"FingerSwitch", at, Vector2(80, 56), 0.23 * beat, 0.73)
+	var flash := _signature.key_flash()
+	if flash > 0.0 and striking_key() >= 0:
+		var contact := to_local(action_hand_position())
+		_effects.draw_circle(contact, 9.0 - 4.0 * flash, Color(GOLD, 0.23 * flash), true, -1.0, true)
+		_effects.draw_circle(contact, 2.6 * flash, Color(Color.WHITE, 0.92 * flash), true, -1.0, true)
 	if _combo_guard > 0.0 and _stylus.visible:
 		_draw_combo_guard()
-	if _combo_tempo > 0.0 and _stylus.visible:
+	if _combo_tempo > 0.0 and _stylus.visible and _signature.kind != Style.FINGER_SWITCH:
 		var t := 1.0 - _combo_tempo / 0.28
-		var a := sin(PI * t)
-		var at := to_local(action_hand_position()) + Vector2(12.0 + 16.0 * t, -8.0 - 18.0 * t)
-		DeckArt.stamp(_effects, &"Combo", at, Vector2(74, 53), -0.28 - 0.3 * t, a * 0.79)
+		var at := to_local(action_hand_position())
+		var angle := -1.9 + 1.3 * t
+		_effects.draw_arc(at, 6.0 + 13.0 * t, angle, angle + PI * (1.0 - t),
+			16, Color(GOLD, 0.76 * sin(PI * t)), 1.8, true)
 	if _signature.kind != 0 or _skill.kind != 0 or _power_card.kind != 0:
 		return
 	match active_motion:

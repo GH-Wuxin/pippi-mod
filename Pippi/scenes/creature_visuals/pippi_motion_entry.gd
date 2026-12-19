@@ -1,6 +1,6 @@
 extends RefCounted
 
-const DURATION := 0.11
+const DURATION := 0.15
 const HURT_DURATION := 0.18
 const HURT_RECOVERY_FRAME := 44.0
 

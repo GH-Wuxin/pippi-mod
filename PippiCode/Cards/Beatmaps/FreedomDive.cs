@@ -9,27 +9,8 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class FreedomDive() : BeatmapCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Discount", 2)];
-
-    public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
-    {
-        modifiedCost = originalCost;
-        if (Light || card != this || originalCost <= 2)
-            return false;
-        int plays = CombatManager.Instance.History.CardPlaysStarted.Count(e => e.CardPlay.Player == Owner && PippiBalance.IsManual(e.CardPlay));
-        modifiedCost = Math.Max(2, originalCost - plays * DynamicVars["Discount"].IntValue);
-        return modifiedCost != originalCost;
-    }
-
-    public override Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        if (cardPlay.Player == Owner && PippiBalance.IsManual(cardPlay) && Pile?.Type == PileType.Hand)
-            InvokeEnergyCostChanged();
-        return Task.CompletedTask;
-    }
-
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         await PowerCmd.Apply<FreedomDivePower>(context, Owner.Creature, 1, Owner.Creature, this);
@@ -38,5 +19,5 @@ public sealed class FreedomDive() : BeatmapCard(30, CardType.Power, CardRarity.R
             await GainBpm(context, FreedomDivePower.Floor - current);
     }
 
-    protected override void UpgradeStandard() => DynamicVars["Discount"].UpgradeValueBy(1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

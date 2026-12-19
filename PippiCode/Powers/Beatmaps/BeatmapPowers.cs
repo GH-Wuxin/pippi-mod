@@ -47,7 +47,7 @@ public sealed class BlueZenithPower : RareBuff
 public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 {
     public int ModifyMaxHandSizeLate(Player player, int currentMaxHandSize) =>
-        player == Owner.Player ? currentMaxHandSize + (LightMode.For(player) ? 2 : 3) * Amount : currentMaxHandSize;
+        player == Owner.Player && LightMode.For(player) ? currentMaxHandSize + 2 * Amount : currentMaxHandSize;
 
     private int _drawnThisTurn;
     private int _normalDraws;
@@ -58,7 +58,7 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
         if (player != Owner.Player)
             return count;
         _normalDraws = Math.Max(0, (int)count);
-        return count + Amount;
+        return count + (LightMode.For(player) ? 1 : 2) * Amount;
     }
 
     public override Task AfterModifyingHandDraw()
@@ -82,31 +82,20 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
     public override Task AfterCardDrawn(PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw)
     {
         if (fromHandDraw && card.Owner == Owner.Player && _extraDrawApplied &&
-            ++_drawnThisTurn > _normalDraws && _drawnThisTurn <= _normalDraws + Amount)
+            ++_drawnThisTurn > _normalDraws && _drawnThisTurn <= _normalDraws + (LightMode.For(card.Owner) ? 1 : 2) * Amount)
             PippiPowerDisplay.Signal(Owner, PowerStyle.GalaxyCollapse, PowerBeat.Draw);
         return Task.CompletedTask;
     }
 }
 
-public sealed class AiNoSukimaPower : TurnLimitedPippiPower
+public sealed class AiNoSukimaPower : RareBuff
 {
     private readonly HashSet<CardPlay> _pending = new(ReferenceEqualityComparer.Instance);
-    internal int VisualRemaining => Math.Max(0, Amount - TriggersThisTurn);
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Bpm", 5)];
-
-    internal int Gain
-    {
-        get => DynamicVars["Bpm"].IntValue;
-        set => DynamicVars["Bpm"].BaseValue = value;
-    }
+    internal int VisualRemaining => Amount;
 
     public override Task BeforeCardPlayed(CardPlay play)
     {
-        if (play.Player == Owner.Player && play.IsFirstInSeries && (!LightMode.For(play.Player) || PippiBalance.IsManual(play)) && TriggersThisTurn < Amount)
-        {
-            TriggersThisTurn++;
-            _pending.Add(play);
-        }
+        if (play.Player == Owner.Player) _pending.Add(play);
         return Task.CompletedTask;
     }
 
@@ -115,7 +104,7 @@ public sealed class AiNoSukimaPower : TurnLimitedPippiPower
         if (!_pending.Remove(play))
             return;
         int before = Owner.GetPowerAmount<BpmPower>();
-        int gain = Gain + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
+        int gain = Amount + (Owner.HasPower<BpmPower>() ? 0 : BpmPower.StartingBpm);
         await PowerCmd.Apply<BpmPower>(context, Owner, gain, Owner, play.Card);
         if (Owner.GetPowerAmount<BpmPower>() > before)
             PippiPowerDisplay.Signal(Owner, PowerStyle.AiNoSukima);

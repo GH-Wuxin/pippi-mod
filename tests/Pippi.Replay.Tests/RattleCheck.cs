@@ -90,8 +90,7 @@ public static partial class ReplayCheck
         }
         var language = LocManager.Instance.Language;
         string description = enemy.GetPower<AlternatingBeatsPower>()!.Description.GetFormattedText();
-        Check("Localized untie rule", (language == "zhs" ? description.Contains("松绑时，恢复因此失去的") :
-            description.Contains("When untied, he regains")) ? 1 : 0, 1);
+        Check("Localized alternating rule",description.Contains(language=="zhs"?"交替":"Alternate")?1:0,1);
         async Task PlaySeat<T>(Player seat, bool replay=false, bool auto=false) where T : CardModel
         {
             var card = combat.CreateCard<T>(seat);
@@ -109,36 +108,28 @@ public static partial class ReplayCheck
             Check(typeof(T).Name + " manually played by seat " + seat.NetId,action.State.ToString()=="Finished"?1:0,1);
             await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
         }
-        for(int i=0;i<Goal();i++)
-        {
-            if(i%2==0) await PlaySeat<StrikePippi>(player);
-            else await PlaySeat<DefendPippi>(player);
-            Check("No Strength penalty on approach/tying tap",Strength(),0);
+        Check("three knots in every party",Goal(),3);
+        await PlaySeat<StrikePippi>(player,replay:true);
+        Check("first attack and its repeat do not tie",Pins(),0);
+        await PlaySeat<DefendPippi>(player,auto:true);
+        Check("automatic skill does not tie",Pins(),0);
+        if(duo){
+            var partner=combat.Players.Single(p=>p!=player);
+            await PlaySeat<DefendPippi>(partner);
+            Check("first play tracked separately",Pins(),0);
+            await PlaySeat<StrikePippi>(partner);
+            Check("other seat contributes",Pins(),1);
         }
-        Check("Pin goal is reached",Pins(),Goal());
-        int untapped = Intents().Sum();
-        var aim = AccessTools.Method(typeof(RattleOni),"Aim")!;
-        bool nextIsAttack = Goal() % 2 == 0;
-        CardType firstColor = nextIsAttack ? CardType.Attack : CardType.Skill;
-        CardType otherColor = nextIsAttack ? CardType.Skill : CardType.Attack;
-        aim.Invoke(monster,[firstColor]);
-        Check("Hover predicts minus 1 against an already-tied monster",Intents().Sum(),untapped-1);
-        Check("Hover does not apply actual Strength",Strength(),0);
-        aim.Invoke(monster,[null]);
-        await PlaySeat<StrikePippi>(player,auto:true);
-        Check("Autoplay doesn't drain Strength",Strength(),0);
-        Check("Autoplay doesn't break the knot",Pins(),Goal());
-
-        async Task NextColor(bool replay = false)
-        {
-            if (nextIsAttack) await PlaySeat<StrikePippi>(player,replay:replay);
-            else await PlaySeat<DefendPippi>(player,replay:replay);
-        }
-        async Task OtherColor()
-        {
-            if (nextIsAttack) await PlaySeat<DefendPippi>(player);
-            else await PlaySeat<StrikePippi>(player);
-        }
+        await PlaySeat<StrikePippi>(player);
+        Check("same color preserves shared count",Pins(),duo?1:0);
+        await PlaySeat<DefendPippi>(player);
+        Check("switch counts once",Pins(),duo?2:1);
+        await PlaySeat<StrikePippi>(player);
+        if(!duo)await PlaySeat<DefendPippi>(player);
+        Check("locked",Pins(),Goal());
+        await PlaySeat<StrikePippi>(player);
+        Check("locked until finish",Pins(),Goal());
+        Check("no Strength change",Strength(),0);
         async Task<int[]> SettleTurn(string label)
         {
             var expected = Intents(extra:true);
@@ -156,102 +147,15 @@ public static partial class ReplayCheck
             return dealt;
         }
 
-        if (duo)
-        {
-            var ally=combat.Players.Single(p=>p!=player);
-            // This is a REAL manual action on a simulated remote seat, not autoplay.
-            await PlaySeat<DefendIronclad>(ally);
-            Check("Other seat's first manual beat drains shared Strength",Strength(),-1);
-            await PlaySeat<StrikePippi>(player);
-            Check("Both players contribute to the same loss ledger",Strength(),-2);
-            await PlaySeat<DefendIronclad>(ally);
-            Check("Other seat unties and restores both players' losses",Strength(),0);
-            Check("Other seat breaks shared knot",Pins(),Goal()-1);
-            await PlaySeat<DefendPippi>(player);
-            Check("Seat 1 re-ties with no new loss",Strength(),0);
-            await PlaySeat<StrikeIronclad>(ally);
-            Check("A new loss starts afresh",Strength(),-1);
-            return;
-        }
-        if (settle)
-        {
-            // Keep two ties across actual native enemy turns. With White+DT,
-            // the extra action after the finisher must see restored Strength.
-            await CreatureCmd.SetMaxHp(me,500);
-            await CreatureCmd.Heal(me,500);
-            await NextColor();
-            Check("First tied tap takes one Strength",Strength(),-1);
-            await SettleTurn("Opening");
-            Check("Opening doesn't refund a knot that stays tied",Strength(),-1);
-            await SettleTurn("Roll");
-            Check("Roll doesn't refund a knot that stays tied",Strength(),-1);
-
-            await PlayerCmd.GainEnergy(8,player);
-            await NextColor(); // wrong, unbind: enables one extra beat this turn
-            Check("Wrong third-turn tap restores prior turn's loss",Strength(),0);
-            Check("Wrong third-turn tap unties",Pins(),Goal()-1);
-            await OtherColor(); // re-tie, kept extra beat
-            Check("Third-turn retie doesn't drain",Strength(),0);
-            await NextColor();
-            await OtherColor();
-            Check("Two fresh losses before the finisher",Strength(),-2);
-            Check("Finisher actually tied",Pins(),Goal());
-            await PowerCmd.Apply<StrengthPower>(ctx,enemy,3,me,null);
-            Check("Unrelated Strength makes the net value +1",Strength(),1);
-
-            var finish = Intents(extra:true);
-            Check("Expected finisher + one stored bad beat + optional tempo action",finish.Length,white?3:2);
-            aim.Invoke(monster,[firstColor]);
-            var nextCorrect = Intents(extra:true);
-            Check("Hovered correct tap weakens finishing hit",nextCorrect[0],finish[0]-1);
-            Check("Hovered correct tap weakens stored bad beat",nextCorrect[1],finish[1]-1);
-            if(white) Check("Post-untie DT attack preview counts refund and retained +2 once",nextCorrect[^1],finish[^1]);
-            aim.Invoke(monster,[null]);
-
-            var hits = await SettleTurn("Finisher");
-            Check("Each hit lands at its own forecasted Strength",hits.SequenceEqual(finish)?1:0,1);
-            Check("Finish restores the two losses and gives +2 above unrelated +3",Strength(),5);
-            Check("New cycle opens with no pins",Pins(),0);
-            await SettleTurn("Next opening after refund");
-            Check("Refund does not apply again",Strength(),5);
-            return;
-        }
-
-        await NextColor(replay:true);
-        Check("Correct manual tap drains once, not on replay",Strength(),-1);
-        Check("Post-tap battle intent agrees with hover",Intents().Sum(),untapped-1);
-        await PlaySeat<Composure>(player);
-        Check("Power doesn't drain Strength",Strength(),-1);
-        await PowerCmd.Apply<StrengthPower>(ctx,enemy,4,me,null);
-        await PowerCmd.Apply<StrengthPower>(ctx,enemy,-2,me,null);
-        Check("External buffs and debuffs apply normally while tied",Strength(),1);
-        await OtherColor();
-        Check("Second loss tracked even when Strength power reaches zero",Strength(),0);
-        await PowerCmd.Apply<ArtifactPower>(ctx,enemy,1,enemy,null);
-        aim.Invoke(monster,[firstColor]);
-        Check("Artifact cancels hypothetical drain",Intents()[0],untapped);
-        aim.Invoke(monster,[null]);
-        await NextColor();
-        Check("Artifact blocks the next drain",Strength(),0);
-        Check("That tap consumed Artifact",enemy.GetPowerAmount<ArtifactPower>(),0);
-
-        aim.Invoke(monster,[firstColor]);
-        var restoredIntent = Intents();
-        Check("Wrong repeated card predicts the exact +2 restored before the enemy hits",restoredIntent[0],untapped+2);
-        Check("Hover did not actually restore",Strength(),0);
-        await NextColor();
-        Check("Actual wrong tap refunds both real losses, not Artifact-blocked one",Strength(),2);
-        Check("Wrong repeat unties",Pins(),Goal()-1);
-        Check("Wrong tap forecast agrees with current attacks",Intents().SequenceEqual(restoredIntent)?1:0,1);
-        await NextColor();
-        Check("Wrong again while untied can't add the same Strength twice",Strength(),2);
-        await OtherColor();
-        await NextColor();
-        Check("Re-tying doesn't drain",Strength(),2);
-        Check("Re-tied",Pins(),Goal());
-        await OtherColor();
-        Check("Next correct beat starts a separate ledger",Strength(),1);
-        await SettleTurn("Opening while re-tied");
+        if(!settle)return;
+        await CreatureCmd.SetMaxHp(me,500);
+        await CreatureCmd.Heal(me,500);
+        await SettleTurn("Opening");await SettleTurn("Roll");
+        Check("still tied after two turns",Pins(),3);
+        Check("two hit finish",monster.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,2);
+        await SettleTurn("Finisher");
+        Check("knots reset",Pins(),0);
+        Check("no refund needed",Strength(),0);
     }
 
     private static async Task VerifyRattle(NGame game,bool light,string suite)

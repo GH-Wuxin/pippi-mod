@@ -21,9 +21,6 @@ public sealed class Stack() : PippiCard(1, CardType.Skill, CardRarity.Common, Ta
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new BlockVar(BlockPerGain, ValueProp.Move), new GrowthBlockVar("FirstBlock", BlockPerGain), new DynamicVar("Times", 4)];
 
-    protected override void AddExtraArgsToDescription(LocString description) =>
-        description.Add("HasGrowth", CombatState is not null && PippiBalance.AvailableGrowth(this) > 0);
-
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 

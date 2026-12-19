@@ -13,7 +13,7 @@ public sealed class OopartPower : PippiPower
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
-    internal static int Loss(bool light, int current) => light ? Math.Max(0, 3 - current) : current > 0 ? 1 : 7;
+    internal static int Loss(bool light, int current) => Math.Max(0, (light ? 3 : 7) - current);
 
     public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>

@@ -4,7 +4,7 @@
   "PIPPI-RECOVER.title": "回收",
   "PIPPI-RECOVER.description": "从消耗牌堆加入手牌",
   "PIPPI-BEATMAP.title": "谱面",
-  "PIPPI-BEATMAP.description": "播放音乐",
+  "PIPPI-BEATMAP.description": "切换曲目时抽1张牌。若新曲目是本场首次播放，获得1点能量。首次开歌不算切歌。",
   "PIPPI-DELETE.title": "删除",
   "PIPPI-DELETE.description": "打出后消耗此牌。",
   "PIPPI-BEATMAP.description.light": "播放音乐，[gold]切歌[/gold]时获得2点格挡。",

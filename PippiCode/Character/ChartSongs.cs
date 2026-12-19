@@ -27,12 +27,8 @@ internal sealed partial class ChartRules
 
     private async Task ResolveSong(PlayerChoiceContext ctx, CardPlay play, BeatmapCard card)
     {
-        if (!Light && card is SetlistCard)
-        {
-            await Tempo(ctx,card,card.IsUpgraded ? 90 : 60);
-            await ComboGain(ctx,card,card.IsUpgraded ? 150 : 100);
-        }
         if (!Live) return;
+        if (!Light && card is SetlistCard chart && await PlayNormalChart(ctx, play, chart)) return;
         int V(string key) => card.DynamicVars[key].IntValue;
         int Damage() => V("Damage");
         Task Block() => CreatureCmd.GainBlock(Self,card.DynamicVars.Block,play);
@@ -128,7 +124,7 @@ internal sealed partial class ChartRules
                 await Tempo(ctx,card,Amount<BpmPower>());
                 break;
             case MyLove:
-                int repetitions = 2 + Changes;
+                int repetitions = LoveBlocks(Changes);
                 for (int i=0; i<repetitions && Live; i++)
                     await CreatureCmd.GainBlock(Self,V("Block"),ValueProp.Move,play,fast:true);
                 break;
@@ -156,7 +152,7 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage());
                 break;
             case AscensionToHeaven:
-                await Hit(ctx,play,Damage(),Amount<BpmPower>()/50);
+                await Hit(ctx,play,Damage(),AscentHits(Amount<BpmPower>()));
                 break;
             case BassdropFreaks:
                 if (await SpendBpm(ctx,card,40,play) || !Light) await Hit(ctx,play,Damage(),Light ? V("Hits") : 2);
@@ -170,7 +166,7 @@ internal sealed partial class ChartRules
                 }
                 break;
             case Mmmmmmm:
-                await Hit(ctx,play,Damage(),7);
+                await Hit(ctx,play,Damage(),Mmmmmmm.RandomHits);
                 break;
             case ImageMaterial:
                 await Hit(ctx,play,Damage(),4);
@@ -202,8 +198,8 @@ internal sealed partial class ChartRules
                 int count = await Burn(ctx,card,many:true);
                 await Hit(ctx,play,Damage(),count+1);
                 break;
-            case OperationZenithfall:
-                await Hit(ctx,play,Damage(),3 + Changes * (Light ? V("PerChange") : 1));
+            case OperationZenithfall zenithfall:
+                await Hit(ctx,play,Damage(),Light ? ResolvedZenithfallHits(zenithfall) : 3 + Changes);
                 break;
             case YuuakuNoInori:
                 await PowerCmd.Apply<PrayerPower>(ctx,Self,1,Self,card);

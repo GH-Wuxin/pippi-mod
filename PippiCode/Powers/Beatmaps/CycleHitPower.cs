@@ -1,4 +1,5 @@
 using Godot;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -19,12 +20,13 @@ public sealed class CycleHitPower : InstancedPippiPower
     private Node2D? _baseball;
 
     public override PowerType Type => PowerType.Debuff;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Chance", 50)];
+    private AttackCommand? _redirecting;
 
-    internal int Chance
+    public override Task BeforeAttack(AttackCommand command)
     {
-        get => DynamicVars["Chance"].IntValue;
-        set => DynamicVars["Chance"].BaseValue = value;
+        if (command.Attacker == Owner && _redirecting is null)
+            _redirecting = command;
+        return Task.CompletedTask;
     }
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
@@ -34,13 +36,8 @@ public sealed class CycleHitPower : InstancedPippiPower
         return Task.CompletedTask;
     }
 
-    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (!participants.Contains(Owner))
-            return;
-        await PowerCmd.Decrement(this);
-        PippiTargetMark.Remaining(_baseball, Amount);
-    }
+    public override Task AfterAttack(PlayerChoiceContext context, AttackCommand command) =>
+        _redirecting == command ? PowerCmd.Remove(this) : Task.CompletedTask;
 
     public override Task AfterRemoved(Creature oldOwner)
     {
@@ -56,18 +53,16 @@ public sealed class CycleHitPower : InstancedPippiPower
     {
         private static void Prefix(ref IEnumerable<DamageTargetData> targetData, ValueProp props, Creature? dealer)
         {
-            if (dealer?.CombatState is not { } combat || !props.IsPoweredAttack() ||
+            if (dealer?.CombatState is null || !props.IsPoweredAttack() ||
                 !dealer.HasPower<CycleHitPower>())
                 return;
-            var marks = dealer.Powers.OfType<CycleHitPower>().ToArray();
-            var allies = combat.HittableEnemies.Where(enemy => enemy.Side == dealer.Side && enemy != dealer).ToArray();
-            var rng = combat.RunState.Rng.CombatTargets;
+            var applied = dealer.GetPower<CycleHitPower>();
+            if (applied?._redirecting is null) return;
             var hits = targetData.ToArray();
             for (int i = 0; i < hits.Length; i++)
             {
-                if (hits[i].target.Side == dealer.Side || marks.FirstOrDefault(mark => rng.NextInt(100) < mark.Chance) is not { } applied)
-                    continue;
-                hits[i] = hits[i] with { target = allies.Length == 0 ? dealer : allies[rng.NextInt(allies.Length)] };
+                if (hits[i].target.Side == dealer.Side) continue;
+                hits[i] = hits[i] with { target = dealer };
                 if (applied._baseball is not null)
                 {
                     PippiTargetMark.React(applied._baseball);

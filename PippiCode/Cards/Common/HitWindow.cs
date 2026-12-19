@@ -18,16 +18,6 @@ public sealed class HitWindow() : PippiCard(1, CardType.Skill, CardRarity.Common
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
-        if (!PippiBalance.IsManual(play) || Owner.PlayerCombatState?.Hand.Cards.Any(card => card != this) != true)
-            return;
-
-        var chosen = (await CardSelectCmd.FromHand(context, Owner,
-            new CardSelectorPrefs(SelectionScreenPrompt, 0, 1), card => card != this, this)).FirstOrDefault();
-        if (chosen is null)
-            return;
-        chosen.GiveSingleTurnRetain();
-        PippiSkillDisplay.MarkRetained(this, chosen);
-        PippiSkillDisplay.Confirm(this);
     }
 
     protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(1);

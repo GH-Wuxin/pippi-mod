@@ -1,9 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
 using MegaCrit.Sts2.Core.HoverTips;
@@ -14,35 +8,27 @@ using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class ComboX2() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class ComboX2() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<BpmPower>()];
-
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DamageVar(18, ValueProp.Move), new DynamicVar("Combo", 60), new DynamicVar("Bpm", 20)];
+        [new DamageVar(18, ValueProp.Move)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+        Light ? ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        await AttackTarget(choiceContext, cardPlay);
-        if (CombatState?.HittableEnemies.Any() == true)
+        await AttackTarget(context, play);
+        if (Owner.PlayerCombatState is { } state && Owner.Creature.GetPower<ComboPower>() is { } combo)
         {
-            var splash = Light ? DamageCmd.Attack(DynamicVars["Splash"].BaseValue).FromCard(this, cardPlay)
-                .WithPippiHitEffect() : CreateAttack(cardPlay);
-            await splash.TargetingAllOpponents(CombatState).ExecutePresented(choiceContext, this, phase: 1);
+            var turn = PippiTurnBonuses.For(state);
+            int refund = turn.RefundableCombo;
+            turn.RefundableCombo = 0;
+            await combo.AddCombo(context, refund, this, refund: true);
         }
-        await GainCombo(choiceContext, cardPlay, DynamicVars["Combo"].IntValue);
-        int beforeBpm = CurrentBpm;
-        await GainBpm(choiceContext, DynamicVars["Bpm"].IntValue);
-        if (CurrentBpm > beforeBpm)
-            PippiCombatAnimations.FlashComboTempo(Owner.Creature);
+        if (play.Target?.IsHittable == true) await AttackTarget(context, play);
     }
 
-    protected override void UpgradeStandard()
-    {
-        DynamicVars.Damage.UpgradeValueBy(6);
-    }
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(7);
 }

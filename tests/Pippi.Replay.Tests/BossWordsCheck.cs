@@ -25,6 +25,7 @@ public static partial class ReplayCheck
         var me=player.Creature;
         async Task<Creature> Enter<T>() where T:EncounterModel
         {
+            await MegaCrit.Sts2.Core.Commands.CreatureCmd.Heal(me,me.MaxHp);
             var enc=ModelDb.Encounter<T>().ToMutable();
             await manager.EnterRoomDebug(RoomType.Boss,MapPointType.Boss,enc,false);
             await WaitFor(()=>player.PlayerCombatState?.Phase==PlayerTurnPhase.Play,"ready "+typeof(T).Name);
@@ -39,14 +40,25 @@ public static partial class ReplayCheck
             Check(p.Id.Entry+" complete",text.Length>0&&!text.Contains('{')&&!text.Contains("MISSING")?1:0,1);
             foreach(var token in expected)Check(p.Id.Entry+" has "+token,text.Contains(token)?1:0,1);
         }
+        async Task Advance(int turns)
+        {
+            for(int i=0;i<turns;i++){
+                int turn=player.PlayerCombatState!.TurnNumber;
+                CombatManager.Instance.SetReadyToEndTurn(player,canBackOut:false);
+                await WaitFor(()=>player.PlayerCombatState?.Phase==PlayerTurnPhase.Play &&
+                    player.PlayerCombatState.TurnNumber>turn,"next boss tooltip");
+            }
+        }
         var boss=await Enter<MainMenuEncounter>();
-        Read(boss.GetPower<MenuSelectionPower>()!,"跳过当前选项","Exit");
+        Read(boss.GetPower<MenuSelectionPower>()!,"单体攻击牌","切换至");
         await win("menu");
         boss=await Enter<ChirouFight>();
-        Read(boss.GetPower<GemJudgementPower>()!,"红宝石","蓝宝石","锁定","追加1次攻击");
+        await Advance(3);
+        Read(boss.GetPower<GemJudgementPower>()!,"下一张攻击牌","减少1点");
         await win("chirou");
         boss=await Enter<TaikoFinalFight>();
-        Read(boss.GetPower<DrumBalloonPower>()!,"气球计数","第二次攻击");
+        await Advance(3);
+        Read(boss.GetPower<DrumBalloonPower>()!,"再造成","取消第二拳");
         await win("taiko");
         boss=await Enter<PpyEncounter>();
         async Task<T> Ensure<T>(Creature owner,int amount=1) where T:PowerModel
@@ -55,23 +67,18 @@ public static partial class ReplayCheck
             return owner.GetPower<T>()!;
         }
         Read(boss.GetPower<PpyLifePower>()!,white?"90%":"1点");
-        Read(await Ensure<PpyBanPower>(boss),white?"75%":"2/3","结算");
+        Check("challenge-only ban",boss.HasPower<PpyBanPower>()?1:0,white?1:0);
         var timing=await Ensure<PpyTimingPower>(boss);
-        Read(timing,"标记",white?"10层仪式":"5点力量");
-        await timing.AfterPlayerTurnStartLate(ctx,player);
+        if(timing.DisplayAmount==0)await timing.AfterPlayerTurnStartLate(ctx,player);
         Check("number chosen",timing.DisplayAmount>0?1:0,1);
-        Read(timing,"第"+timing.DisplayAmount+"张牌","20%",white?"10层仪式":"5点力量");
-        Read(await Ensure<PpySpinnerPower>(boss),white||light?"12%":"15%","BONUS");
+        Read(timing,timing.DisplayAmount==1&&!white?"现在打出":"第"+timing.DisplayAmount+"张牌","20%");
+        Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");
         Read(await Ensure<PpySpinBonusPower>(boss),"50%");
-        Read(await Ensure<PpyRankingPower>(boss),"榜首惩罚");
-        int drain=white?150:light?50:100;
-        Read(await Ensure<PpyComboDrainPower>(boss,drain),drain+" Combo");
-        Read(await Ensure<PpyDrainEnergyPower>(me,white?2:1),white?"少抽3张牌":"1点能量");
+        Read(await Ensure<PpyRankingPower>(boss),"累计伤害最高","增加1点");
         var penalty=await Ensure<PpyScorePenaltyPower>(me);
-        Read(penalty,"耗能翻倍");
-        int percent=white?30:light?75:50;
+        Read(penalty,"耗能增加1点");
         var card=ModelDb.Card<StrikePippi>();
-        AccessTools.Method(typeof(PpyScorePenaltyPower),"Mark").Invoke(penalty,[card.Id,percent]);
-        Read(penalty,card.Title,percent+"%");
+        AccessTools.Method(typeof(PpyScorePenaltyPower),"Mark").Invoke(penalty,[card.Id]);
+        Read(penalty,card.Title,"增加1点");
     }
 }

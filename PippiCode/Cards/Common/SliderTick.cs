@@ -5,19 +5,20 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class SliderTick() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
+public sealed class SliderTick() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    private const int PeakBonus = 1;
-
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PeakDamageVar(5, PeakBonus)];
+        [new DamageVar(6, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+        Light ? ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
-        PippiCardAttacks.Create(this, play, PeakBonus)
-            .TargetingAllOpponents(CombatState!).ExecutePresented(context, this);
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
+    {
+        await AttackTarget(context, play);
+        if (PileType.Draw.GetPile(Owner).Cards.FirstOrDefault() is { Type: CardType.Attack } top)
+            await ChartRules.Auto(context, play, top);
+    }
 
-    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(3);
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(4);
 }

@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.CardSelection;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -24,7 +25,16 @@ public sealed class OsuDirect : PippiPotion
 
         // Clone the run card into this combat without linking DeckVersion: the
         // generated copy must never purge or permanently upgrade the original.
-        var copy = combat.CloneCard(source);
-        await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, Owner);
+        bool light=LightMode.For(Owner);
+        for (int i=0;i<(light?1:2);i++)
+        {
+            var copy=combat.CloneCard(source);
+            if (!light)
+            {
+                if(copy.IsUpgradable) CardCmd.Upgrade(copy);
+                if(!copy.EnergyCost.CostsX) copy.EnergyCost.SetThisCombat(0);
+            }
+            await CardPileCmd.AddGeneratedCardToCombat(copy,PileType.Hand,Owner);
+        }
     }
 }

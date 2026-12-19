@@ -50,7 +50,8 @@ public sealed class NoteSwarm : NoteEncounter
     protected override IReadOnlyList<(MonsterModel,string?)> GenerateMonsters()
     {
         var right=New<LongNote>();right.TailFirst=true;
-        return [(New<LongNote>(),null),(New<ShortNote>(),null),(right,null)];
+        var shortNote=New<ShortNote>();shortNote.Swarm=true;
+        return [(New<LongNote>(),null),(shortNote,null),(right,null)];
     }
 }
 public sealed class OffsetFight() : LateEncounter(RoomType.Monster)

@@ -30,7 +30,8 @@ internal sealed class PippiSignatureAttack : IDisposable
     private readonly int _motion;
     private readonly string _hitEffect;
     private readonly List<Vector2> _localHits = [];
-    private readonly AttackCommand? _command;
+    private AttackCommand? _command;
+    private readonly SignatureAttack _style;
     private readonly int _phase;
     private readonly bool _throwsStylus;
     private bool _queuedStylusImpact;
@@ -45,6 +46,7 @@ internal sealed class PippiSignatureAttack : IDisposable
         _hitEffect = hitEffect;
         _throwsStylus = style is SignatureAttack.Overaim or SignatureAttack.OveraimBounce;
         _command = command;
+        _style = style;
         _motion = style == SignatureAttack.OveraimBounce ? 0 : rig.Call("begin_signature", (int)style, phase).AsInt32();
         if (style == SignatureAttack.Overaim && centers.Count > 0 && rig.HasMethod("aim_signature"))
             rig.Call("aim_signature", _motion, centers[0]);
@@ -128,6 +130,57 @@ internal sealed class PippiSignatureAttack : IDisposable
     internal static bool CompleteOveraim(Creature attacker, bool recoil) =>
         !TestMode.IsOn && attacker.GetCreatureNode()?.Body is Node2D rig &&
         rig.HasMethod("release_traveling_stylus") && rig.Call("release_traveling_stylus", recoil).AsBool();
+
+    // Match the command even for cards that open their presentation before building it.
+    // AttackCommand.Results advances once per wave, regardless of the number of enemies.
+    internal static void Schedule(AttackCommand command, int count, bool animateEach, float rate,
+        float? fastLead, ref float delay)
+    {
+        if (Current.Value is not { } cast || cast._hitEffect != command.HitVfx ||
+            (cast._command != null && cast._command != command) || cast._motion == 0 ||
+            !GodotObject.IsInstanceValid(cast._rig)) return;
+        cast._command = command;
+        var style = cast._style;
+        if (style is SignatureAttack.Overaim or SignatureAttack.Touch or SignatureAttack.Approach
+            or SignatureAttack.AimLock or SignatureAttack.Ooparts) return;
+
+        float lead, interval;
+        if (rate == 1f)
+        {
+            // The engine already waits 200 ms after a normal hit. OnlyPlayAnimOnce
+            // skips the next windup, so supply just the missing part of each beat.
+            float extra = animateEach || count <= 1 ? 0 : count switch
+            {
+                > 24 => 0,
+                >= 13 => .055f,
+                >= 9 => .09f,
+                >= 6 => .125f,
+                _ when style is SignatureAttack.Rapid or SignatureAttack.FingerSwitch => .16f,
+                _ => .21f
+            };
+            var windup = style switch
+            {
+                SignatureAttack.Jump or SignatureAttack.BigBlack or SignatureAttack.HardRock
+                    or SignatureAttack.EndingSpike or SignatureAttack.Yomi or SignatureAttack.FullScreenJump => .46f,
+                SignatureAttack.FingerSwitch or SignatureAttack.Rapid or SignatureAttack.Stream => .36f,
+                _ => .41f
+            };
+            if (extra > 0) command.WithWaitBeforeHit(0, extra);
+            delay = Math.Max(delay, windup - extra);
+            lead = delay + extra;
+            interval = .2f + extra + (animateEach ? delay : 0);
+        }
+        else
+        {
+            // Native fast and instant, plus the optional Pippi speed-up, keep their own waits.
+            lead = fastLead ?? Math.Min(.25f, delay * .5f);
+            interval = fastLead.HasValue ? 0 : .1f + (animateEach ? lead : 0);
+        }
+        if (cast._rig.HasMethod("time_signature"))
+            cast._rig.Call("time_signature", cast._motion, lead * rate, interval * rate, count);
+        if (GodotObject.IsInstanceValid(cast._stage) && cast._stage.HasMethod("time_attack"))
+            cast._stage.Call("time_attack", lead * rate, interval * rate);
+    }
 
     private void Impact(Vector2 position)
     {

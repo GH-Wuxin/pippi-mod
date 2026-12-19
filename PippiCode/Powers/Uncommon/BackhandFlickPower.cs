@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -14,12 +15,15 @@ namespace Pippi.PippiCode.Powers;
 public sealed class BackhandFlickPower : TurnLimitedPippiPower
 {
     private CardModel? _pendingFlick;
+    internal static CardModel? LastAttack(Player player) =>
+        PileType.Discard.GetPile(player).Cards.LastOrDefault(card => card.Type == CardType.Attack);
+
     internal int VisualRemaining => TriggersThisTurn == 0 ? 1 : 0;
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combat)
     {
-        if (!Character.LightMode.For(Owner.Player) || participants.Contains(Owner)) TriggersThisTurn = 0;
+        if (participants.Contains(Owner)) TriggersThisTurn = 0;
         return Task.CompletedTask;
     }
 
@@ -33,11 +37,16 @@ public sealed class BackhandFlickPower : TurnLimitedPippiPower
         PippiPowerDisplay.Refresh(Owner);
         if (HiddenCombat.Remaining(player) == 0)
             return;
-        var attacks = PileType.Discard.GetPile(player).Cards.Where(card => card.Type == CardType.Attack &&
-            !card.Keywords.Contains(CardKeyword.Unplayable) && Hook.ShouldPlay(combat, card, out _, AutoPlayType.Default)).ToArray();
-        if (attacks.Length == 0)
-            return;
-        var attack = attacks[player.RunState.Rng.CombatCardGeneration.NextInt(attacks.Length)];
+        bool Playable(CardModel card) => !card.Keywords.Contains(CardKeyword.Unplayable) &&
+            Hook.ShouldPlay(combat, card, out _, AutoPlayType.Default);
+        var attack = LastAttack(player);
+        if (Character.LightMode.For(player))
+        {
+            var choices = PileType.Discard.GetPile(player).Cards.Where(card => card.Type == CardType.Attack && Playable(card)).ToArray();
+            if (choices.Length == 0) return;
+            attack = choices[player.RunState.Rng.CombatCardGeneration.NextInt(choices.Length)];
+        }
+        else if (attack == null || !Playable(attack)) return;
         _pendingFlick = attack;
         try
         {

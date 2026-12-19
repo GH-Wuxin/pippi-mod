@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -10,13 +12,20 @@ public sealed class PenLift() : PippiCard(0, CardType.Skill, CardRarity.Common, 
     public override bool GainsBlock => true;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(11, halfGrowth: true)];
+        [new GrowthBlockVar(8), new DynamicVar("Vigor", 5)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
+        Light ? ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
-        PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue, halfGrowth: true);
+    private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
+    {
+        await PippiBalance.GainGrowthBlock(context, play, DynamicVars.Block.BaseValue);
+        await PowerCmd.Apply<VigorPower>(context, Owner.Creature, DynamicVars["Vigor"].IntValue, Owner.Creature, this);
+    }
 
-    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(5);
+    protected override void UpgradeStandard()
+    {
+        DynamicVars.Block.UpgradeValueBy(3);
+        DynamicVars["Vigor"].UpgradeValueBy(3);
+    }
 }

@@ -14,6 +14,8 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class ModFormPower : InstancedPippiPower
 {
+    protected override string SmartDescriptionLocKey =>
+        IsMutable && Amount >= 2 && !LightMode.For(Owner.Player) ? Id.Entry + ".upgradedDescription" : base.SmartDescriptionLocKey;
     private int _lastGrant = -1;
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState) =>
@@ -27,16 +29,22 @@ public sealed class ModFormPower : InstancedPippiPower
             return;
         _lastGrant = turn;
         var mods = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<PippiModCard>();
-        var choices = CardFactory.GetDistinctForCombat(player, mods, LightMode.For(player) && Amount < 2 ? 2 : 3, player.RunState.Rng.CombatCardGeneration).ToList();
+        var choices = CardFactory.GetDistinctForCombat(player, mods, !LightMode.For(player) ? 1 : Amount < 2 ? 2 : 3, player.RunState.Rng.CombatCardGeneration).ToList();
         if (choices.Count == 0)
             return;
         foreach (var card in choices.OfType<PippiModCard>())
         {
             if (!LightMode.For(player) && Amount >= 2)
                 CardCmd.Upgrade(card);
-            card.ApplyModFormKeywords();
+            if (LightMode.For(player)) card.ApplyModFormKeywords();
         }
         PippiPowerDisplay.Claim(Owner, PowerStyle.ModForm);
+        if (!LightMode.For(player))
+        {
+            await CardPileCmd.AddGeneratedCardToCombat(choices[0], PileType.Hand, player);
+            PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, PowerBeat.Select);
+            return;
+        }
         PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, value: choices.Count);
         PippiPowerDisplay.ShowModChoices(Owner, choices.Count);
         CardModel? picked;

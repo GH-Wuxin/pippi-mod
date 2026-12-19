@@ -21,6 +21,13 @@ public sealed class Peppy : PippiRelic
         ? [HoverTipFactory.FromPower<ComboPower>()]
         : [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
 
+    public override Task BeforeHandDraw(Player player, MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,
+        MegaCrit.Sts2.Core.Combat.ICombatState combatState)
+    {
+        if (player != Owner || player.Creature.IsDead || LightMode.For(player)) return Task.CompletedTask;
+        return PowerCmd.Apply<BpmPower>(context, player.Creature, 15, player.Creature, null);
+    }
+
     internal static bool Active(Player? player) => player?.GetRelic<Peppy>() is { IsMelted: false };
 
     // The reward keeps the original instance and requests a second animation

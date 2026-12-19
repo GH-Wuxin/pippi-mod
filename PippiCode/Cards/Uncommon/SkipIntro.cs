@@ -16,9 +16,6 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [] : [HoverTipFactory.FromPower<ComboPower>()];
-
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
@@ -26,7 +23,6 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        bool free = CurrentCombo >= 100;
         var candidates = PileType.Draw.GetPile(Owner).Cards.Where(card => card.Type == CardType.Attack).ToArray();
         if (candidates.Length == 0)
             return;
@@ -35,10 +31,9 @@ public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncomm
         if (selected is null)
             return;
         var moved = await CardPileCmd.Add(selected, PileType.Hand);
-        if (free && moved.success)
+        if (moved.success && moved.cardAdded.Pile?.Type == PileType.Hand)
         {
-            if (Light) PippiBalance.GrantNextPlayDiscount(moved.cardAdded, 1);
-            else PippiBalance.GrantNextPlayFree(moved.cardAdded);
+            moved.cardAdded.EnergyCost.SetThisTurn(0);
             PippiAttackAccents.ShowCostTurn(moved.cardAdded);
         }
     }

@@ -31,7 +31,7 @@ internal sealed partial class ChartRules
         Task Block(int? amount = null) => CreatureCmd.GainBlock(Self,amount ?? V("Block"),ValueProp.Move,play);
         Task Draw(int n) => CardPileCmd.Draw(ctx,n,player);
         Task Buff<T>(int amount) where T : PowerModel => PowerCmd.Apply<T>(ctx,Self,amount,Self,card);
-        int Retained() => Hand.Count(c => c != card && c.ShouldRetainThisTurn);
+        int Retained() => RetainedOthers(card);
         var target = play.Target!;
         switch (card)
         {
@@ -54,7 +54,9 @@ internal sealed partial class ChartRules
                 if (top?.Pile?.Type == PileType.Hand) await CardPileCmd.Add(top,PileType.Draw,CardPilePosition.Top);
                 break;
             case NewCombo:
-                if (note.FreeRepeat ? note.ComboPaid == 0 : Fight.Combo < 100) await ComboGain(ctx,card,V("Combo"));
+                var newCombo = PaymentsFor(play);
+                if (play.IsFirstInSeries) newCombo.NewComboGain = Fight.Combo < 100;
+                if (newCombo.NewComboGain) await ComboGain(ctx,card,V("Combo"));
                 else if (await SpendCombo(ctx,50,play)) await Draw(V("Cards"));
                 break;
             case Replay:
@@ -62,7 +64,7 @@ internal sealed partial class ChartRules
                 await Recover(c => c.Type == CardType.Attack);
                 break;
             case Stack:
-                for (int i=0; i<(_blockedLast ? 4 : 3); i++) await Block();
+                for (int i = 0; i < StackBlocks(); i++) await Block();
                 break;
             case Flow:
                 await Block();
@@ -143,7 +145,7 @@ internal sealed partial class ChartRules
                     await Auto(ctx,play,attack);
                 break;
             case HighAr:
-                await Hit(ctx,play,Damage() + 8 * _bpmPayments);
+                await Hit(ctx,play,CurrentDamage(card, Damage()));
                 break;
             case KiaiTime:
                 await Hit(ctx,play,Damage());
@@ -157,7 +159,7 @@ internal sealed partial class ChartRules
                 await Buff<ParryInkPower>(V("Counter"));
                 break;
             case BreakSection:
-                await Block(V("Block") + 3 * Retained());
+                await Block((int)RetainedBlock(card,V("Block")));
                 break;
             case Bookmark:
                 await PowerCmd.Apply<VulnerablePower>(ctx,target,V("Vulnerable"),Self,card);
@@ -199,7 +201,7 @@ internal sealed partial class ChartRules
                 await PowerCmd.Apply<VulnerablePower>(ctx,Combat.HittableEnemies.ToArray(),V("Weak"),Self,card);
                 break;
             case ScorePush:
-                int groups = (note.FreeRepeat ? note.ComboPaid : Fight.Combo)/50;
+                int groups = (play.IsFirstInSeries ? Fight.Combo : PaymentsFor(play).ComboPaid) / 50;
                 if (await SpendCombo(ctx,groups*50,play)) await Tempo(ctx,card,V("Bpm")*groups);
                 break;
             case MapEditor:
@@ -234,10 +236,10 @@ internal sealed partial class ChartRules
                 break;
             case CrossScreen:
                 await Hit(ctx,play,Damage());
-                _extraHits++;
+                NextExtraHits++;
                 break;
             case Reupload:
-                await Hit(ctx,play,Damage(),1+Pile(PileType.Exhaust).Cards.Count);
+                await Hit(ctx,play,Damage(),ReuploadHits());
                 break;
             case SliderTail:
                 int held=Retained();
@@ -252,7 +254,7 @@ internal sealed partial class ChartRules
                 if (Live) await ComboGain(ctx,card,Math.Max(_comboPaid,Fight.ComboSpent-_comboBase));
                 break;
             case Overaim:
-                var neighbor = PippiFight.EnemiesFromLeft(Combat).SkipWhile(e=>e!=target).Skip(1).FirstOrDefault(e=>e.IsHittable);
+                var neighbor = NextEnemy(target);
                 await Hit(ctx,play,Damage());
                 if (neighbor?.IsHittable == true)
                 {
@@ -263,7 +265,7 @@ internal sealed partial class ChartRules
                 else if (Live) await CreatureCmd.Damage(ctx,Self,4,ValueProp.Unblockable|ValueProp.Unpowered,card,play);
                 break;
             case ChordSnap:
-                await Hit(ctx,play,Damage(),2+target.Powers.Where(p=>p.TypeForCurrentAmount==PowerType.Debuff).Select(p=>p.Id).Distinct().Count());
+                await Hit(ctx,play,Damage(),2 + DistinctDebuffs(target));
                 break;
             case BoxSelect:
                 int burned = await Burn(ctx,card,many:true);
@@ -271,7 +273,7 @@ internal sealed partial class ChartRules
                 {
                     PippiCardFolio.Echo(Self,"box_select",value:burned);
                     await Block(burned*V("Block"));
-                    await ComboGain(ctx,card,20*burned);
+                    await ComboGain(ctx,card,V("Combo")*burned);
                 }
                 break;
             case EzPower:
@@ -281,7 +283,7 @@ internal sealed partial class ChartRules
             case DoubleTimeMod:
                 await Tempo(ctx,card,60);
                 if (card.IsUpgraded) _doubleTime++;
-                else _extraHits++;
+                else NextExtraHits++;
                 break;
             case CinemaMod:
                 await Block();

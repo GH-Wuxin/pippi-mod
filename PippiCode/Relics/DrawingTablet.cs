@@ -15,12 +15,10 @@ public sealed class DrawingTablet : PippiRelic
     public override RelicRarity Rarity => RelicRarity.Ancient;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("BpmCostReduction", 10), new DynamicVar("Combo", 20), new DynamicVar("Bpm", 30)];
+        [new DynamicVar("Combo", 20), new DynamicVar("Bpm", 50)];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
-
-    internal int BpmCostReduction => LightMode.For(Owner) ? 0 : DynamicVars["BpmCostReduction"].IntValue;
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {

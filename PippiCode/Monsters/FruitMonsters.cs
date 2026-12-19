@@ -53,14 +53,19 @@ public sealed class RollingOrange : HiveActor
     internal override bool Paired=>IsMutable && CombatState.Enemies.Any(c=>c.IsAlive && c.Monster is DashCherry d && d.Link==this);
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
     {
-        int H1=Rules.Hit(10,15),H2=Rules.Hit(17,24);
+        int H1=Rules.Hit(4,6),H2=Rules.Hit(16,23);
         var roll=new MoveState("ROLL_MOVE",t=>Attack(t,"roll",Medley?H1:R.Hit(7,10)),One(Medley?H1:R.Hit(7,10)));
         var drop=new MoveState("DROP_MOVE",t=>Attack(t,"drop",Medley?H2:R.Hit(11,15)),One(Medley?H2:R.Hit(11,15)));
         var climb=new MoveState("CLIMB_MOVE",_=>Gesture("climb",[],Climb),new BuffIntent());
+        if(Medley){
+            var wait=new MoveState("REST_MOVE",_=>Task.CompletedTask,new StunIntent());
+            return Loop(wait,climb,drop,roll);
+        }
         return High?Loop(climb,roll,drop):Loop(roll,drop,climb);
     }
     private async Task Climb()
     {
+        if(Medley){await PowerCmd.Apply<VigorPower>(Context(),Creature,ClimbGain,Creature,null);return;}
         await Strength(Creature,ClimbGain);
         if(R.White)await PowerCmd.Apply<VigorPower>(Context(),Creature,ClimbGain,Creature,null);
     }

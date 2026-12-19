@@ -61,33 +61,11 @@ public abstract class HiveElitePower : PippiPower
     public override string CustomBigIconPath => CustomPackedIconPath;
 }
 
-public sealed class FruitMealPower : HiveElitePower
-{
-    protected override string ArtIcon => "meal";
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Gain", 0), new DynamicVar("Hits", 0)];
-    public override Task AfterApplied(Creature? applier, CardModel? source)
-    {
-        DynamicVars["Gain"].BaseValue = HiveEliteActor.Values.MealGain;
-        DynamicVars["Hits"].BaseValue = HiveEliteActor.Values.Bites(true);
-        return Task.CompletedTask;
-    }
-}
-
+public sealed class FruitMealPower : HiveElitePower { protected override string ArtIcon => "meal"; }
 public sealed class PickCherryPower : HiveElitePower
 {
     protected override string ArtIcon => "cherry";
+    protected override string SmartDescriptionLocKey => IsMutable && Owner?.CombatState?.Players.Count>1
+        ? Id.Entry+".party" : base.SmartDescriptionLocKey;
 }
-
-public sealed class ReplayComboPower : HiveElitePower
-{
-    protected override string ArtIcon => "orb";
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Step", 0), new DynamicVar("Limit", 0)];
-    public override Task AfterApplied(Creature? applier, CardModel? source)
-    {
-        DynamicVars["Step"].BaseValue = HiveEliteActor.Values.Step;
-        DynamicVars["Limit"].BaseValue = HiveEliteActor.Values.Limit;
-        return Task.CompletedTask;
-    }
-}
+public sealed class ReplayComboPower : HiveElitePower { protected override string ArtIcon => "orb"; }

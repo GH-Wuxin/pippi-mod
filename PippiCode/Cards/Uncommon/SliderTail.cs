@@ -20,7 +20,7 @@ public sealed class SliderTail() : PippiCard(1, CardType.Attack, CardRarity.Unco
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
         int retained = PileType.Hand.GetPile(Owner).Cards
-            .Where(card => card != this && card.ShouldRetainThisTurn).Take(2).Count();
+            .Count(card => card != this && card.ShouldRetainThisTurn);
         await PippiCardAttacks.AttackTarget(context, this, play, Scaling);
         for (int i = 0; i < retained && Owner.Creature.IsAlive; i++)
             await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);

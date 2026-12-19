@@ -36,13 +36,14 @@ public sealed class PpReworkPower : RareBuff
                 entry.CardPlay.Player == play.Player && entry.HappenedThisTurn(CombatState));
             if (first != null && first.CardPlay.Card != play.Card) return;
         }
+        static int Cost(CardModel c) => c.EnergyCost.CostsX ? c.EnergyCost.GetAmountToSpend()
+            : c.EnergyCost.GetWithModifiers(CostModifiers.All);
         int raised = 0;
         var rng = play.Player.RunState.Rng.CombatEnergyCosts;
         foreach (var card in state.Hand.Cards.ToArray())
         {
             if (card.Keywords.Contains(CardKeyword.Unplayable)) continue;
-            int previous = card.EnergyCost.CostsX ? card.EnergyCost.GetAmountToSpend() :
-                card.EnergyCost.GetWithModifiers(CostModifiers.All);
+            int previous = light ? Cost(card) : 0;
             int cost = rng.NextInt(3);
             if (card.EnergyCost.CostsX)
             {
@@ -51,12 +52,10 @@ public sealed class PpReworkPower : RareBuff
             }
             else if (light) card.EnergyCost.SetThisTurn(cost);
             else card.EnergyCost.SetThisCombat(cost);
-            int current = card.EnergyCost.CostsX ? card.EnergyCost.GetAmountToSpend() :
-                card.EnergyCost.GetWithModifiers(CostModifiers.All);
-            if (current > previous) raised++;
+            if (light && Cost(card) > previous) raised++;
             PippiPowerDisplay.CostRework(card);
         }
         PippiPowerDisplay.Signal(Owner, PowerStyle.PpRework);
-        if (raised > 0) await CardPileCmd.Draw(context, light ? raised : 1, play.Player);
+        if (light && raised > 0) await CardPileCmd.Draw(context, raised, play.Player);
     }
 }

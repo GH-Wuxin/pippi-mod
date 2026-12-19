@@ -12,14 +12,14 @@ public sealed class YomiYori() : BeatmapCard(2, CardType.Attack, CardRarity.Rare
     public override bool ShouldPlay(MegaCrit.Sts2.Core.Models.CardModel card, AutoPlayType autoPlayType) =>
         card != this || IsPlayable;
 
-    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(200, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(100, ValueProp.Move)];
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
         const string hit = "vfx/vfx_big_slash_impact";
         using var motion = PippiSignatureAttack.Begin(Owner.Creature, SignatureAttack.Yomi, hit, [play.Target]);
-        await AttackTarget(context, play, hitEffect: hit);
+        await AttackTarget(context, play, 2, hitEffect: hit);
     }
 
-    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(100);
+    protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(50);
 }

@@ -52,11 +52,16 @@ const TRACKS := {
     &"hurt": [Vector4(0,0,0,0), Vector4(1,16,0,0), Vector4(2,8,0,0), Vector4(4,9,-1,0), Vector4(6,10,-5,0),
         Vector4(10,11,-9,0), Vector4(15,12,-8,0), Vector4(24,13,-5,0), Vector4(35,14,-2,0),
         Vector4(42,15,0,0), Vector4(47,16,0,0), Vector4(HURT_FRAMES,0,0,0)],
-    &"block": [Vector4(0,0,0,0), Vector4(3,8,0,0), Vector4(7,9,0,0), Vector4(13,10,1,0),
-        Vector4(19,11,2,0), Vector4(24,12,-1,0), Vector4(33,12,-1,0), Vector4(40,13,1,0),
-        Vector4(51,14,0,0), Vector4(60,15,0,0), Vector4(BLOCK_FRAMES,0,0,0)],
+    # High diagonal guard. Only the leading foot opens, with the shaft clear of the face.
+    &"guard": [Vector4(0,0,0,0), Vector4(5,8,0,0), Vector4(14,9,0,0), Vector4(28,9,0,0),
+        Vector4(40,14,0,0), Vector4(54,15,0,0), Vector4(BLOCK_FRAMES,0,0,0)],
+    # The heavier parry brings the pen across the chest, then steps back immediately.
+    # Skip the deep closed-eye flinch on both the healthy and the wounded sheets.
+    &"block": [Vector4(0,0,0,0), Vector4(4,8,0,0), Vector4(10,9,0,0), Vector4(17,11,0,0),
+        Vector4(24,11,0,0), Vector4(32,13,0,0), Vector4(40,14,0,0), Vector4(51,15,0,0),
+        Vector4(BLOCK_FRAMES,0,0,0)],
     &"cast": [Vector4(0,0,0,0), Vector4(3,8,0,0), Vector4(9,9,0,0), Vector4(SLIDER_START,10,0,0),
-        Vector4(27,11,1,0), Vector4(40,12,3,0), Vector4(SLIDER_END,13,2,0), Vector4(60,14,1,0),
+        Vector4(27,11,1,0), Vector4(33,13,2,0), Vector4(40,12,3,0), Vector4(SLIDER_END,13,2,0), Vector4(60,14,1,0),
         Vector4(70,15,0,0), Vector4(CAST_FRAMES,0,0,0)],
 }
 
@@ -92,13 +97,16 @@ class Cel:
         return _painting
 
 static var _cache := {}
-static var _gesture_material: ShaderMaterial
+var _paint_material := ShaderMaterial.new()
+var _last_ink: ShaderMaterial
+var _last_cel: PoseFrame
 var _body_ink: ShaderMaterial
 var _source: Cel
 var _registration := Transform2D.IDENTITY
 var _power := PowerFlipbook.new()
 var _playing_power := false
 var _carry_pen := true
+var free_hands := false
 var _shown_pose: Array[Array] = [[&"idle", 0.0, 1.0, true, true]]
 var _skill_layers: Array[Array] = []
 var _skill_pen: Array = []
@@ -110,10 +118,9 @@ var head_center := Vector2.ZERO
 var hand_position := Vector2.ZERO
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-    if _gesture_material == null:
-        _gesture_material = ShaderMaterial.new()
-        _gesture_material.shader = GESTURE_ALPHA
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    _paint_material.shader = GESTURE_ALPHA
+    material = _paint_material
 
 static func _cel(code: int, clip: StringName, wounded: bool) -> Cel:
     var name: StringName = &"idle"
@@ -122,7 +129,7 @@ static func _cel(code: int, clip: StringName, wounded: bool) -> Cel:
         name = &"transition"
         index -= 16
     elif code >= 8:
-        name = clip
+        name = &"block" if clip == &"guard" else clip
         index -= 8
     elif code >= 6:
         name = &"grip"
@@ -211,8 +218,6 @@ func display(frame: float, clip: StringName, wounded: bool, carry_pen := true, t
     _skill_layers.clear()
     _skill_pen.clear()
     _skill_cel = null
-    _refresh_material()
-    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     _shown_pose = [[clip, frame, 1.0, carry_pen, true]]
     if not transition.is_empty():
         _shown_pose[0][2] = 1.0 - float(transition[2])
@@ -256,20 +261,29 @@ func shown_pose() -> Array[Array]:
 
 func set_body_ink(ink: ShaderMaterial) -> void:
     _body_ink = ink
-    _refresh_material()
+    material = _body_ink if _body_ink != null else _paint_material
     queue_redraw()
 
 
 func portrait_material() -> Material:
-    return _gesture_material if _skill_cel != null and _skill_cel.clean_silhouette else null
+    return _paint_material
+
+
+func _grade(ink: ShaderMaterial, cel: PoseFrame) -> void:
+    ink.set_shader_parameter("gesture_matte", cel.clean_silhouette)
+    ink.set_shader_parameter("fringe_bias", Vector3.ZERO if cel.palette.is_empty() else cel.palette[0])
+    ink.set_shader_parameter("cel_tone", Vector4.ZERO if cel.palette.is_empty() else cel.palette[1])
 
 
 func _refresh_material() -> void:
+    var cel := costume_pose()
+    if _last_cel == cel and _last_ink == _body_ink:
+        return
+    _last_cel = cel
+    _last_ink = _body_ink
+    _grade(_paint_material, cel)
     if _body_ink != null:
-        _body_ink.set_shader_parameter("gesture_matte", _skill_cel != null and _skill_cel.clean_silhouette)
-        material = _body_ink
-    else:
-        material = portrait_material()
+        _grade(_body_ink, cel)
 
 
 func shoes() -> PackedVector2Array:
@@ -368,9 +382,7 @@ func _select_skill_cel(heel: Vector2, head: Vector2) -> void:
 
 func _display_cel(layer: Array, heel: Vector2, head: Vector2) -> void:
     _skill_cel = layer[LAYER_CEL]
-    _refresh_material()
-    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if _skill_cel.clean_silhouette else CanvasItem.TEXTURE_FILTER_LINEAR
-    _registration = _skill_cel.registration(heel, head)
+    _registration = _skill_cel.registration(heel, head, free_hands)
     head_center = _registration * _skill_cel.marks[HEAD]
     _position_skill_pen(layer, _registration)
 
@@ -417,7 +429,10 @@ func collar_position() -> Vector2:
 
 
 func _draw() -> void:
-    if _body_ink != null and (_source != null or _playing_power or _skill_cel != null):
+    if _source == null and not _playing_power and _skill_cel == null:
+        return
+    _refresh_material()
+    if _body_ink != null:
         var wrist := wrist_frame()
         var collar := collar_position()
         _body_ink.set_shader_parameter("wrist_frame", Vector4(wrist.origin.x, wrist.origin.y, wrist.x.x, wrist.x.y))

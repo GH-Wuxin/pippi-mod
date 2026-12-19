@@ -16,15 +16,14 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(2), new EnergyVar(1)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new EnergyVar(2)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         var owner = Owner.Creature;
-        var power = (Light ? null : owner.GetPower<KeySequencePower>()) ??
-            await PowerCmd.Apply<KeySequencePower>(context, owner, 1, owner, this);
-        power?.UpgradeDraw(Light ? (IsUpgraded ? 2 : 1) : DynamicVars.Cards.IntValue);
+        var power = await PowerCmd.Apply<KeySequencePower>(context, owner, 1, owner, this);
+        if (Light) power?.UpgradeDraw(IsUpgraded ? 2 : 1);
     }
 
-    protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

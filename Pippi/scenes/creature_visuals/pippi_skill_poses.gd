@@ -12,7 +12,9 @@ enum Cue { GUARD = 1, TEMPO, DRAW, SELECT, EXHAUST, QUEUE, EFFECT, HEAL, PAY, RE
 # Duration, free hands, choice hold, then keys (cel atlas, cel time, whole-body x/y, tilt).
 # The authored silhouette and the barrel stay rigid throughout.
 const PROFILES := {
-	Style.DEFEND: [0.45, true, false, [[&"brace_open", 0, 2, 1, 1], [&"palm_guard", 0, -12, 3, 3], [&"palm_guard", 0, -9, 1, 3], [&"brace_open", 0, -3, 1, 0]]],
+	Style.DEFEND: [0.60, false, false, [
+		[&"guard", 6, 0, 0, -1], [&"guard", 15, 0, 0, -2.5], [&"guard", 22, 0, 0, -4.0],
+		[&"guard", 30, 0, 0, -1.4], [&"guard", 39, 0, 0, 0.7], [&"guard", 50, 0, 0, 0]]],
 	Style.HAND_SPEED: [0.58, true, false, [[&"key_left", 0, 8, 3, 6], [&"key_right", 0, 17, 3, 7], [&"key_left", 0, 16, 4, 5], [&"key_right", 0, 19, 4, 8], [&"palm_guard", 0, 8, 1, -2]]],
 	Style.WARMUP: [0.68, true, false, [[&"gather", 0, -5, 2, -4], [&"open_hands", 0, 1, -1, -1], [&"reach", 0, 8, 0, 2], [&"key_left", 0, 7, 3, 2], [&"key_left", 0, 7, 3, 2], [&"open_hands", 0, 4, 0, 0]]],
 	Style.SPEED_CHANGE: [0.67, true, false, [[&"point", 0, 1, 3, -2], [&"reach", 0, 12, 5, 3], [&"key_right", 0, 18, 6, 5], [&"key_right", 0, 18, 6, 5], [&"palm_guard", 0, 17, 3, 3], [&"brace_open", 0, 2, 1, 1]]],
@@ -20,7 +22,9 @@ const PROFILES := {
 	Style.MISS: [0.59, true, false, [[&"key_left", 0, 0, 0, 0], [&"startled", 0, 0, 0, -3], [&"startled", 0, 0, 0, -1], [&"open_hands", 0, 0, 0, 0]]],
 	Style.STACK: [0.67, true, false, [[&"brace_open", 0, -7, 3, -2], [&"reach", 0, 1, 4, 2], [&"palm_guard", 0, 13, 6, 5], [&"offer", 0, 15, 5, 5], [&"open_hands", 0, 11, 3, 2]]],
 	Style.BOX_SELECT: [0.63, true, true, [[&"key_left", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0], [&"key_right", 0, 0, 0, 0]]],
-	Style.PEN_DEFENSE: [0.59, false, false, [[&"block", 8, 7, -3, 1], [&"block", 25, 31, 5, 7], [&"block", 31, 27, 3, 5], [&"block", 52, 12, 1, 1]]],
+	Style.PEN_DEFENSE: [0.66, false, false, [
+		[&"block", 8, 0, 0, -1.8], [&"block", 14, 0, 0, -2], [&"block", 21, 0, 0, 2.6],
+		[&"block", 34, 0, 0, 1], [&"block", 42, 0, 0, -1.5], [&"block", 50, 0, 0, 0]]],
 	Style.FLOW: [0.69, false, false, [[&"cast", 10, -19, 2, -5], [&"cast", 24, -9, 2, 0], [&"cast", 42, 20, -6, 6], [&"cast", 58, 32, -4, 8], [&"cast", 66, 22, 0, 3], [&"offer", 0, 13, 0, 1]]],
 	Style.BONUS_PP: [0.58, true, false, [[&"brace_open", 0, 1, 4, -3], [&"catch", 0, 6, -6, -6], [&"offer", 0, 20, -10, 3], [&"gather", 0, 7, 0, 0]]],
 	Style.LOW_AR: [0.73, true, false, [[&"brace_open", 0, -16, 6, -4], [&"palm_guard", 0, -7, 4, -2], [&"palm_guard", 0, -7, 4, -2], [&"point", 0, 15, 3, 5], [&"offer", 0, 10, 0, 1]]],

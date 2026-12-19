@@ -13,8 +13,8 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Stream() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DamageVar(4, ValueProp.Move), new DynamicVar("Hits", 5), new DynamicVar("Combo", 5)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
+        [new DamageVar(4, ValueProp.Move), new DynamicVar("Hits", 5)];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light ? [HoverTipFactory.FromPower<ComboPower>()] : [];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         CreateAttack(play).Targeting(play.Target!).WithHitCount(DynamicVars["Hits"].IntValue)
@@ -22,7 +22,7 @@ public sealed class Stream() : PippiCard(1, CardType.Attack, CardRarity.Common, 
 
     public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? source) =>
-        source == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
+        Light && source == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
         result.TotalDamage > 0 && dealer.GetPower<ComboPower>() is { } combo
             ? combo.GainCombo(context, DynamicVars["Combo"].IntValue, this) : Task.CompletedTask;
 

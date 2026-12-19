@@ -43,10 +43,6 @@ static func land(front: Paint, back: Paint, kind: int, point: Vector2, feet: Vec
 			var offset := Vector2(0, alternate * 12)
 			front.play(&"StreamAttack", Path.CUT, p + offset - Vector2(32, 0), p + offset + Vector2(19, 0),
 				Vector2(136, 78), 0.24, alternate * 0.18).scatter(&"ColdFragment", 2)
-		Style.FINGER_SWITCH:
-			var flick := front.play(&"FingerSwitch", Path.CUT, p + Vector2(-24, 0), p + Vector2(19, alternate * 18),
-				Vector2(126, 86), 0.245, alternate * 0.35)
-			flick.mirror = alternate < 0
 		Style.FINGERLOCK:
 			for side in [-1.0, 1.0]:
 				var arc := front.play(&"Fingerlock", Path.GATHER, p + Vector2(38 * side, 0), p,

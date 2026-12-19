@@ -19,6 +19,11 @@
   "PIPPI-EXCLUDE_PPY.title": "不会遇到 ppy",
   "PIPPI-EXCLUDE_PPY.hover.desc": "跳过 Pippi 第四幕，第三幕结束后进入原版结局。新局生效，联机由房主决定。",
   "PIPPI-BEATMAP_VOLUME.title": "谱面音量",
+  "PIPPI-BEATMAP_LISTENING.title": "谱面音频来源",
+  "PIPPI-BEATMAP_LISTENING.hover.desc": "仅自己：不播放队友曲目。优先自己：自己出谱前可以听队友。所有人：队友也可切换本机音频。锁定时不随出谱切换；只影响本机。",
+  "PIPPI-BEATMAP_LISTENING.OwnOnly": "仅自己",
+  "PIPPI-BEATMAP_LISTENING.PreferOwn": "优先自己（默认）",
+  "PIPPI-BEATMAP_LISTENING.Everyone": "所有人",
   "PIPPI-LIGHT_MODE.title": "Pippi Light",
   "PIPPI-LIGHT_MODE.hover.desc": "更平衡的pippi"
 }

@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Character;
@@ -16,14 +17,20 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
 {
     private CardModel? _pendingReplay;
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [Delete];
-    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(6), new DynamicVar("Plays", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Plays", 3)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
-        if ((!Light && !PippiBalance.IsManual(play)) || CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
+        if (Light) await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
+        if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
             return;
-        var cards = await CardSelectCmd.FromHand(context, Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1),
+        var prompt = SelectionScreenPrompt;
+        if (Light)
+        {
+            prompt = new LocString("cards", Id.Entry + ".lightSelectionScreenPrompt");
+            DynamicVars.AddTo(prompt);
+        }
+        var cards = await CardSelectCmd.FromHand(context, Owner, new CardSelectorPrefs(prompt, 1),
             card => card != this && !card.Keywords.Contains(CardKeyword.Unplayable) &&
                 Hook.ShouldPlay(CombatState!, card, out _, AutoPlayType.Default), this);
         if (cards.FirstOrDefault() is not { } chosen || chosen.Pile?.Type != PileType.Hand)

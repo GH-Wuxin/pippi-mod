@@ -17,8 +17,6 @@ public sealed class SayoKeypad : PippiRelic
 
     private int _streak;
     private bool _earned;
-    private int _strength;
-    private int _dexterity;
     public override bool ShowCounter => _streak > 0;
     public override int DisplayAmount => _streak;
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
@@ -26,7 +24,7 @@ public sealed class SayoKeypad : PippiRelic
 
     public override Task BeforeCombatStart()
     {
-        _streak = _strength = _dexterity = 0;
+        _streak = 0;
         _earned = false;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
@@ -73,12 +71,8 @@ public sealed class SayoKeypad : PippiRelic
         Flash();
         var creature = Owner.Creature;
         var context = new ThrowingPlayerChoiceContext();
-        int before = creature.GetPowerAmount<StrengthPower>();
         await PowerCmd.Apply<StrengthPower>(context, creature, 1, creature, null);
-        _strength += Math.Max(0, creature.GetPowerAmount<StrengthPower>() - before);
-        before = creature.GetPowerAmount<DexterityPower>();
         await PowerCmd.Apply<DexterityPower>(context, creature, 1, creature, null);
-        _dexterity += Math.Max(0, creature.GetPowerAmount<DexterityPower>() - before);
     }
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants) =>
@@ -86,30 +80,13 @@ public sealed class SayoKeypad : PippiRelic
 
     public override Task AfterCombatEnd(MegaCrit.Sts2.Core.Rooms.CombatRoom room) => BeforeCombatStart();
 
-    private async Task EndStreak()
+    private Task EndStreak()
     {
-        if (_streak == 0)
-            return;
-        _streak = 0;
-        InvokeDisplayAmountChanged();
-        await Withdraw<StrengthPower>(_strength);
-        await Withdraw<DexterityPower>(_dexterity);
-        _strength = _dexterity = 0;
-    }
-
-    // Expiring the relic's own contribution isn't a debuff application and must not consume Artifact.
-    private async Task Withdraw<T>(int amount) where T : PowerModel
-    {
-        if (amount == 0 || Owner.Creature.IsDead)
-            return;
-        var creature = Owner.Creature;
-        if (creature.GetPower<T>() is not { } power)
+        if (_streak != 0)
         {
-            ModelDb.Power<T>().ToMutable().ApplyInternal(creature, -amount, silent: false);
-            return;
+            _streak = 0;
+            InvokeDisplayAmountChanged();
         }
-        power.SetAmount(power.Amount - amount, silent: false);
-        if (power.Amount == 0)
-            await PowerCmd.Remove(power);
+        return Task.CompletedTask;
     }
 }

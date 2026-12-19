@@ -37,7 +37,7 @@ public abstract class DrumBeast : CustomMonsterModel
     internal bool Medley {get;set;}
     internal bool Festival {get;set;}
     internal int Gain => Festival ? HiveActor.R.DrumGain : DrumRules.Strength;
-    protected int Single => Medley?RhythmMonster.Rules.Hit(13,19):Festival ? HiveActor.R.DrumTap(this is BlueDrumBeast) : DrumRules.Single(LightMode.Current, Deadly);
+    protected int Single => Medley?RhythmMonster.Rules.Hit(4,6):Festival ? HiveActor.R.DrumTap(this is BlueDrumBeast) : DrumRules.Single(LightMode.Current, Deadly);
     public override int MinInitialHp => Medley?RhythmMonster.Rules.Hp(45,82):Festival ? HiveActor.R.DrumHp(this is BlueDrumBeast) : DrumRules.Health(this is BlueDrumBeast, LightMode.Current,
         AscensionHelper.HasAscension(AscensionLevel.ToughEnemies));
     public override int MaxInitialHp => MinInitialHp;
@@ -120,18 +120,13 @@ public sealed class BlueDrumBeast : DrumBeast
         var brace = new MoveState(DrumRules.Brace, Brace, new DefendIntent());
         var kats = new MoveState(DrumRules.Kats, t => Strike(t, "kat", Kat, Hits), new MultiAttackIntent(Kat, () => Hits));
         var rim = new MoveState(DrumRules.Rim, t => Strike(t, "rim", Single), new SingleAttackIntent(Single));
-        var afterRim = new ConditionalBranchState("AFTER_RIM");
-        var coin = new RandomBranchState("BRACE_OR_RIM");
-        brace.FollowUpState = kats;
-        kats.FollowUpState = rim;
-        rim.FollowUpState = afterRim;
-        // Only a rim following the regular Kat Kat gets a coin toss. This
-        // also covers a forced opening rim and ignores a DT/NC bonus brace.
-        afterRim.AddState(coin, () => MoveStateMachine?.StateLog is { Count: >= 2 } log && log[^2] == kats);
-        afterRim.AddState(brace, () => true);
-        coin.AddBranch(brace, MoveRepeatType.CanRepeatForever);
-        coin.AddBranch(rim, MoveRepeatType.CanRepeatForever);
-        return new MonsterMoveStateMachine([brace, kats, rim, afterRim, coin], Festival ? rim : brace);
+        brace.FollowUpState=kats;kats.FollowUpState=rim;rim.FollowUpState=brace;
+        if(Medley){
+            var wait=new MoveState("REST_MOVE",_=>Task.CompletedTask,new StunIntent());
+            rim.FollowUpState=wait;wait.FollowUpState=brace;
+            return new MonsterMoveStateMachine([brace,kats,rim,wait],brace);
+        }
+        return new MonsterMoveStateMachine([brace,kats,rim],Festival?rim:brace);
     }
 
     private async Task Brace(IReadOnlyList<Creature> _)
@@ -142,7 +137,7 @@ public sealed class BlueDrumBeast : DrumBeast
         {
             motion.Contact();
             foreach (var ally in allies)
-                await CreatureCmd.GainBlock(ally, Medley?RhythmMonster.Rules.Tier(10,14):Festival ? HiveActor.R.DrumBlock : DrumRules.Block(LightMode.Current), ValueProp.Move, null, fast: true);
+                await CreatureCmd.GainBlock(ally, Medley?RhythmMonster.Rules.Tier(4,6):Festival ? HiveActor.R.DrumBlock : DrumRules.Block(LightMode.Current), ValueProp.Move, null, fast: true);
         }
         finally { await motion.Recover(); }
     }

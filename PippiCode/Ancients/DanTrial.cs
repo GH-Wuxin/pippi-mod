@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Rewards;
+using MegaCrit.Sts2.Core.Platform;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -117,8 +118,9 @@ public sealed class DanTrial : TwinRelic
         private static async Task Offer(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials)
         {
             LocString Message(string key) => new("relics", trials[0].Id.Entry + "." + key);
+            var body = VoteDetails(run,trials);
             var votes = await Task.WhenAll(run.Players.Select(p => PpSharedEvents.Confirm(p,
-                Message("title"),Message("trialPrompt"),Message("challenge"),Message("continue"))));
+                Message("title"),body,Message("challenge"),Message("continue"))));
             if (manager.DebugOnlyGetState() != run || run.CurrentRoom != room) return;
             if (!votes.All(v => v))
             {
@@ -127,6 +129,26 @@ public sealed class DanTrial : TwinRelic
             }
             await Rematch(manager,run,room,trials);
         }
+    }
+
+    internal static LocString VoteDetails(RunState run, DanTrial[] trials)
+    {
+        // Use exactly the eligible owners consumed by Rematch, not every player
+        // who has ever used the relic. Display per seat even for duplicate characters.
+        var owners = trials.Select(t => t.Owner).ToHashSet();
+        var rows = run.Players.Select((p, i) =>
+        {
+            var name = PlatformUtil.GetPlayerName(RunManager.Instance.NetService.Platform, p.NetId) ?? "";
+            name = name.Replace("[", "［").Replace("]", "］").Replace("\n", " ").Replace("\r", " ");
+            var line = new LocString("gameplay_ui", "PIPPI_PP.trialSeat");
+            line.Add("Seat", i + 1);
+            line.Add("Name", name);
+            line.Add("Multiplier", owners.Contains(p) ? 2 : 1);
+            return line.GetFormattedText();
+        });
+        var prompt = new LocString("gameplay_ui", "PIPPI_PP.trialVote");
+        prompt.Add("Seats", string.Join("\n", rows));
+        return prompt;
     }
 
     private static async Task Rematch(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials)

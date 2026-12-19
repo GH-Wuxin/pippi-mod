@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Potions;
 
@@ -20,8 +21,10 @@ public sealed class Special727 : PippiPotion
     {
         // Use the combat meters' normal grant paths, including caps and milestone hooks.
         var self = Owner.Creature;
-        await PowerCmd.Apply<BpmPower>(context, self, DynamicVars["Bpm"].IntValue, self, null);
+        bool light=LightMode.For(Owner);
+        int bpm=light ? DynamicVars["Bpm"].IntValue : Math.Max(DynamicVars["Bpm"].IntValue, 727-self.GetPowerAmount<BpmPower>());
+        await PowerCmd.Apply<BpmPower>(context, self, bpm, self, null);
         if (self.GetPower<ComboPower>() is { } combo)
-            await combo.GainCombo(context, DynamicVars["Combo"].IntValue);
+            await combo.GainCombo(context, light ? DynamicVars["Combo"].IntValue : Math.Max(DynamicVars["Combo"].IntValue, 727-combo.DisplayAmount));
     }
 }

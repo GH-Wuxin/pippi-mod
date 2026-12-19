@@ -18,7 +18,7 @@ namespace Pippi.PippiCode.Difficulty;
 internal static class PippiTempoEarlyMoves
 {
     private static PippiTempoCombat.AdaptedMove? KeyBonus(Keycap _, MoveState main, MoveState candidate) =>
-        main.Id is "PRESS_MOVE" or "SOLO_MOVE" && candidate.Id==main.Id &&
+        main.Id=="PRESS_MOVE" && candidate.Id==main.Id &&
         PippiTempoCombat.NativeAction(candidate) is {} action
             ? new PippiTempoCombat.AdaptedMove(candidate.Intents,action) : null;
 
@@ -30,7 +30,7 @@ internal static class PippiTempoEarlyMoves
     {
         PippiTempoCombat.RegisterNativePool<ShortNote>(true,"DROP_MOVE");
         PippiTempoCombat.RegisterNativePool<LongNote>(["LIFT_MOVE"],true,"TAIL_MOVE");
-        PippiTempoCombat.RegisterNativePool<OffsetMage>(["EARLY_MOVE","EARLY_AGAIN_MOVE","LATE_MOVE","LATE_AGAIN_MOVE"],false,"TICK_MOVE");
+        PippiTempoCombat.RegisterNativePool<OffsetMage>(["EARLY_MOVE","LATE_MOVE"],false,"TICK_MOVE");
         RegisterLane<GuardD>();RegisterLane<GuardF>();RegisterLane<GuardJ>();RegisterLane<GuardK>();
         PippiTempoCombat.RegisterNativePool<Ippongi>(["STOMP_MOVE","CLAP_MOVE","SHOUT_MOVE","THREE_MOVE","THREE_MORE_MOVE","SEVEN_MOVE","LAST_MOVE"],false,"ECHO_MOVE");
         PippiTempoCombat.RegisterNativePool<AgentJay>(["POINT_MOVE","DANCE_MOVE"],false,"ECHO_MOVE");

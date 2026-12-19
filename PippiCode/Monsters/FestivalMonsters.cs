@@ -28,8 +28,8 @@ public sealed class FestivalDrum : HiveActor
     protected override Task AddRule()=>Rule<DrumPartnerPower>();
     protected override Task OnLoss(Creature dead)=>Paired?Task.CompletedTask:RemoveRule<DrumPartnerPower>();
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()=>Loop(
-        new MoveState("LIFT_MOVE",_=>Gesture("lift",[],()=>Strength(Creature,R.Tier(3,5))),new BuffIntent()),
-        new MoveState("ACCENT_MOVE",t=>Attack(t,"accent",R.Hit(11,16),Hits,i=>"accent"+(i+1)),Many(R.Hit(11,16),()=>Hits)),
+        new MoveState("LIFT_MOVE",_=>Gesture("lift",[],()=>Block(Creature,R.Tier(8,12))),new DefendIntent()),
+        new MoveState("ACCENT_MOVE",t=>Attack(t,"accent",R.Hit(6,9),Hits,i=>"accent"+(i+1)),Many(R.Hit(6,9),()=>Hits)),
         new MoveState("BOOM_MOVE",t=>Attack(t,"boom",R.Hit(14,19)),One(R.Hit(14,19))));
 }
 
@@ -70,29 +70,17 @@ public abstract class Keycap : HiveActor
     public override int MinInitialHp=>X?R.Hp(62,106):R.Hp(71,122);
     internal override bool Alternate=>X;
     internal override bool Paired=>IsMutable && CombatState.Enemies.Any(c=>c!=Creature&&c.IsAlive&&c.Monster is Keycap);
-    protected override Task AddRule()=>Rule<KeyPartnerPower>();
-    protected override Task OnLoss(Creature dead)=>RemoveRule<KeyPartnerPower>();
-    internal override int GainAfter(string id)=>id=="PRESS_MOVE"&&!X?2:id=="SOLO_MOVE"&&X&&R.White?1:0;
-
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
     {
         var press=X?new MoveState("PRESS_MOVE",Press,Many(R.Hit(6,8),()=>2)):
-            new MoveState("PRESS_MOVE",Press,One(R.Hit(11,15)),new BuffIntent());
+            new MoveState("PRESS_MOVE",Press,One(R.Hit(11,15)));
         var release=X?new MoveState("RELEASE_MOVE",Release,new DefendIntent()):
             new MoveState("RELEASE_MOVE",Release,new BuffIntent());
-        var hits=Many(R.SoloHit(X),()=>R.Beats);
-        var solo=X&&R.White?new MoveState("SOLO_MOVE",Solo,hits,new BuffIntent()):new MoveState("SOLO_MOVE",Solo,hits);
-        var afterPress=new ConditionalBranchState("AFTER_PRESS");
-        var afterRelease=new ConditionalBranchState("AFTER_RELEASE");
-        press.FollowUpState=afterPress;release.FollowUpState=afterRelease;solo.FollowUpState=solo;
-        afterPress.AddState(release,()=>Paired);afterPress.AddState(solo,()=>true);
-        afterRelease.AddState(press,()=>Paired);afterRelease.AddState(solo,()=>true);
-        return new MonsterMoveStateMachine([press,release,solo,afterPress,afterRelease],X?release:press);
+        return X?Loop(release,press):Loop(press,release);
     }
     private async Task Press(IReadOnlyList<Creature> t)
     {
         await Attack(t,"press",X?R.Hit(6,8):R.Hit(11,15),X?2:1,i=>i==0?"press":"tap");
-        if(!X&&Creature.IsAlive)await Strength(Creature,2);
     }
     private async Task Release(IReadOnlyList<Creature> _)
     {
@@ -102,11 +90,7 @@ public abstract class Keycap : HiveActor
             else await PowerCmd.Apply<VigorPower>(Context(),Creature,R.KeyVigor,Creature,null);
         });
     }
-    private async Task Solo(IReadOnlyList<Creature> t)
-    {
-        await Attack(t,"solo",R.SoloHit(X),R.Beats,i=>i==0?"solo":"tap");
-        if(X&&R.White&&Creature.IsAlive)await Strength(Creature,1);
-    }
+
 }
 public sealed class ZKey : Keycap { protected override bool X=>false; }
 public sealed class XKey : Keycap { protected override bool X=>true; }

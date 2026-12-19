@@ -9,6 +9,22 @@ namespace Pippi.PippiCode.Character;
 internal static class BeatmapSfxBus
 {
     private const string BusName = "PippiBeatmapSfx";
+    private const string ChartBus = "PippiLightChartAudio";
+
+    // Both rulesets use the chart bus for local Pippi listeners. Native Master
+    // still attenuates it and the per-cue mod slider remains independent.
+    internal static string GetChartBus()
+    {
+        if (AudioServer.GetBusIndex(ChartBus) < 0)
+        {
+            int index = AudioServer.BusCount;
+            AudioServer.AddBus();
+            AudioServer.SetBusName(index, ChartBus);
+            AudioServer.SetBusSend(index, "Master");
+            AudioServer.SetBusVolumeDb(index, 0);
+        }
+        return ChartBus;
+    }
 
     internal static string GetOrCreate()
     {

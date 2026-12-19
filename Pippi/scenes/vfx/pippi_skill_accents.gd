@@ -102,8 +102,8 @@ static func guard_beat(front: Layer, back: Layer, style: int, order: int, floor:
 	var guard := floor + Vector2(78, -125)
 	match style:
 		Style.DEFEND:
-			front.play(&"DefendPippi", Path.RISE, hand + Vector2(19, 36), hand + Vector2(21, -14),
-				Vector2(65, 134), 0.42).mirror = true
+			front.play(&"PowerGlint", Path.IMPACT, hand + Vector2(24, 8), hand + Vector2(42, 0),
+				Vector2(44, 40), 0.26).scatter(&"ColdFragment", 2)
 		Style.STACK:
 			var tier := floor + Vector2(54, -12 - minf(6.0, order - 1.0) * 14.0)
 			front.play(&"Stack", Path.IMPACT, tier - Vector2(0, 17), tier, Vector2(103, 31), 0.34)
@@ -121,8 +121,8 @@ static func guard_beat(front: Layer, back: Layer, style: int, order: int, floor:
 			front.play(&"Flow", Path.SKIM, floor - Vector2(12, 41), guard - Vector2(0, 23),
 				Vector2(168, 157), 0.54, -0.4)
 		Style.PEN_DEFENSE:
-			front.play(&"PenDefense", Path.CUT, guard + Vector2(-19, 26), guard + Vector2(24, -23),
-				Vector2(134, 158), 0.46).scatter(&"ColdFragment", 4)
+			front.play(&"PowerGlint", Path.IMPACT, hand, hand + Vector2(9, -5),
+				Vector2(68, 58), 0.32).scatter(&"ColdFragment", 3)
 		Style.BONUS_PP:
 			front.play(&"GoldDust", Path.IMPACT, guard, guard + Vector2(12, 0), Vector2(99, 95), 0.42).opacity = 0.64
 		Style.SALVAGE:

@@ -62,23 +62,15 @@ public sealed class MainMenuDominion : FestivalDominion
 
 public sealed class MenuSelectionPower : PippiPower
 {
+    protected override IEnumerable<MegaCrit.Sts2.Core.HoverTips.IHoverTip> ExtraHoverTips=>[ManualPlayTip.Create()];
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
     public override string CustomPackedIconPath => MainFile.ResPath+"/images/monsters/main_menu/cookie.png";
     public override string CustomBigIconPath => CustomPackedIconPath;
-    protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("Guard",0),new DynamicVar("Gain",0),new DynamicVar("Vigor",0)];
-    protected override string SmartDescriptionLocKey =>
-        IsMutable && Owner?.CombatState is { } combat && PippiChallengeModes.Whitecar(combat.RunState)
-            ? Id.Entry+".white" : base.SmartDescriptionLocKey;
-    public override Task AfterApplied(Creature? applier,CardModel? cardSource)
-    {
-        var r=MainMenuBoss.Values;
-        DynamicVars["Guard"].BaseValue=r.Block;
-        DynamicVars["Gain"].BaseValue=r.Strength;
-        DynamicVars["Vigor"].BaseValue=r.Vigor;
-        return Task.CompletedTask;
-    }
+    protected override string SmartDescriptionLocKey => IsMutable && Owner?.Monster is MainMenuBoss boss && boss.NextMove!=null
+        ? Id.Entry+(boss.NextMove.Id==MenuRules.ExitId?".exit":!boss.CanSwitch?".locked":
+            boss.NextMove.Id switch {MenuRules.PlayId=>".edit",MenuRules.EditId=>".options",_=>".play"})
+        : base.SmartDescriptionLocKey;
 }
 
 public sealed class MainMenuBoss : RhythmMonster

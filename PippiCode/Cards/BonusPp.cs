@@ -13,26 +13,25 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class BonusPp() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class BonusPp() : PippiCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => Light;
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(12), new CardsVar(1), new DynamicVar("Pp", 12)];
+        [new DynamicVar("Pp", 15)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    private Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
         if (PippiFight.For(Owner.Creature)?.RecordBonusPp(DynamicVars["Pp"].IntValue) == true)
             PippiSkillDisplay.ConfirmPayout(this);
-        await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
+        return Task.CompletedTask;
     }
 
     protected override void UpgradeStandard()
     {
-        DynamicVars.Block.UpgradeValueBy(4);
-        DynamicVars["Pp"].UpgradeValueBy(6);
+        DynamicVars["Pp"].UpgradeValueBy(5);
     }
 }

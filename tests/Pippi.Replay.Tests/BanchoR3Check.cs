@@ -83,6 +83,30 @@ public static partial class ReplayCheck
                 return;
             }
 
+            if (suite == "light-pair-guard-r3-bancho")
+            {
+                await RelicCmd.Obtain<BanchoAbort>(player);
+                var ally = run.Players.Single(p => p != player);
+                await RelicCmd.Obtain<BanchoAbort>(ally);
+                await Fight();
+                foreach (var seat in run.Players)
+                {
+                    await CreatureCmd.SetMaxHp(seat.Creature, 200);
+                    await CreatureCmd.SetCurrentHp(seat.Creature, 1);
+                    await CreatureCmd.LoseBlock(_context, seat.Creature, seat.Creature.Block, null);
+                }
+                await Strike(60, 2);
+                Check("One lethal AoE uses both independent gifts", AbortSpent(player)+AbortSpent(ally), 2);
+                Check("Host gets 100 HP and no incoming damage", Owner.CurrentHp, 101);
+                Check("Ally gets 100 HP and no incoming damage", ally.Creature.CurrentHp, 101);
+                foreach (var seat in run.Players)
+                    await CreatureCmd.SetCurrentHp(seat.Creature, 200);
+                await Strike(60);
+                Yes("Host's gift is no longer guarding later hits", Owner.CurrentHp < 200);
+                Yes("Ally's gift is no longer guarding later hits", ally.Creature.CurrentHp < 200);
+                return;
+            }
+
             if (suite == "light-endturn-r3-bancho")
             {
                 await RelicCmd.Obtain<BanchoAbort>(player);
@@ -118,7 +142,7 @@ public static partial class ReplayCheck
                     Check("Blocked move still applies Vulnerable", Owner.GetPowerAmount<VulnerablePower>(), 6);
                     Check("Prevented hits never consume Block", Owner.Block, 8);
                     await Boss("Rise", (object)new[] { Owner });
-                    Check("Next phase did not refresh shared charge", AbortSpent(), 1);
+                    Check("Next phase did not refresh the owner's charge", AbortSpent(), 1);
                     return;
                 }
                 await CreatureCmd.SetCurrentHp(Owner, 40);
@@ -238,9 +262,15 @@ public static partial class ReplayCheck
             SetReviewedCombo(100);
             Yes("Kick ignores energy", kick.CanActivate);
             choices.Preferred = yomi;
-            await Use(kick);
-            Check("Kick replay no second DT", Plays(yomi), 3);
-            Check("Kick spends Combo", ComboAmount, 10);
+            int earlierPlays = Plays(yomi);
+            int deleted=0;
+            void WatchDelete(Node node){if(node.Name=="PippiSongDelete")deleted++;}
+            var scene=(SceneTree)Engine.GetMainLoop();
+            scene.NodeAdded+=WatchDelete;
+            try { await Use(kick); } finally { scene.NodeAdded-=WatchDelete; }
+            Check("Kick animates its explicit delete once",deleted,1);
+            Check("Kick is a new series; Bancho DT already used this turn", Plays(yomi) - earlierPlays, 1);
+            Check("Recovered Kick play pays a fresh 100 Combo", ComboAmount, 10);
             Yes("Kick deletes", yomi.Pile == null);
             var spare = await Add<DefendPippi>(PileType.Exhaust);
             Yes("Kick used", !kick.CanActivate);
@@ -271,12 +301,12 @@ public static partial class ReplayCheck
             Check("Later card not replayed", Plays(later), 1);
         }
 
+        private static int AbortSpent(Player owner) => owner.GetRelic<BanchoAbort>() is { } gift &&
+            AccessTools.Field(typeof(BanchoAbort), "_spent").GetValue(gift) is true ? 1 : 0;
+
         private int AbortSpent()
         {
-            var table = AccessTools.Field(typeof(BanchoAbort), "Uses").GetValue(null)!;
-            object?[] args = [Combat, null];
-            if (!(bool)AccessTools.Method(table.GetType(), "TryGetValue").Invoke(table, args)!) return 0;
-            return (bool)AccessTools.Field(args[1]!.GetType(), "Spent").GetValue(args[1])! ? 1 : 0;
+            return AbortSpent(player);
         }
     }
 }

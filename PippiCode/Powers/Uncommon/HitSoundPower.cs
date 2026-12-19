@@ -20,8 +20,7 @@ public sealed class HitSoundPower : PippiPower
         // Unlike a generic damage trigger, neither Spun Out nor Juggernaut
         // can use this guard to recursively fire another round of damage.
         if (dealer != Owner || !Owner.IsAlive || target.Side == Owner.Side ||
-            cardSource?.Type != CardType.Attack || !props.IsPoweredAttack() || result.TotalDamage <= 0 ||
-            !CommonCardBudget.TryUseTurn(Owner, nameof(HitSoundPower), 3)) return;
+            cardSource?.Type != CardType.Attack || !props.IsPoweredAttack() || result.TotalDamage <= 0) return;
 
         Flash();
         await CreatureCmd.GainBlock(Owner, Math.Min(Amount, 10_000_000), ValueProp.Unpowered, null, fast: true);

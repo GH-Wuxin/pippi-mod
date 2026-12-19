@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Rooms;
+using System.Runtime.CompilerServices;
 using BaseLib.Utils;
 using MegaCrit.Sts2.Core.Entities.Players;
 using Pippi.PippiCode.Cards;
@@ -16,12 +17,23 @@ internal static class PpWallet
     private static readonly SavedSpireField<Player, int> UpgradedZenithContracts = new(() => 0, "BlueZenithUpgradedContracts");
     private static readonly SpireField<Player, string> LastResult = new(() => "");
 
+    private static readonly SavedSpireField<Player, string> SavedLightResult = new(() => "", "PippiLightLastResult");
+    private static readonly ConditionalWeakTable<CombatRoom, HashSet<ulong>> SettledSeats = new();
+    // Light is a run-level modifier, but only Pippi has the wallet HUD. Retain
+    // the old reward row for other characters acquiring a cross-class Zenith.
+    internal static bool AutoFor(Player player) => player.Character is Character.Pippi && Character.LightMode.For(player);
+    internal static bool TryStartSettlement(Player player, CombatRoom room) =>
+        !room.IsPreFinished && SettledSeats.GetOrCreateValue(room).Add(player.NetId);
+
     public static event Action<Player>? Changed;
+    internal static event Action<Player, PpCombatReward>? AutoSettled;
+    internal static void PlaySettlementFx(Player player, PpCombatReward reward) => AutoSettled?.Invoke(player, reward);
 
     public static void Initialize()
     {
         // Register the field before the game builds its save schema.
         _ = SavedBalance.Name;
+        _ = SavedLightResult.Name;
         _ = ShopRefundCap.Name;
         _ = RestCoupon.Name;
         _ = ZenithContracts.Name;
@@ -64,7 +76,7 @@ internal static class PpWallet
         };
     }
 
-    public static string Result(Player player) => LastResult[player] ?? "";
+    public static string Result(Player player) => AutoFor(player) ? SavedLightResult[player] ?? "" : LastResult[player] ?? "";
 
     public static int ShopRefund(Player player) => ShopRefundCap[player];
     public static int RestDiscount(Player player) => RestCoupon[player];
@@ -97,7 +109,9 @@ internal static class PpWallet
     {
         int amount = EarnedAmount(player, result.Points);
         SavedBalance[player] += amount;
-        LastResult[player] = $"{result.Grade}  +{amount} pp";
+        string summary = $"{result.Grade}  +{amount} pp";
+        if (AutoFor(player)) SavedLightResult[player] = summary;
+        else LastResult[player] = summary;
         Changed?.Invoke(player);
     }
 

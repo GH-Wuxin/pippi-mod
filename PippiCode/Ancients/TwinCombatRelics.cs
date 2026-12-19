@@ -142,7 +142,8 @@ public sealed class SevenKey : TwinRelic
         player.Character is Character.Pippi && base.IsAllowedAtNeow(player);
 
     public override decimal ModifyHandDraw(Player player, decimal count) =>
-        player == Owner && Revised ? count + 2 : count;
+        player != Owner ? count : Revised ? count + 2 :
+        !Light && Owner.Character is Character.Pippi ? Math.Max(7m, count) : count;
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
@@ -168,7 +169,8 @@ public sealed class JudgmentLine : TwinRelic
     public override Task AfterAttack(PlayerChoiceContext context, AttackCommand command)
     {
         var creature = Owner.Creature;
-        if (Revised)
+        bool normal = !Light && Owner.Character is Character.Pippi;
+        if (Revised || normal)
         {
             if (command.Attacker is not { Side: CombatSide.Enemy, IsAlive: true } enemy || creature.IsDead)
                 return Task.CompletedTask;
@@ -176,6 +178,7 @@ public sealed class JudgmentLine : TwinRelic
             if (parts.Length == 0 || parts.Any(hit => hit.Receiver != creature || !hit.WasFullyBlocked)) return Task.CompletedTask;
             long reflected = parts.Sum(hit => (long)hit.BlockedDamage);
             if (reflected <= 0) return Task.CompletedTask;
+            if (normal && creature.CombatState?.CurrentSide == CombatSide.Enemy) _pending = true;
             Flash();
             return CreatureCmd.Damage(context, enemy, Math.Min(10_000_000L, reflected), ValueProp.Unpowered, creature, null, null);
         }

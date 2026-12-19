@@ -1,9 +1,12 @@
 {
   "PIPPI-SPECIAL727.title": "727 特调",
-  "PIPPI-SPECIAL727.description": "获得{Bpm} [gold]BPM[/gold]和{Combo} [gold]Combo[/gold]。",
+  "PIPPI-SPECIAL727.description": "获得{Bpm} BPM 和{Combo} Combo。若任一项仍不足727，补至727。",
   "PIPPI-WELCOME_TO_OSU.title": "Welcome to osu!",
-  "PIPPI-WELCOME_TO_OSU.description": "将{Cards}张已[gold]升级[/gold]的[gold]new beginnings[/gold]加入手牌。",
+  "PIPPI-WELCOME_TO_OSU.description": "将{Cards}张升级的 new beginnings 加入手牌，再依次免费打出其中仍在手中的牌。",
   "PIPPI-OSU_DIRECT.title": "osu!direct",
-  "PIPPI-OSU_DIRECT.description": "选择你牌组中的1张牌，将其复制品加入手牌。",
-  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "选择1张牌，将其复制品加入手牌。"
+  "PIPPI-OSU_DIRECT.description": "选择牌组中的一张牌。将两张升级的复制品加入手牌。其非 X 费耗能本场为0。",
+  "PIPPI-OSU_DIRECT.selectionScreenPrompt": "选择1张牌，将其复制品加入手牌。",
+  "PIPPI-SPECIAL727.description.light": "获得{Bpm} [gold]BPM[/gold]和{Combo} [gold]Combo[/gold]。",
+  "PIPPI-WELCOME_TO_OSU.description.light": "将{Cards}张已[gold]升级[/gold]的[gold]new beginnings[/gold]加入手牌。",
+  "PIPPI-OSU_DIRECT.description.light": "选择你牌组中的1张牌，将其复制品加入手牌。"
 }

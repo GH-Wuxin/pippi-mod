@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Powers;
@@ -19,8 +20,7 @@ public sealed class ReturnSerpent : RhythmMonster
         new MoveState("REVERSE_MOVE", _ => Gesture("reverse", [], async () =>
         {
             await Block(Creature, Rules.Tier(6,8));
-            await Strength(Creature, Rules.Tier(1,2));
-        }), new DefendIntent(), new BuffIntent()),
+        }), new DefendIntent()),
         new MoveState("BITE_MOVE", t => Attack(t, "bite", Rules.Hit(6,7), Rules.DoubleHits,
             i => i % 2 == 0 ? "bite" : "snap"), Many(Rules.Hit(6,7), () => Rules.DoubleHits)));
 }
@@ -37,16 +37,34 @@ public sealed class SliderLouse : RhythmMonster
     {
         var polish = new MoveState("POLISH_MOVE", Polish, new BuffIntent());
         var bounce = new MoveState("BOUNCE_MOVE", t => Attack(t, "bounce", Rules.Hit(3,3)), One(Rules.Hit(3,3)));
-        return OpensWithBounce ? Loop(bounce,polish) : Loop(polish,bounce);
+        var check=new ConditionalBranchState("CHECK_SERPENT");
+        bounce.FollowUpState=check;polish.FollowUpState=bounce;
+        check.AddState(polish,()=>Friends().Any(c=>c.Monster is ReturnSerpent));
+        check.AddState(bounce,()=>true);
+        return new MonsterMoveStateMachine([polish,bounce,check],OpensWithBounce?bounce:polish);
     }
 
+    public override async Task AfterDeath(PlayerChoiceContext ctx,Creature dead,CardModel? source,bool prevented,float duration)
+    {
+        if(prevented || dead.Monster is not ReturnSerpent || !Creature.IsAlive || NextMove.Id!="POLISH_MOVE")return;
+        SetMoveImmediate(Move("BOUNCE_MOVE"),true);
+        await Refresh();
+    }
+    internal override void Sync(Godot.Node2D? stage)
+    {
+        base.Sync(stage);
+        if(stage==null || !stage.IsInsideTree() || !IsMutable || Creature.CombatState==null)return;
+        var serpent=Friends().Select(c=>c.Monster).OfType<ReturnSerpent>().FirstOrDefault()?.Stage;
+        stage.Set("support_target",serpent==null?default(Godot.Variant):Godot.Variant.From(serpent));
+    }
     private Task Polish(IReadOnlyList<Creature> _)
     {
-        var target = Friends().FirstOrDefault(c => c.Monster is ReturnSerpent) ?? Creature;
-        return Gesture(target == Creature ? "shine" : "polish", [target], async () =>
+        var target = Friends().FirstOrDefault(c => c.Monster is ReturnSerpent);
+        if(target==null)return Task.CompletedTask;
+        return Gesture("polish", [target], async () =>
         {
             BeginSupport();
-            await Strength(target.IsAlive ? target : Creature, Rules.Support);
+            if(target.IsAlive)await PowerCmd.Apply<VigorPower>(Context(),target,Rules.Support,Creature,null);
         });
     }
 }
@@ -97,6 +115,7 @@ public sealed class CircleStackPower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
+    protected override string SmartDescriptionLocKey=>IsMutable && Amount<=1 ? Id.Entry+".last" : base.SmartDescriptionLocKey;
     public override string CustomPackedIconPath => MainFile.ResPath + "/images/monsters/ensemble/stack_icon.png";
     public override string CustomBigIconPath => CustomPackedIconPath;
 

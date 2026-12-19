@@ -23,7 +23,7 @@ public abstract class PippiPotion : CustomPotionModel
     public sealed override PotionUsage Usage => PotionUsage.CombatOnly;
     public sealed override TargetType TargetType => TargetType.Self;
     public override bool PassesCustomUsabilityCheck =>
-        !IsMutable || Owner is null || (Owner.Character is PippiCharacter && LightMode.For(Owner));
+        !IsMutable || Owner is null || Owner.Character is PippiCharacter;
 
     protected sealed override Task OnUse(PlayerChoiceContext choiceContext, Creature? target) =>
         PassesCustomUsabilityCheck && Owner.Creature is { IsAlive: true, CombatState: { } combat }

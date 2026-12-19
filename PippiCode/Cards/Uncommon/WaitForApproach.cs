@@ -43,7 +43,7 @@ public sealed class WaitForApproach() : PippiCard(2, CardType.Attack, CardRarity
 
     public override Task AfterCardPlayedLate(PlayerChoiceContext context, CardPlay play)
     {
-        if (play.Card == this && play.IsLastInSeries) ResetCharge();
+        if (Light && play.Card == this && play.IsLastInSeries) ResetCharge();
         return Task.CompletedTask;
     }
 

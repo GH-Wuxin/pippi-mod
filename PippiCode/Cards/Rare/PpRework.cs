@@ -5,7 +5,7 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class PpRework() : PippiCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
+public sealed class PpRework() : PippiCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);

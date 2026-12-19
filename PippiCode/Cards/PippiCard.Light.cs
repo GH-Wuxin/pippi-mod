@@ -15,7 +15,12 @@ public abstract partial class PippiCard
     private LightCardValues? LightValues => Light ? LightCardValues.All.GetValueOrDefault(GetType()) : null;
     protected override int CanonicalEnergyCost => LightValues?.Cost ?? base.CanonicalEnergyCost;
     protected virtual IEnumerable<DynamicVar> StandardVars => base.CanonicalVars;
-    protected sealed override IEnumerable<DynamicVar> CanonicalVars => LightValues?.Create(StandardVars) ?? StandardVars;
+    protected sealed override IEnumerable<DynamicVar> CanonicalVars => LightValues is { } light
+        ? ChartRules.PreviewVars(this, light.Create(StandardVars))
+        : StandardVars;
+
+    protected override void AddExtraArgsToDescription(LocString description) =>
+        ChartRules.AddPreviewArgs(this, description);
     protected virtual IEnumerable<CardKeyword> StandardKeywords => base.CanonicalKeywords;
     protected override bool ShouldGlowGoldInternal =>
         IsMutable && Owner?.PlayerCombatState != null && Light && Pile?.Type == PileType.Hand

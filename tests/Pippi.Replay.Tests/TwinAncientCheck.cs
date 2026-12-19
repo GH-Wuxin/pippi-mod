@@ -163,20 +163,32 @@ public static partial class ReplayCheck
 
         int hpBefore = (int)player.Creature.MaxHp;
         int previousUpgrades = player.Deck.Cards.Count(card => card.IsUpgraded);
+        CardModel? protectedCard = null;
+        if (light)
+        {
+            var sharp = ModelDb.Enchantment<MegaCrit.Sts2.Core.Models.Enchantments.Sharp>();
+            protectedCard = player.Deck.Cards.First(sharp.CanEnchant);
+            CardCmd.Enchant<MegaCrit.Sts2.Core.Models.Enchantments.Sharp>(protectedCard, 1);
+        }
         await RelicCmd.Obtain<Chord>(player);
         Check("Chord Max HP cost by mode", (int)player.Creature.MaxHp, hpBefore - (light ? 0 : 6));
         var marks = typeof(Chord).Assembly.GetType("Pippi.PippiCode.Ancients.TwinDeckMarks")!;
         var slot = (SavedSpireField<CardModel, int>)AccessTools.Field(marks, "PairSlot").GetValue(null)!;
-        var pair = player.Deck.Cards.Where(card => slot[card] != 0).OrderBy(card => slot[card]).ToArray();
+        int PairSlot(CardModel card) => card.Enchantment is ChordLink link ? link.Amount : slot[card];
+        var pair = player.Deck.Cards.Where(card => PairSlot(card) != 0).OrderBy(PairSlot).ToArray();
         Check("Chord marks exactly two distinct deck cards", pair.Length, 2);
-        Check("Chord creates one of each pair slot", pair.Select(card => slot[card]).SequenceEqual([1, 2]) ? 1 : 0, 1);
+        Check("Chord creates one of each pair slot", pair.Select(PairSlot).SequenceEqual([1, 2]) ? 1 : 0, 1);
         if (light)
+        {
+            Check("Light Chord uses native enchantments", pair.Count(c=>c.Enchantment is ChordLink),2);
+            Check("Existing native enchantment isn't overwritten", protectedCard!.Enchantment is MegaCrit.Sts2.Core.Models.Enchantments.Sharp ? 1 : 0,1);
             Check("Light Chord does not upgrade its pair on pickup", player.Deck.Cards.Count(card => card.IsUpgraded), previousUpgrades);
+        }
         else
             Check("Normal Chord upgrades both cards", pair.Count(card => card.IsUpgraded), 2);
         foreach (var card in pair)
-            Check("Chord pair slot survives serialization", slot[CardModel.FromSerializable(card.ToSerializable())], slot[card]);
-        Check("A copy does not become one of Chord's paired originals", slot[RoundTripDeckCopy(run, pair[0])], 0);
+            Check("Chord pair slot survives serialization", PairSlot(CardModel.FromSerializable(card.ToSerializable())), PairSlot(card));
+        Check("A copy does not become one of Chord's paired originals", PairSlot(RoundTripDeckCopy(run, pair[0])), 0);
 
         if (light)
         {
@@ -185,9 +197,23 @@ public static partial class ReplayCheck
             Check("Light passive twin gifts survive the native run save",
                 loaded.Relics.Count(relic => relic is FourKey or LongNote or Chord or MissingKeys), 4);
             Check("Both Chord pair slots survive the native run save",
-                loaded.Deck.Cards.Select(card => slot[card]).Where(value => value != 0).Order().SequenceEqual([1, 2]) ? 1 : 0, 1);
+                loaded.Deck.Cards.Select(PairSlot).Where(value => value != 0).Order().SequenceEqual([1, 2]) ? 1 : 0, 1);
             Check("Both Missing Keys changes survive the native run save",
                 loaded.Deck.Cards.Count(IsMissingKeyCard), 2);
+            // Simulate an old run that stored its pair only in the custom deck field.
+            CardCmd.ClearEnchantment(pair[0]);
+            slot[pair[0]] = 1;
+            try
+            {
+                var migrated = RunState.FromSerializable(manager.ToSave(null)).Players.Single();
+                Check("Old Light pair migrates into native enchantment", migrated.Deck.Cards.Count(c=>c.Enchantment is ChordLink { Amount:1 }),1);
+                Check("Migrated pairing no longer retains obsolete slot field", migrated.Deck.Cards.Count(c=>slot[c] == 1),0);
+            }
+            finally
+            {
+                slot[pair[0]] = 0;
+                CardCmd.Enchant<ChordLink>(pair[0], 1);
+            }
         }
 
         await VerifyDanTrial(player, light);
@@ -204,6 +230,10 @@ public static partial class ReplayCheck
         if (!light)
             await WaitFor(() => player.PlayerCombatState!.Hand.Cards.Any(card => card.BaseReplayCount == 1), "Opening replay");
         Check("7k opening BPM", player.Creature.GetPowerAmount<BpmPower>(), light ? 140 : 210);
+        if (light)
+            Check("Native deck to combat cloning keeps the two true enchantments",
+                player.PlayerCombatState!.AllCards.Count(card => card.DeckVersion is { } original &&
+                    pair.Contains(original) && card.Enchantment is ChordLink),2);
         var combat = new CombatCheck(player, choice);
         if (light)
         {

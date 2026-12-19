@@ -9,20 +9,19 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class DoubleNote() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    private const int PeakBonus = 3;
+    private const int PeakBonus = 2;
 
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PeakDamageVar(15, PeakBonus)];
+        [new PeakDamageVar(12, PeakBonus)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<ComboPower>()];
+        Light ? [HoverTipFactory.FromPower<ComboPower>()] : [];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
     private async Task PlayStandard(PlayerChoiceContext context, CardPlay play)
     {
-        int hits = CurrentCombo < 100 ? 2 : 1;
-        await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus, hitCount: hits);
+        await PippiCardAttacks.AttackTarget(context, this, play, PeakBonus, hitCount: 2);
     }
 
     protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(5);

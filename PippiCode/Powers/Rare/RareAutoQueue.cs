@@ -41,11 +41,14 @@ internal sealed class RareAutoQueue : IDisposable
             ? new RareAutoQueue(root, state, snapshot, limit)
             : null;
 
+    internal static bool CanAutoPlay(ICombatState combat, CardModel card) =>
+        !card.Keywords.Contains(CardKeyword.Unplayable) && Hook.ShouldPlay(combat, card, out _, AutoPlayType.Default);
+
     internal async Task<bool> Play(CardModel card, Func<Task> play)
     {
         if (_remaining <= 0 || HiddenCombat.Remaining(_player) == 0 || !_snapshot.Contains(card) ||
             _played.Contains(card) || card.Pile?.Type is not (PileType.Hand or PileType.Draw or PileType.Discard or PileType.Exhaust) ||
-            card.Keywords.Contains(CardKeyword.Unplayable) || !Hook.ShouldPlay(_combat, card, out _, AutoPlayType.Default))
+            !CanAutoPlay(_combat, card))
             return false;
         _played.Add(card);
         _remaining--;

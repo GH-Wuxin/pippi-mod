@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -186,9 +187,9 @@ public sealed class FreshBox : YuzuRelic
     }
 }
 
-public sealed class Pitting : YuzuRelic, ILightActiveRelic
+public sealed class Pitting : YuzuRelic
 {
-    private int _usedTurn;
+    private int _offeredTurn;
     public override bool HasUponPickupEffect => !Reworked;
 
     public override async Task AfterObtained()
@@ -203,33 +204,40 @@ public sealed class Pitting : YuzuRelic, ILightActiveRelic
 
     public override Task BeforeCombatStart()
     {
-        _usedTurn = 0;
+        _offeredTurn = 0;
+        if (Reworked) Status = RelicStatus.Normal;
         return Task.CompletedTask;
     }
 
-    public bool CanActivate => IsMutable && Owner is not null && !IsMelted && Reworked && DuringOwnerTurn
-        && Turn <= 3 && Turn != _usedTurn && Owner.PlayerCombatState?.Phase == PlayerTurnPhase.Play
-        && !PileType.Hand.GetPile(Owner).IsEmpty;
-
-    public async Task Activate(PlayerChoiceContext context)
+    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
     {
-        if (!CanActivate)
-            return;
+        // Use the owner-scoped, synchronized post-draw hook (as Toasty Mittens does).
+        if (player != Owner || !Reworked || IsMelted || !DuringOwnerTurn) return;
         int turn = Turn;
+        if (_offeredTurn == turn) return;
+        _offeredTurn = turn;
+        var hand = PileType.Hand.GetPile(player);
         var manager = CombatManager.Instance;
         var id = manager.CurrentCombatId;
-        var chosen = (await CardSelectCmd.FromHand(context, Owner, ChooseAtMost(1), null, this)).FirstOrDefault();
-        if (chosen?.Pile?.Type != PileType.Hand || chosen.Owner != Owner || !CanActivate || turn != Turn
-            || !manager.IsCurrentLiveCombat(id))
-            return;
-
-        _usedTurn = Turn;
         Flash();
-        await CardPileCmd.RemoveFromCombat(chosen);
-        if (!manager.IsCurrentLiveCombat(id))
-            return;
-        await CardPileCmd.Draw(context, Owner);
-        await manager.CheckForEmptyHand(id, context, Owner);
+        if (!hand.IsEmpty)
+        {
+            var prompt = new LocString("relics", Id.Entry + ".startPrompt");
+            var prefs = new CardSelectorPrefs(prompt, 0, 1) { Cancelable = true, RequireManualConfirmation = true };
+            var chosen = (await CardSelectCmd.FromHand(context, player, prefs, null, this)).FirstOrDefault();
+            if (turn != Turn || !manager.IsCurrentLiveCombat(id)) return;
+            if (chosen?.Pile == hand && chosen.Owner == player)
+            {
+                SongDeletion.Track(chosen, PileType.Hand, true);
+                await CardPileCmd.RemoveFromCombat(chosen);
+            }
+        }
+
+        // The optional deletion and the draw are independent.
+        if (turn != Turn || !manager.IsCurrentLiveCombat(id)) return;
+        await CardPileCmd.Draw(context, player);
+        if (player.PlayerCombatState?.Phase == PlayerTurnPhase.Play)
+            await manager.CheckForEmptyHand(id, context, player);
     }
 }
 
@@ -369,7 +377,7 @@ public sealed class EmptyPlatter : YuzuRelic
     {
         // This hook runs after the whole outer action, not while the played card is leaving the hand.
         if (player != Owner || !Reworked || _emptiedTurn != Turn || !DuringOwnerTurn ||
-            player.PlayerCombatState?.Phase != PlayerTurnPhase.Play)
+            player.PlayerCombatState is not { Phase: PlayerTurnPhase.Play, Hand.IsEmpty: true })
             return;
         _emptiedTurn = 0;
         Flash();
@@ -590,34 +598,72 @@ public sealed class FinishLine : YuzuRelic
     }
 }
 
-// The single-card overload delegates here too. Change the requested count once before drawing and
-// pay Finish Line after the outermost draw without mixing its bonus card into that draw's return value.
+// Single-target draw sources share one bonus path. The bonus keeps native draw
+// history and never starts another Banana bonus, including through another relic.
 [HarmonyPatch(typeof(CardPileCmd), nameof(CardPileCmd.Draw),
     typeof(PlayerChoiceContext), typeof(decimal), typeof(Player), typeof(bool))]
 internal static class YuzuDraw
 {
+    private static readonly AsyncLocal<Player?> BananaBonusOwner = new();
+
+    private static BananaShower? Banana(Player player) =>
+        BananaBonusOwner.Value != player && LightHandLimit.Enabled(player) &&
+        player.GetRelic<BananaShower>() is { IsMelted: false } banana ? banana : null;
+
     [HarmonyPriority(Priority.First)]
-    private static void Prefix(Player player, ref decimal count, out (FinishLine?, CombatId?) __state)
+    private static void Prefix(Player player, decimal count, out (FinishLine?, BananaShower?, CombatId?) __state)
     {
         __state = default;
-        if (!LightHandLimit.Enabled(player) || CombatManager.Instance.IsOverOrEnding)
-            return;
-        if (count == 1 && player.GetRelic<BananaShower>() is { IsMelted: false } banana)
-        {
-            count = 2;
-            banana.Flash();
-        }
-        if (player.GetRelic<FinishLine>() is { IsMelted: false } finish)
-        {
-            __state = (finish, CombatManager.Instance.CurrentCombatId);
-            finish.BeginDraw();
-        }
+        if (!LightHandLimit.Enabled(player) || CombatManager.Instance.IsOverOrEnding) return;
+        var finish = player.GetRelic<FinishLine>() is { IsMelted: false } active ? active : null;
+        var banana = count == 1 ? Banana(player) : null;
+        __state = (finish, banana, CombatManager.Instance.CurrentCombatId);
+        finish?.BeginDraw();
     }
 
-    private static void Postfix(PlayerChoiceContext choiceContext, (FinishLine?, CombatId?) __state,
-        ref Task<IEnumerable<CardModel>> __result)
+    private static void Postfix(PlayerChoiceContext choiceContext, bool fromHandDraw,
+        (FinishLine?, BananaShower?, CombatId?) __state, ref Task<IEnumerable<CardModel>> __result)
     {
+        if (__state.Item2 is { } banana)
+            __result = ExpandSingleDraw(__result, choiceContext, banana, __state.Item3, fromHandDraw);
         if (__state.Item1 is { } finish)
-            __result = finish.EndDraw(__result, __state.Item2, choiceContext);
+            __result = finish.EndDraw(__result, __state.Item3, choiceContext);
+    }
+
+    private static async Task<IEnumerable<CardModel>> ExpandSingleDraw(Task<IEnumerable<CardModel>> initial,
+        PlayerChoiceContext context, BananaShower banana, CombatId? id, bool fromHandDraw)
+    {
+        var drawn = (await initial).ToArray();
+        if (drawn.Length != 1) return drawn;
+        return [.. drawn, .. await BananaBonus(context, banana, id, fromHandDraw)];
+    }
+
+    internal static async Task TargetedCardDrawn(PlayerChoiceContext context, ICombatState combat, CardModel card)
+    {
+        var id = CombatManager.Instance.CurrentCombatId;
+        // Only call after the exact card has reached hand via a real targeted draw.
+        CombatManager.Instance.History.CardDrawn(combat, card, false);
+        await Hook.AfterCardDrawn(combat, context, card, false);
+        card.InvokeDrawn();
+        if (Banana(card.Owner) is { } banana)
+            await BananaBonus(context, banana, id, fromHandDraw: false);
+    }
+
+    private static async Task<IEnumerable<CardModel>> BananaBonus(PlayerChoiceContext context, BananaShower relic,
+        CombatId? id, bool fromHandDraw)
+    {
+        var player = relic.Owner;
+        if (Banana(player) != relic || !CombatManager.Instance.IsCurrentLiveCombat(id) ||
+            PileType.Hand.GetPile(player).Cards.Count >= LightHandLimit.For(player)) return [];
+
+        var previous = BananaBonusOwner.Value;
+        BananaBonusOwner.Value = player;
+        try
+        {
+            var extra = (await CardPileCmd.Draw(context, 1, player, fromHandDraw)).ToArray();
+            if (extra.Length > 0) relic.Flash();
+            return extra;
+        }
+        finally { BananaBonusOwner.Value = previous; }
     }
 }

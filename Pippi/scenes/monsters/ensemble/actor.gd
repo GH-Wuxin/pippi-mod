@@ -204,7 +204,20 @@ func _process(dt: float) -> void:
         if spent: self_modulate=Color(1,1,1,1.0-smoothstep(1.49,1.96,u))
     queue_redraw()
 
+var support_target: Node2D
+
 func _draw() -> void:
+    if species=="tick" and intent=="POLISH_MOVE" and not dead and not masked_intent and is_instance_valid(support_target) and support_target.is_inside_tree():
+        var a:=Vector2(0,-84)
+        var b:=to_local(support_target.to_global(Vector2(0,-134)))
+        var arc:=PackedVector2Array()
+        for i in 21:
+            var f:=i/20.0
+            arc.append(a.lerp(b,f)-Vector2(0,sin(PI*f)*43.0))
+        draw_polyline(arc,Color(.13,.08,.06,.74),6,true)
+        draw_polyline(arc,Color(1,.85,.32,.91),2.6,true)
+        var k:=fposmod(clock*1.4,1.0)
+        draw_circle(a.lerp(b,k)-Vector2(0,sin(PI*k)*43.0),4.2,Color.WHITE)
     if art and texture:
         art.draw_frame(self)
         art.n=null

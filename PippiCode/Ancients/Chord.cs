@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -16,23 +17,38 @@ public sealed class Chord : TwinRelic
 
     public override bool HasUponPickupEffect => true;
 
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Revised
+        ? Owner.Deck.Cards.Where(card => ChordLink.Slot(card) > 0)
+            .OrderBy(ChordLink.Slot)
+            .Select(card => (IHoverTip)new CardHoverTip(card))
+        : [];
+
     public override bool IsAllowedAtNeow(Player player) =>
         base.IsAllowedAtNeow(player) && (LightHandLimit.Enabled(player)
-            ? player.Deck.Cards.Count >= 2 : player.Creature.MaxHp > 6 &&
+            ? player.Deck.Cards.Count(ChordLink.CanBind) >= 2 : player.Creature.MaxHp > 6 &&
             player.Deck.Cards.Count(card => card.IsUpgradable) >= 2);
 
     public override async Task AfterObtained()
     {
+        if (Revised && Owner.Deck.Cards.Count(ChordLink.CanBind) < 2) return;
         var pair = (Revised
-            ? await CardSelectCmd.FromDeckGeneric(Owner, new(new LocString("relics", Id.Entry + ".pairPrompt"), 2))
+            ? await CardSelectCmd.FromDeckGeneric(Owner, new(new LocString("relics", Id.Entry + ".pairPrompt"), 2), ChordLink.CanBind)
             : await CardSelectCmd.FromDeckForUpgrade(Owner, Choose(2, 2))).ToArray();
-        if (pair.Length != 2)
+        if (pair.Length != 2 || pair[0] == pair[1])
             return;
 
-        if (!Revised) await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, 6, null);
+        if (Revised)
+        {
+            if (pair.Any(card => !Owner.Deck.Cards.Contains(card) || !ChordLink.CanBind(card))) return;
+            for (int i = 0; i < pair.Length; i++)
+                CardCmd.Enchant<ChordLink>(pair[i], i + 1);
+            return;
+        }
+
+        await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, 6, null);
         for (int i = 0; i < pair.Length; i++)
             TwinDeckMarks.PairSlot[pair[i]] = i + 1;
-        if (!Revised) CardCmd.Upgrade(pair, CardPreviewStyle.EventLayout);
+        CardCmd.Upgrade(pair, CardPreviewStyle.EventLayout);
     }
 
     public override Task BeforeCombatStart()
@@ -46,12 +62,14 @@ public sealed class Chord : TwinRelic
         if (card.Owner != Owner || Owner.Creature.IsDead ||
             (!Revised && (Light ? _lastTriggeredTurn >= 0 : _lastTriggeredTurn == Turn)) ||
             PileType.Hand.GetPile(Owner).Cards.Count >= LightHandLimit.For(Owner) ||
-            card.DeckVersion is not { } deckCard || TwinDeckMarks.PairSlot[deckCard] == 0)
+            card.DeckVersion is not { } deckCard || ChordLink.Slot(deckCard) == 0 ||
+            (Revised && deckCard.Enchantment is ChordLink && card.Enchantment is not ChordLink))
             return;
 
-        int otherSlot = 3 - TwinDeckMarks.PairSlot[deckCard];
+        int otherSlot = 3 - ChordLink.Slot(deckCard);
         var other = PileType.Draw.GetPile(Owner).Cards.FirstOrDefault(candidate =>
-            candidate.DeckVersion is { } original && TwinDeckMarks.PairSlot[original] == otherSlot);
+            candidate.DeckVersion is { } original && ChordLink.Slot(original) == otherSlot &&
+            (!Revised || original.Enchantment is not ChordLink || candidate.Enchantment is ChordLink));
         if (other is null)
             return;
 
@@ -66,11 +84,7 @@ public sealed class Chord : TwinRelic
             return;
 
         if (Revised)
-        {
-            CombatManager.Instance.History.CardDrawn(combat, other, false);
-            await Hook.AfterCardDrawn(combat, context, other, false);
-            other.InvokeDrawn();
-        }
+            await YuzuDraw.TargetedCardDrawn(context, combat, added.cardAdded);
         _lastTriggeredTurn = Turn;
         if (!Light)
             added.cardAdded.EnergyCost.SetThisTurn(0);

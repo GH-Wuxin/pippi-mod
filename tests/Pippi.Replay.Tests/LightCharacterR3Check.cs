@@ -191,7 +191,7 @@ public static partial class ReplayCheck
                     await Play<Circles>();
                     Yes("No target: no shuffle", draw.Cards.Count == 1 && same.Pile == draw);
                     await Play<CycleHit>();
-                    Yes("Miss still uses first opportunity", same.Pile == draw);
+                    Yes("21 a miss preserves the opportunity", same.Pile == State.Hand);
                     break;
                 }
                 case "fusion":
@@ -304,11 +304,13 @@ public static partial class ReplayCheck
                     Text<Mouse>("命中", "hits");
                     Text<Headphones>("10 BPM", "10 BPM");
                     Text<SayoKeypad>("攻击→技能→攻击", "Attack → Skill → Attack");
-                    Text<TabletStylus>("额外", "additional");
+                    Text<TabletStylus>("改为获得10 BPM", "10 BPM total");
+                    Text<DrumRoll>("每次命中获得10 Combo", "10 Combo per hit");
                     Text<OneNote>("20 Combo", "20 Combo");
                     Text<DrawingTablet>("20 Combo", "20 Combo");
                     Text<RetryRelic>("等量", "that many");
                     Text<Peppy>("20 Combo", "20 Combo");
+                    Text<Peppy>("受伤不再失去 Combo", "Taking damage no longer costs Combo");
                     foreach (bool upgrade in new [] {false, true})
                     {
                         var snap = await Add<SnapStop>(upgrade:upgrade);

@@ -11,8 +11,8 @@ internal sealed partial class BeatmapPlayerStrip : Control
 {
     private const float Width = 284f;
     private const float DockInset = 20f;
-    private const float ButtonHeight = 82f;
-    private const float PlayerTop = ButtonHeight + 7f;
+    private const float LockHitSize = 44f;
+    private const float PlayerTop = LockHitSize + 4f;
     private const float PlayerHeight = 44f;
     private const float TextWidth = Width - 64;
     private const float TextSpeed = 34f;
@@ -21,10 +21,10 @@ internal sealed partial class BeatmapPlayerStrip : Control
     private static readonly Color Dark = new("#211a2a");
     private static readonly Color Gold = new("#ffd287");
     private static readonly Color Muted = new("#bcb1c9");
-    private readonly Button _button = new()
+    private readonly LockButton _button = new()
     {
-        Name = "LockMusic", Position = Vector2.Zero, Size = new(72, ButtonHeight),
-        FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
+        Name = "LockMusic", Position = new(1, 0), Size = new(LockHitSize, LockHitSize),
+        FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand,
         MouseFilter = MouseFilterEnum.Stop, ShortcutFeedback = false
     };
     private readonly Label _title = new()
@@ -49,12 +49,9 @@ internal sealed partial class BeatmapPlayerStrip : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Size = new Vector2(Width, PlayerTop + PlayerHeight);
         _button.Pressed += toggle;
-        _button.AddThemeFontSizeOverride("font_size", 18);
-        _button.AddThemeStyleboxOverride("normal", Capsule(new Color("#2b2035f2"),new Color("#ab879c"),17));
-        _button.AddThemeStyleboxOverride("hover", Capsule(new Color("#4b3047"),Pink,17));
-        _button.AddThemeStyleboxOverride("pressed", Capsule(new Color("#643750"),Pink,17));
-        _button.AddThemeColorOverride("font_color", Paper);
-        _button.AddThemeColorOverride("font_hover_color", Colors.White);
+        var clear = new StyleBoxEmpty();
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            _button.AddThemeStyleboxOverride(state, clear);
         AddChild(_button);
         var viewport = new Control
         {
@@ -110,6 +107,61 @@ internal sealed partial class BeatmapPlayerStrip : Control
         return style;
     }
 
+    private sealed partial class LockButton : Button
+    {
+        private const float BadgeRadius = 14.5f;
+        private static readonly Color RestingFill = new("#261f2ef2");
+        private static readonly Color HoveredFill = new("#402d45");
+        private static readonly Color PressedFill = new("#53334e");
+        private static readonly Color RestingStroke = new("#968094bd");
+        private static readonly Vector2[] ClosedShackle =
+            [new(-4, 0), new(-4, -4.5f), new(-3.2f, -6.5f), new(-1.7f, -7.5f), new(1.7f, -7.5f), new(3.2f, -6.5f), new(4, -4.5f), new(4, 0)];
+        private static readonly Vector2[] OpenShackle =
+            [new(-4, 0), new(-4, -5.1f), new(-3.1f, -7.3f), new(-1.3f, -8.6f), new(2, -8.6f), new(3.9f, -7.3f), new(4.9f, -5.1f), new(4.9f, -4.1f)];
+        private readonly StyleBoxFlat _case = new() { CornerDetail = 6 };
+        private bool _locked;
+
+        public override void _Ready()
+        {
+            _case.SetCornerRadiusAll(2);
+            MouseEntered += QueueRedraw;
+            MouseExited += QueueRedraw;
+            FocusEntered += QueueRedraw;
+            FocusExited += QueueRedraw;
+            ButtonDown += QueueRedraw;
+            ButtonUp += QueueRedraw;
+        }
+
+        internal void SetLock(bool locked, string action, string info)
+        {
+            _locked = locked;
+            AccessibilityName = action;
+            AccessibilityDescription = info;
+            TooltipText = action + "\n" + info;
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            // The small badge leaves a full 44px target, without stealing input from the song title.
+            DrawSetTransform(Size * 0.5f);
+            bool hover = IsHovered();
+            var fill = IsPressed() ? PressedFill : hover ? HoveredFill : RestingFill;
+            var rim = _locked ? Gold : hover ? Pink : RestingStroke;
+            var glyph = _locked ? Gold : Paper;
+            DrawCircle(Vector2.Zero, BadgeRadius, fill, antialiased: true);
+            DrawArc(Vector2.Zero, BadgeRadius, 0, Mathf.Tau, 48, rim, 1.1f, true);
+            if (HasFocus() && !hover)
+                DrawArc(Vector2.Zero, BadgeRadius + 3f, 0, Mathf.Tau, 48, Paper, 1.1f, true);
+
+            DrawPolyline(_locked ? ClosedShackle : OpenShackle, glyph, 1.85f, true);
+            _case.BgColor = glyph;
+            DrawStyleBox(_case, new Rect2(-6.5f, -0.75f, 13f, 9.5f));
+            DrawCircle(new Vector2(0, 2.7f), 1.35f, fill, antialiased: true);
+            DrawLine(new Vector2(0, 3.8f), new Vector2(0, 5.5f), fill, 1.25f, true);
+        }
+    }
+
     internal void ShowChart(string chartTitle, string audioTitle, bool audioMatchesChart, bool locked)
     {
         _locked = locked;
@@ -117,12 +169,12 @@ internal sealed partial class BeatmapPlayerStrip : Control
         _showAudioProgress = audioMatchesChart && _length > 0;
         _position = _player.GetPlaybackPosition();
         string title = chartTitle.Length > 0 ? chartTitle : (_chinese ? "尚未选择曲目" : "No chart selected");
-        _button.Text = _chinese ? (locked ? "解除\n锁定" : "锁定\n音乐") : (locked ? "Unlock\nmusic" : "Lock\nmusic");
-        _button.TooltipText = (_chinese ? "当前曲目：" : "Current chart: ") + title + "\n"
+        string action = _chinese ? (locked ? "解除音乐锁定" : "锁定音乐") : (locked ? "Unlock music" : "Lock music");
+        string info = (_chinese ? "当前曲目：" : "Current chart: ") + title + "\n"
             + (_chinese ? "正在播放：" : "Audio playing: ") + audioTitle + "\n"
             + (_chinese ? "锁定只影响音乐播放，不影响切歌效果。"
                         : "Locking audio does not affect song-change effects.");
-        _button.AddThemeColorOverride("font_color", locked ? Gold : Paper);
+        _button.SetLock(locked, action, info);
         _title.AddThemeColorOverride("font_color", locked ? Gold : Paper);
         _panel.BorderColor = locked ? Gold : new Color("#866b8099");
         if (_title.Text != title)

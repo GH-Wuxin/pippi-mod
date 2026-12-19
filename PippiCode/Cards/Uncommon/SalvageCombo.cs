@@ -24,7 +24,7 @@ public sealed class SalvageCombo() : PippiCard(1, CardType.Skill, CardRarity.Unc
     public override bool GainsBlock => true;
 
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(14), new DynamicVar("Cap", 50)];
+        [new GrowthBlockVar(14)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -32,7 +32,7 @@ public sealed class SalvageCombo() : PippiCard(1, CardType.Skill, CardRarity.Unc
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        await PowerCmd.Apply<SalvageComboPower>(choiceContext, Owner.Creature, DynamicVars["Cap"].IntValue, Owner.Creature, this);
+        await PowerCmd.Apply<SalvageComboPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
     protected override void UpgradeStandard()

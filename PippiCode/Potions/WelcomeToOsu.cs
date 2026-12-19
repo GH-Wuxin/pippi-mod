@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Cards;
+using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Potions;
 
@@ -25,5 +26,12 @@ public sealed class WelcomeToOsu : PippiPotion
             CardCmd.Upgrade(cards[i]);
         }
         await CardPileCmd.AddGeneratedCardsToCombat(cards, PileType.Hand, Owner);
+        if (!LightMode.For(Owner))
+        {
+            // Use native plays: no free queue extending itself with newly created cards.
+            foreach(var c in cards)
+                if (c.Pile?.Type==PileType.Hand && !CombatManager.Instance.IsOverOrEnding)
+                    await CardCmd.AutoPlay(context,c,null);
+        }
     }
 }

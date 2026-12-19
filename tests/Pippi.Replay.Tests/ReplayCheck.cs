@@ -260,14 +260,20 @@ public static partial class ReplayCheck
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;
             }
-            var player = suite == "foreign-ooparts"
+            var player = suite is "foreign-ooparts" or "light-music-mixed-host"
                 ? Player.CreateForNewRun<MegaCrit.Sts2.Core.Models.Characters.Ironclad>(UnlockState.all, 1)
                 : Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
             IReadOnlyList<ModifierModel> modifiers = suite == "light-custom-opening"
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
-            if (suite is "light-chart-pair" or "light-music-pair" or "light-music-relics-pair" or "light-r3-potions-pair")
+            if (suite is "light-chart-pair" or "light-music-pair" or "light-music-relics-pair" or "normal-music-pair" or "normal-music-relics-pair" or "light-r3-potions-pair" or "normal-r3-potions-pair" or "light-pp-experience-pair" or "light-pp-experience-mixed" or "light-music-mixed-host" or "light-pair-guard-r3-bancho")
             {
                 PrepareChartPair();
+                if (light)
+                    modifiers=[ModelDb.Modifier<Pippi.PippiCode.Character.PippiLightRules>().ToMutable()];
+            }
+            if (suite == "light-relic29-pitting-pair")
+            {
+                PrepareRelic29Pair();
                 modifiers=[ModelDb.Modifier<Pippi.PippiCode.Character.PippiLightRules>().ToMutable()];
             }
             await game.StartNewSingleplayerRun(player, false,
@@ -350,6 +356,13 @@ public static partial class ReplayCheck
                 balanceBounty = player.RunState.CreateCard<MapBounty>(player);
                 await CardPileCmd.Add(balanceBounty, PileType.Deck);
             }
+            if (suite.StartsWith("light-relic29-pitting", StringComparison.Ordinal))
+            {
+                await VerifyPitting29(player,suite);
+                ReportLine("DONE failures="+failures);
+                ((SceneTree)Engine.GetMainLoop()).Quit(failures==0?0:1);
+                return;
+            }
             await RunManager.Instance.EnterRoomDebug(RoomType.Monster, MapPointType.Monster,
                 ModelDb.Encounter<BowlbugsWeak>().ToMutable(), false);
             await WaitFor(() => CombatManager.Instance.IsInProgress && player.PlayerCombatState?.Hand.Cards.Count > 0, "Combat start");
@@ -358,8 +371,12 @@ public static partial class ReplayCheck
             var fixture = new CombatCheck(player, choices);
             if (suite.StartsWith("light-r2-victory"))
                 await fixture.CheckVictoryR2(suite,perfect!,zenith!,farewell!);
+            else if (suite.Contains("-pp-experience-")) await fixture.VerifyPpExperience(suite, light);
             else if (suite.Contains("-r3-gifts-")) await fixture.VerifyR3Gifts(suite);
             else if (suite.Contains("-r3-potions")) await fixture.VerifyR3Potions(suite, light);
+            else if (suite.Contains("-relic29-")) await fixture.VerifyRelic29(suite);
+            else if (suite == "light-music-mixed-host") await fixture.VerifyMixedMusicUi29();
+            else if (suite == "light-music-prefs-persistence") fixture.VerifyLightMusicPersistence();
             else if (suite.Contains("-music-")) await fixture.VerifyMusic(suite,light);
             else if (suite.Contains("-hotfix-cards")) await fixture.VerifyHotfixCards(light);
             else if (suite=="light-chart-pair") await fixture.VerifyChartPair();
@@ -380,7 +397,7 @@ public static partial class ReplayCheck
             else if (suite == "victory")
                 await fixture.VerifyVictory(perfect!, zenith!);
             else if (suite.EndsWith("-native-feedback", StringComparison.Ordinal))
-                await VerifyNativeFeedback(player);
+                await VerifyNativeFeedback(player, light);
             else if (suite.EndsWith("-ooparts", StringComparison.Ordinal))
                 await VerifyOoparts(player, suite);
             else if (suite == "easy-stream")
@@ -410,14 +427,23 @@ public static partial class ReplayCheck
     private sealed class Choices : ICardSelector
     {
         internal CardModel? Preferred;
+        internal readonly Queue<CardModel> Ordered = new();
         internal int? Count;
         internal int Requests { get; private set; }
-        internal int LastPool,LastLimit;
+        internal int LastPool, LastLimit, LastMin;
+        internal bool CancelNext;
         public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> cards, int min, int max)
         {
             Requests++;
             var available = cards.ToArray();
-            LastPool=available.Length;LastLimit=max;
+            LastPool=available.Length;LastLimit=max;LastMin=min;
+            if (CancelNext)
+            {
+                CancelNext = false;
+                return Task.FromResult<IEnumerable<CardModel>>([]);
+            }
+            if (Ordered.TryPeek(out var first) && available.Contains(first))
+                return Task.FromResult<IEnumerable<CardModel>>([Ordered.Dequeue()]);
             if (Preferred is { } wanted && available.Contains(wanted))
             {
                 Preferred = null;
@@ -489,9 +515,15 @@ public static partial class ReplayCheck
                 hasEzTip ? 1 : 0, 1);
 
             await PowerCmd.Remove<StrengthPower>(Owner);
+            await PowerCmd.Remove<WeakPower>(Owner);
             await EmptyHand();
             foreach (var enemy in Combat.HittableEnemies.ToArray())
+            {
                 await CreatureCmd.GainMaxHp(enemy, 1000);
+                await PowerCmd.Remove<VulnerablePower>(enemy);
+                await PowerCmd.Remove<ImbalancedPower>(enemy);
+                await CreatureCmd.LoseBlock(_context, enemy, enemy.Block, null);
+            }
             var fightType = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Character.PippiFight")!;
             var fight = AccessTools.Method(fightType, "For").Invoke(null, [Owner]);
             AccessTools.Property(fightType, "Combo").SetValue(fight, 0);
@@ -502,14 +534,14 @@ public static partial class ReplayCheck
             var normal = await Play<Stream>();
             Check("Stream base damage per hit", normal.DynamicVars.Damage.IntValue, 4);
             Check("Stream hits five times even at zero Combo", health - target.CurrentHp, 20);
-            Check("Stream grants five Combo for each of five hits", ComboAmount - combo, 25);
+            Check("Only the normal contact reward for five hits", ComboAmount - combo, 5 * 20);
 
             health = target.CurrentHp;
             combo = ComboAmount;
             var upgraded = await Play<Stream>(upgrade: true);
             Check("Stream+ holds base damage at four", upgraded.DynamicVars.Damage.IntValue, 4);
             Check("Stream+ hits six times", health - target.CurrentHp, 24);
-            Check("Stream+ grants thirty Combo", ComboAmount - combo, 30);
+            Check("Six contact rewards on Stream+", ComboAmount - combo, 6 * 20);
             Check("Stream+ renders the new card description",
                 upgraded.GetDescriptionForPile(PileType.Hand, target).Contains('{') ? 0 : 1, 1);
 
@@ -518,135 +550,113 @@ public static partial class ReplayCheck
             combo = ComboAmount;
             await Play<Stream>();
             Check("Fully blocked hits leave health unchanged", target.CurrentHp, health);
-            Check("Damage against Block still earns Combo", ComboAmount - combo, 25);
+            Check("Damage against Block still earns Combo", ComboAmount - combo, 5 * 20);
 
             await CreatureCmd.LoseBlock(_context, target, target.Block, null);
             combo = ComboAmount;
             await Play<Stream>(extra: 1);
-            Check("Replay earns Combo for both resolutions", ComboAmount - combo, 50);
+            Check("Replay earns Combo for both resolutions", ComboAmount - combo, 2 * 5 * 20);
 
             await CreatureCmd.SetCurrentHp(target, 1);
             combo = ComboAmount;
             await Play<Stream>();
-            Check("Killing hit earns Combo once", ComboAmount - combo, 5);
+            Check("Killing hit earns Combo once", ComboAmount - combo, 20);
         }
 
         internal async Task VerifyTempo()
         {
             await WaitFor(() => State.Phase == PlayerTurnPhase.Play, "First play phase");
             await EmptyHand();
-            await PlayerCmd.GainEnergy(12, player);
-            var bpmPower = Owner.GetPower<BpmPower>()!;
-            Task SetBpm(int amount) => PowerCmd.ModifyAmount(_context, bpmPower, amount - Bpm, Owner, null);
-            async Task Manual(CardModel card)
+            Task SetBpm(int amount) => PowerCmd.ModifyAmount(_context, Owner.GetPower<BpmPower>()!, amount - Bpm, Owner, null);
+            void SetEnergy(int amount)
             {
-                if (!card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? Enemy : null))
-                    throw new InvalidOperationException("Could not play " + card.Id);
-                await WaitFor(() => Plays(card) > 0 && card.Pile?.Type is not (PileType.Hand or PileType.Play),
-                    "Manual card did not finish " + card.Id);
+                State.LoseEnergy(State.Energy);
+                State.GainEnergy(amount);
             }
-            async Task Defend() => await Manual(await Add<DefendPippi>());
-            static int Quote(CardModel card) => card.EnergyCost.GetWithModifiers(CostModifiers.All);
-
+            int Drawn() => CombatManager.Instance.History.Entries.OfType<CardDrawnEntry>().Count(e => e.Card.Owner == player);
             Check("Starting BPM", Bpm, 150);
-            Check("First new milestone at 145", Owner.GetPowerAmount<DexterityPower>(), 1);
-            var quoted = await Add<HalfTimeMod>();
-            await SetBpm(250);
-            Check("The triggering card has its normal quote", Quote(quoted), 2);
-            await Defend();
-            Check("250 tier deducts 15 BPM", Bpm, 235);
-            Check("200 tier discounts the next card once", Quote(quoted), 1);
-            int energy = State.Energy;
-            await Manual(quoted);
-            Check("The next card actually pays the quoted reduced Energy", energy - State.Energy, 1);
-            Check("Discounted card also deducts BPM", Bpm, 220);
-            var fullPrice = await Add<HalfTimeMod>();
-            Check("A discounted card does not refresh the discount", Quote(fullPrice), 2);
-            await Defend();
-            Check("The following card can trigger the discount", Quote(fullPrice), 1);
-            await Manual(await Add<Opener>());
-            Check("Naturally zero-cost card spends the discount", Quote(fullPrice), 2);
-            Check("Zero-cost card also deducts 15 BPM", Bpm, 190);
-            await Defend();
-            Check("Cards under 200 do not deduct BPM", Bpm, 190);
-
+            Check("Starting Combo", ComboAmount, 30);
+            Check("No hidden starting Dexterity", Owner.GetPowerAmount<DexterityPower>(), 0);
+            await SetBpm(1000);
+            Check("No automatic Strength", Owner.GetPowerAmount<StrengthPower>(), 0);
+            Check("No automatic Dexterity", Owner.GetPowerAmount<DexterityPower>(), 0);
+            var two = await Add<HalfTimeMod>();
+            SetEnergy(1);
+            Check("1000 BPM preserves a two-energy price", two.EnergyCost.GetWithModifiers(CostModifiers.All), 2);
+            await SetBpm(199);
+            Check("199 cannot cover one Energy", two.CanPlay() ? 1 : 0, 0);
             await SetBpm(200);
-            await Defend();
-            Check("Exactly 200 BPM triggers and deducts 15", Bpm, 185);
-            Check("A queued discount survives dropping below its tier", Quote(fullPrice), 1);
-            await Manual(fullPrice);
-            Check("Using a pending discount below 200 costs no BPM", Bpm, 185);
-
+            for (int i=0;i<3;i++) Check("Repeat affordability "+i, two.CanPlay() ? 1 : 0, 1);
+            Check("No preview spending", Bpm, 200);
+            string Tip(PowerModel power) => power.HoverTips.OfType<HoverTip>().First().Description;
+            var credit = Tip(Owner.GetPower<BpmPower>()!);
+            Check("BPM tooltip resolves usable Energy", !credit.Contains('{') && credit.Contains("[blue]1[/blue]") ? 1 : 0,1);
+            var progress=Tip(Owner.GetPower<ComboPower>()!);
+            Check("Combo tooltip counts the starter's 30", !progress.Contains('{') && progress.Contains("70") ? 1 : 0,1);
+            await ManualBalance(two);
+            Check("Pays real Energy first", State.Energy, 0);
+            Check("Only the missing Energy costs 50 BPM", Bpm, 150);
+            two = await Add<HalfTimeMod>();
+            await SetBpm(249);
+            Check("249 cannot cover two", two.CanPlay() ? 1 : 0, 0);
+            await SetBpm(250);
+            await ManualBalance(two);
+            Check("Pays multiple missing Energy exactly", Bpm, 150);
+            await SetBpm(200);
+            await ManualBalance(await Add<DefendPippi>());
+            Check("Payment precedes the Skill bonus", Bpm, 160);
             await SetBpm(300);
-            var free = await Add<HalfTimeMod>();
-            await Defend();
-            Check("Exactly 300 BPM deducts 35", Bpm, 265);
-            Check("The 300 BPM play queues a free card", Quote(free), 0);
-            energy = State.Energy;
-            await Manual(free);
-            Check("A 2-cost card spends zero Energy on the free play", energy - State.Energy, 0);
-            Check("A free card deducts BPM at its own starting tier", Bpm, 250);
-            await Play<DefendPippi>(extra: 1);
-            Check("Automatic play drains BPM once across extra resolutions", Bpm, 235);
-            var automaticDiscount = await Add<HalfTimeMod>();
-            Check("Automatic play can queue the next discount", Quote(automaticDiscount), 1);
-            await Play<DefendPippi>();
-            Check("An automatic card consumes the queued discount", Quote(automaticDiscount), 2);
-
+            await ManualBalance(await Add<PenLift>());
+            Check("Free Skill only gives BPM", Bpm, 310);
+            await Play<DefendPippi>(extra:1);
+            Check("Automatic and replayed Skills pay nothing", Bpm, 330);
+            Check("No bonus draw at 300 BPM", (await CardPileCmd.Draw(_context,1,player)).Count(), 1);
+            var x = await Add<MegaCrit.Sts2.Core.Models.Cards.Whirlwind>();
+            Check("X ignores reserve at zero", x.EnergyCost.GetAmountToSpend(), 0);
+            SetEnergy(2);
+            Check("X sees only actual energy", x.EnergyCost.GetAmountToSpend(), 2);
             await EmptyHand();
-            await SetBpm(300);
-            for (int i = 0; i < 4; i++)
-                Check("Bonus draw at 300 BPM " + (i + 1), (await CardPileCmd.Draw(_context, 1, player)).Count(), 2);
-            await SetBpm(299);
-            Check("Regular draw at 299 BPM", (await CardPileCmd.Draw(_context, 1, player)).Count(), 1);
+            int before = Drawn();
+            await Play<FingerSwitch>();
+            Check("Five contacts after a Skill", ComboAmount, 130);
+            Check("One draw for 100 gained", Drawn()-before, 1);
             await EmptyHand();
-            await SetBpm(640);
-            Check("BPM cap", Bpm, 600);
-            Check("Peak BPM records the new cap", Pippi.PippiCode.PippiBalance.PeakBpm(player), 600);
-            Check("Alternating Dexterity through 595 BPM", Owner.GetPowerAmount<DexterityPower>(), 10);
-            Check("Alternating Strength through 570 BPM", Owner.GetPowerAmount<StrengthPower>(), 9);
-            await SetBpm(150);
-
-            var fightType = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Character.PippiFight")!;
-            var fight = AccessTools.Method(fightType, "For").Invoke(null, [Owner]);
-            var comboAmount = AccessTools.Property(fightType, "Combo");
-            comboAmount.SetValue(fight, 200);
-            energy = State.Energy;
-            await Play<DefendPippi>(extra: 1);
-            Check("First eligible play at 200 Combo grants one Energy", State.Energy - energy, 1);
-            await Play<DefendPippi>();
-            Check("Further eligible plays use the same turn allowance", State.Energy - energy, 1);
-
-            int requests = choices.Requests;
-            int block = Owner.Block;
-            energy = State.Energy;
+            foreach (var mob in Combat.HittableEnemies.ToArray())
+            {
+                await CreatureCmd.GainMaxHp(mob, 3000);
+                await CreatureCmd.Heal(mob, 3000);
+            }
+            int energy = State.Energy, block = Owner.Block;
             int maxEnergy = (int)Hook.ModifyMaxEnergy(Combat, player, player.MaxEnergy);
             var gainCombo = AccessTools.Method(typeof(ComboPower), "GainCombo");
-            await (Task)gainCombo.Invoke(Owner.GetPower<ComboPower>(), [_context, 800, null])!;
-            Check("1000 Combo unlocks FC", Owner.GetPowerAmount<FullComboPower>(), 1);
-            Check("FC adds two to maximum Energy immediately", (int)Hook.ModifyMaxEnergy(Combat, player, player.MaxEnergy) - maxEnergy, 2);
-            Check("Maximum Energy gain is distinct from current Energy", State.Energy, energy);
-            Check("FC unlock grants its 30 Block", Owner.Block - block, 30);
-            Check("FC unlock completes without a selection", choices.Requests, requests);
-            decimal comboMultiplier = Owner.GetPower<ComboPower>()!.ModifyDamageMultiplicative(Enemy, 10,
-                ValueProp.Unpowered, Owner, null, null);
-            decimal fcMultiplier = Owner.GetPower<FullComboPower>()!.ModifyDamageMultiplicative(Enemy, 10,
-                ValueProp.Unpowered, Owner, null, null);
-            Check("Combined Combo and FC damage multiplier at 1000", (int)(10 * comboMultiplier * fcMultiplier), 60);
-
-            await SetBpm(225);
-            await Defend();
-            Check("BPM spend occurs before the turn ends", Bpm, 210);
-            int turn = State.TurnNumber;
-            PlayerCmd.EndTurn(player, canBackOut: false);
-            await WaitFor(() => State.TurnNumber > turn && State.Phase == PlayerTurnPhase.Play, "Next play phase");
-            Check("BPM holds across the turn boundary", Bpm, 210);
-            Check("FC raises the next Energy refill", State.Energy, maxEnergy + 2);
-            var nextTurn = await Add<HalfTimeMod>();
-            Check("The next-card discount survives the turn boundary", Quote(nextTurn), 1);
-            energy = State.Energy;
-            await Play<DefendPippi>();
-            Check("200 Combo Energy resets on the next turn", State.Energy - energy, 1);
+            before = Drawn();
+            await (Task)gainCombo.Invoke(Owner.GetPower<ComboPower>(), [_context, 270, null])!;
+            Check("Remainder + bulk gain draws three", Drawn()-before,3);
+            await (Task)gainCombo.Invoke(Owner.GetPower<ComboPower>(), [_context, 600, null])!;
+            Check("Unlock FC", Owner.GetPowerAmount<FullComboPower>(), 1);
+            Check("No FC block", Owner.Block, block);
+            Check("No Combo energy award", State.Energy, energy);
+            Check("No FC energy cap", (int)Hook.ModifyMaxEnergy(Combat, player, player.MaxEnergy), maxEnergy);
+            decimal normal = Owner.GetPower<ComboPower>()!.ModifyDamageMultiplicative(Enemy, 10, ValueProp.Unpowered, Owner, null, null);
+            decimal fc = Owner.GetPower<FullComboPower>()!.ModifyDamageMultiplicative(Enemy, 10, ValueProp.Unpowered, Owner, null, null);
+            Check("Exactly triple damage", (int)(10 * normal * fc), 30);
+            await EmptyHand();
+            await PowerCmd.Apply<FreedomDivePower>(_context,Owner,1,Owner,null);
+            await SetBpm(271);
+            SetEnergy(0);
+            var shield=await Add<DefendPippi>();
+            Check("Protected 222 cannot fund a partial payment",shield.CanPlay()?1:0,0);
+            await SetBpm(272);
+            await ManualBalance(shield);
+            Check("Reserve honors 222 floor + Skill gain", Bpm,232);
+            await SetBpm(350);
+            var flash = await Add<FlashlightMod>();
+            Check("Do not double spend printed cost and reserve",flash.CanPlay()?1:0,0);
+            await SetBpm(472);
+            Check("Enough for printed cost and reserve",flash.CanPlay()?1:0,1);
+            await AdvanceBalance();
+            Check("Reserve carries to next turn",Bpm,472);
+            Check("FC leaves refill alone",State.Energy,maxEnergy);
         }
 
         internal async Task VerifyCombat()
@@ -661,17 +671,19 @@ public static partial class ReplayCheck
             int before = Bpm;
             var speed = await Play<HandSpeed>(extra: 1);
             Check("Hand Speed replay indices", Plays(speed), 2);
-            Check("Hand Speed replay BPM", Bpm - before, 80);
+            Check("Hand Speed replay includes both Skill gains", Bpm - before, 100);
             before = ComboAmount;
             var combo = await Play<Combo>(upgrade: true, extra: 1);
-            Check("Combo+ replay", ComboAmount - before, 2 * combo.DynamicVars["Combo"].IntValue);
+            Check("Combo+ replay indices", Plays(combo), 2);
+            Check("Combo+ replay counts each contact once", ComboAmount - before, 2 * 4 * 20);
+            await Play<StrikePippi>();
             await EmptyHand();
 
             int energy = State.Energy;
-            Check("Offering is played at 200+ Combo", ComboAmount >= ComboPower.BlockThreshold ? 1 : 0, 1);
+            Check("Offering is played at 200+ Combo", ComboAmount >= 200 ? 1 : 0, 1);
             var offering = await Play<MegaCrit.Sts2.Core.Models.Cards.Offering>(extra: 1);
-            Check("Offering gains replayed energy plus the single Combo bonus",
-                State.Energy - energy, 2 * offering.DynamicVars.Energy.IntValue + 1);
+            Check("Offering gains only its replayed Energy",
+                State.Energy - energy, 2 * offering.DynamicVars.Energy.IntValue);
             await EmptyHand();
             foreach (var pile in new[] { PileType.Draw, PileType.Discard, PileType.Exhaust })
             {
@@ -723,16 +735,12 @@ public static partial class ReplayCheck
             await Play<ComboBreak>();
             await CreatureCmd.LoseBlock(_context, Owner, Owner.Block, null);
             await EmptyHand();
-            energy = State.Energy;
             var nextCombo = ComboAmount;
-            int draws = CombatManager.Instance.History.Entries.OfType<CardDrawnEntry>().Count(e => e.Card.Owner == player);
             await DamageCmd.Attack(1).FromMonster(Enemy.Monster!).Execute(_context);
-            Check("Combo Break gain 2 energy", State.Energy - energy, 2);
-            Check("Combo Break draws at least five", Math.Min(5, CombatManager.Instance.History.Entries.OfType<CardDrawnEntry>().Count(e => e.Card.Owner == player) - draws), 5);
-            var rules = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Character.PippiBalanceRules")!;
-            int afterInjury = (int)AccessTools.Method(rules, "ComboAfterInjury").Invoke(null, [nextCombo, nextCombo, false])!;
-            Check("Combo Break after injury", ComboAmount, afterInjury + 150);
-            Check("Combo Break consumed", Owner.GetPowerAmount<ComboBreakPower>(), 0);
+            Check("Damage does not drain normal Combo", ComboAmount, nextCombo);
+            await Play<ScorePush>();
+            Check("Combo Break pays Block for manual Combo costs", Owner.Block, 15);
+            Check("Paid Combo remains spent", ComboAmount, nextCombo-50);
             await EmptyHand();
 
             await Play<HiddenMod>();

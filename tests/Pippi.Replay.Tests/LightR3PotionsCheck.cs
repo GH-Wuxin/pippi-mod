@@ -34,7 +34,7 @@ public static partial class ReplayCheck
             var options = PotionFactory.GetPotionOptions(player).ToArray();
             var registered = ModelDb.AllPotions.OfType<PippiPotion>().ToArray();
             Check("Pippi catalog IDs", registered.Select(p => p.Id).Distinct().Count(), 3);
-            Check("Pippi in current reward options", options.OfType<PippiPotion>().Count(), light ? 3 : 0);
+            Check("Pippi in current reward options", options.OfType<PippiPotion>().Count(), 3);
             var shared = ModelDb.PotionPool<SharedPotionPool>().GetUnlockedPotions(player.UnlockState).ToArray();
             Check("No Pippi potion in shared pool", shared.OfType<PippiPotion>().Count(), 0);
             Check("All shared options preserved", shared.Except(options).Count(), 0);
@@ -62,7 +62,7 @@ public static partial class ReplayCheck
                 var restored = PotionModel.FromSerializable(p.ToMutable().ToSerializable(0));
                 restored.Owner = player;
                 Yes(id + " save round trip", restored.GetType() == p.GetType());
-                Yes(id + " mode gate", restored.PassesCustomUsabilityCheck == light);
+                Yes(id + " mode gate", restored.PassesCustomUsabilityCheck);
             }
             var special = ModelDb.Potion<Special727>();
             var welcome = ModelDb.Potion<WelcomeToOsu>();
@@ -75,7 +75,6 @@ public static partial class ReplayCheck
                 welcome.DynamicDescription.GetFormattedText().Contains("new beginnings"));
             Yes("direct rare, prompt", direct.Rarity == PotionRarity.Rare &&
                 direct.SelectionScreenPrompt.Exists() && !direct.SelectionScreenPrompt.GetFormattedText().Contains('{'));
-            if (!light) return;
 
             // Keep the normal rarity roll, excluding only shared items to cover the
             // three private slots without advancing a single live gameplay RNG.
@@ -95,6 +94,42 @@ public static partial class ReplayCheck
                     RunManager.Instance.ActionExecutor.CurrentlyRunningAction == null, "finish " + p.Id);
             }
 
+            if (!light)
+            {
+                await RelicCmd.Obtain<WootingKeyboard>(player);
+                int openingEnergy = State.Energy, openingBpm = Bpm;
+                await Drink<Special727>();
+                Check("Normal drink floors BPM", Bpm, 727);
+                Check("Normal drink floors Combo", ComboAmount, 727);
+                Check("Bulk crossing all hundreds", State.Energy-openingEnergy,7-openingBpm/100);
+                await Drink<Special727>();
+                Check("Do not lower high resources", Bpm,847);
+                Check("Second combo increment", ComboAmount,927);
+                await EmptyHand();
+                var deck = player.Deck.Cards.ToArray();
+                await Drink<WelcomeToOsu>();
+                var created = CombatManager.Instance.History.CardPlaysStarted.Select(e=>e.CardPlay)
+                    .Where(p=>p.Card is NewBeginnings && p.IsAutoPlay).Select(p=>p.Card).Distinct().ToArray();
+                Check("Both generated tutorials actually autoplayed", created.Length, 2);
+                Yes("Upgraded exhausted disconnected tutorials", created.All(c=>c.IsUpgraded && c.DeckVersion==null && c.Pile?.Type==PileType.Exhaust));
+                await EmptyHand();
+                var source = player.Deck.Cards.OfType<StrikePippi>().First(c=>!c.IsUpgraded);
+                choices.Preferred=source;
+                await Drink<OsuDirect>();
+                var copies=State.Hand.Cards.OfType<StrikePippi>().ToArray();
+                Check("Two copies actually generated",copies.Length,2);
+                Yes("Copies upgraded, disconnected and free", copies.All(c=>c.IsUpgraded && c.DeckVersion==null && c.EnergyCost.GetWithModifiers(CostModifiers.Local)==0));
+                Yes("Original card and permanent deck untouched",!source.IsUpgraded && player.Deck.Cards.SequenceEqual(deck));
+                if(suite.EndsWith("-pair"))
+                {
+                    Check("Native offline seats",Combat.Players.Count,2);
+                    var foreign=Combat.Players.Single(p=>p!=player);
+                    Yes("Non-Pippi has no Pippi potions", !PotionFactory.GetPotionOptions(foreign).OfType<PippiPotion>().Any());
+                    Yes("Foreign player received no tutorial or duplicate",!PileType.Hand.GetPile(foreign).Cards.Any(c=>c is PippiCard));
+                    Yes("Foreign player did not inherit the owner's meters",!foreign.Creature.HasPower<BpmPower>() && !foreign.Creature.HasPower<ComboPower>());
+                }
+                return;
+            }
             if (suite.EndsWith("-pair"))
             {
                 // The harness adds a local Ironclad seat. This checks ownership

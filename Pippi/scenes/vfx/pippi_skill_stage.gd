@@ -54,7 +54,7 @@ var _front_paint := BrushLayer.new()
 var _back_paint: BrushLayer
 var _pigment: Node2D
 var _rear_pigment: Node2D
-var _defend_palm := Vector2.INF
+var _guard_tip := Vector2.INF
 var _input_pads := PackedVector2Array()
 var _pad_times := PackedFloat32Array([-5.0, -5.0])
 var _last_pad := -1
@@ -167,10 +167,10 @@ func _process(delta: float) -> void:
 		var sole: Vector2 = _body.pedal_sole()
 		_machine.advance(age, _machine.to_local(sole) if sole.is_finite() else Vector2.INF)
 	if not is_accent:
-		if style == Style.DEFEND:
-			var palm: Vector2 = _body.defend_palm()
-			if palm.is_finite():
-				_defend_palm = to_local(palm)
+		if style in [Style.DEFEND, Style.PEN_DEFENSE]:
+			var tip: Vector2 = _body.guard_tip(style)
+			if tip.is_finite():
+				_guard_tip = to_local(tip)
 		elif style == Style.HAND_SPEED:
 			_update_input_pads()
 		elif style == Style.WARMUP:
@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 		if not beat[5] and age >= float(beat[1]):
 			beat[5] = true
 			var rear := _back_paint if is_instance_valid(_back_paint) else _front_paint
-			var hand := _defend_palm if style == Style.DEFEND and _defend_palm.is_finite() else _instrument
+			var hand := _guard_tip if _guard_tip.is_finite() else _instrument
 			if not is_accent or style == Style.CYCLE_HIT:
 				Accents.on_beat(_front_paint, rear, style, beat[0], beat[3], _floor, hand, beat[2])
 		if float(beat[1]) + float(PULSE_TIME[int(beat[0])]) <= age:
@@ -299,8 +299,8 @@ func _draw_opening(p: Vector2, a: float) -> void:
 	var t := minf(age / _windup, 1.0)
 	match style:
 		Style.DEFEND:
-			if _defend_palm.is_finite():
-				_palm_ward(_defend_palm, smoothstep(0.22, 0.62, t), a * _windup_fade(Cue.GUARD))
+			if _guard_tip.is_finite():
+				_pen_ward(_guard_tip, smoothstep(0.22, 0.62, t), a * _windup_fade(Cue.GUARD))
 		Style.HAND_SPEED:
 			for i in range(_input_pads.size()):
 				var pressed := 1.0 - smoothstep(0.01, 0.14, age - float(_pad_times[i]))
@@ -389,7 +389,8 @@ func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> vo
 		Cue.GUARD:
 			match style:
 				Style.DEFEND:
-					pass # The painted guard releases from the palm on this beat.
+					if _guard_tip.is_finite():
+						_pen_ward(_guard_tip, 1.0, alpha, t)
 				Style.HAND_SPEED:
 					if _input_pads.size() == 2:
 						var midpoint := _input_pads[0].lerp(_input_pads[1], 0.5)
@@ -417,7 +418,7 @@ func _draw_beat(cue: int, at: Vector2, t: float, order: int, variant: int) -> vo
 					_glint(foot, Vector2(39, 0) * (0.25 + t), 2.8, Color(BRASS, alpha))
 					_chips(foot, t, Color(BRASS, alpha * 0.72), 81.0, 8)
 				Style.PEN_DEFENSE:
-					Props.pen_block(self, _pen_tip(at + Vector2(63, 5)), -0.89, t, alpha)
+					Props.pen_block(self, _guard_tip if _guard_tip.is_finite() else at + Vector2(63, 5), -0.89, t, alpha)
 				Style.SALVAGE:
 					var stone := _floor + Vector2(55, -16)
 					_glint(stone, Vector2(-13, -26) * t, 3.5, Color(TEAL, alpha))
@@ -685,11 +686,25 @@ func _hand_speed_tempo(at: Vector2, t: float, a: float) -> void:
 	_line(pivot, needle, Color(CREAM, a), 2.2)
 
 
-func _palm_ward(at: Vector2, opened: float, a: float) -> void:
-	if opened <= 0.01:
+func _pen_ward(at: Vector2, opened: float, a: float, impact := 0.0) -> void:
+	if opened <= 0.01 or a <= 0.005:
 		return
-	var point := at + Vector2(11 + 9 * opened, 3)
-	DeckArt.stamp(self, &"DefendPippi", point, Vector2(48, 116 * opened), -0.08, a * opened * 0.79, true)
+	# The leading edge grows out of the tip. A bright point runs down the curve
+	# on contact, then the guard opens and breaks into two receding arcs.
+	var recoil := sin(PI * smoothstep(0.0, 0.44, impact))
+	var split := smoothstep(0.42, 1.0, impact)
+	var center := at + Vector2(6.0 + split * 31.0 - 6.0 * recoil, 12.0)
+	var size := Vector2(22.0 + 9.0 * opened + 13.0 * split, (63.0 + 17.0 * recoil) * opened)
+	var light := lerpf(-1.20, 1.20, smoothstep(0.0, 0.74, impact))
+	for side: float in [-1.0, 1.0]:
+		var arc := PackedVector2Array()
+		for i in range(13):
+			var angle := side * lerpf(0.62 * split, 1.24, float(i) / 12.0)
+			arc.append(center + Vector2.from_angle(angle) * size)
+		draw_polyline(arc, Color(TEAL, 0.31 * a), 7.0, true)
+		draw_polyline(arc, Color(SILVER.lerp(Color.WHITE, recoil), 0.92 * a), 2.3, true)
+	var point := center + Vector2.from_angle(light) * size
+	draw_circle(point, 3.2 + 2.8 * recoil, Color(CREAM, a), true, -1.0, true)
 
 
 func _pen_tip(fallback: Vector2) -> Vector2:

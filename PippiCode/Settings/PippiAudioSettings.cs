@@ -7,6 +7,8 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
 namespace Pippi.PippiCode.Settings;
 
+internal enum BeatmapListeningMode { OwnOnly, PreferOwn, Everyone }
+
 internal sealed class PippiAudioSettings : SimpleModConfig
 {
     [ConfigHoverTip(true)]
@@ -101,6 +103,23 @@ internal sealed class PippiAudioSettings : SimpleModConfig
         };
         if (row.IsNodeReady()) Attach();
         else row.Ready += Attach;
+    }
+
+    private static BeatmapListeningMode _beatmapListening = BeatmapListeningMode.PreferOwn;
+    internal static event Action? BeatmapListeningChanged;
+
+    // Only used by the local Light player's audio presenter, never by battle rules.
+    [ConfigHoverTip(true)]
+    public static BeatmapListeningMode BeatmapListening
+    {
+        get => _beatmapListening;
+        set
+        {
+            var mode = Enum.IsDefined(value) ? value : BeatmapListeningMode.PreferOwn;
+            if (mode == _beatmapListening) return;
+            _beatmapListening = mode;
+            BeatmapListeningChanged?.Invoke();
+        }
     }
 
     private static int _beatmapVolume = 72;

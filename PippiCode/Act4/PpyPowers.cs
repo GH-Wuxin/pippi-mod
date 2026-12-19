@@ -1,4 +1,5 @@
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
@@ -158,6 +159,7 @@ public sealed class PpyTimingPower : PpyPhasePower
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Beat", 1)];
     private Mark? LocalMark => IsMutable && Owner.CombatState is { } combat &&
         LocalContext.GetMe(combat.RunState) is { } local ? _marks.GetValueOrDefault(local) : null;
+    internal bool Marks(CardModel card)=>LocalMark is {Resolved:false} mark && mark.Card==card;
     public override int DisplayAmount => LocalMark is { Resolved: false } mark ? mark.Beat : 0;
 
     protected override string SmartDescriptionLocKey
@@ -167,7 +169,8 @@ public sealed class PpyTimingPower : PpyPhasePower
             if (LocalMark is { Resolved: false } local)
             {
                 DynamicVars["Beat"].BaseValue = local.Beat;
-                return Whitecar ? Id.Entry + ".whitecarBeat" : base.SmartDescriptionLocKey;
+                return Whitecar ? Id.Entry + ".whitecarBeat" :
+                    local.Plays + 1 == local.Beat ? Id.Entry + ".now" : base.SmartDescriptionLocKey;
             }
             return Id.Entry + (Whitecar ? ".whitecar" : ".description");
         }
@@ -191,6 +194,7 @@ public sealed class PpyTimingPower : PpyPhasePower
         var rng = player.RunState.Rng.MonsterAi;
         var mark = new Mark(eligible[rng.NextInt(eligible.Length)], rng.NextInt(Whitecar ? 5 : 3) + 1);
         _marks[player] = mark;
+        UpdatePreview(mark);
         InvokeDisplayAmountChanged();
     }
 
@@ -220,6 +224,8 @@ public sealed class PpyTimingPower : PpyPhasePower
         else
         {
             mark.Marker?.Advance(mark.Plays);
+            UpdatePreview(mark);
+            InvokeDisplayAmountChanged();
         }
         return Task.CompletedTask;
     }
@@ -254,13 +260,20 @@ public sealed class PpyTimingPower : PpyPhasePower
             return;
         Flash();
         if (Whitecar) await PowerCmd.Apply<RitualPower>(context, Owner, 10, Owner, null);
-        else await PowerCmd.Apply<StrengthPower>(context, Owner, 5, Owner, null);
+        UpdatePreview(mark);
         InvokeDisplayAmountChanged();
+    }
+
+    private static void UpdatePreview(Mark mark)
+    {
+        if (mark.Card.Pile?.Type == PileType.Hand)
+            NCard.FindOnTable(mark.Card, PileType.Hand)?.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
     }
 
     private bool Benefits(CardModel? card, CardPlay? play) =>
         card is { IsMutable: true } && _marks.TryGetValue(card.Owner, out var mark) &&
-        mark.Hit is { } hit && (play == hit || (play == null && hit.Card == card));
+        ((mark.Hit is { } hit && (play == hit || (play == null && hit.Card == card))) ||
+            (play == null && !mark.Resolved && mark.Card == card && mark.Plays + 1 == mark.Beat));
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) =>
@@ -272,7 +285,11 @@ public sealed class PpyTimingPower : PpyPhasePower
     public override Task AfterRemoved(Creature oldOwner)
     {
         foreach (var mark in _marks.Values)
+        {
+            mark.Resolved = true;
             mark.Marker?.Cancel();
+            UpdatePreview(mark);
+        }
         return Task.CompletedTask;
     }
 }
@@ -287,12 +304,17 @@ public sealed class PpyBanPower : PpyPhasePower
 public sealed class PpySpinnerPower : PpyPhasePower
 {
     protected override string IconFile => "spin";
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Per", 12)];
-    public override int DisplayAmount => IsMutable && Owner.Monster is Ppy ppy ? ppy.SpinCircles : 0;
-    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0)];
+    private Ppy? Boss => IsMutable ? Owner?.Monster as Ppy : null;
+    public override int DisplayAmount => Boss?.SpinLeft ?? 0;
+    protected override string SmartDescriptionLocKey
     {
-        DynamicVars["Per"].BaseValue = ((Ppy)Owner.Monster!).SpinPercent;
-        return Task.CompletedTask;
+        get
+        {
+            if (Boss is not { IsSpinning:true } boss) return Id.Entry + ".description";
+            DynamicVars["Left"].BaseValue = boss.SpinLeft;
+            return boss.SpinCircles >= 3 ? Id.Entry + ".attack" : base.SmartDescriptionLocKey;
+        }
     }
     internal void Refresh() => InvokeDisplayAmountChanged();
 }
@@ -352,18 +374,16 @@ public sealed class PpyDrainEnergyPower : PpyPhasePower
 public sealed class PpyScorePenaltyPower : PpyPhasePower
 {
     private ModelId? _card;
-    private int _percent = 100;
     protected override string IconFile => "score_penalty";
     public override PowerType Type => PowerType.Debuff;
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new StringVar("Card", ""), new DynamicVar("Percent", 50)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new StringVar("Card", "")];
     protected override string SmartDescriptionLocKey => _card == null ? Id.Entry + ".description" : base.SmartDescriptionLocKey;
 
-    internal void Mark(ModelId id, int percent)
+    internal void Mark(ModelId id)
     {
         _card = id;
-        _percent = percent;
         ((StringVar)DynamicVars["Card"]).StringValue = ModelDb.GetById<CardModel>(id).Title;
-        DynamicVars["Percent"].BaseValue = percent;
+        UpdateCosts(Owner);
         InvokeDisplayAmountChanged();
     }
 
@@ -372,16 +392,21 @@ public sealed class PpyScorePenaltyPower : PpyPhasePower
 
     public override bool TryModifyEnergyCostInCombatLate(CardModel card, decimal originalCost, out decimal modifiedCost)
     {
-        modifiedCost = Affects(card) && originalCost >= 0 ? originalCost * 2 : originalCost;
+        modifiedCost = Affects(card) && !card.EnergyCost.CostsX && originalCost >= 0 ? originalCost + 1 : originalCost;
         return modifiedCost != originalCost;
     }
 
-    public override int ModifyXValue(CardModel card, int originalValue) =>
-        Affects(card) && card.EnergyCost.CostsX ? originalValue / 2 : originalValue;
-
-    public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay) => Affects(cardSource) ? _percent / 100m : 1m;
-
+    private static void UpdateCosts(Creature owner)
+    {
+        if (owner.Player?.PlayerCombatState is { } combat)
+            foreach (var card in combat.Hand.Cards.ToArray()) card.InvokeEnergyCostChanged();
+    }
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        _card = null;
+        UpdateCosts(oldOwner);
+        return Task.CompletedTask;
+    }
     public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants) =>
         side == CombatSide.Player && participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

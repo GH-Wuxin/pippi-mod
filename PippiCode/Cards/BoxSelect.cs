@@ -3,7 +3,6 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Character;
-using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -16,9 +15,9 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class BoxSelect() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => Light;
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new GrowthBlockVar(14), new DynamicVar("Combo", 40), new DynamicVar("ExhaustCount", 2)];
+        [new DynamicVar("Combo", 30)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
@@ -26,15 +25,12 @@ public sealed class BoxSelect() : PippiCard(1, CardType.Skill, CardRarity.Common
 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
-        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, DynamicVars["ExhaustCount"].IntValue);
-        int exhausted = await ExhaustFromHand(choiceContext, prefs, static card => PippiSkillDisplay.TrackExhaust(card, SkillStyle.BoxSelect));
-        await GainCombo(choiceContext, cardPlay, exhausted * DynamicVars["Combo"].IntValue);
+        int attacks = Owner.PlayerCombatState!.Hand.Cards.Count(card => card.Type == CardType.Attack);
+        await GainCombo(choiceContext, cardPlay, attacks * DynamicVars["Combo"].IntValue);
     }
 
     protected override void UpgradeStandard()
     {
-        DynamicVars.Block.UpgradeValueBy(4);
-        DynamicVars["Combo"].UpgradeValueBy(20);
+        DynamicVars["Combo"].UpgradeValueBy(10);
     }
 }

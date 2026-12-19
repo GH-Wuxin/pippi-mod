@@ -17,8 +17,7 @@ public abstract class PartyCard(int cost, CardType type, CardRarity rarity, Targ
 
 public sealed class HostRotate() : PartyCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyAlly)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(4)];
-    protected override void UpgradeStandard() => DynamicVars.Cards.UpgradeValueBy(2);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Retain);
 
     // The native wrapper moves the original card once, after draws and all replays.
     protected override CardLocation GetResultLocationForCardPlay()
@@ -37,17 +36,17 @@ public sealed class HostRotate() : PartyCard(0, CardType.Skill, CardRarity.Uncom
             await PlayerCmd.LoseEnergy(energy, Owner);
             await PlayerCmd.GainEnergy(energy, next);
         }
-        await CardPileCmd.Draw(context, DynamicVars.Cards.IntValue, next);
+        if (Light) await CardPileCmd.Draw(context, DynamicVars.Cards.IntValue, next);
     }
 }
 
 public sealed class Spectate() : PartyCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AnyAlly)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DynamicVar("Combo", 25), new DynamicVar("Guard", 4)];
-    protected override void UpgradeStandard() => DynamicVars["Guard"].UpgradeValueBy(2);
+        [new DynamicVar("Combo", 25)];
+    protected override void UpgradeStandard() => DynamicVars["Combo"].UpgradeValueBy(10);
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
-        PowerCmd.Apply<SpectatePower>(context, play.Target!, DynamicVars[Light ? "Combo" : "Guard"].BaseValue, Owner.Creature, this);
+        PowerCmd.Apply<SpectatePower>(context, play.Target!, DynamicVars["Combo"].BaseValue, Owner.Creature, this);
 }
 
 public sealed class Mutual() : PartyCard(1, CardType.Power, CardRarity.Uncommon, TargetType.AnyAlly)
@@ -102,8 +101,8 @@ public sealed class TagCoOp() : PartyCard(3, CardType.Power, CardRarity.Rare, Ta
 
 public sealed class Ready() : PartyCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Guard", 20), new CardsVar(2)];
-    protected override void UpgradeStandard() => DynamicVars["Guard"].UpgradeValueBy(10);
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Guard", 24)];
+    protected override void UpgradeStandard() => DynamicVars["Guard"].UpgradeValueBy(8);
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         await PowerCmd.Apply<ReadyPower>(context, Owner.Creature, DynamicVars["Guard"].BaseValue, Owner.Creature, this);

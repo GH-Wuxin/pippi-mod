@@ -56,7 +56,7 @@ public static partial class ReplayCheck
             int weak = foe.GetPowerAmount<WeakPower>(), vuln = foe.GetPowerAmount<VulnerablePower>();
             await Play(card, extra: 1);
             Check("Replay finishes before reset", Plays(card), 2);
-            Check("Playing resets damage", Damage(), unit);
+            Check("Only Light resets after playing", Damage(), light ? unit : 21 * unit);
             Check("No Weak", foe.GetPowerAmount<WeakPower>(), weak);
             Check("No Vulnerable", foe.GetPowerAmount<VulnerablePower>(), vuln);
         }
@@ -167,7 +167,7 @@ public static partial class ReplayCheck
             var reset=await Add<WaitForApproach>();
             Contains("Approach reset",reset.GetDescriptionForPile(PileType.Hand,Enemy),english?"Reset":"重置");
             var blue=await Add<BlueZenith>();
-            Contains("Blue Zenith threshold",blue.GetDescriptionForPile(PileType.Hand,null),"1000");
+            Contains("Blue Zenith threshold",blue.GetDescriptionForPile(PileType.Hand,null),light ? "727" : "1000");
             await EmptyHand();
             for(int i=0;i<28;i++)await Add<DefendPippi>(PileType.Draw);
             await AdvanceBalance();await EmptyHand();

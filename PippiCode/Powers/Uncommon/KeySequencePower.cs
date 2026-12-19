@@ -40,7 +40,7 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
 
     public override Task BeforeCardPlayed(CardPlay play)
     {
-        if (play.Player != Owner.Player || (!LightMode.For(play.Player) && !play.IsFirstInSeries))
+        if (play.Player != Owner.Player)
             return Task.CompletedTask;
         bool completes = _step == 2 && play.Card.Type == CardType.Attack;
         if (completes)
@@ -70,11 +70,11 @@ public sealed class KeySequencePower : TurnLimitedPippiPower
         Flash();
         PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence);
         int energy = play.Player.PlayerCombatState!.Energy;
-        int draw = (int)Math.Min(int.MaxValue, (long)instances * (LightMode.For(play.Player) ? 1 : Math.Max(1, _drawPerInstance)));
-        await PlayerCmd.GainEnergy(Math.Min(instances, int.MaxValue - Math.Max(0, energy)), play.Player);
+        int gain = (int)Math.Min(int.MaxValue - Math.Max(0, energy), (long)instances * (LightMode.For(play.Player) ? 1 : 2));
+        await PlayerCmd.GainEnergy(gain, play.Player);
         if (play.Player.PlayerCombatState.Energy > energy)
             PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Energy);
-        if ((await CardPileCmd.Draw(context, draw, play.Player)).Any())
+        if (LightMode.For(play.Player) && (await CardPileCmd.Draw(context, instances, play.Player)).Any())
             PippiPowerDisplay.Signal(Owner, PowerStyle.KeySequence, PowerBeat.Draw);
     }
 }

@@ -4,7 +4,7 @@
   "PIPPI-RECOVER.title": "Recover",
   "PIPPI-RECOVER.description": "Add a card from your Exhaust Pile to your hand.",
   "PIPPI-BEATMAP.title": "Beatmap",
-  "PIPPI-BEATMAP.description": "Play music",
+  "PIPPI-BEATMAP.description": "Switching tracks draws 1 card. Gain 1 Energy if the new track is a first play this combat. Starting a track from silence is not a switch.",
   "PIPPI-DELETE.title": "Delete",
   "PIPPI-DELETE.description": "Exhaust this card after playing it.",
   "PIPPI-BEATMAP.description.light": "Play music. Gain 2 Block when you [gold]Switch Songs[/gold].",

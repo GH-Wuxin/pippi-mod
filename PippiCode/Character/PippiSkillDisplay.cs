@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.TestSupport;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Powers;
@@ -135,6 +136,20 @@ internal sealed class PippiSkillDisplay
             SkillStyle.MyLove or SkillStyle.Sidetracked or SkillStyle.Cinema or SkillStyle.Stack or
             SkillStyle.PenDefense or SkillStyle.Hit300 or SkillStyle.Salvage or SkillStyle.BonusPp or SkillStyle.Bookmark or
             SkillStyle.BoxSelect or SkillStyle.BreakSection or SkillStyle.DeleteBeatmap;
+
+    // The enlarged pen and metronome icons would cross the face and the real stylus during the parry.
+    // Keep the power name, its persistent icon, and the native block feedback.
+    [HarmonyPatch(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx._Ready))]
+    private static class GuardIcon
+    {
+        private static void Postfix(NPowerAppliedVfx __instance, PowerModel ____power)
+        {
+            if (____power is not (PenDefensePower or BpmPower) || ____power.Owner.Player?.Character is not Pippi ||
+                ____power.Owner.GetCreatureNode()?.Body is not Node rig || !rig.HasMethod("is_guarding")) return;
+            if (rig.Call("is_guarding").AsBool())
+                __instance.GetNodeOrNull<TextureRect>("Icon")?.Hide();
+        }
+    }
 
     private static PippiSkillDisplay? Begin(CardPlay play)
     {

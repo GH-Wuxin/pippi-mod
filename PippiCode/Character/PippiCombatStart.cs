@@ -28,8 +28,9 @@ internal static class PippiCombatStart
             await BlueZenithPower.Sync(context, player);
             if (player.Character is not Pippi)
                 continue;
-            if (!LightMode.For(player) && !creature.HasPower<RhythmPower>())
-                ModelDb.Power<RhythmPower>().ToMutable().ApplyInternal(creature, 1, silent: true);
+            // Retire the old display model, including battles resumed from an older build.
+            if (!LightMode.For(player) && creature.GetPower<RhythmPower>() is { } retired)
+                await PowerCmd.Remove(retired);
             if (!creature.HasPower<BpmPower>())
                 await PowerCmd.Apply<BpmPower>(context, creature,
                     creature.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : BpmPower.StartingBpm, creature, null);

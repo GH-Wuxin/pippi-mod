@@ -23,8 +23,6 @@ public static class PippiBalance
     internal sealed class CombatData
     {
         internal int PeakBpm = 150;
-        internal int GuardTurn = -1;
-        internal readonly HashSet<CardModel> GrowthGranted = [];
         internal readonly HashSet<(CardModel Card, string Reward)> OriginalClaims = [];
         internal readonly Dictionary<CardModel, NextPlayCost> Costs = [];
         internal bool OpeningGuardGranted;
@@ -46,16 +44,13 @@ public static class PippiBalance
     public static int Chapter(Player player) => Math.Clamp(player.RunState.CurrentActIndex, 0, 2);
     public static int PeakBpm(Player player) => For(player)?.PeakBpm ?? 150;
     public static int PeakTier(Player player) => Character.LightMode.For(player) ? 0 : Character.PippiBalanceRules.GrowthTier(PeakBpm(player));
-    public static int Growth(Player player) => Character.LightMode.For(player) ? 0 : Character.PippiBalanceRules.Growth(Chapter(player), PeakBpm(player));
+    public static int Growth(Player player) => Character.PippiBalanceRules.Growth(Chapter(player), PeakBpm(player)); // Compatibility surface: guard growth has been retired.
 
     public static void NoteBpmPeak(Player player, int bpm)
     {
         if (For(player) is not { } data)
             return;
-        int oldTier = Character.PippiBalanceRules.GrowthTier(data.PeakBpm);
         data.PeakBpm = Math.Max(data.PeakBpm, Math.Clamp(bpm, 150, BpmPower.Cap(player.Creature)));
-        if (Character.PippiBalanceRules.GrowthTier(data.PeakBpm) != oldTier)
-            player.Creature.GetPower<RhythmPower>()?.RefreshDisplay();
     }
 
     public static bool FirstResolution(CardPlay play) => play.IsFirstInSeries && !play.Card.IsDupe;
@@ -83,49 +78,13 @@ public static class PippiBalance
         !card.IsCanonical && card.Owner is { } player && For(player) is { } data &&
         data.OriginalClaims.Add((OriginalCard(card), rewardKey));
 
-    private static void EnsureGuardTurn(Player player, CombatData data)
-    {
-        int turn = player.PlayerCombatState!.TurnNumber;
-        if (data.GuardTurn == turn)
-            return;
-        data.GuardTurn = turn;
-        data.GrowthGranted.Clear();
-    }
+    // Keep the old public methods callable by other mods, but never track or grant
+    // a chapter/peak-BPM shield. Native Dexterity, Frail and enchantments still apply.
+    public static int AvailableGrowth(CardModel card, bool halfGrowth = false) => 0;
 
-    public static int AvailableGrowth(CardModel card, bool halfGrowth = false)
-    {
-        if (card.IsCanonical || card.Owner is not { } player)
-            return 0;
-        int growth = Growth(player);
-        if (card.IsDupe)
-            return 0;
-        if (For(player) is { } data)
-        {
-            if (data.GuardTurn == player.PlayerCombatState!.TurnNumber &&
-                data.GrowthGranted.Contains(OriginalCard(card)))
-                return 0;
-        }
-        return halfGrowth ? growth / 2 : growth;
-    }
-
-    /// <summary>
-    /// baseBlock excludes Dexterity. Add G before the native block pipeline so it is
-    /// affected by Frail and enchantments exactly once. Further segments/replays retain
-    /// native Dexterity but cannot claim G again. Auto-play's first resolution is eligible.
-    /// </summary>
     public static Task GainGrowthBlock(PlayerChoiceContext context, CardPlay play,
-        decimal baseBlock, bool halfGrowth = false)
-    {
-        decimal growth = 0;
-        if (FirstResolution(play) && baseBlock > 0 && For(play.Player) is { } data)
-        {
-            EnsureGuardTurn(play.Player, data);
-            if (data.GrowthGranted.Add(OriginalCard(play.Card)))
-                growth = halfGrowth ? Growth(play.Player) / 2 : Growth(play.Player);
-        }
-        return CreatureCmd.GainBlock(play.Player.Creature, baseBlock + growth,
-            ValueProp.Move, play);
-    }
+        decimal baseBlock, bool halfGrowth = false) =>
+        CreatureCmd.GainBlock(play.Player.Creature, baseBlock, ValueProp.Move, play);
 
     private static NextPlayCost? PrepareCost(CardModel card)
     {
@@ -283,7 +242,7 @@ public static class PippiBalance
             if (For(player) is not { OpeningGuardGranted: false } data || player.Creature.IsDead)
                 return;
             data.OpeningGuardGranted = true;
-            await CreatureCmd.GainBlock(player.Creature, Character.LightMode.For(player) ? 4 : 8 * (Chapter(player) + 1),
+            await CreatureCmd.GainBlock(player.Creature, Character.LightMode.For(player) ? 4 : 8,
                 ValueProp.Unpowered, null, fast: true);
         }
     }

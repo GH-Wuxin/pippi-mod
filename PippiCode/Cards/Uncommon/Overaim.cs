@@ -18,9 +18,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new PeakDamageVar(35, 8), new PeakValueVar("Splash", 10, 2), new DynamicVar("Recoil", 5)];
-    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [] : [HoverTipFactory.FromPower<VulnerablePower>()];
+        [new PeakDamageVar(44, 8), new PeakValueVar("Splash", 22, 2)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -30,29 +28,27 @@ public sealed class Overaim() : PippiCard(2, CardType.Attack, CardRarity.Uncommo
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         var target = cardPlay.Target;
         var enemiesToRight = PippiFight.EnemiesFromLeft(CombatState!).SkipWhile(enemy => enemy != target).Skip(1).ToArray();
-        await PowerCmd.Apply<VulnerablePower>(choiceContext, target, 1, Owner.Creature, this);
         await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 8);
         var right = enemiesToRight.FirstOrDefault(enemy => enemy.IsHittable);
-        using var bounce = right is null ? null : PippiSignatureAttack.Begin(Owner.Creature,
-            SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right]);
-        var followUp = new DamageTargetData(right ?? Owner.Creature)
+        if (right != null)
         {
-            hitVfx = right is null ? null : PippiCardAttacks.EnemyHitEffect,
-            playVfxOnCreatureCenter = true
-        };
-        if (right is null)
-            PippiSignatureAttack.HoldOveraimRecoil(Owner.Creature);
-        var damage = await CreatureCmd.Damage(choiceContext, new[] { followUp },
-            DynamicVars[right is null ? "Recoil" : "Splash"].IntValue + (right is null ? 0 : 2 * PippiBalance.PeakTier(Owner)), ValueProp.Unpowered, Owner.Creature, this, cardPlay);
-        bool recoil = right is null && damage.Any(result => result.Receiver == Owner.Creature && result.TotalDamage > 0);
-        if (!PippiSignatureAttack.CompleteOveraim(Owner.Creature, recoil) && recoil)
-            PippiAttackAccents.Recoil(Owner.Creature);
+            using var bounce = PippiSignatureAttack.Begin(Owner.Creature,
+                SignatureAttack.OveraimBounce, PippiCardAttacks.EnemyHitEffect, [target, right]);
+            var followUp = new DamageTargetData(right)
+            {
+                hitVfx = PippiCardAttacks.EnemyHitEffect,
+                playVfxOnCreatureCenter = true
+            };
+            await CreatureCmd.Damage(choiceContext, new[] { followUp },
+                DynamicVars["Splash"].IntValue + 2 * PippiBalance.PeakTier(Owner),
+                ValueProp.Unpowered, Owner.Creature, this, cardPlay);
+        }
+        PippiSignatureAttack.CompleteOveraim(Owner.Creature, false);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(15);
         DynamicVars["Splash"].UpgradeValueBy(5);
-        DynamicVars["Recoil"].UpgradeValueBy(-2);
     }
 }

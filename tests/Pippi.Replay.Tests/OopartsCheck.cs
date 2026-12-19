@@ -85,7 +85,7 @@ public static partial class ReplayCheck
             throw new InvalidOperationException("Could not queue OOPARTS.");
         await WaitFor(() => ObserveBursts() == enemies.Length, "OOPARTS blast on each target");
         await CaptureOopartsFrame("group-impact", 0.060);
-        if (!resisted)
+        if (!resisted && (!artifact || suite.StartsWith("light")))
         {
             await WaitFor(() =>
             {
@@ -96,16 +96,16 @@ public static partial class ReplayCheck
         }
         await WaitFor(() => ObserveBursts() == 0 && CombatManager.Instance.History.Entries.OfType<CardPlayFinishedEntry>()
             .Any(entry => entry.CardPlay.Card == card), "OOPARTS resolves and retires its bursts");
-        int times = card.DynamicVars["Times"].IntValue;
+        int times = suite.StartsWith("light") ? card.DynamicVars["Times"].IntValue : 0;
         for (int i = 0; i < enemies.Length; i++)
         {
             var enemy = enemies[i];
             var prior = initial[i];
             var shown = native.Applied.Where(x => x.Target == enemy).Select(x => x.Power).ToArray();
             // Artifact blocks OOPART once. A second charge stops only the first Vulnerable.
-            int vulnerable = resisted ? 0 : times - (artifact && i == 0 ? 1 : 0);
+            int vulnerable = resisted || times == 0 ? 0 : times - (artifact && i == 0 ? 1 : 0);
             int weak = resisted ? 0 : times;
-            bool batch = mixed && i == 0 || artifact && i != 0;
+            bool batch = times > 0 && (mixed && i == 0 || artifact && i != 0);
             int stats = resisted || artifact ? 0 : 1;
             int vfxVulnerable = batch ? 1 : vulnerable;
             int vfxWeak = batch ? 1 : weak;
@@ -123,7 +123,7 @@ public static partial class ReplayCheck
 
         if (!suite.Contains("-stack-")) return;
         await CaptureOopartsFrame("settled", .25);
-        int expected = suite.StartsWith("light") ? 3 : 8;
+        int expected = suite.StartsWith("light") ? 3 : 7;
         await PlayTestCard(player, combat.CreateCard<Ooparts>(player), null);
         await CaptureOopartsFrame("second-application", .45);
         foreach (var enemy in enemies)

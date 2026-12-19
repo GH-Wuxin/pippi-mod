@@ -16,17 +16,12 @@ namespace Pippi.PippiCode.Cards;
 public sealed class CycleHit() : BeatmapCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [Delete];
-    protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DynamicVar("Percent", 50), new DynamicVar("Turns", 3)];
-
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         if (play.Target is not { IsHittable: true } target)
             return;
-        var mark = (CycleHitPower)ModelDb.Power<CycleHitPower>().ToMutable();
-        mark.Chance = DynamicVars["Percent"].IntValue;
-        await PowerCmd.Apply(context, mark, target, DynamicVars["Turns"].BaseValue, Owner.Creature, this);
+        await PowerCmd.Apply<CycleHitPower>(context, target, 1, Owner.Creature, this);
     }
 
-    protected override void UpgradeStandard() => DynamicVars["Percent"].UpgradeValueBy(25);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

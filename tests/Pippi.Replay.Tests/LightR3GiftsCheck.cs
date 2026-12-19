@@ -42,6 +42,7 @@ public static partial class ReplayCheck
         {
             await WaitFor(() => player.PlayerCombatState?.Phase == PlayerTurnPhase.Play,"elite live");
             var room = (CombatRoom)run.CurrentRoom!;
+            int ppBefore=LightPpBalance(player);
             var enemies = room.CombatState.Enemies.Where(e=>e.IsAlive).ToArray();
             Check("live enemies",enemies.Length>0?1:0,1);
             await CreatureCmd.Kill(enemies,force:true);
@@ -57,8 +58,10 @@ public static partial class ReplayCheck
             Check("gold range",gold>=room.Encounter.MinGoldReward*multiplier &&
                 gold<=room.Encounter.MaxGoldReward*multiplier && gold%multiplier==0 ? 1:0,1);
             var pp = rewards.Where(r=>r.GetType().Name=="PpCombatReward").ToArray();
-            Check("one pp drop",pp.Length,1);
-            return pp.Single().ToSerializable().GoldAmount;
+            Check("no pp row to click",pp.Length,0);
+            var delta=LightPpBalance(player)-ppBefore;
+            Check("automatic pp before reward screen",delta>0?1:0,1);
+            return delta;
         }
 
         var first = run.CurrentRoom!;
@@ -70,6 +73,10 @@ public static partial class ReplayCheck
         Task vote = manager.ProceedFromTerminalRewardsScreenAsync();
         await WaitFor(()=>NModalContainer.Instance?.OpenModal is NGenericPopup,"rematch question");
         var prompt=(NGenericPopup)NModalContainer.Instance!.OpenModal!;
+        var ballot=(LocString)AccessTools.Method(typeof(DanTrial),"VoteDetails").Invoke(null,[run,new[]{dan}])!;
+        var ballotText=ballot.GetFormattedText();
+        Check("vote names owner and both multipliers",(ballotText.Contains("P1")||ballotText.Contains("1P"))&&ballotText.Split('×').Length==3?1:0,1);
+        ReportLine("VOTE "+ballotText.Replace('\n',' '));
         AccessTools.Method(typeof(NGenericPopup),accept?"OnYesButtonPressed":"OnNoButtonPressed").Invoke(prompt,[null]);
         await vote;
         if (!accept)
@@ -87,6 +94,8 @@ public static partial class ReplayCheck
         Check("doubled base pp once",two,2*one);
         Check("charge saved",dan.TrialFloor,floor);
         var saved = RunState.FromSerializable(manager.ToSave(run.CurrentRoom!));
+        Check("credited wallet survives native save",LightPpBalance(saved.Players.Single()),LightPpBalance(player));
+        Check("settled result survives native save",LightPpResult(saved.Players.Single())==LightPpResult(player)?1:0,1);
         var restored = saved.Players.Single().GetRelic<DanTrial>()!;
         Check("act survives native save",restored.TrialAct,dan.TrialAct);
         Check("floor survives native save",restored.TrialFloor,floor);
@@ -227,16 +236,21 @@ public static partial class ReplayCheck
                 }
                 case "keys":
                 {
-                    await RelicCmd.Obtain<FourKey>(player);
+                    var four = await RelicCmd.Obtain<FourKey>(player);
+                    Check("16 counter starts at zero",four.DisplayAmount,0);
                     var copy=await Add<StrikePippi>(upgrade:true);
                     await RelicCmd.Obtain<Stacking>(player);
                     await Play<StrikePippi>();
                     Check("Basic+ exempt",Cost(copy),1);
                     await Play<Stream>(extra:1);
                     Check("replay counts but multi-hit is one play",Cost(copy),0);
+                    Yes("16 three native plays show counter and persistent glow",four.ShowCounter
+                        && four.DisplayAmount==3 && four.Status==MegaCrit.Sts2.Core.Entities.Relics.RelicStatus.Active);
                     int energy=State.Energy;
                     await ManualBalance(copy);
                     Check("fourth actual play discounted",State.Energy,energy);
+                    Yes("16 fourth stays counted and stops glowing on resolution",four.DisplayAmount==4
+                        && four.Status==MegaCrit.Sts2.Core.Entities.Relics.RelicStatus.Normal);
                     var other=await Add<StrikePippi>();
                     Check("fifth not discounted",Cost(other),1);
                     var duplicate=await Add<Stream>();
@@ -276,7 +290,7 @@ public static partial class ReplayCheck
                     var down=await Play<Down>();
                     Yes("Magnet cannot repeal Exhaust",down.Pile?.Type==PileType.Exhaust);
                     var song=await Play<Circles>();
-                    Yes("Exhaust consumed the opportunity",song.Pile?.Type==PileType.Discard);
+                    Yes("18 Exhaust leaves the opportunity for the next actual return",song.Pile?.Type==PileType.Hand);
                     Check("Kiai spans turns",player.GetRelic<Kiai>()!.DisplayAmount,3);
                     break;
                 }

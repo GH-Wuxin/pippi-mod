@@ -43,7 +43,6 @@ public sealed class Ppy : CustomMonsterModel
     private GameAction? _banAction;
     private bool _forcedTurn;
     private int _spinWindow;
-    private int _spinBank;
     private long _spinDamage;
 
     internal int Phase { get; private set; }
@@ -54,7 +53,8 @@ public sealed class Ppy : CustomMonsterModel
     internal bool SpinBonus { get; private set; }
     internal bool IsSpinning => _spinWindow != 0;
     internal bool ForcedTurn => _forcedTurn;
-    internal int SpinCircles => _spinBank + Math.Min(2, (int)(_spinDamage / SpinUnit));
+    internal int SpinCircles => Math.Min(4, (int)(_spinDamage / SpinUnit));
+    internal int SpinLeft => (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
     internal bool Light => LightMode.Current;
     internal int SpinPercent => Whitecar || Light ? 12 : 15;
     private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * SpinPercent / 100m));
@@ -116,6 +116,7 @@ public sealed class Ppy : CustomMonsterModel
         if (CombatState.Encounter is PpyEncounter) Banter.Start();
         await Grant<PpyLifePower>(1);
         if (Whitecar) await StartBan();
+        else await Grant<PpyTimingPower>(1);
         await Act4Settings.ApplyOpeningStats(CombatState);
         PpyPresentation.Initialize(this);
     }
@@ -134,7 +135,7 @@ public sealed class Ppy : CustomMonsterModel
         {
             Move("WARMUP", async targets => { await Attack(targets, OpeningDamage); await Grant<ArtifactPower>(Whitecar ? 128 : Light ? 6 : 24); },
                 new SingleAttackIntent(OpeningDamage), new BuffIntent()),
-            Move("CALIBRATE", Calibrate, new DebuffIntent(), new BuffIntent(), new DefendIntent()),
+            Move("CALIBRATE", Calibrate, Whitecar ? [new DebuffIntent(), new BuffIntent(), new DefendIntent()] : [new DefendIntent()]),
             Move("WARMUP_STREAM", targets => Attack(targets, 1, WarmupHits), new MultiAttackIntent(1, () => WarmupHits)),
             Move("CLEAR_WARMUP", ClearWarmup, Whitecar ? [new BuffIntent(), new HealIntent(), new DebuffIntent()] : [new BuffIntent()]),
             Move("WARMUP_FINISH", async targets => { await Attack(targets, FinishDamage, gesture: "drive"); await FinishBuff(); },
@@ -142,13 +143,15 @@ public sealed class Ppy : CustomMonsterModel
         };
         var phase2 = new[]
         {
-            Move("ENERGY_DOWN", targets => TapSetup(targets, false), new DebuffIntent()),
+            Move("ENERGY_DOWN", targets => TapSetup(targets, false), Whitecar ? [new DebuffIntent()] : [new DefendIntent()]),
             Move("TIMING_STREAM", targets => Attack(targets, TimingDamage, TimingHits), new MultiAttackIntent(TimingDamage, () => TimingHits)),
-            Move("REPLAY", PlayReplay, new UnknownIntent()),
+            Move("REPLAY", PlayReplay, new StunIntent()),
             Move("TIMING_HEAVY", targets => Attack(targets, TimingHeavy, heavy: true), new SingleAttackIntent(TimingHeavy)),
             Move("TIMING_STATUS", targets => AddStatuses(targets, StatusCount), new StatusIntent(StatusCount))
         };
-        var timingOpening = Move("TIMING_OPEN", targets => TapSetup(targets, true), new BuffIntent(), new DebuffIntent());
+        var timingOpening = Whitecar
+            ? Move("TIMING_OPEN", targets => TapSetup(targets, true), new BuffIntent(), new DebuffIntent())
+            : Move("TIMING_OPEN", PlayReplay, new StunIntent());
         timingOpening.FollowUpState = phase2[1];
 
         _spinFinish = Move("SPIN_FINISH", FinishSpin, new SingleAttackIntent(Light ? 34 : 60), new HealIntent());
@@ -163,7 +166,9 @@ public sealed class Ppy : CustomMonsterModel
         var phase4 = new[]
         {
             Move("RANK_REPEAT", async _ => { await PpyPresentation.Move(this, "boost"); await RankBuff(2); }, new BuffIntent()),
-            Move("RANK_STREAM", RankStream, new MultiAttackIntent(RankDamage, () => RankHits), new DebuffIntent()),
+            Move("RANK_STREAM", RankStream, Whitecar
+                ? [new MultiAttackIntent(RankDamage, () => RankHits), new DebuffIntent()]
+                : [new MultiAttackIntent(RankDamage, () => RankHits)]),
             Move("UNBAN", Unban, new DebuffIntent()),
             Move("RANK_HEAVY", RankHeavy, Whitecar
                 ? [new SingleAttackIntent(() => HeavyBase), new DebuffIntent()]
@@ -171,7 +176,7 @@ public sealed class Ppy : CustomMonsterModel
             Move("RANK_CLEANSE", Transfer, new DebuffIntent(), new BuffIntent()),
             Move("RANK_SHIELD", RankShield, Whitecar ? [new DefendIntent(), new BuffIntent()] : [new DefendIntent()])
         };
-        var rankOpening = Move("RANK_OPEN", OpenRanking, new BuffIntent());
+        var rankOpening = Move("RANK_OPEN", OpenRanking, new BuffIntent(), new DebuffIntent());
         rankOpening.FollowUpState = phase4[1];
 
         var afterRise = new ConditionalBranchState("NEXT_PHASE");
@@ -336,40 +341,32 @@ public sealed class Ppy : CustomMonsterModel
             await Grant<IntangiblePower>(1);
             if (Creature.GetPower<IntangiblePower>() is { } power) power.SkipNextDurationTick = true;
         }
-        await Block(Whitecar ? 100 : Creature.MaxHp);
+        await Block(Whitecar ? 100 : Light ? 38 : 70);
     }
 
     private async Task Calibrate(IReadOnlyList<Creature> targets)
     {
         await PpyPresentation.Move(this, "buff");
+        if (!Whitecar)
+        {
+            await Block(Light ? 25 : 48);
+            return;
+        }
         foreach (var target in targets)
         {
-            if (Whitecar)
+            for (int i = 0; i < StatDrains; i++)
             {
-                for (int i = 0; i < StatDrains; i++)
-                {
-                    await Give<StrengthPower>(target, -1);
-                    await Give<DexterityPower>(target, -1);
-                }
+                await Give<StrengthPower>(target, -1);
+                await Give<DexterityPower>(target, -1);
             }
-            int count = Whitecar ? 5 : 3;
-            await Give<WeakPower>(target, count);
-            await Give<VulnerablePower>(target, count);
-            if (Whitecar)
-            {
-                await Give<PoisonPower>(target, count);
-                await Give<DoomPower>(target, count);
-            }
-            await Give<FrailPower>(target, count);
-            if (!Whitecar)
-            {
-                await Give<StrengthPower>(target, Light ? -1 : -3);
-                await Give<DexterityPower>(target, Light ? -1 : -3);
-            }
+            await Give<WeakPower>(target, 5);
+            await Give<VulnerablePower>(target, 5);
+            await Give<PoisonPower>(target, 5);
+            await Give<DoomPower>(target, 5);
+            await Give<FrailPower>(target, 5);
         }
-        if (Whitecar) await Grant<StrengthPower>(CalibrateStrength);
-        else await Grant<VigorPower>(Light ? 4 : 8);
-        await Block(Whitecar ? 1000 : Light ? 180 : 500);
+        await Grant<StrengthPower>(CalibrateStrength);
+        await Block(1000);
     }
 
     private async Task StartBan()
@@ -381,6 +378,11 @@ public sealed class Ppy : CustomMonsterModel
 
     private async Task TapSetup(IReadOnlyList<Creature> targets, bool opening)
     {
+        if (!Whitecar)
+        {
+            await Block(Light ? 28 : 50);
+            return;
+        }
         await PpyPresentation.Move(this, opening ? "timing" : "drain_energy");
         if (opening)
         {
@@ -391,17 +393,37 @@ public sealed class Ppy : CustomMonsterModel
             await Give<PpyDrainEnergyPower>(Whitecar ? 2 : 1, target);
     }
 
+    private sealed class EchoIntent(AttackRecord recording) : SingleAttackIntent(0)
+    {
+        public override int Repeats => recording.Hits.Length;
+        public override int GetTotalDamage(IEnumerable<Creature> targets, Creature owner) => recording.Hits.Sum();
+        public override LocString GetIntentLabel(IEnumerable<Creature> targets, Creature owner)
+        {
+            var loc = new LocString("intents", "PIPPI-REPLAY.label");
+            loc.Add("Hits", recording.Label);
+            return loc;
+        }
+        protected override LocString GetIntentDescription(IEnumerable<Creature> targets, Creature owner)
+        {
+            var loc = new LocString("intents", "PIPPI-REPLAY.description");
+            loc.Add("Card", recording.Card.Title);
+            loc.Add("Hits", recording.Label);
+            return loc;
+        }
+    }
+
     private async Task PlayReplay(IReadOnlyList<Creature> targets)
     {
+        SetIntents(NextMove, [new StunIntent()]);
         if (_lastTurn.Length == 0)
         {
             await PpyPresentation.Move(this, "empty");
             return;
         }
-        var recording = _lastTurn[RunRng.MonsterAi.NextInt(_lastTurn.Length)];
+        var recording = _lastTurn[^1];
         await PpyPresentation.Replay(this, recording.Card, recording.Hits.Length);
         var guard = await BanchoAbort.Guard(Creature, targets,
-            recording.Hits.Select(hit => (decimal)(hit / (Whitecar ? 5 : 10))), ValueProp.Unpowered);
+            recording.Hits.Select(hit => (decimal)hit), ValueProp.Unpowered);
         InSeries=recording.Hits.Length>1;
         try
         {
@@ -409,12 +431,12 @@ public sealed class Ppy : CustomMonsterModel
             {
                 PpyPresentation.Beat(this, i, recording.Hits.Length);
                 await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), targets.Where(t => t.IsAlive).ToArray(),
-                    recording.Hits[i] / (Whitecar ? 5 : 10), ValueProp.Unpowered, Creature, null, null);
+                    recording.Hits[i], ValueProp.Unpowered, Creature, null, null);
             }
         }
         finally
         {
-            guard?.Release();
+            foreach (var gift in guard) gift.Release();
             InSeries=false;
             PpyPresentation.ReleaseStrike(this);
         }
@@ -437,7 +459,6 @@ public sealed class Ppy : CustomMonsterModel
 
     private async Task SpinStart(IReadOnlyList<Creature> targets)
     {
-        _spinBank = 0;
         _spinDamage = 0;
         _spinWindow = 1;
         await Grant<PpySpinnerPower>(1);
@@ -452,10 +473,7 @@ public sealed class Ppy : CustomMonsterModel
 
     private async Task SpinAccelerate(IReadOnlyList<Creature> targets)
     {
-        _spinBank = SpinCircles;
-        // The first window still contains its damage here. Do not count it twice on the dial.
-        PpyPresentation.Cue(this, "spin_bank", _spinBank);
-        _spinDamage = 0;
+        PpyPresentation.Cue(this, "spin_bank", SpinCircles);
         _spinWindow = 2;
         SetIntents(_spinFinish, SpinIntents());
         await Attack(targets, AccelerateDamage, gesture: "accelerate");
@@ -474,7 +492,7 @@ public sealed class Ppy : CustomMonsterModel
         int circles = SpinCircles;
         _spinWindow = 0;
         PpyPresentation.Cue(this, "spin_end");
-        await PowerCmd.Remove<PpySpinnerPower>(Creature);
+        if (Creature.HasPower<PpySpinnerPower>()) await PowerCmd.Remove<PpySpinnerPower>(Creature);
         if (circles == 4)
         {
             SpinBonus = true;
@@ -495,11 +513,9 @@ public sealed class Ppy : CustomMonsterModel
     {
         RankingActive = true;
         await PpyPresentation.Move(this, "shell");
-        int shell = Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * (Whitecar ? 0.08m : 0.2m)));
-        await Grant<HardenedShellPower>(shell * (BanchoCombat.HasKick(CombatState) ? 2 : 1));
         await Grant<PpyRankingPower>(1);
-        await Grant<PpyComboDrainPower>(Whitecar ? 150 : Light ? 50 : 100);
         await RankBuff(2);
+        await RankLeaders(_);
     }
 
     private async Task RankStream(IReadOnlyList<Creature> targets)
@@ -514,16 +530,16 @@ public sealed class Ppy : CustomMonsterModel
             }
             return;
         }
-        for (int hit = 0; hit < 6; hit++)
-        {
-            foreach (var target in targets.Where(t => t.IsAlive))
-                await Give<VulnerablePower>(target, 1, fracture: true);
-        }
     }
 
     private async Task Unban(IReadOnlyList<Creature> targets)
     {
         await PpyPresentation.Move(this, "unban");
+        await RankLeaders(targets);
+    }
+
+    private async Task RankLeaders(IReadOnlyList<Creature> targets)
+    {
         foreach (var target in targets)
         {
             if (target.Player is not { } player || !_scores.TryGetValue(player, out var board) || board.Count == 0)
@@ -532,7 +548,7 @@ public sealed class Ppy : CustomMonsterModel
             await Give<PpyScorePenaltyPower>(target, 1);
             if (target.GetPower<PpyScorePenaltyPower>() is { } penalty)
             {
-                penalty.Mark(card, Whitecar ? 30 : Light ? 75 : 50);
+                penalty.Mark(card);
                 PpyPresentation.Penalize(this, player, card);
             }
         }
@@ -596,16 +612,22 @@ public sealed class Ppy : CustomMonsterModel
 
     internal void RecordPlay(CardPlay play)
     {
-        if (Phase == 1 && _replayHits.Remove(play.Card, out var hits))
-            _thisTurn.Add(new AttackRecord(play.Card, [..hits]));
+        if (Phase != 1 || !_replayHits.Remove(play.Card, out var hits) || hits.Count == 0) return;
+        var record = new AttackRecord(play.Card, hits.ToArray());
+        _thisTurn.Add(record);
+        if (NextMove.Id == "REPLAY" || (!Whitecar && NextMove.Id == "TIMING_OPEN"))
+        {
+            SetIntents(NextMove, [new EchoIntent(record)]);
+            _ = RefreshIntent();
+        }
     }
 
     internal async Task RecordHit(DamageResult result, CardModel? source, Creature? dealer)
     {
         if (result.TotalDamage > 0 && CombatState.CurrentSide == CombatSide.Player)
             PpyPresentation.React(this, result.WasFullyBlocked);
-        if (Phase == 1 && source != null && _replayHits.TryGetValue(source, out var hits))
-            hits.Add(result.BlockedDamage + result.IntendedHpLoss);
+        if (Phase == 1 && result.TotalDamage > 0 && source != null && _replayHits.TryGetValue(source, out var hits))
+            hits.Add(Math.Max(1, (int)result.TotalDamage / (Whitecar ? 5 : 10)));
 
         long lost = Math.Max(0, result.UnblockedDamage);
         if (lost == 0) return;
@@ -620,14 +642,15 @@ public sealed class Ppy : CustomMonsterModel
             _banLines |= lines;
         }
 
-        if (_spinWindow != 0 && Phase == 2 && CombatState.CurrentSide == CombatSide.Player)
+        if (_spinWindow != 0 && Phase == 2 && SpinCircles < 4)
         {
             int before = SpinCircles;
             _spinDamage += lost;
+            if (SpinCircles == 4 && Creature.GetPower<PpySpinnerPower>() is { } spin) await PowerCmd.Remove(spin);
+            else Creature.GetPower<PpySpinnerPower>()?.Refresh();
             if (before != SpinCircles)
             {
-                Creature.GetPower<PpySpinnerPower>()?.Refresh();
-                PpyPresentation.Cue(this, "spin_tick");
+                PpyPresentation.Cue(this, "spin_tick", SpinCircles);
                 if (NextMove == _spinFinish)
                 {
                     SetIntents(_spinFinish, SpinIntents());
@@ -636,7 +659,7 @@ public sealed class Ppy : CustomMonsterModel
             }
         }
 
-        if (RankingActive && source is { Type: CardType.Attack } && dealer?.Player is { } player)
+        if (source is { Type: CardType.Attack } && dealer?.Player is { } player)
         {
             if (!_scores.TryGetValue(player, out var board))
                 _scores[player] = board = [];
@@ -749,7 +772,7 @@ public sealed class Ppy : CustomMonsterModel
         }
         finally
         {
-            guard?.Release();
+            foreach (var gift in guard) gift.Release();
             Banter.Heavy = false;
             InSeries=false;
             PpyPresentation.ReleaseStrike(this);
@@ -790,7 +813,11 @@ public sealed class Ppy : CustomMonsterModel
             PpyPresentation.Send(this, target, effect);
     }
 
-    private sealed record AttackRecord(CardModel Card, int[] Hits);
+    private sealed record AttackRecord(CardModel Card, int[] Hits)
+    {
+        internal string Label => Hits.Length == 1 ? Hits[0].ToString() :
+            Hits.All(h => h == Hits[0]) ? $"{Hits[0]}×{Hits.Length}" : $"{Hits.Sum()} ({Hits.Length})";
+    }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.ShouldTakeExtraTurn))]
     private static class ResolveForcedTurnBeforeExtraPlayerTurns

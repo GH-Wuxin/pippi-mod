@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -54,6 +53,7 @@ public sealed partial class BanchoKick : ILightActiveRelic
 {
     private int _usedTurn;
     private CardModel? _kicked;
+    internal bool IsDeleting(CardModel card) => card == _kicked;
 
     public override Task BeforeCombatStart()
     {
@@ -138,12 +138,10 @@ public sealed partial class BanchoStart
 public sealed partial class BanchoDt
 {
     private int _usedTurn;
-    private CardModel? _series;
 
     public override Task BeforeCombatStart()
     {
         _usedTurn = 0;
-        _series = null;
         return Task.CompletedTask;
     }
 
@@ -156,20 +154,10 @@ public sealed partial class BanchoDt
     public override Task AfterModifyingCardPlayCount(CardModel card)
     {
         _usedTurn = Turn;
-        _series = card;
         Flash();
         return Task.CompletedTask;
     }
 
-    internal static bool IsFreeReplay(CardPlay play) => !play.IsFirstInSeries && play.IsLastInSeries &&
-        play.Player.GetRelic<BanchoDt>() is { IsMelted: false } dt && dt._series == play.Card &&
-        dt.Turn == dt._usedTurn;
-
-    public override Task AfterCardPlayedLate(PlayerChoiceContext context, CardPlay play)
-    {
-        if (play.Card == _series && play.IsLastInSeries) _series = null;
-        return Task.CompletedTask;
-    }
 }
 
 public sealed partial class BanchoMap
@@ -226,9 +214,15 @@ public sealed partial class BanchoFreemod
 
 public sealed partial class BanchoAbort
 {
-    private sealed class SharedUse { internal bool Spent; }
-    private static readonly ConditionalWeakTable<ICombatState, SharedUse> Uses = new();
+    private bool _spent;
     private Creature? _attacker;
+
+    public override Task BeforeCombatStart()
+    {
+        _spent = false;
+        _attacker = null;
+        return Task.CompletedTask;
+    }
 
     // Run once at the start of each actual enemy attack, after turn-end effects
     // and intent replacements, before any of that attack's hits are committed.
@@ -257,24 +251,38 @@ public sealed partial class BanchoAbort
         return false;
     }
 
-    internal static async Task<BanchoAbort?> Guard(Creature dealer, IEnumerable<Creature> targets,
-        IEnumerable<decimal> hits, ValueProp props)
+    internal static async Task<IReadOnlyList<BanchoAbort>> Guard(Creature dealer,
+        IEnumerable<Creature> targets, IEnumerable<decimal> hits, ValueProp props)
     {
-        if (dealer.CombatState is not { } combat || dealer.Monster is not Ppy) return null;
-        var use = Uses.GetOrCreateValue(combat);
-        if (use.Spent) return null;
+        if (dealer.CombatState is not { } combat || dealer.Monster is not Ppy ||
+            PippiChallengeModes.Perfect(combat.RunState)) return [];
+        // Decide against the same pre-attack state. Healing one owner must not
+        // change which other owners would've been killed by this attack.
+        var damage = hits.ToArray();
+        var guarded = new List<BanchoAbort>();
         foreach (var target in targets)
         {
             if (!target.IsAlive || target.Player?.GetRelic<BanchoAbort>() is not
-                { Reworked: true, IsMelted: false } gift ||
-                PippiChallengeModes.Perfect(combat.RunState) || !Lethal(target, dealer, hits, props)) continue;
-            use.Spent = true;
-            gift.Flash();
-            await CreatureCmd.Heal(target, 100);
-            gift._attacker = dealer;
-            return gift;
+                { Reworked: true, IsMelted: false, _spent: false } gift ||
+                !Lethal(target, dealer, damage, props)) continue;
+            guarded.Add(gift);
         }
-        return null;
+        try
+        {
+            foreach (var gift in guarded)
+            {
+                gift._spent = true;
+                gift._attacker = dealer;
+                gift.Flash();
+                await CreatureCmd.Heal(gift.Owner.Creature, 100);
+            }
+            return guarded;
+        }
+        catch
+        {
+            foreach (var gift in guarded) gift.Release();
+            throw;
+        }
     }
 
     internal void Release() => _attacker = null;

@@ -68,6 +68,9 @@ internal static class HiddenCombat
 
     internal readonly record struct BlockStrip(long Removed, bool BrokeHidden);
 
+    internal static long StripBudget(Creature target, int percent) =>
+        ((long)target.Block + VisibleLayer(target)) * Math.Clamp(percent, 0, 100) / 100;
+
     // One strip snapshots the displayed defense and spends it in the same order as damage:
     // native Block first, followed by the current HD layer. Any freshly promoted layer
     // belongs to the next action, including the card's separate follow-up attack.
@@ -76,7 +79,7 @@ internal static class HiddenCombat
         var layer = CurrentLayer(target);
         int generation = layer?.LayerIndex ?? -1;
         int nativeBefore = target.Block;
-        long budget = ((long)nativeBefore + (layer?.Remaining ?? 0)) * Math.Clamp(percent, 0, 100) / 100;
+        long budget = StripBudget(target, percent);
         if (budget <= 0) return default;
 
         int nativeBudget = (int)Math.Min(nativeBefore, budget);

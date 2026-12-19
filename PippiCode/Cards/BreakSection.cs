@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     public override bool GainsBlock => true;
-    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(24)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
@@ -25,11 +25,11 @@ public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Com
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
+        await PowerCmd.Apply<BufferPower>(choiceContext, Owner.Creature, 1, Owner.Creature, this);
     }
 
     protected override void UpgradeStandard()
     {
         DynamicVars.Block.UpgradeValueBy(8);
-        AddKeyword(CardKeyword.Innate);
     }
 }

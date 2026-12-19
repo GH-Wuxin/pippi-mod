@@ -203,6 +203,10 @@ func guard():
     if not overlays_only:label(key+Vector2(0,11),"DFJK"[lane],37,INK)
     head=key;marker=pos;origin=key
     if n.masked:return
+    if n.val(3)>=0:
+        var total_at:=Vector2(-3,-335 if overlays_only else -243)
+        line(total_at-Vector2(36,0),total_at+Vector2(36,0),tint(INK,.88),27)
+        label(total_at,"Σ "+str(n.val(3)),23,IVORY)
     for j in 2:
         var note:int=n.val(j+1)
         var p:=Vector2(-3,(-268 if overlays_only else -176)-j*29+snap*17*(1-j))
@@ -390,12 +394,7 @@ func chirou():
     var size:int=n.val(0)
     var judged:int=n.val(1)
     var matches:int=n.val(2)
-    var first_note:bool=n.val(4)>0
-    var offset:=30 if first_note else -30
-    if size>0:
-        var note:=Vector2((-1 if first_note else 1)*(size*28+4),-35)
-        ring(note,31+breath*2,GOLD,2.5)
-        disc(note,26,RED)
+    var offset:=0
     for j in size:
         var p:=Vector2((j-(size-1)*.5)*56+offset,-35)
         var blue:bool=(n.val(3)&(1<<j))!=0
@@ -407,13 +406,16 @@ func chirou():
             star(p,13,GOLD,.23*clock)
             if kind=="perfect":glints(p,clampf(enter-j*.055,0,1),GOLD,55)
         else:
-            gem(p,blue,39,0,.48 if j<judged else 1.0)
-            if blue:ring(p,23,col,2)
-            else:dot(p+Vector2(0,17),3,IVORY)
-            if j<judged:
-                line(p+Vector2(0,-18),p+Vector2(-5,1),IVORY,3)
-                line(p+Vector2(-5,1),p+Vector2(6,-3),IVORY,3)
-                line(p+Vector2(6,-3),p+Vector2(1,17),IVORY,3)
+            gem(p,blue,40,0,1.0 if j==judged else .65)
+            dot(p,15,tint(DARK,.57))
+            if blue:
+                var outline:=[Vector2(-10,-8),Vector2(0,-11),Vector2(10,-8),Vector2(9,3),Vector2(0,12),Vector2(-9,3)]
+                for i in 6:line(p+outline[i],p+outline[(i+1)%6],IVORY,3)
+            else:
+                line(p+Vector2(-10,10),p+Vector2(9,-9),IVORY,4)
+                line(p+Vector2(-10,1),p+Vector2(-1,10),IVORY,3)
+                line(p+Vector2(4,-10),p+Vector2(9,-9),IVORY,3)
+                line(p+Vector2(10,-4),p+Vector2(9,-9),IVORY,3)
         if j==judged:ring(p,27+2*breath,IVORY,3)
         if j==judged-1 and n.cue_age<.29:glints(p,n.cue_age/.29,GOLD if good else col,24)
 
@@ -455,10 +457,10 @@ func machine():
     oval(balloon+Vector2(-.17,-.32)*rad,Vector2(.72,.76)*rad,Color("ffa839"))
     oval(balloon+Vector2(-.42,-.68)*rad,Vector2(.23,.088)*rad,IVORY,-.58)
     if not loaded:return
-    for j in total:
-        var q:=balloon+Vector2.from_angle(-PI/2+TAU*j/total)*Vector2(rad+8,rad*1.13+8)
-        dot(q,5.8,DARK)
-        dot(q,3.6,GOLD if j<count else IVORY)
+    var left:=balloon+Vector2(-53,rad*1.13+15)
+    line(left-Vector2(3,0),left+Vector2(109,0),DARK,13)
+    line(left,left+Vector2(106,0),tint(IVORY,.25),7)
+    line(left,left+Vector2(106*(total-count)/float(total),0),GOLD,7)
     label(balloon,str(total-count),32,WHITE)
 
 func attack_fx():

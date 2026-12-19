@@ -10,10 +10,10 @@ namespace Pippi.PippiCode.Powers;
 
 public sealed class SpunOutModPower : InstancedPippiPower
 {
-    private int SpinBlock => LightMode.For(Owner.Player) ? (Amount >= 2 ? 9 : 7) : (Amount >= 2 ? 10 : 8);
-    private int SpinDamage => LightMode.For(Owner.Player) ? (Amount >= 2 ? 6 : 4) : (Amount >= 2 ? 16 : 12);
+    private int SpinBlock => Amount >= 2 ? 9 : 7;
+    private int SpinDamage => LightMode.For(Owner.Player) ? (Amount >= 2 ? 6 : 4) : (Amount >= 2 ? 40 : 30);
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new DynamicVar("SpinBlock", 8), new DynamicVar("SpinDamage", 12)];
+        [new DynamicVar("SpinBlock", 7), new DynamicVar("SpinDamage", 30), new DynamicVar("Spins", 0)];
     protected override string SmartDescriptionLocKey
     {
         get
@@ -22,6 +22,11 @@ public sealed class SpunOutModPower : InstancedPippiPower
             {
                 DynamicVars["SpinBlock"].BaseValue = SpinBlock;
                 DynamicVars["SpinDamage"].BaseValue = SpinDamage;
+                if (Owner?.Player?.PlayerCombatState is { Energy: > 0 } state && !LightMode.For(Owner.Player))
+                {
+                    DynamicVars["Spins"].BaseValue = state.Energy;
+                    return Id.Entry + ".liveDescription";
+                }
             }
             return base.SmartDescriptionLocKey;
         }
@@ -31,11 +36,11 @@ public sealed class SpunOutModPower : InstancedPippiPower
     {
         if (player != Owner.Player)
             return;
-        int spins = 1 + player.PlayerCombatState!.Energy;
+        int spins = (LightMode.For(player) ? 1 : 0) + player.PlayerCombatState!.Energy;
         for (int i = 0; i < spins && !CombatManager.Instance.IsOverOrEnding && Owner.IsAlive; i++)
         {
             PippiPowerDisplay.Signal(Owner, PowerStyle.SpunOut, value: i + 1);
-            await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, SpinBlock);
+            if (LightMode.For(Owner.Player)) await PippiCombatAnimations.GainBlockWithCustomVisual(Owner, SpinBlock);
             var hits = await CreatureCmd.Damage(choiceContext, CombatState!.HittableEnemies, SpinDamage,
                 ValueProp.Unpowered, Owner, null, null);
             foreach (var hit in hits)

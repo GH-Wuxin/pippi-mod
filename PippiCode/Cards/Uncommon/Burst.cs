@@ -16,7 +16,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Burst() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Hits", 8)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Hits", 10)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
@@ -24,5 +24,5 @@ public sealed class Burst() : PippiCard(1, CardType.Power, CardRarity.Uncommon, 
     private Task PlayStandard(PlayerChoiceContext context, CardPlay play) =>
         PowerCmd.Apply<BurstHitPower>(context, Owner.Creature, DynamicVars["Hits"].BaseValue, Owner.Creature, this);
 
-    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(4);
+    protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(5);
 }

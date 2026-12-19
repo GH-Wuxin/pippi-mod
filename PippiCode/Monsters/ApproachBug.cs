@@ -26,8 +26,8 @@ public sealed class ApproachBug : CustomMonsterModel
 
     private static bool Deadly => AscensionHelper.HasAscension(AscensionLevel.DeadlyEnemies);
     internal bool Medley {get;set;}
-    private int TapDamage => Medley?RhythmMonster.Rules.Hit(17,24): ApproachBugRules.TapDamage(LightMode.Current, Deadly);
-    private int PerfectDamage => Medley?RhythmMonster.Rules.Hit(30,43): ApproachBugRules.PerfectDamage(LightMode.Current, Deadly);
+    private int TapDamage => Medley?RhythmMonster.Rules.Hit(4,6): ApproachBugRules.TapDamage(LightMode.Current, Deadly);
+    private int PerfectDamage => Medley?RhythmMonster.Rules.Hit(20,28): ApproachBugRules.PerfectDamage(LightMode.Current, Deadly);
     public override int MinInitialHp => Medley?RhythmMonster.Rules.Hp(92,175):ApproachBugRules.Health(LightMode.Current,
         AscensionHelper.HasAscension(AscensionLevel.ToughEnemies));
     public override int MaxInitialHp => MinInitialHp;
@@ -43,6 +43,12 @@ public sealed class ApproachBug : CustomMonsterModel
         var close = new MoveState(ApproachBugRules.Close, CloseCircle, new BuffIntent());
         var perfect = new MoveState(ApproachBugRules.Perfect, targets => Strike(targets, true),
             new SingleAttackIntent(PerfectDamage));
+        if(Medley)
+        {
+            var wait=new MoveState("REST_MOVE",_=>Task.CompletedTask,new StunIntent());
+            perfect.FollowUpState=tap; tap.FollowUpState=wait; wait.FollowUpState=close; close.FollowUpState=perfect;
+            return new MonsterMoveStateMachine([tap,close,perfect,wait],perfect);
+        }
         tap.FollowUpState = close;
         close.FollowUpState = perfect;
         perfect.FollowUpState = tap;
@@ -72,7 +78,7 @@ public sealed class ApproachBug : CustomMonsterModel
         {
             motion.Contact();
             int amount = Medley ? RhythmMonster.Rules.Tier(4,6)*(RhythmMonster.Rules.White?2:1) : ApproachBugRules.Strength(PippiChallengeModes.Whitecar(RunManager.Instance.DebugOnlyGetState()));
-            await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Creature, amount, Creature, null);
+            await PowerCmd.Apply<VigorPower>(new ThrowingPlayerChoiceContext(), Creature, amount, Creature, null);
         }
         finally
         {

@@ -1,7 +1,5 @@
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.ValueProps;
-using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -19,7 +17,7 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
         [new DynamicVar("Divisor", 15)];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
+        Light ? [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override void AddExtraArgsToDescription(LocString description)
     {
@@ -29,7 +27,8 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
         int hits = 0;
         if (inCombat)
         {
-            (damage, hits) = GetStreamValues();
+            (damage, hits) = GetStreamValues(previewCost: true);
+            hits = ChartRules.For(Owner).PreviewHitCount(this, hits);
             var preview = new DamageVar(damage, ValueProp.Move);
             var mode = UpgradePreviewType == CardUpgradePreviewType.Combat ? CardPreviewMode.Upgrade : CardPreviewMode.Normal;
             preview.UpdateCardPreview(this, mode, null, runGlobalHooks: true);
@@ -56,20 +55,13 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
             .Execute(choiceContext);
     }
 
-    public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
-        ValueProp props, Creature target, CardModel? source) =>
-        !Light && source == this && dealer == Owner.Creature && target.Side != dealer.Side && props.IsPoweredAttack() &&
-        dealer.GetPower<ComboPower>() is { } combo
-            ? combo.GainCombo(context, 10, this) : Task.CompletedTask;
-
     protected override void UpgradeStandard() => DynamicVars["Divisor"].UpgradeValueBy(-5);
 
-    private (int Damage, int Hits) GetStreamValues()
+    private (int Damage, int Hits) GetStreamValues(bool previewCost = false)
     {
         var creature = Owner.Creature;
-        int bpm = creature.GetPowerAmount<BpmPower>();
         int combo = PippiFight.For(creature)?.Combo ?? 0;
         int divisor = DynamicVars["Divisor"].IntValue;
-        return (Light ? DynamicVars["HitDamage"].IntValue : bpm / divisor, combo / divisor);
+        return (Light ? DynamicVars["HitDamage"].IntValue : 12, combo / divisor);
     }
 }

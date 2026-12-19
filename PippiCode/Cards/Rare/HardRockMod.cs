@@ -14,12 +14,12 @@ namespace Pippi.PippiCode.Cards;
 public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DamageVar(80, ValueProp.Move), new PowerVar<VulnerablePower>("Vulnerable", 3)];
+        Light ? [new DamageVar(80, ValueProp.Move), new PowerVar<VulnerablePower>("Vulnerable", 3)] : [new DamageVar(80, ValueProp.Move)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
-        if (play.Target.IsHittable)
+        if (Light && play.Target.IsHittable)
             await PippiAttackAccents.ApplyVulnerable(context, play.Target, DynamicVars["Vulnerable"].BaseValue, Owner.Creature, this);
         await AttackTarget(context, play);
 
@@ -38,7 +38,7 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
         {
             int start = history.Entries.Count();
             var drawn = await CardPileCmd.Draw(context, 1m, Owner);
-            // BPM and curse replacement can draw more cards during the same action.
+            // Draw triggers and curse replacement can draw more cards during the same action.
             var attack = history.Entries.Skip(start).OfType<CardDrawnEntry>().Select(entry => entry.Card)
                 .FirstOrDefault(card => card.Owner == Owner && card.Type == CardType.Attack && card.Pile?.Type == PileType.Hand);
             if (attack is not null)
@@ -67,6 +67,5 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
     protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(40);
-        DynamicVars["Vulnerable"].UpgradeValueBy(4);
     }
 }

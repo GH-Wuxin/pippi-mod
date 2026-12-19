@@ -37,7 +37,7 @@ internal static class FlashlightDisplay
         // at its presentation callsite rather than removing arbitrary tooltip positions.
         private static IReadOnlyList<AbstractIntent> ForTips(MoveState move, Creature owner) =>
             MaskIntent(owner) ? Array.Empty<AbstractIntent>() :
-                owner.Monster is Monsters.RattleOni or Monsters.MainMenuBoss or Monsters.HiveEliteActor or Monsters.LaneGuard or Monsters.Ippongi or Monsters.AgentJay or Monsters.Chirou or Monsters.Taikonator
+                owner.Monster is Monsters.RhythmMonster
                     ? PippiTempoCombat.ForecastFor(move,owner) : move.Intents;
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> body)

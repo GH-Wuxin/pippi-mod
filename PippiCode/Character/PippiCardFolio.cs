@@ -88,6 +88,8 @@ internal static class PippiCardFolio
         if (Stage() is not { } stage || play.Card is not PippiCard card) return;
         var actor = play.Player.Creature;
         if (!actor.IsAlive || actor.GetCreatureNode() is not { } node) return;
+        // These guards already draw on the equipped pen. Keep the separate counterattack echo.
+        if (card is DefendPippi or PenDefense && PippiSkillDisplay.Supports(play)) return;
         var from = node.VfxSpawnPosition;
         var key = card.Id.Entry.RemovePrefix().ToLowerInvariant();
         int combo = PippiFight.For(actor)?.Combo ?? 0;
@@ -103,8 +105,7 @@ internal static class PippiCardFolio
             if (card is SnapStop) flags |= Math.Min(63, actor.Block) << 12;
         }
         int bpm = actor.GetPowerAmount<BpmPower>();
-        if (card is OffsetShift && (card.Light ? ChartRules.CanPay(play.Player,30) : bpm >= 30 + (actor.HasPower<FreedomDivePower>() ?
-                FreedomDivePower.Floor : BpmPower.StartingBpm)))
+        if (card is OffsetShift && (!card.Light || ChartRules.CanPay(play.Player, 30)))
             flags |= 16;
         if (card is SliderTail)
             flags |= PileType.Hand.GetPile(play.Player).Cards.Where(c => c != card && c.ShouldRetainThisTurn)

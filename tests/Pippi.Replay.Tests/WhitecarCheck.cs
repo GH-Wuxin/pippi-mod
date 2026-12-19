@@ -284,7 +284,7 @@ public static partial class ReplayCheck
             ReportLine($"TIME {name} {sw.Elapsed.TotalSeconds:F3}s {action.State}");
             Check("finished", action.State.ToString() == "Finished" ? 1 : 0, 1);
         }
-        Check("second OOPART", target.GetPowerAmount<OopartPower>(), 8);
+        Check("second OOPART stays at seven", target.GetPowerAmount<OopartPower>(), 7);
         await PowerCmd.Remove<OopartPower>(target);
         Check("cleanse", target.GetPowerAmount<OopartPower>(), 0);
         var cards = Enumerable.Range(0, 20).Select(_ => combat.CreateCard<StrikePippi>(player)).ToArray();

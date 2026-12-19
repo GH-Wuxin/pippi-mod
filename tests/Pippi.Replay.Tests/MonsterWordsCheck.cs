@@ -12,9 +12,7 @@ using Pippi.PippiCode.Monsters;
 
 public static partial class ReplayCheck
 {
-    // Read combat hover tips after spawning the actual encounter. Only the optional
-    // DT/NC follow-up is requested directly so both possible damage values can
-    // be checked without changing the player's challenge flags.
+    // Observe the live tooltip before, during and after each window.
     private static async Task CheckMonsterWords(RunManager manager,RunState run,Player player,bool light,bool white,
         Func<string,Task> win,Func<Creature,Task> defeat)
     {
@@ -24,6 +22,7 @@ public static partial class ReplayCheck
         async Task Enter<T>() where T:EncounterModel
         {
             ReportLine("ENTER "+typeof(T).Name);
+            await MegaCrit.Sts2.Core.Commands.CreatureCmd.Heal(me,me.MaxHp);
             var enc=ModelDb.Encounter<T>().ToMutable();
             if(enc is BigDrumDuo){
                 for(ulong seed=0;;seed++){
@@ -50,13 +49,25 @@ public static partial class ReplayCheck
             foreach(var p in powers)
                 Read(p.Id.Entry,p.HoverTips.OfType<HoverTip>().First().Description,tokens);
         }
+        async Task End()
+        {
+            int turn=player.PlayerCombatState!.TurnNumber;
+            CombatManager.Instance.SetReadyToEndTurn(player,canBackOut:false);
+            await WaitFor(()=>player.PlayerCombatState?.Phase==PlayerTurnPhase.Play &&
+                player.PlayerCombatState.TurnNumber>turn,"next tooltip");
+        }
         int hits=white?3:2;
         await Enter<StackedBugFight>();
-        Inspect<CircleStackPower>(1,"至少保留1层","一起跳");
+        Inspect<CircleStackPower>(1,"每被击中一次","一起跳");
         await win("stack");
         await Enter<RattleOniFight>();
-        Inspect<AlternatingBeatsPower>(1,"攻击牌","技能牌","熄灭1枚","至多2次","收尾");
+        Inspect<AlternatingBeatsPower>(1,"攻击牌","技能牌","少攻击1次","收尾");
         await win("rattle");
+        await Enter<SpringCloverFight>();
+        Inspect<CloverBloomPower>(1,"4回合后逃跑");
+        await End();await End();await End();
+        Inspect<CloverBloomPower>(1,"本回合攻击后逃跑");
+        await win("bloom");
         await Enter<FruitPair>();
         Inspect<DashLinkPower>(1,"俯冲攻击"+hits+"次");
         await win("fruit");
@@ -68,45 +79,48 @@ public static partial class ReplayCheck
         Inspect<DrumrollPower>(1,"增加"+(white?2:1),"7次");
         await win("drums");
         await Enter<KeyPair>();
-        Inspect<KeyPartnerPower>(2,"单指");
+        Inspect<KeyPartnerPower>(0);
         await win("keys");
         await Enter<GraveyardPair>();
-        Inspect<GraveUpdatePower>(2,white?"55%":"35%",white?(light?3:4)+"点力量":"复活","限1次");
+        Inspect<GraveUpdatePower>(2,"尝试复活");
         await defeat(Live()[1]);
-        await WaitFor(()=>Live().Any(c=>c.HasPower<PendingMapPower>()),"returned ghost");
-        Inspect<PendingMapPower>(1,"无人问津","1张晕眩","弃牌堆");
+        await End();
+        Inspect<GraveUpdatePower>(1,"点生命复活同伴");
+        await End();
+        Inspect<GraveUpdatePower>(0);
         await win("ghosts");
         await Enter<HungryPlatterFight>();
-        Inspect<FruitMealPower>(1,(light?4:6)+"点力量","攻击"+(white?4:3)+"次");
-        Inspect<PickCherryPower>(1,"抽1张牌","敌方回合");
+        Inspect<FruitMealPower>(1,"下次飞扑多攻击1次");
+        Inspect<PickCherryPower>(1,"抽1张牌");
         var fruit=Live().Single(c=>c.Monster is HangingCherry);
         var fall=(HoverTip)fruit.Monster!.NextMove.Intents[0].GetHoverTip([me],fruit);
         Read("PIPPI-FALLING_CHERRY",fall.Description,"本回合不行动");
         await win("platter");
         await Enter<GhostCursorFight>();
-        Inspect<ReplayComboPower>(1,(white?2:1)+"颗火苗","最多"+(light?3:4)+"颗","重复终曲","MISS","失去1点力量");
-        var cursor=Live().Single();
-        var echo=(AttackIntent)AccessTools.Method(typeof(GhostCursor),"EchoForecast").Invoke(cursor.Monster,null)!;
-        var totals=echo.GetIntentLabel([me],cursor).GetFormattedText().Split('/');
-        Check("conditional damage values",totals.Length,2);
-        var tip=(HoverTip)echo.GetHoverTip([me],cursor);
-        Read("PIPPI-CURSOR_ECHO",tip.Description,"MISS",totals[0]+"点",totals[1]+"点");
+        Inspect<ReplayComboPower>(0);
+        await End();
+        Inspect<ReplayComboPower>(1,"未被格挡","下回合就多攻击1次");
+        await End();
+        Inspect<ReplayComboPower>(0);
         await win("cursor");
         await Enter<NotePair>();
         Inspect<JackStreamPower>(1,"上限为"+(white?6:4)+"次");
-        Inspect<HoldNotePower>(1,"保留格挡","松手");
+        Inspect<HoldNotePower>(0);
+        await End();
+        Inspect<HoldNotePower>(1,"击破格挡","松手",(light?12:17)+"点");
         await win("notes");
         await Enter<OffsetFight>();
-        Inspect<OffsetSwingPower>(1,"2拍","偏晚");
         await win("offset");
         await Enter<FourKeys>();
-        Inspect<KeyChartPower>(4,"下一拍","独奏");
+        Inspect<KeyChartPower>(4,"下排","上排");
         await win("lanes");
         await Enter<OuendanFight>();
-        Inspect<RallyBeatPower>(1,"50%","敬礼","三三七拍子");
+        Inspect<RallyBeatPower>(1,(light?138:269)+"点","跳过");
         await win("ryuta");
         await Enter<AgentsFight>();
-        Inspect<FreezePosePower>(1,"每手动打出"+(white?4:3)+"张牌","未定格");
-        Check("unique power and intent descriptions",seen.Count,20);
+        Inspect<FreezePosePower>(0);
+        await End();await End();
+        Inspect<FreezePosePower>(1,"再打出"+(white?4:3)+"张牌","躲过追击");
+        Check("unique power and intent descriptions",seen.Count,17);
     }
 }

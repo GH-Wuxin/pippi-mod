@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using BaseLib.Abstracts;
 using BaseLib.Patches.Content;
 using Godot;
@@ -93,13 +95,84 @@ public abstract class LateRule : PippiPower
         PippiChallengeModes.Whitecar(c.RunState) ? Id.Entry+".white" : base.SmartDescriptionLocKey;
 }
 public sealed class JackStreamPower : LateRule {protected override string RuleIcon=>"short";}
-public sealed class HoldNotePower : LateRule {protected override string RuleIcon=>"long";}
-public sealed class OffsetSwingPower : LateRule {protected override string RuleIcon=>"mage";}
-public sealed class KeyChartPower : LateRule {protected override string RuleIcon=>"guard";}
-public sealed class RallyBeatPower : LateRule {protected override string RuleIcon=>"ryuta";}
-public sealed class FreezePosePower : LateRule {protected override string RuleIcon=>"agent";}
-public sealed class GemJudgementPower : LateRule {protected override string RuleIcon=>"chirou";}
-public sealed class DrumBalloonPower : LateRule {protected override string RuleIcon=>"taiko";}
+public sealed class HoldNotePower : LateRule
+{
+    protected override string RuleIcon=>"long";
+    protected override IEnumerable<DynamicVar> CanonicalVars=>[new DynamicVar("Damage",0)];
+    protected override string SmartDescriptionLocKey {
+        get {
+            if(IsMutable && Owner?.Monster is LongNote note && Owner.CombatState is {} combat)
+                DynamicVars["Damage"].BaseValue=new SingleAttackIntent(note.Reduced).GetSingleDamage(combat.PlayerCreatures,Owner);
+            return Id.Entry+".smartDescription";
+        }
+    }
+}
+public sealed class KeyChartPower : LateRule
+{
+    protected override string RuleIcon=>"guard";
+    protected override string SmartDescriptionLocKey=>Id.Entry+".smartDescription";
+}
+public sealed class RallyBeatPower : LateRule
+{
+    protected override string RuleIcon=>"ryuta";
+    protected override IEnumerable<DynamicVar> CanonicalVars=>[new DynamicVar("Threshold",0)];
+    protected override string SmartDescriptionLocKey {
+        get {
+            if(IsMutable && Owner!=null)DynamicVars["Threshold"].BaseValue=Owner.MaxHp/2;
+            return Id.Entry+".smartDescription";
+        }
+    }
+}
+public sealed class FreezePosePower : LateRule
+{
+    protected override IEnumerable<MegaCrit.Sts2.Core.HoverTips.IHoverTip> ExtraHoverTips=>[ManualPlayTip.Create()];
+    protected override string RuleIcon=>"agent";
+    private int Left=>IsMutable && Owner?.CombatState!=null && Owner.Monster is AgentJay agent ? agent.Remaining : 3;
+    public override LocString Title=>Left==0?new("powers",Id.Entry+".perfectTitle"):base.Title;
+    protected override IEnumerable<DynamicVar> CanonicalVars=>[new DynamicVar("Left",3)];
+    protected override string SmartDescriptionLocKey {
+        get {
+            if(IsMutable)DynamicVars["Left"].BaseValue=Left;
+            return Id.Entry+(Left==0?".perfect":".smartDescription");
+        }
+    }
+}
+public sealed class GemJudgementPower : LateRule
+{
+    protected override IEnumerable<MegaCrit.Sts2.Core.HoverTips.IHoverTip> ExtraHoverTips=>[ManualPlayTip.Create()];
+    protected override string RuleIcon=>"chirou";
+    private Chirou? Boss=>IsMutable && Owner?.CombatState!=null?Owner.Monster as Chirou:null;
+    protected override bool IsVisibleInternal=>!IsMutable || Boss?.LocalNext!=null;
+    protected override string SmartDescriptionLocKey=>Id.Entry+(Boss?.LocalNext switch {
+        CardType.Attack=>".attack",CardType.Skill=>".skill",_=>".smartDescription"});
+    // The same native query is used by the hand and by SpendResources. Never stamp a price on the card.
+    public override bool TryModifyEnergyCostInCombatLate(CardModel card,decimal originalCost,out decimal modifiedCost)
+    {
+        modifiedCost=originalCost;
+        if(originalCost<=0 || !card.IsMutable || card.EnergyCost.CostsX || Boss is not {} boss ||
+           boss.Creature.IsDead || boss.NextMove?.Id!="FACET_MOVE" || card.Owner.Creature.CombatState!=Owner.CombatState ||
+           card.Type!=boss.NextFor(card.Owner.NetId))return false;
+        modifiedCost=Math.Max(0,originalCost-1);
+        return true;
+    }
+    public override Task AfterRemoved(Creature oldOwner){
+        if(oldOwner.CombatState is {} combat)
+            foreach(var p in combat.Players)
+                if(p.PlayerCombatState?.Hand is {} h)foreach(var card in h.Cards.ToArray())card.InvokeEnergyCostChanged();
+        return Task.CompletedTask;
+    }
+}
+public sealed class DrumBalloonPower : LateRule
+{
+    protected override string RuleIcon=>"taiko";
+    protected override IEnumerable<DynamicVar> CanonicalVars=>[new DynamicVar("Left",0)];
+    protected override string SmartDescriptionLocKey {
+        get {
+            if(IsMutable && Owner?.Monster is Taikonator taiko)DynamicVars["Left"].BaseValue=taiko.Durability;
+            return Id.Entry+".smartDescription";
+        }
+    }
+}
 
 public sealed class ShortNote : LateActor
 {
@@ -111,8 +184,15 @@ public sealed class ShortNote : LateActor
     private int Hits=>Math.Min(W?6:4,(W?3:2)+uses);
     protected override int[] Display=>[Hits];
     protected override Task Rule()=>Apply<JackStreamPower>();
-    protected override MonsterMoveStateMachine GenerateMoveStateMachine()=>Loop(Hit("DROP","drop",H(9,12)),
-        new MoveState("JACK_MOVE",async t=>{await Attack(t,"jack",H(5,6),Hits);uses++;},Many(H(5,6),()=>Hits)));
+    protected override MonsterMoveStateMachine GenerateMoveStateMachine()
+    {
+        var drop=Hit("DROP","drop",Medley?H(4,6):H(9,12));
+        var jack=new MoveState("JACK_MOVE",async t=>{await Attack(t,"jack",H(5,6),Hits);uses++;},Many(H(5,6),()=>Hits));
+        if(Medley)return Loop(drop,Rest("REST","hold"),Hit("LIGHT","drop",H(4,6)),jack);
+        if(Swarm)return Loop(jack,drop,Hit("LIGHT","drop",H(6,9)));
+        return Loop(drop,jack);
+    }
+    internal bool Swarm {get;set;}
 }
 
 public sealed class LongNote : LateActor
@@ -122,17 +202,19 @@ public sealed class LongNote : LateActor
     public override float DeathAnimLengthOverride => 2.21f;
     public override int MinInitialHp=>Rules.Hp(89,159);
     private bool holding,broken;
-    private int Release=>broken?H(12,17):H(30,42);
+    internal int Reduced=>H(12,17);
+    private int Release=>broken?Reduced:H(30,42);
     protected override int[] Display=>[holding?1:0,broken?1:0];
-    protected override async Task Rule()
+    protected override Task Rule()
     {
         Creature.BlockChanged+=OnBlock;
-        await Apply<HoldNotePower>();
+        return Task.CompletedTask;
     }
     private void OnBlock(int before,int now)
     {
         if(!holding || broken || now>0)return;
         broken=true;
+        if(Creature.GetPower<HoldNotePower>() is {} p)_=PowerCmd.Remove(p);
         Stage?.Call("cue","crack");
         Sync(Stage);
         if(Creature.IsAlive && Creature.GetCreatureNode() is {} node) _=node.RefreshIntents();
@@ -143,11 +225,14 @@ public sealed class LongNote : LateActor
         var hold=new MoveState("HOLD_MOVE",_=>Gesture("hold",[],async ()=>{
             await Block(Creature,T(23,32));
             if(W && Creature.IsAlive)await Block(Creature,T(23,32));
-            broken=false;holding=true;OnBlock(0,Creature.Block);Sync(Stage);
+            broken=false;holding=true;
+            if(Creature.Block>0)await Apply<HoldNotePower>();
+            OnBlock(0,Creature.Block);Sync(Stage);
         }),new DefendIntent());
         var release=new MoveState("LIFT_MOVE",async t=>{
             int damage=Release;
             holding=false;
+            if(Creature.GetPower<HoldNotePower>() is {} p)await PowerCmd.Remove(p);
             if(Creature.Block>0)await CreatureCmd.LoseBlock(Context(),Creature,Creature.Block,null);
             await Attack(t,broken?"loose":"lift",damage);
             broken=false;
@@ -162,15 +247,11 @@ public sealed class OffsetMage : LateActor
     protected override string Art=>"mage";
     public override float DeathAnimLengthOverride => 4.86f;
     public override int MinInitialHp=>Rules.Hp(197,368);
-    protected override Task Rule()=>Apply<OffsetSwingPower>();
-    private MoveState Tune(string id)=>new(id+"_MOVE",t=>Gesture("tune",[],async ()=>{
-        await Strength(Creature,T(6,8));await Give<FrailPower>(t,W?2:1);
-        if(W)await Give<VulnerablePower>(t,1);
-    }),new BuffIntent(),new DebuffIntent());
+    protected override Task Rule()=>Task.CompletedTask;
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()=>Cycle([
-        Hit("EARLY","early",H(15,22)),Tune("LATER"),Hit("LATE","late",H(34,52)),
-        Hit("LATE_AGAIN","late",H(34,52)),Tune("EARLIER"),Hit("EARLY_AGAIN","early",H(15,22))],
-        Hit("TICK","early",H(15,22)));
+        Hit("EARLY","early",H(14,20)),Rest("LATER","tune"),Hit("LATE","late",H(30,42)),
+        new MoveState("EARLIER_MOVE",_=>Gesture("tune",[],()=>Block(Creature,T(8,12))),new DefendIntent())],
+        Hit("TICK","early",H(14,20)));
 }
 
 public abstract class LaneGuard : LateActor
@@ -183,14 +264,21 @@ public abstract class LaneGuard : LateActor
     private static readonly string[] Chart=["1001","0211","3400","0123","1041","5555"];
     private int Note(int row)=>W && row==4 && Lane is 0 or 3 ? 3 : Chart[row][Lane]-'0';
     private int Row=>Math.Max(0,CombatState.RoundNumber-1)%6;
-    private bool solo;
     private int Gain=>T(3,4);
-    internal override int GainBeforeBonus(string id)=>id=="SOLO_LIFT_MOVE"?Gain:0;
-    protected override int[] Display=>NextMove.Id switch {
-        "SOLO_TAP_MOVE"=>[Lane,1,3], "SOLO_JACK_MOVE"=>[Lane,3,4], "SOLO_LIFT_MOVE"=>[Lane,4,1],
-        _=>[Lane,Note(Row),Alone?(Note(Row)==2?4:1):Note((Row+1)%6)]
-    };
-    private bool Alone=>!CombatState.Enemies.Any(c=>c.IsAlive && c!=Creature && c.Monster is LaneGuard);
+    internal int Total()
+    {
+        if(Creature.CombatState is not {} battle||FlashlightDisplay.MaskIntent(Creature))return 0;
+        return battle.Enemies.Where(c=>c.IsAlive && c.Monster is LaneGuard {NextMove:not null} && !MainMenuAim.PreviewKill(c))
+            .Sum(c=>PippiTempoCombat.ForecastFor(c.Monster!.NextMove,c).OfType<AttackIntent>()
+                .Sum(a=>a.GetTotalDamage(battle.PlayerCreatures,c)));
+    }
+    protected override int[] Display
+    {
+        get {
+            bool first=CombatState.Enemies.FirstOrDefault(c=>c.IsAlive && c.Monster is LaneGuard)==Creature;
+            return [Lane,MainMenuAim.PreviewKill(Creature)?0:Note(Row),Note((Row+1)%6),first?Total():-1];
+        }
+    }
     public override Task AfterDeath(PlayerChoiceContext context,Creature dead,CardModel? source,bool prevented,float duration)
     {
         if(!prevented && dead.Monster is LaneGuard && Creature.IsAlive && Creature.CombatState!=null)Sync(Stage);
@@ -198,14 +286,7 @@ public abstract class LaneGuard : LateActor
     }
     internal override void OnPlan(string previous)
     {
-        if(solo || previous=="UNSET_MOVE" || CombatState.RoundNumber<2)return;
-        if(Alone)
-        {
-            solo=true;
-            bool held=previous.StartsWith("ROW_") && Move(previous).Intents.Any(i=>i is DefendIntent);
-            Switch(held?"SOLO_LIFT":"SOLO_TAP");
-        }
-        else if(NextMove.Id!="STUNNED")Switch("ROW_"+(Row+1));
+        if(previous!="UNSET_MOVE" && CombatState.RoundNumber>=2 && NextMove.Id!="STUNNED")Switch("ROW_"+(Row+1));
     }
     protected override MonsterMoveStateMachine GenerateMoveStateMachine()
     {
@@ -221,14 +302,7 @@ public abstract class LaneGuard : LateActor
                 _=>new MoveState(k+"_MOVE",_=>Gesture("faster",[],()=>Strength(Creature,Gain)),new BuffIntent())
             };
         }
-        var tap=Hit("SOLO_TAP","key",H(14,20));
-        var jack=Series("SOLO_JACK","jack",H(8,11),()=>W?3:2);
-        var lift=new MoveState("SOLO_LIFT_MOVE",async t=>{
-            await Attack(t,"lift",H(26,38));
-            if(Creature.IsAlive)await Strength(Creature,Gain);
-        },One(H(26,38)),new BuffIntent());
-        tap.FollowUpState=jack;jack.FollowUpState=lift;lift.FollowUpState=tap;
-        return Cycle(Enumerable.Range(0,6).Select(Build).ToArray(),tap,jack,lift,Hit("TICK","key",H(14,20)));
+        return Cycle(Enumerable.Range(0,6).Select(Build).ToArray(),Hit("TICK","key",H(14,20)));
     }
 }
 public sealed class GuardD : LaneGuard {protected override int Lane=>0;}

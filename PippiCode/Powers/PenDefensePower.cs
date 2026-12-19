@@ -23,7 +23,7 @@ public sealed class PenDefensePower : InstancedPippiPower
             return base.SmartDescriptionLocKey;
         }
     }
-    private int TriggerLimit => LightMode.For(Owner.Player) ? 1 : 3;
+    private const int TriggerLimit = 1;
     internal int WearCount => 1 + Math.Max(0, TriggerLimit - _blocked);
 
     public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target,
@@ -32,7 +32,7 @@ public sealed class PenDefensePower : InstancedPippiPower
         if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
             !result.WasFullyBlocked || result.BlockedDamage <= 0 ||
             _blocked >= TriggerLimit) return;
-        _blocked++;
+        if (LightMode.For(Owner.Player)) _blocked++;
         PippiSkillDisplay.SetWear(Owner, SkillStyle.PenDefense, WearCount, reacted: true);
         if (Owner.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(choiceContext, Amount, cardSource);

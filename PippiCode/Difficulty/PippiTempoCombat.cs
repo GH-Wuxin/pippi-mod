@@ -256,6 +256,8 @@ internal static class PippiTempoCombat
         var main = actor.Monster is HungryPlatter { HasFruit: false } && move.Id == "CATCH_MOVE"
             ? move.Intents.Where(i => i is not BuffIntent).ToArray()
             : actor.Monster is RhythmMonster rhythm ? rhythm.DisplayIntents(move) : move.Intents;
+        main = MainMenuAim.Preview(actor,move,main);
+        if (MainMenuAim.PreviewKill(actor)) return main;
         return extra is { } bonus
             ? main.Concat(bonus.Adaptation.Intents.Select(i => TempoForecast.Next(actor,move,bonus.Move,i))).ToArray()
             : main;
