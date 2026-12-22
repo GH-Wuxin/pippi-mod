@@ -178,6 +178,22 @@ public sealed class DanTrial : TwinRelic
         // Use exactly the eligible owners consumed by Rematch, not every player
         // who has ever used the relic. Display per seat even for duplicate characters.
         var owners = trials.Select(t => t.Owner).ToHashSet();
+        var prompt = new LocString("gameplay_ui", "PIPPI_PP.trialVote");
+        if (run.Players.Count > 4)
+        {
+            // Keep the native dialog compact for expanded lobbies. Seat numbers
+            // match the regular prompt even if several players share a character.
+            var groups = run.Players.Select((p, i) => (Seat: i + 1, Multiplier: owners.Contains(p) ? 2 : 1))
+                .GroupBy(row => row.Multiplier).OrderByDescending(group => group.Key);
+            prompt.Add("Seats", string.Join("\n", groups.Select(group =>
+            {
+                var line = new LocString("gameplay_ui", "PIPPI_PP.trialGroup");
+                line.Add("Seats", string.Join(", ", group.Select(row => row.Seat)));
+                line.Add("Multiplier", group.Key);
+                return line.GetFormattedText();
+            })));
+            return prompt;
+        }
         var rows = run.Players.Select((p, i) =>
         {
             var name = PlatformUtil.GetPlayerName(RunManager.Instance.NetService.Platform, p.NetId) ?? "";
@@ -188,7 +204,6 @@ public sealed class DanTrial : TwinRelic
             line.Add("Multiplier", owners.Contains(p) ? 2 : 1);
             return line.GetFormattedText();
         });
-        var prompt = new LocString("gameplay_ui", "PIPPI_PP.trialVote");
         prompt.Add("Seats", string.Join("\n", rows));
         return prompt;
     }

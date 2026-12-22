@@ -86,11 +86,11 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
     }
     Equal(oni.Health,ascension>=8?(light?134:171):(light?124:158),"rattle HP");
     Equal(oni.Opening,(light?13:16)+bonus,"opening");
-    foreach (int seats in new[] { 1, 2, 3, 4 })
+    foreach (int seats in new[] { 1, 2, 3, 4, 5, 8, 12, 16 })
     {
         var pattern = new RattlePattern(seats);
         Equal(oni.Roll*oni.Strikes(seats),((light?5:6)+bonus)*((whitecar?4:3)+(seats>=3?1:0)),"drum roll");
-        Equal(pattern.Goal,new[]{3,5,7,9}[seats-1],"party goal");
+        Equal(pattern.Goal,2*seats+1,"party goal");
         for (ulong seat=1; seat<=(ulong)seats; seat++)
         {
             pattern.Tap(seat,DrumSide.Red);

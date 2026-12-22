@@ -70,9 +70,9 @@ public static partial class ReplayCheck
         }
     }
 
-    private sealed class TrialHost(NetHostGameService service,TrialWire wire) : AbstractTestNetHost(service)
+    private sealed class TrialHost(NetHostGameService service,TrialWire wire,int playerCount) : AbstractTestNetHost(service)
     {
-        public override IEnumerable<ulong> ConnectedPeerIds => [2,3,4];
+        public override IEnumerable<ulong> ConnectedPeerIds => Enumerable.Range(2,playerCount-1).Select(n=>(ulong)n);
         public override ulong NetId => 1;
         public override bool IsConnected => true;
         public override Task<NetErrorInfo?> StartHost(int maxClients) => Task.FromResult<NetErrorInfo?>(null);
@@ -101,7 +101,7 @@ public static partial class ReplayCheck
             => ReportLine($"FAIL unexpected client disconnect {reason}");
     }
 
-    private static async Task CheckTrialParty(NGame game)
+    private static async Task CheckParty(NGame game, string scenario, int playerCount)
     {
         var folder=System.Environment.GetEnvironmentVariable("PIPPI_PARTY_DIR")!;
         ulong id=ulong.Parse(System.Environment.GetEnvironmentVariable("PIPPI_PARTY_SEAT")!);
@@ -114,8 +114,8 @@ public static partial class ReplayCheck
         if (id==1)
         {
             var host=new NetHostGameService(version);
-            var transport=new TrialHost(host,wire);
-            await host.StartTestHost(transport,4);
+            var transport=new TrialHost(host,wire,playerCount);
+            await host.StartTestHost(transport,playerCount);
             foreach (var peer in transport.ConnectedPeerIds)
             {
                 host.HandshakeSucceeded(peer,version);
@@ -131,25 +131,33 @@ public static partial class ReplayCheck
             service=client;
         }
         var manager=RunManager.Instance;
-        var owner=Player.CreateForNewRun<PippiCharacter>(UnlockState.all,3);
-        var run=RunState.CreateForNewRun(
-            [Player.CreateForNewRun<Ironclad>(UnlockState.all,1),Player.CreateForNewRun<Ironclad>(UnlockState.all,2),
-             owner,Player.CreateForNewRun<Ironclad>(UnlockState.all,4)],
+        int ownerSeat=scenario=="trial"?3:playerCount;
+        var players=Enumerable.Range(1,playerCount).Select(n=>n==ownerSeat
+            ? Player.CreateForNewRun<PippiCharacter>(UnlockState.all,(ulong)n)
+            : Player.CreateForNewRun<Ironclad>(UnlockState.all,(ulong)n)).ToArray();
+        var owner=players[ownerSeat-1];
+        var run=RunState.CreateForNewRun(players,
             [ModelDb.Act<Overgrowth>().ToMutable(),ModelDb.Act<Hive>().ToMutable(),ModelDb.Act<Glory>().ToMutable()],
             [ModelDb.Modifier<PippiLightRules>().ToMutable()],GameMode.Standard,false,0,"TRIALPARTY");
         var me=run.Players.Single(p=>p.NetId==id);
         manager.SetUpTest(run,service,disableCombatStateSync:false);
         manager.GenerateRooms();
-        async Task Barrier(string phase,int seats=4)
+        async Task Barrier(string phase,int? seats=null)
         {
             ReportLine($"SEAT {id} {phase} {run.RunLocation}");
             string Marker(int seat)=>Path.Combine(folder,$"{phase}-{seat}.ready");
             File.WriteAllText(Marker((int)id),"");
-            await WaitFor(()=>Enumerable.Range(1,seats).All(n=>File.Exists(Marker(n))),phase);
+            await WaitFor(()=>Enumerable.Range(1,seats??playerCount).All(n=>File.Exists(Marker(n))),phase);
         }
         await Barrier("ready");
         tree.ProcessFrame+=service.Update;
         await (Task)AccessTools.Method(typeof(NGame),"StartRun").Invoke(game,[run])!;
+        if(scenario!="trial")
+        {
+            try{await CheckBossParty(run,me,scenario,phase=>Barrier(phase));}
+            finally{tree.ProcessFrame-=service.Update;}
+            return;
+        }
         await RelicCmd.Obtain<DanTrial>(owner);
         await Barrier("started");
         async Task CheckFourPlayerDrum()

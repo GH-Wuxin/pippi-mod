@@ -81,14 +81,25 @@ internal static class PartyVisuals
         Sound(layer, "match-start", -5);
     }
 
-    internal static void Pass(Player from, Player to) => Hit(from.Creature, to.Creature, 3);
+    internal static void Pass(Player from, Player to)
+    {
+        var players = to.RunState.Players;
+        int color = 3;
+        if (players.Count > ColorsBySeat.Length)
+            for (int i = 0; i < players.Count; i++)
+                if (players[i] == to) { color = i; break; }
+        Hit(from.Creature, to.Creature, color);
+    }
+
+    internal static Color SeatColor(int seat) => seat < ColorsBySeat.Length ? ColorsBySeat[seat] :
+        Color.FromHsv((.74f + (seat - ColorsBySeat.Length) * .618034f) % 1f, .66f, 1f);
 
     internal static void Hit(Creature from, Creature? to, int seat)
     {
         if (Canvas is not { } canvas || from.GetCreatureNode() is not { } source) return;
         var start = source.VfxSpawnPosition;
         var end = to?.GetCreatureNode()?.VfxSpawnPosition ?? start;
-        var color = ColorsBySeat[seat % ColorsBySeat.Length];
+        var color = SeatColor(seat);
         var cursor = new Sprite2D { Texture = GD.Load<Texture2D>(Images + "monsters/main_menu/cursor.png"),
             Modulate = color, ZIndex = 4 };
         if (cursor.Texture == null) return;

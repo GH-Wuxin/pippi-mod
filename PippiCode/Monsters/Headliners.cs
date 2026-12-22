@@ -251,7 +251,7 @@ public sealed class Chirou : LateActor
         if(Creature.GetPower<GemJudgementPower>() is {} power)await PowerCmd.Remove(power);
         RefreshCosts();Sync(Stage);
         if(perfect)await Gesture("perfect",[],async ()=>{
-            if(LightChart)await CreatureCmd.Heal(Creature,30);
+            if(LightChart)await CreatureCmd.Heal(Creature,PippiBalance.BossHealing(CombatState,30));
         });
         else if(LightChart && Creature.IsAlive)
             await PowerCmd.Apply<VigorPower>(Context(),Creature,Bonus,Creature,null);

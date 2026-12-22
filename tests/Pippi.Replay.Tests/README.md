@@ -1,5 +1,9 @@
 # Pippi replay regression
 
+## Multiplayer boss checks
+
+Run `light-chirou-party-N` or `light-ppy-party-N` with N isolated processes, the same shared test directory, and one seat ID per process as described below. The last seat plays Pippi. Check every seat's report. The test covers shared full-combo recovery, incomplete charts, Block, spinner damage across seats, the displayed heal and the applied heal. For parties above four it also checks the compact rematch prompt and seat colors. This exercises the combat engine directly and skips matchmaking.
+
 ## Elite encounters and Dan Trial
 
 Run `light-trial-party` in four concurrent headless processes with Steam disabled. Give each process its own fresh profile, log and `PIPPI_REPLAY_REPORT`. Set `PIPPI_PARTY_SEAT` to 1 through 4 and point all four copies of `PIPPI_PARTY_DIR` at the same new, empty directory. The directory carries packets and synchronization markers for one run. Seat 1 hosts, seat 3 holds Dan Trial, and seat 4 disconnects in the second act.

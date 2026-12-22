@@ -41,6 +41,11 @@ public static class PippiBalance
     internal static CombatData? For(Player player) =>
         player.PlayerCombatState is { } state ? Data[state] : null;
 
+    // Healing bypasses native monster Block scaling. Use the same party size,
+    // encounter and act as max HP, even when a teammate has fallen.
+    internal static int BossHealing(ICombatState combat, int soloAmount) =>
+        (int)Creature.ScaleHpForMultiplayer(soloAmount, combat.Encounter, combat.Players.Count, combat.RunState.CurrentActIndex);
+
     public static int Chapter(Player player) => Math.Clamp(player.RunState.CurrentActIndex, 0, 2);
     public static int PeakBpm(Player player) => For(player)?.PeakBpm ?? 150;
     public static int PeakTier(Player player) => Character.LightMode.For(player) ? 0 : Character.PippiBalanceRules.GrowthTier(PeakBpm(player));

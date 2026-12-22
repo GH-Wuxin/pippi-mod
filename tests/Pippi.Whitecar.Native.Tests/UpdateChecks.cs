@@ -146,7 +146,29 @@ internal static class UpdateChecks
         var relay = M("Character.PartyRelay");
         var replay = M("Character.PartyReplay");
         var ready = M("Powers.ReadyPower");
-        var players = new object[4];
+        // Include seats past four and non-contiguous network IDs in vote checks.
+        foreach (int size in new[] { 2, 3, 4, 5, 8, 12, 16 })
+        {
+            var ids = Enumerable.Range(1, size).Select(i => (ulong)i * 10007).ToArray();
+            var ballotType = M("Ancients.DanTrialBallot");
+            var ballot = Activator.CreateInstance(ballotType, new object[] { ids })!;
+            void Vote(ulong id) => AccessTools.Method(ballotType, "Record").Invoke(ballot, [id, true]);
+            bool? Decide() => (bool?)AccessTools.Method(ballotType, "Decide").Invoke(ballot, [ids]);
+            foreach (ulong id in ids.SkipLast(1)) Vote(id);
+            Vote(ids[0]);
+            Vote(5);
+            check(Decide() == null, $"Dan Trial waits for seat {size}");
+            Vote(ids[^1]);
+            check(Decide() == true, $"Dan Trial accepts {size} distinct votes");
+            uint?[] votes = Enumerable.Repeat<uint?>(1, size).ToArray();
+            bool Skip() => (bool)Call(M("Act4.PpySkip"), "Unanimous", (object)votes)!;
+            check(Skip(), $"Fourth-act skip with {size} votes");
+            votes[^1] = null;
+            check(!Skip(), $"Fourth-act skip waits for seat {size}");
+            votes[^1] = 0;
+            check(!Skip(), $"Fourth-act skip respects seat {size} declining");
+        }
+        var players = new object[8];
         for (int i = 0; i < players.Length; i++)
         {
             var player = players[i] = Stub(G("Entities.Players.Player"));
@@ -186,14 +208,14 @@ internal static class UpdateChecks
         scorePowers.Clear();
         Call(relay, "Start", state, players[2]);
         check(Call(relay, "Current", state) == players[2], "TAG caster takes the first play");
-        for (int i=0; i<4; ++i)
-            check(Call(relay, "Next", state, players[i]) == players[(i+1)%4], "Pass in seat order, including an empty hand");
-        check((bool)Call(ready, "AllReady", state)!, "Ready accepts four empty energy pools");
-        Set(Get(players[3], "PlayerCombatState")!, "_energy", 1);
+        for (int i=0; i<players.Length; ++i)
+            check(Call(relay, "Next", state, players[i]) == players[(i+1)%players.Length], "Pass in seat order, including an empty hand");
+        check((bool)Call(ready, "AllReady", state)!, "Ready accepts all empty energy pools");
+        Set(Get(players[^1], "PlayerCombatState")!, "_energy", 1);
         check(!(bool)Call(ready, "AllReady", state)!, "One remaining energy disables Ready");
-        Set(Get(players[3], "Creature")!, "_currentHp", 0);
+        Set(Get(players[^1], "Creature")!, "_currentHp", 0);
         check((bool)Call(ready, "AllReady", state)!, "Ready ignores a fallen player");
-        check(Call(relay, "Next", state, players[2]) == players[0], "TAG skips a fallen seat");
+        check(Call(relay, "Next", state, players[^2]) == players[0], "TAG skips a fallen seat");
         var extra = (IList)Get(turn, "PlayersTakingExtraTurn")!;
         extra.Add(players[1]);
         check(Call(relay, "Current", state) == players[1], "Solo extra turn stays playable");
@@ -240,10 +262,10 @@ internal static class UpdateChecks
         check(Get(play, "Target") == live, "The next replay keeps its living replacement target");
 
         // The fixture has no monsters. Keep the native wrapper completion hook
-        // on its live-combat path while passing the baton through all four seats.
+        // on its live-combat path while passing the baton through all seats.
         harmony.Patch(AccessTools.PropertyGetter(manager.GetType(), "IsOverOrEnding"),
             prefix: new HarmonyMethod(AccessTools.Method(typeof(UpdateChecks), nameof(LiveCombat))));
-        Set(Get(players[3], "Creature")!, "_currentHp", 10);
+        Set(Get(players[^1], "Creature")!, "_currentHp", 10);
         object InHand(object player)
         {
             var card = Stub(M("Cards.HostRotate"));
@@ -261,10 +283,10 @@ internal static class UpdateChecks
             Call(relay, "TurnGate", args);
             return (bool)args[4]!;
         }
-        foreach (int i in new[] { 2, 3, 0, 1 })
+        foreach (int i in Enumerable.Range(0, players.Length).Select(k => (k+2)%players.Length))
         {
-            check(Enumerable.Range(0,4).All(j => Allowed(j, "None") == (i == j)), "Only the baton holder can play manually");
-            check(Allowed((i+1)%4, "Default"), "Automatic plays remain legal");
+            check(Enumerable.Range(0,players.Length).All(j => Allowed(j, "None") == (i == j)), "Only the baton holder can play manually");
+            check(Allowed((i+1)%players.Length, "Default"), "Automatic plays remain legal");
             object?[] auto = [hands[i], true, null];
             Call(relay, "Begin", auto);
             check(auto[2] == null, "Automatic play does not pass the baton");
@@ -276,7 +298,7 @@ internal static class UpdateChecks
             check(Call(relay, "Current", state) == players[i], "Keep the turn until the entire wrapper completes");
             completion.SetResult();
             ((Task)after[1]!).GetAwaiter().GetResult();
-            check(Call(relay, "Current", state) == players[(i+1)%4], "One completed manual play passes exactly once");
+            check(Call(relay, "Current", state) == players[(i+1)%players.Length], "One completed manual play passes exactly once");
         }
         object?[] energy = [state, 3m];
         Call(relay, "Energy", energy);
@@ -297,7 +319,7 @@ internal static class UpdateChecks
             transpiler: new HarmonyMethod(AccessTools.Method(typeof(UpdateChecks), nameof(WithoutEngineLog))));
         Call(G("Commands.PlayerCmd"), "EndTurn", players[1], true, null);
         check(players.All(p => (bool)AccessTools.Method(manager.GetType(), "IsPlayerReadyToEndTurn").Invoke(manager, [p])!),
-            "A single end-turn request ends for all four players");
+            "A single end-turn request ends for the entire party");
 
     }
 }

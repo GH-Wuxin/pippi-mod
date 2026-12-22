@@ -305,7 +305,7 @@ public sealed class PpyBanPower : PpyPhasePower
 public sealed class PpySpinnerPower : PpyPhasePower
 {
     protected override string IconFile => "spin";
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0), new DynamicVar("Laps", 0), new DynamicVar("Heal", 0)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0), new DynamicVar("Laps", 0), new DynamicVar("PerLap", 20), new DynamicVar("Heal", 0)];
     private Ppy? Boss => IsMutable ? Owner?.Monster as Ppy : null;
     public override int DisplayAmount => Boss?.SpinLeft ?? 0;
     protected override string SmartDescriptionLocKey
@@ -317,6 +317,7 @@ public sealed class PpySpinnerPower : PpyPhasePower
             if (boss.LightBoss)
             {
                 DynamicVars["Laps"].BaseValue = boss.SpinCircles;
+                DynamicVars["PerLap"].BaseValue = boss.HealPerLap;
                 DynamicVars["Heal"].BaseValue = boss.SpinHeal;
                 return Id.Entry + ".smartDescription.light";
             }

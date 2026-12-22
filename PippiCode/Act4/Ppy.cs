@@ -60,7 +60,8 @@ public sealed class Ppy : CustomMonsterModel
         : Math.Min(4, (int)(_spinDamage / SpinUnit));
     internal int SpinLeft => LightBoss ? (int)(((SpinCircles + 1L) * Creature.MaxHp + 9) / 10 - _spinDamage)
         : (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
-    internal int SpinHeal => SpinCircles * 20;
+    internal int HealPerLap => PippiBalance.BossHealing(CombatState, 20);
+    internal int SpinHeal => SpinCircles * HealPerLap;
     internal bool Light => LightMode.Current;
     internal int SpinPercent => LightBoss ? 10 : Whitecar ? 12 : 15;
     private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * SpinPercent / 100m));
@@ -835,8 +836,10 @@ public sealed class Ppy : CustomMonsterModel
     private async Task Block(int amount)
     {
         await PpyPresentation.Move(this, "block");
-        await CreatureCmd.GainBlock(Creature, BanchoCombat.HasKick(CombatState) ? (amount + 1) / 2 : amount,
-            ValueProp.Unpowered, null);
+        // The native multiplayer model scales enemy move Block once. Keep solo
+        // and the other rulesets on their original unpowered path.
+        var props = LightBoss && CombatState.Players.Count > 1 ? ValueProp.Move : ValueProp.Unpowered;
+        await CreatureCmd.GainBlock(Creature, BanchoCombat.HasKick(CombatState) ? (amount + 1) / 2 : amount, props, null);
     }
 
     private Task Grant<T>(int amount) where T : PowerModel => Give<T>(Creature, amount);

@@ -67,5 +67,6 @@
   "PIPPI_PLAYER.info": "播放和锁定不影响切歌。",
   "PIPPI_PP.liveTip": "第{Round}回合 · 累计失去{Loss}点生命值\nSS：未失去生命值，且在第5回合结束前获胜。\nS：未失去生命值，且在第6回合或之后获胜。\nA：失去1–9点生命值。\nB：失去10–19点生命值。\nC：失去20–29点生命值。\nD：失去至少30点生命值。\n本场战斗打出过 HD 或 FL，SS 变为 SSH，S 变为 SH，基础 pp +5%。\n主动失去生命值也计入，治疗不会抵消。仅预估基础 pp。",
   "PIPPI_PP.trialVote": "再次挑战这场精英？须全队同意。\n{Seats}\n拒绝不消耗本幕机会。",
+  "PIPPI_PP.trialGroup": "席位 {Seats}　常规奖励和基础 pp ×{Multiplier}",
   "PIPPI_PP.trialSeat": "{Seat}P {Name}：常规奖励 ×{Multiplier}，基础 pp ×{Multiplier}"
 }
