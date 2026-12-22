@@ -213,15 +213,43 @@ public static partial class ReplayCheck
                 return;
             }
 
+            if (suite == "light-map-skill-english-r3-bancho")
+            {
+                foreach (var chart in player.Deck.Cards.OfType<BeatmapCard>().ToArray())
+                    await CardPileCmd.RemoveFromDeck(chart, showPreview:false);
+                await CardPileCmd.Add(run.CreateCard<SoundChimera>(player),PileType.Deck);
+                Yes("Map hidden with only Power charts and ordinary cards", !Offer<BanchoMap>());
+                var skill = run.CreateCard<FuriosoMelodia>(player);
+                await CardPileCmd.Add(skill,PileType.Deck);
+                Yes("A Skill with Delete qualifies", Offer<BanchoMap>());
+                await RelicCmd.Obtain<BanchoMap>(player);
+                var text = player.GetRelic<BanchoMap>()!.DynamicDescription.GetFormattedText();
+                Yes("English Map restriction",text.Contains("non-Power"));
+                await Fight();
+                Yes("Only available Skill is copied",State.Hand.Cards.OfType<FuriosoMelodia>().Any(c=>c.DeckVersion==null));
+                Yes("Power not copied",!State.Hand.Cards.OfType<SoundChimera>().Any(c=>c.DeckVersion==null));
+                return;
+            }
+
             if (suite == "light-map-r3-bancho")
             {
+                var galaxy = run.CreateCard<GalaxyCollapse>(player);
+                CardCmd.Upgrade(galaxy);
+                await CardPileCmd.Add(galaxy,PileType.Deck);
                 var template = run.CreateCard<YomiYori>(player);
                 CardCmd.Upgrade(template);
                 await CardPileCmd.Add(template, PileType.Deck);
+                int allowed = player.Deck.Cards.OfType<BeatmapCard>().Count(c=>c.Type is CardType.Attack or CardType.Skill);
+                choices.Ordered.Enqueue(galaxy);
                 choices.Preferred = template;
                 await RelicCmd.Obtain<BanchoStart>(player);
                 await RelicCmd.Obtain<BanchoMap>(player);
+                var mapText = player.GetRelic<BanchoMap>()!.DynamicDescription.GetFormattedText();
+                Yes("Chinese Map description",mapText.Replace("[gold]","").Replace("[/gold]","") ==
+                    "从牌组中选择一张非能力谱面牌，每回合抽牌后，将它的复制牌加入手牌");
                 await Fight();
+                Check("Only Attack and Skill charts in grid",choices.LastPool,allowed);
+                Yes("Upgraded Power skipped, Attack selected",choices.Ordered.Count==1 && choices.Preferred==null);
                 Check("Start 3 + draw 5 + map 1", State.Hand.Cards.Count, 9);
                 Check("No legacy energy", State.Energy, 3);
                 var copy = State.Hand.Cards.OfType<YomiYori>().Single(c => c.DeckVersion == null);

@@ -86,8 +86,24 @@ foreach (int ascension in new[] { 0, 8, 9, 10 })
     }
     Equal(oni.Health,ascension>=8?(light?134:171):(light?124:158),"rattle HP");
     Equal(oni.Opening,(light?13:16)+bonus,"opening");
-    Equal(oni.Roll*oni.Strikes,((light?5:6)+bonus)*(whitecar?4:3),"drum roll");
-    Equal(oni.Goal,3,"three knots");
+    foreach (int seats in new[] { 1, 2, 3, 4 })
+    {
+        var pattern = new RattlePattern(seats);
+        Equal(oni.Roll*oni.Strikes(seats),((light?5:6)+bonus)*((whitecar?4:3)+(seats>=3?1:0)),"drum roll");
+        Equal(pattern.Goal,new[]{3,5,7,9}[seats-1],"party goal");
+        for (ulong seat=1; seat<=(ulong)seats; seat++)
+        {
+            pattern.Tap(seat,DrumSide.Red);
+            pattern.Tap(seat,DrumSide.Blue);
+            pattern.Tap(seat,DrumSide.Red);
+        }
+        Equal(pattern.Hits,3,"two switches per seat leave one knot");
+        pattern.Tap(1,DrumSide.Blue);
+        Equal(pattern.Hits,2,"full party lock");
+        pattern.Reset();
+        Equal(pattern.Hits,2+pattern.Goal,"next cycle restores all knots");
+        Equal(pattern.Next(1)==DrumSide.Either,true,"next cycle clears seat history");
+    }
     var r=new RattlePattern();
     Equal(r.Hits,5,"fresh finish");
     Equal(r.Tap(1,DrumSide.Red),true,"remember first color");

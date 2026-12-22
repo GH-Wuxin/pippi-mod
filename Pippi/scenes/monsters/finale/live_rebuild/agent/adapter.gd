@@ -14,14 +14,12 @@ var total := 1
 var opening := ""
 
 func setup(_species: String) -> void:
-	body.z_index = -17
+	body.live_mic = mic
 	add_child(body)
 	mic.texture = Microphone
 	mic.centered = false
 	mic.offset = Vector2(-108, -37)
 	mic.scale = Vector2.ONE * .305
-	mic.z_index = 13
-	body.add_child(mic)
 
 func set_battle_context(index: int, count: int, _intent: String, _data: PackedInt32Array, _masked: bool) -> void:
 	beat = index
@@ -147,7 +145,6 @@ func _mic_hand(shoulder: Vector2, time: float, p: float, gather: float,
 	wrist += Vector2(-4, 10) * sing
 	body.paint("far_upper","far_upper",shoulder,elbow)
 	body.paint("far_fore","far_fore",elbow,wrist)
-	body.sprites.far_fore.z_index = 9
 	var fist := deg_to_rad(-102 - 16 * sing - 7 * drive + 6 * hit)
 	body.rigid("far_hand","far_fist",wrist,fist,.98)
 	mic.position = wrist + Vector2(-3.7,-15.8).rotated(fist + deg_to_rad(102))

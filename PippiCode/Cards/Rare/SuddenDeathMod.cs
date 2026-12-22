@@ -7,7 +7,7 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class SuddenDeathMod() : PippiModCard(1, CardType.Power, TargetType.Self)
+public sealed class SuddenDeathMod() : PippiModCard(2, CardType.Power, TargetType.Self)
 {
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)

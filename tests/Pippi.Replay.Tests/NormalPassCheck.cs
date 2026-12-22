@@ -194,7 +194,8 @@ public static partial class ReplayCheck
                     var gifts=State.Hand.Cards.OfType<BeatmapCard>().Where(c=>c.IsUpgraded && c.DeckVersion==null).ToArray();
                     Check("Three distinct upgraded chart gifts",gifts.Select(c=>c.Id).Distinct().Count(),3);
                     Yes("Padoru cannot generate itself",gifts.All(c=>c is not Padoru));
-                    Yes("Gifts are locally free",gifts.All(c=>c.EnergyCost.GetWithModifiers(CostModifiers.Local)==0));
+                    Yes("Only common charts",gifts.All(c=>c.Rarity==CardRarity.Common));
+                    Yes("Gifts keep their own costs",gifts.All(c=>c.EnergyCost.GetWithModifiers(CostModifiers.Local)==c.EnergyCost.GetWithModifiers(CostModifiers.None)));
                 }
                 return;
             }

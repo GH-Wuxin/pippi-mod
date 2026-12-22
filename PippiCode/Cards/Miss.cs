@@ -14,7 +14,7 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Miss() : PippiCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class Miss() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     protected override bool IsPlayable => Owner.PlayerCombatState?.Hand.Cards.Any(card => card != this) == true ||
         (Light && IsUpgraded && PileType.Discard.GetPile(Owner).Cards.Count > 0);

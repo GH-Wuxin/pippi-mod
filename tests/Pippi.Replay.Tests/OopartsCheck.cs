@@ -96,7 +96,7 @@ public static partial class ReplayCheck
         }
         await WaitFor(() => ObserveBursts() == 0 && CombatManager.Instance.History.Entries.OfType<CardPlayFinishedEntry>()
             .Any(entry => entry.CardPlay.Card == card), "OOPARTS resolves and retires its bursts");
-        int times = suite.StartsWith("light") ? card.DynamicVars["Times"].IntValue : 0;
+        int times = card.DynamicVars["Times"].IntValue;
         for (int i = 0; i < enemies.Length; i++)
         {
             var enemy = enemies[i];
@@ -123,7 +123,7 @@ public static partial class ReplayCheck
 
         if (!suite.Contains("-stack-")) return;
         await CaptureOopartsFrame("settled", .25);
-        int expected = suite.StartsWith("light") ? 3 : 7;
+        int expected = suite.StartsWith("light") ? 3 : 8;
         await PlayTestCard(player, combat.CreateCard<Ooparts>(player), null);
         await CaptureOopartsFrame("second-application", .45);
         foreach (var enemy in enemies)

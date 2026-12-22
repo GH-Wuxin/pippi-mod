@@ -110,7 +110,7 @@ public static partial class ReplayCheck
 
         private async Task VerifySetlistChain()
         {
-            // Arrange the cards and a durable target. No extra energy, BPM, Combo or powers.
+            // Fund the whole sequence so the test isolates song changes and the discard pile.
             int Hits() => CombatManager.Instance.History.Entries.OfType<DamageReceivedEntry>()
                 .Count(e => e.Dealer == Owner && e.Receiver.Side != Owner.Side);
             foreach (var basicSong in State.DrawPile.Cards.OfType<BeatmapCard>().ToArray())
@@ -122,9 +122,9 @@ public static partial class ReplayCheck
             var tower = await Add<TowerOfHeaven>();
             var love = await Add<MyLove>(PileType.Discard);
             SongTrace("Setlist");
-            Check("Energy without setup grants", State.Energy, 3);
+            await PlayerCmd.SetEnergy(8, player);
             await ManualBalance(opener);
-            Check("Free opener finds the first beatmap", Plays(chimera), 1);
+            Check("Opener finds the first beatmap", Plays(chimera), 1);
             Check("First song does not retrieve My Love", love.Pile?.Type == PileType.Discard ? 1 : 0, 1);
             await ManualBalance(sound);
             await ManualBalance(kiai);
@@ -135,23 +135,59 @@ public static partial class ReplayCheck
             Check("First switch plays Kiai once", Plays(kiai), 2);
             Check("Chimera applies before Kiai", Hits() - hits, 2);
             Check("Hit Sound grants Block for both hits", Owner.Block - block >= 8 ? 1 : 0, 1);
-            Check("My Love returns without playing", love.Pile == State.Hand && Plays(love) == 0 ? 1 : 0, 1);
+            Check("Song change leaves My Love discarded", love.Pile?.Type == PileType.Discard && Plays(love) == 0 ? 1 : 0, 1);
             Check("Kiai can return again", kiai.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
             hits = Hits();
+            await CardPileCmd.Add(love, PileType.Hand);
             await ManualBalance(love);
             SongTrace("My Love");
             Check("Second switch adds the third hit", Hits() - hits, 3);
             Check("My Love cannot return itself from play", love.Pile?.Type == PileType.Discard ? 1 : 0, 1);
+            // Hey Kids, the switch and Combo all draw. Prevent a normal reshuffle
+            // from moving My Love out of the discard pile during the check.
+            for (int i = 0; i < 8; i++) await Add<DefendPippi>(PileType.Draw);
             hits = Hits();
             await ManualBalance(await Add<KyouranHeyKids>());
             // The switching card locked in two prior Chimera bonuses. Its encore starts after the change.
             Check("Third switch gives Kiai four hits and Hey Kids three", Hits() - hits, 7);
             Check("Kiai plays once per switch", Plays(kiai), 4);
-            Check("My Love is ready for a fourth switch", love.Pile == State.Hand ? 1 : 0, 1);
+            Check("Later switch still leaves My Love discarded", love.Pile?.Type == PileType.Discard ? 1 : 0, 1);
         }
 
         private async Task VerifySongLinks(string suite)
         {
+            if (suite.EndsWith("-heatcycle") || suite.EndsWith("-healcycle"))
+            {
+                // Use the same starting deck and resources for both recovery targets.
+                bool heat = suite.EndsWith("-heatcycle");
+                var intro = State.AllCards.OfType<NewBeginnings>().Single();
+                await CardPileCmd.Add(intro, PileType.Hand);
+                var prayer = await Add<YuuakuNoInori>();
+                var next = heat ? await Add<HeatAbnormal>() : await Add<DiscoPrince>();
+                await PlayerCmd.SetEnergy(3, player);
+                if (!heat) await CreatureCmd.SetCurrentHp(Owner, 1);
+                Check("Starting BPM", Bpm, 150);
+                await ManualBalance(prayer);
+                Check("Prayer setup cost", State.Energy, 1);
+                int rounds = 0;
+                for (int i = 0; i < 7; i++)
+                {
+                    if (intro.Pile != State.Hand || !intro.CanPlay()) break;
+                    await ManualBalance(intro);
+                    if (next.Pile != State.Hand || !next.CanPlay()) break;
+                    await ManualBalance(next);
+                    rounds++;
+                    ReportLine($"Pair {rounds}: Energy {State.Energy}, BPM {Bpm}, HP {Owner.CurrentHp}, hand {State.Hand.Cards.Count}");
+                }
+                ReportLine($"Completed {rounds} pairs; Energy {State.Energy}, BPM {Bpm}, HP {Owner.CurrentHp}");
+                Check("Both tracks played and recovered", rounds >= 2 ? 1 : 0, 1);
+                if (!heat)
+                {
+                    Check("Healing cannot repeat indefinitely on starter resources", rounds < 7 ? 1 : 0, 1);
+                    Check("Healing stopped for lack of payment", next.Pile == State.Hand && !next.CanPlay() ? 1 : 0, 1);
+                }
+                return;
+            }
             if (suite.EndsWith("-targets"))
             {
                 SetReviewedCombo(99);

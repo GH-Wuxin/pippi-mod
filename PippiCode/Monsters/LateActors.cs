@@ -143,6 +143,8 @@ public sealed class GemJudgementPower : LateRule
     protected override string RuleIcon=>"chirou";
     private Chirou? Boss=>IsMutable && Owner?.CombatState!=null?Owner.Monster as Chirou:null;
     protected override bool IsVisibleInternal=>!IsMutable || Boss?.LocalNext!=null;
+    public override LocString Title=>Boss?.Missed==true?new("powers",Id.Entry+".missTitle"):base.Title;
+    internal void Refresh()=>InvokeDisplayAmountChanged();
     protected override string SmartDescriptionLocKey=>Id.Entry+(Boss?.LocalNext switch {
         CardType.Attack=>".attack",CardType.Skill=>".skill",_=>".smartDescription"});
     // The same native query is used by the hand and by SpendResources. Never stamp a price on the card.
@@ -161,6 +163,15 @@ public sealed class GemJudgementPower : LateRule
                 if(p.PlayerCombatState?.Hand is {} h)foreach(var card in h.Cards.ToArray())card.InvokeEnergyCostChanged();
         return Task.CompletedTask;
     }
+}
+public sealed class TaikoRollPower : LateRule
+{
+    protected override string RuleIcon=>"taiko";
+    private Taikonator? Boss=>IsMutable?Owner?.Monster as Taikonator:null;
+    protected override bool IsVisibleInternal=>!IsMutable || Boss?.Rolling==true;
+    public override int DisplayAmount=>Boss?.Remaining??0;
+    internal void Refresh()=>InvokeDisplayAmountChanged();
+    protected override IEnumerable<IHoverTip> ExtraHoverTips=>[ManualPlayTip.Create()];
 }
 public sealed class DrumBalloonPower : LateRule
 {

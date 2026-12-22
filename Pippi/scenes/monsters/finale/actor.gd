@@ -64,7 +64,6 @@ func _connect_live_body():
         live_shadow=Node2D.new()
         live_shadow.name="LiveBattleShadow"
         live_shadow.show_behind_parent=true
-        if species=="agent":live_shadow.z_index=-19
         live_shadow.draw.connect(_draw_live_shadow)
         add_child(live_shadow)
     add_child(live_body)

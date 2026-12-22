@@ -85,8 +85,8 @@ internal sealed partial class ChartRules(Player player)
     private readonly HashSet<CardModel> _djGuests = new(ReferenceEqualityComparer.Instance);
     internal bool IsDjGuest(CardModel card) => _djGuests.Contains(card);
     internal int Changes { get; private set; }
-    // Real chart transitions only; relics can also grant synthetic change bonuses.
-    private int _actualSongChanges;
+    private int _turnChanges;
+    private int _wootingSpent;
     private int _cards, _attacks, _bpmPayments, _comboPaid, _comboBase, _heat, _doubleBlock;
     private int _extraHits, _doubleTime;
     private int PendingAttackHits => NextExtraHits + (Light ? 0 : _normalChimeraHits);
@@ -119,6 +119,7 @@ internal sealed partial class ChartRules(Player player)
         _previousPlay = null;
         SetQuaver(false);
         if (!Light || clearedChimera) RefreshNormalPreviews();
+        _turnChanges = 0;
         _cards = _attacks = _bpmPayments = _comboPaid = NextExtraHits = _doubleTime = 0;
         _bigNote = _magnetUsed = false;
         _drewOtherChartThisTurn = _drawingOtherChart = false;
@@ -214,6 +215,17 @@ internal sealed partial class ChartRules(Player player)
         if (charged > 0) await PowerCmd.ModifyAmount(ctx, bpm, -charged, Self, card);
         // A payment against FREEDOM DiVE's floor still triggers spend effects exactly once.
         _bpmPayments++;
+        if (Light && player.GetRelic<WootingKeyboard>() is { IsMelted: false } keyboard)
+        {
+            _wootingSpent += amount;
+            if (_wootingSpent >= 120)
+            {
+                int energy = _wootingSpent / 120;
+                _wootingSpent %= 120;
+                keyboard.Flash();
+                await PlayerCmd.GainEnergy(energy, player);
+            }
+        }
         RefreshLightPreviews();
         if (HasGift<Tuning>())
         {
@@ -236,7 +248,6 @@ internal sealed partial class ChartRules(Player player)
         if (!play.IsFirstInSeries) return payments.ComboPaid > 0;
         if (amount <= 0 || Fight.Combo < amount || await Fight.LoseCombo(Self, amount) != amount) return false;
         payments.ComboPaid = amount;
-        if (!Light && Amount<VibroPower>() is > 0 and var stacks) await Tempo(ctx, play.Card, amount * stacks);
         if (HasGift<Tuning>())
         {
             player.GetRelic<Tuning>()!.Flash();
@@ -249,12 +260,12 @@ internal sealed partial class ChartRules(Player player)
 
     internal bool IsChanging(CardModel card) => _song != null && _song != card.GetType() && !IsDjGuest(card);
 
-    private int ResolvedZenithfallHits(OperationZenithfall card) => card.LightHits(_actualSongChanges);
+    private int ResolvedZenithfallHits(OperationZenithfall card) => card.LightHits(_turnChanges);
 
     internal int PreviewZenithfallHits(OperationZenithfall card)
     {
-        int upcomingChange = IsChanging(card) ? 1 : 0;
-        return PreviewHitCount(card, card.LightHits(_actualSongChanges + upcomingChange));
+        int upcomingChange = WillChangeSong(card) ? 1 : 0;
+        return PreviewHitCount(card, card.LightHits(_turnChanges + upcomingChange));
     }
 
     internal async Task OpenSong(PlayerChoiceContext ctx, CardPlay play)
@@ -266,18 +277,13 @@ internal sealed partial class ChartRules(Player player)
         {
             _song = song;
             if (!Light) RefreshNormalPreviews();
-            if (Light)
-            {
-                if (actualChange) _actualSongChanges++;
-                // Starting the first song also affects what the held card will do.
-                RefreshLightPreviews();
-            }
+            if (Light) RefreshLightPreviews();
         }
         // A guest still counts as a Beatmap played, e.g. for Rest Slider.
         bool first = _heard.Add(song);
         Info(play).Changed = changed;
         if (Light && !_drewOtherChartThisTurn && !_drawingOtherChart && play.IsLastInSeries)
-            Info(play).DrawOtherSong = Peppy.Active(player) || player.GetRelic<OsuStable>() is { IsMelted: false };
+            Info(play).DrawOtherSong = Peppy.Active(player);
         if (changed) await TriggerSongChange(ctx,play);
         if (!Light && actualChange && Live)
         {
@@ -290,10 +296,12 @@ internal sealed partial class ChartRules(Player player)
                 await Tempo(ctx, play.Card, 25);
             }
         }
-        if (Amount<SliderEncorePower>() is > 0 and var layers)
+        if (Light && Live)
         {
-            await BonusBlock(layers * 4);
-            if (first) await PlayerCmd.GainEnergy(layers, player);
+            await BonusBlock(Amount<SliderEncorePower>());
+            for (int i = 0; i < Amount<PrayerPower>() && Live && Hand.Count < LightHandLimit.For(player); i++)
+                if (await Recover(_ => true) != null)
+                    PippiCardFolio.Echo(Self, "yuuaku_no_inori");
         }
     }
 
@@ -311,6 +319,7 @@ internal sealed partial class ChartRules(Player player)
         if (note.Alternates) player.GetRelic<DonKat>()?.Flash();
         if (HasGift<Kiai>()) await player.GetRelic<Kiai>()!.Changed();
         Changes++;
+        if (Light) _turnChanges++;
         BeatmapCue.ShowChangeCount(player, Combat, Changes);
         _changedThisTurn = true;
         if (Light && player.GetRelic<Headphones>() is { IsMelted: false } headphones)
@@ -325,7 +334,12 @@ internal sealed partial class ChartRules(Player player)
         }
         if (Light)
         {
-            await BonusBlock(2);
+            await BonusBlock(1);
+            if (player.GetRelic<OsuStable>() is { IsMelted: false } stable && !Peppy.Active(player))
+            {
+                stable.Flash();
+                await Pulse(ctx, 2);
+            }
             PippiCardFolio.Echo(Self,"song_change");
             foreach (var card in Hand.OfType<AngeDuBlancPur>().ToArray())
             {
@@ -337,7 +351,10 @@ internal sealed partial class ChartRules(Player player)
         if (Amount<GapChordPower>() is > 0 and var hit)
         {
             PippiCardFolio.Echo(Self,"ai_no_sukima");
-            await Pulse(ctx, hit);
+            if (!Light) await Pulse(ctx, hit);
+            else if (Live && Combat.HittableEnemies.Count > 0 &&
+                player.RunState.Rng.CombatTargets.NextItem(Combat.HittableEnemies) is { } victim)
+                await CreatureCmd.Damage(ctx, victim, hit, ValueProp.Unpowered, Self);
         }
         if (Amount<ChimeraPower>() is > 0 and var echo)
         {
@@ -353,7 +370,6 @@ internal sealed partial class ChartRules(Player player)
         {
             // Resolve attack encores before recovering skills.
             await NormalAuto(ctx, play, Pile(PileType.Exhaust).Cards.OfType<KiaiTime>(), PileType.Exhaust);
-            await NormalRecoverAll(PileType.Discard, c => c is MyLove);
         }
         if (!Light && Amount<PrayerPower>() > 0)
         {
@@ -367,8 +383,6 @@ internal sealed partial class ChartRules(Player player)
             }
             if (last.Length > 0) PippiCardFolio.Echo(Self,"yuuaku_no_inori");
         }
-        else for (int i = 0; i < Amount<PrayerPower>() && Live; i++)
-            if (await Recover(c => c.Type is not (CardType.Status or CardType.Curse)) != null) PippiCardFolio.Echo(Self,"yuuaku_no_inori");
         int draw = Self.Powers.OfType<SupporterPower>().Count();
         if (Light && draw > 0 && Live) await CardPileCmd.Draw(ctx, draw, player);
     }

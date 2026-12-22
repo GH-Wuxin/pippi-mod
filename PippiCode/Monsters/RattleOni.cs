@@ -55,9 +55,11 @@ public sealed class RattleOni : RhythmMonster
     public override int MinInitialHp => Drum.Health;
     public override float DeathAnimLengthOverride => 1.13f;
     internal RattlePattern Beat {get;private set;}=new();
+    private int RollHits => Drum.Strikes(Beat.Players);
     protected override void DeepCloneFields(){base.DeepCloneFields();Beat=new();}
     public override async Task AfterAddedToRoom()
     {
+        Beat = new(CombatState.Players.Count);
         await base.AfterAddedToRoom();
         await PowerCmd.Apply<AlternatingBeatsPower>(Context(),Creature,1,Creature,null);
         Sync(Stage);
@@ -67,7 +69,7 @@ public sealed class RattleOni : RhythmMonster
         if(stage==null || !stage.IsInsideTree() || Creature.CombatState==null)return;
         ulong id=LocalContext.GetMe(CombatState)?.NetId??0;
         bool masked=FlashlightDisplay.MaskIntent(Creature);
-        stage.Call("pattern",Beat.Left,Drum.Goal,(int)Beat.Next(id),Beat.Tangled,masked,0,false);
+        stage.Call("pattern",Beat.Left,Beat.Goal,(int)Beat.Next(id),Beat.Tangled,masked,0,false);
     }
     public override async Task BeforeCardPlayed(CardPlay play)
     {
@@ -82,14 +84,14 @@ public sealed class RattleOni : RhythmMonster
     {
         var first=new MoveState(Opening,t=>Attack(t,"opening",Drum.Opening),One(Drum.Opening));
         var roll=new MoveState(Roll,async t=>{
-            await Attack(t,"roll_red",Drum.Roll,Drum.Strikes,i=>i%2==0?"roll_red":"roll_blue");
+            await Attack(t,"roll_red",Drum.Roll,RollHits,i=>i%2==0?"roll_red":"roll_blue");
             if(Creature.IsAlive)
                 await CardPileCmd.AddToCombatAndPreview<Dazed>(t.Where(c=>c.IsAlive),PileType.Draw,Drum.Dazed,null,CardPilePosition.Top);
-        },Many(Drum.Roll,()=>Drum.Strikes),new StatusIntent(Drum.Dazed));
+        },Many(Drum.Roll,()=>RollHits),new StatusIntent(Drum.Dazed));
         var finish=new MoveState(Finish,async t=>{
             await Attack(t,Beat.Tangled?"muffle":"thunder",Drum.Roll,Beat.Hits);
             if(Creature.IsAlive)await Gesture("unwind",[],()=>{
-                Beat=new(); Sync(Stage); return Task.CompletedTask;
+                Beat.Reset(); Sync(Stage); return Task.CompletedTask;
             });
         },Many(Drum.Roll,()=>Beat.Hits));
         var echo=new MoveState("EXTRA_MOVE",t=>Attack(t,"opening",Drum.Opening),One(Drum.Opening));

@@ -30,7 +30,8 @@ public abstract class PpyPhasePower : PippiPower
 public sealed class PpyLifePower : PpyPhasePower
 {
     protected override string IconFile => "ready";
-    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
+    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" :
+        IsMutable && Owner?.Monster is Ppy { LightBoss: true } ? Id.Entry + ".description.light" : base.SmartDescriptionLocKey;
     private Ppy Boss => (Ppy)Owner.Monster!;
 
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
@@ -304,7 +305,7 @@ public sealed class PpyBanPower : PpyPhasePower
 public sealed class PpySpinnerPower : PpyPhasePower
 {
     protected override string IconFile => "spin";
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0), new DynamicVar("Laps", 0), new DynamicVar("Heal", 0)];
     private Ppy? Boss => IsMutable ? Owner?.Monster as Ppy : null;
     public override int DisplayAmount => Boss?.SpinLeft ?? 0;
     protected override string SmartDescriptionLocKey
@@ -313,6 +314,12 @@ public sealed class PpySpinnerPower : PpyPhasePower
         {
             if (Boss is not { IsSpinning:true } boss) return Id.Entry + ".description";
             DynamicVars["Left"].BaseValue = boss.SpinLeft;
+            if (boss.LightBoss)
+            {
+                DynamicVars["Laps"].BaseValue = boss.SpinCircles;
+                DynamicVars["Heal"].BaseValue = boss.SpinHeal;
+                return Id.Entry + ".smartDescription.light";
+            }
             return boss.SpinCircles >= 3 ? Id.Entry + ".attack" : base.SmartDescriptionLocKey;
         }
     }

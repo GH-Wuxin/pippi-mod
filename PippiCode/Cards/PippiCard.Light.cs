@@ -32,10 +32,10 @@ public abstract partial class PippiCard
     public override CardRarity Rarity => !Light ? base.Rarity : this switch
     {
         SidetrackedDay or CycleHit or SaveMe => CardRarity.Common,
-        WaitForApproach or KiaiTime => CardRarity.Uncommon,
+        WaitForApproach or KiaiTime or DiscoPrince => CardRarity.Uncommon,
         MyLove or SpeedChange or PenDefense or BreakSection => CardRarity.Uncommon,
         CrossScreen or FullScreenJump or TouchDeviceMod or SpunOutMod => CardRarity.Uncommon,
-        BoxSelect or EzPower or KeySequence or RestSlider => CardRarity.Rare,
+        BoxSelect or EzPower or KeySequence or RestSlider or SoundChimera => CardRarity.Rare,
         _ => base.Rarity
     };
 
@@ -52,8 +52,8 @@ public abstract partial class PippiCard
         BassdropFreaks or Gumbarlzo or Mmmmmmm or ImageMaterial => [BeatmapCard.Beatmap],
         AiNoSukima or SoundChimera or Ooparts or ThroughTheFireAndFlames => [BeatmapCard.Beatmap],
         OperationZenithfall or YuuakuNoInori or FreedomDive => [BeatmapCard.Beatmap],
-        KyuKurarin or Padoru or Down or NoTitle => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
-        HeatAbnormal => [BeatmapCard.Beatmap, Delete],
+        KyuKurarin or Padoru or Down => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        NoTitle or HeatAbnormal or DiscoPrince => [BeatmapCard.Beatmap, Delete],
         TrueDjMag or GenryuuKaiko or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         DaidaiGenome or Tsukinami or CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         SaveMe or AngeDuBlancPur => [BeatmapCard.Beatmap, CardKeyword.Retain],
@@ -69,8 +69,8 @@ public abstract partial class PippiCard
         FarmPp or SnapStop or Accelerando or OffBeat => [],
         FollowPoints or DoubleNote or SliderTick or HighAr => [],
         SpeedChange or PenDefense or BreakSection or Bookmark => [],
-        SalvageCombo => [CardKeyword.Exhaust],
-        Doubletap or SkipIntro or SightRead => [],
+        SalvageCombo => [Delete],
+        Vibro or Doubletap or SkipIntro or SightRead => [],
         OffsetShift or ScorePush or MapEditor or FingerSwitch => [],
         PenPry or SideToSide or AimLock or Fingerlock => [],
         CrossScreen or Reupload or FullScreenJump or ComboX2 => [],
@@ -83,7 +83,6 @@ public abstract partial class PippiCard
         PerfectMod or SeeYouNextTime => [BaseLib.Cards.BaseLibKeywords.Purge],
         SuddenDeathMod or ModForm => [],
         WaitForApproach or SliderTail => [CardKeyword.Retain],
-        DiscoPrince => [BeatmapCard.Beatmap, CardKeyword.Exhaust, CardKeyword.Retain],
         TheUnforgiving => [BeatmapCard.Beatmap, CardKeyword.Retain, Delete],
         FuriosoMelodia => [BeatmapCard.Beatmap, Delete],
         BlueZenith => StandardKeywords,
@@ -109,7 +108,7 @@ public abstract partial class PippiCard
     private static readonly AccessTools.FieldRef<CardModel, HashSet<CardKeyword>> ExternalKeywords =
         AccessTools.FieldRefAccess<CardModel, HashSet<CardKeyword>>("_keywordsAddedFromOutside");
 
-    protected void RemovePrintedKeyword(CardKeyword keyword)
+    protected internal void RemovePrintedKeyword(CardKeyword keyword)
     {
         if (!ExternalKeywords(this).Contains(keyword))
             RemoveKeyword(keyword);

@@ -24,6 +24,11 @@ const BONE_CHAINS={
 	"far_upper":"jacket","far_fore":"far_upper","far_hand":"far_fore",
 	"front_thigh":"", "front_shin":"front_thigh","front_shoe":"front_shin",
 	"rear_thigh":"","rear_shin":"rear_thigh","rear_shoe":"rear_shin"}
+# In combat use sibling draw order at the monster's own Z. Negative Z puts
+# limbs behind the arena, positive Z can put them above intents and cards.
+const LIVE_ORDER = ["rear_thigh","rear_shoe","rear_shin","front_thigh","front_shoe","front_shin",
+	"far_upper","jacket","near_upper","far_fore","near_fore","near_hand","neck","face","mic","far_hand"]
+var live_mic: Sprite2D
 var skeleton:=Skeleton2D.new()
 var bones:Dictionary={}
 var sprites:Dictionary={}
@@ -40,9 +45,12 @@ func _ready():
 	for id in ["face_live", "face_down"]:
 		_faces[id] = _cutout(id)
 	skeleton.name="Bones";add_child(skeleton)
-	for key in BONE_CHAINS:
+	for key in (LIVE_ORDER if live_mic else BONE_CHAINS.keys()):
+		if key == "mic":
+			skeleton.add_child(live_mic)
+			continue
 		var joint:=Bone2D.new();joint.name=key;joint.rest=Transform2D.IDENTITY
-		var parent_name:String=BONE_CHAINS[key]
+		var parent_name:String="" if live_mic else BONE_CHAINS[key]
 		joint.set_autocalculate_length_and_angle(false);joint.length=20.
 		var owner:Node=skeleton if parent_name=="" else bones[parent_name]
 		owner.add_child(joint);bones[key]=joint
@@ -65,7 +73,7 @@ func _setup_palm() -> void:
 	open_palm.uv = path
 	open_palm.rotation = direction - (Vector2(952,658)-pin).angle()
 	open_palm.scale = Vector2.ONE * (.314 / float(hand.width_scale))
-	open_palm.z_index = hand.z
+	open_palm.z_index = 0 if live_mic else hand.z
 	bones.near_hand.add_child(open_palm)
 	open_palm.hide()
 
@@ -180,7 +188,7 @@ func paint(slot:String,which:String,a:Vector2,b:Vector2,width_scale:float=1.):
 	elif slot == "face" and which != _expression:
 		_expression = which
 		_set_cutout(ink, which, _faces[which])
-	ink.z_index = d.z
+	ink.z_index = 0 if live_mic else d.z
 	var local_pose := Transform2D(tx,ty,a)
 	if entry_blend < 1.0 and entry_pose.has(slot):
 		local_pose = entry_pose[slot].interpolate_with(local_pose,entry_blend)

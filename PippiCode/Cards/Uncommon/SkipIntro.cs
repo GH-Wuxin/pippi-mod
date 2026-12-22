@@ -14,7 +14,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class SkipIntro() : PippiCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class SkipIntro() : PippiCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 

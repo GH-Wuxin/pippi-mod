@@ -58,6 +58,7 @@ var _spinning := false
 var _wheel_time := 0.0
 var _angle := 0.0
 var _circles := 0
+var _light_spin := false
 var _bank := -1
 var _tick := -10.0
 var _blink := -10.0
@@ -512,8 +513,10 @@ func send(effect: String,target: Vector2,index: int,source: Vector2) -> void:
 
 func cue(which: String,count: int) -> void:
 	match which:
+		"spin_light":
+			_light_spin = true
 		"spin_tick":
-			_circles = clampi(count,0,4)
+			_circles = maxi(count,0)
 			_tick = _clock
 			_mark("pop",.34,AXIS+Vector2(0,-1),AXIS,GOLD,0,1)
 		"spin_bank":
@@ -902,17 +905,19 @@ func _wheel_field(a: float) -> void:
 	for j in range(48):
 		var dir := Vector2.from_angle(j*TAU/48+_angle*.18)
 		_ln(p+dir*(r-12),p+dir*(r-(22 if j%4==0 else 16)),PAPER,2.2 if j%4==0 else 1.3,a*.48)
-	for j in range(4):
-		var theta := -PI/2.0+PI*.5*j
-		var c := SKY if j<2 else (GOLD if j==2 else ROSE)
+	var segments := 10 if _light_spin else 4
+	var step := TAU/segments
+	for j in range(segments):
+		var theta := -PI/2.0+step*j
+		var c := col if _light_spin else (SKY if j<2 else (GOLD if j==2 else ROSE))
 		var filled := j<_circles
 		var bright: float = .96 if filled else .19
 		var gap := .065 if j%2==0 else .027
 		var gap_out := .065 if j%2==1 else .027
-		_arc(p,r-5,theta+gap,theta+PI*.5-gap_out,c,9.0,a*bright)
+		_arc(p,r-5,theta+gap,theta+step-gap_out,c,9.0,a*bright)
 		if filled:
-			_arc(p,r-5,theta+gap,theta+PI*.5-gap_out,PAPER,2.0,a*.76)
-		var mid := p+Vector2.from_angle(theta+PI*.25)*(r-5)
+			_arc(p,r-5,theta+gap,theta+step-gap_out,PAPER,2.0,a*.76)
+		var mid := p+Vector2.from_angle(theta+step*.5)*(r-5)
 		_disc(mid,5.5,PAPER,a*(.96 if filled else .28))
 	for j in range(3):
 		var phi := _angle+j*TAU/3
@@ -932,6 +937,7 @@ func _wheel_field(a: float) -> void:
 	_txt("SPIN",p+Vector2(0,24),17,col,a,true)
 	if shine>.01:
 		_ring(p,r*(1.0+.30*(1.0-shine)),col,2.5,shine*a)
+	if _light_spin: return
 	for slot in range(2):
 		var marker := p+Vector2.from_angle((slot+2.5)*PI*.5-PI/2.0)*(r-5)
 		_disc(marker,12,INK,a)

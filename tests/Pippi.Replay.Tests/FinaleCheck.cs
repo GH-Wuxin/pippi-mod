@@ -449,12 +449,137 @@ public static partial class ReplayCheck
                     await Card<StrikePippi>(b);
                     await WaitFor(()=>!CombatManager.Instance.IsInProgress,"fourth defeat");
                     return;
+                case "airprice":
+                {
+                    b = await Enter<OffsetFight>(id);
+                    var piles = player.PlayerCombatState!;
+                    await CreatureCmd.SetMaxHp(b, 1800);
+                    await CreatureCmd.Heal(b, 1800);
+                    var air = await AddHand<CantDefeatAirman>();
+                    async Task FillTo(int n)
+                    {
+                        while (piles.Hand.Cards.Count > n)
+                            await CardPileCmd.Add(piles.Hand.Cards.First(c => c != air), PileType.Discard);
+                        while (piles.Hand.Cards.Count < n) await AddHand<DefendPippi>();
+                        await Pause(.12);
+                    }
+                    await FillTo(7);
+                    await RelicCmd.Obtain<Pippi.PippiCode.Ancients.FullPlatter>(player);
+                    await PlayerCmd.SetEnergy(0, player);
+                    Check("7 cards still cost 1", Price(air), 1);
+                    Yes("7 cards cannot start at zero energy", !air.CanPlay());
+                    Check("damage per hit", air.DynamicVars.Damage.IntValue, T(6,10));
+                    await FillTo(8);
+                    Check("8 cards respect mode discount", Price(air), T(0,1));
+                    if (!light) await PlayerCmd.SetEnergy(1,player);
+                    Yes("first play allowed",air.CanPlay());
+                    await Card<CantDefeatAirman>(b);
+                    Yes("survivor sends Airman to top", piles.DrawPile.Cards.FirstOrDefault()==air);
+                    Yes("cannot immediately replay Airman", !piles.Hand.Cards.Contains(air));
+                    await FillTo(7);
+                    await CardPileCmd.Draw(ctx, 1, player);
+                    Yes("draw retrieves the exact card", air.Pile==piles.Hand);
+                    CardCmd.Upgrade(air);
+                    Check("upgraded damage per hit", air.DynamicVars.Damage.IntValue, T(8,14));
+                    air.BaseReplayCount=1;
+                    await Card<CantDefeatAirman>(b);
+                    Yes("replay moves once on final hit",piles.DrawPile.Cards.First()==air && piles.DrawPile.Cards.Count(c=>c==air)==1);
+                    await FillTo(6);
+                    await CardPileCmd.Draw(ctx, 1, player);
+                    air.BaseReplayCount=0;
+                    air.AddKeyword(CardKeyword.Exhaust);
+                    await Card<CantDefeatAirman>(b);
+                    Yes("an external Exhaust still wins",air.Pile==piles.ExhaustPile);
+                    break;
+                }
+                case "commandfx":
+                {
+                    var permanent = run.CreateCard<BlueZenith>(player);
+                    await CardPileCmd.Add(permanent,PileType.Deck);
+                    b=await Enter<OffsetFight>(id);
+                    Engine.TimeScale=1;
+                    var state=player.PlayerCombatState!;
+                    var power=state.AllCards.OfType<BlueZenith>().Single(x=>x.DeckVersion==permanent);
+                    if(power.Pile!=state.Hand)await CardPileCmd.Add(power,PileType.Hand);
+                    var hud=NCombatRoom.Instance!.Ui;
+                    int deckSize=player.Deck.Cards.Count;
+                    int red=0, gold=0, images=0, marks=0;
+                    var inspected=new HashSet<ulong>();
+                    void Capture()
+                    {
+                        var fx=hud.GetNodeOrNull<Node2D>("PippiSongDelete");
+                        if(fx==null||!fx.HasMethod("sample")||fx.Get("elapsed").AsDouble()<.203||
+                            !inspected.Add(fx.GetInstanceId()))return;
+                        bool purge=fx.Get("is_purge").AsBool();
+                        if(purge)gold++;else red++;
+                        if(fx.Get("deck_lock").AsGodotObject()!=null)marks++;
+                        string caption=fx.Get("card_title").AsString();
+                        ReportLine($"COMMAND {caption} purge={purge} deck={player.Deck.Cards.Count}");
+                        Yes("live title",caption==(purge ? power.Title : ModelDb.Card<NoFailMod>().Title));
+                        if(DisplayServer.GetName()=="headless" || !flags.Contains("proof"))return;
+                        foreach (var face in tree.Root.FindChildren("*","",true,false)
+                            .OfType<MegaCrit.Sts2.Core.Nodes.Cards.NCard>()
+                            .Where(n=>n.Model is BlueZenith && n.GetViewport()==tree.Root))
+                            ReportLine($"POWER VIEW {face.GetPath()} visible={face.IsVisibleInTree()} pos={face.GlobalPosition} scale={face.Scale}");
+                        RenderingServer.ForceDraw(false,1.0/60);
+                        using var frame=tree.Root.GetTexture().GetImage();
+                        if(frame.SavePng(Path.Combine(Path.GetDirectoryName(Report!)!,purge?"deck.png":"delete.png"))==Error.Ok)images++;
+                    }
+                    tree.ProcessFrame+=Capture;
+                    try
+                    {
+                        var single=await AddHand<NoFailMod>();
+                        single.BaseReplayCount=1;
+                        await Card<NoFailMod>();
+                        await Pause(.8);
+                        Check("one command per replay series",red,1);
+                        Yes("Delete skips Exhaust",single.Pile==null && !state.ExhaustPile.Cards.Contains(single));
+                        Check("Delete leaves deck intact",player.Deck.Cards.Count,deckSize);
+                        var fightType=ModType("Character.PippiFight");
+                        var fightState=AccessTools.Method(fightType,"For").Invoke(null,[me]);
+                        AccessTools.Property(fightType,"Combo").SetValue(fightState,1200);
+                        await Card<BlueZenith>();
+                        await Pause(1);
+                        Check("one permanent command",gold,1);
+                        Check("deck count highlighted once",marks,1);
+                        Yes("exact original gone",!player.Deck.Cards.Contains(permanent));
+                        Check("one original removed",player.Deck.Cards.Count,deckSize-1);
+                        var temporary=await AddHand<BlueZenith>();
+                        await Card<BlueZenith>();
+                        await Pause(1);
+                        Yes("temporary power resolved",temporary.Pile==null);
+                        Check("temporary card does not touch deck",player.Deck.Cards.Count,deckSize-1);
+                        Check("no false positive",gold+red,2);
+                        Yes("command cleaned up",hud.GetNodeOrNull<Node>("PippiSongDelete")==null);
+                        if(flags.Contains("proof")) Check("captured both commands",images,2);
+                    }
+                    finally { tree.ProcessFrame-=Capture; Engine.TimeScale=6; }
+                    break;
+                }
+                case "timingtitle":
+                {
+                    b=await Enter<PpyEncounter>(id);
+                    var timing=b.GetPower<PpyTimingPower>()!;
+                    var tip=timing.HoverTips.OfType<MegaCrit.Sts2.Core.HoverTips.HoverTip>().First();
+                    ReportLine("TIMING "+tip.Title+" "+tip.Description);
+                    Yes("plain timing title",tip.Title=="300");
+                    Yes("timing body retains bonus",tip.Description.Contains("20%")&&!tip.Description.Contains("{Beat}"));
+                    return;
+                }
                 case "deletefx":
                     b=await Enter<OffsetFight>(id);
                     var ui=NCombatRoom.Instance!.Ui;
                     var song=await AddHand<TheUnforgiving>();
                     song.BaseReplayCount=1;
-                    int presentations=0;
+                    int presentations=0, shown=0;
+                    double lastTick=0, largestStep=0;
+                    void SampleSong(){
+                        if(ui.GetNodeOrNull<Node>("PippiSongDelete") is not { } fx) return;
+                        double now = fx.Get("elapsed").AsDouble();
+                        largestStep = Math.Max(largestStep, now - lastTick);
+                        lastTick = now;
+                        shown++;
+                    }
                     string[] list=[];
                     void Observe(Node view){
                         if(view.Name!="PippiSongDelete")return;
@@ -466,18 +591,26 @@ public static partial class ReplayCheck
                         }).CallDeferred();
                     }
                     ui.ChildEnteredTree+=Observe;
+                    tree.ProcessFrame+=SampleSong;
                     try {
                         await CardCmd.Exhaust(ctx,await AddHand<DefendPippi>());
                         Check("ordinary exhaust has no delete",presentations,0);
                         await Card<TheUnforgiving>();
-                        await Pause(1.3);
+                        // The test client accelerates the game clock. Bound visual cleanup
+                        // in real time and count the frames actually presented.
+                        ulong deadline = Time.GetTicksMsec() + 3000;
+                        while (Time.GetTicksMsec() < deadline && (presentations == 0 || ui.GetNodeOrNull<Node>("PippiSongDelete") != null))
+                            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                        ReportLine($"SONG FX shown={shown} elapsed={lastTick:F3} step={largestStep:F3}");
+                        Yes("Visible through the last cue",shown >= 20 && lastTick >= .98);
+                        Yes("No stall consumes the animation",largestStep <= .051);
                         Check("one deletion",presentations,1);
                         Check("distinct songs",list.Distinct().Count(),3);
                         Yes("own track",list.FirstOrDefault()?.Contains("unforgiving",StringComparison.OrdinalIgnoreCase)==true);
-                        Yes("correct result",light?song.Pile==null:song.Pile?.Type==PileType.Exhaust);
+                        Yes("deleted in either mode",song.Pile==null);
                         Yes("removed overlay",ui.GetNodeOrNull<Node>("PippiSongDelete")==null);
                         await WaitFor(()=>player.PlayerCombatState?.Phase==PlayerTurnPhase.Play,"after end turn");
-                    } finally {ui.ChildEnteredTree-=Observe;}
+                    } finally {ui.ChildEnteredTree-=Observe; tree.ProcessFrame-=SampleSong;}
                     break;
                 case "menufield":
                 {
@@ -602,7 +735,22 @@ public static partial class ReplayCheck
                     await Turn("BOW");await Turn("THREE");await Turn("THREE_MORE");await Turn("SEVEN");await Turn("LAST");
                     Check("kept previous strength",b.GetPowerAmount<StrengthPower>(),2*T(2,3));break;
                 case "agentnew":
-                    b=await Enter<AgentsFight>(id);await Turn("POINT");await Turn("DANCE");
+                    b=await Enter<AgentsFight>(id);
+                    var rig=Body(b).Get("live_body").As<Node2D>();
+                    var pieces=rig.FindChildren("*","Node2D",true,false).OfType<Node2D>()
+                        .Where(n=>n is Sprite2D or Polygon2D).ToArray();
+                    Check("agent live cutouts, open palm and mic",pieces.Length,17);
+                    Yes("agent on combat plane",rig.IsVisibleInTree() && rig.ZIndex==0 &&
+                        rig.FindChildren("*","Node2D",true,false).OfType<Node2D>().All(n=>n.ZIndex==0));
+                    Check("agent visible cutouts",pieces.Count(n=>n.IsVisibleInTree()),16);
+                    if (DisplayServer.GetName()!="headless")
+                    {
+                        await tree.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                        using var shot=tree.Root.GetTexture().GetImage();
+                        var folder=System.IO.Path.GetDirectoryName(System.Environment.GetEnvironmentVariable("PIPPI_REPLAY_REPORT"))!;
+                        Yes("agent screenshot",shot.SavePng(System.IO.Path.Combine(folder,"agent.png"))==Error.Ok);
+                    }
+                    await Turn("POINT");await Turn("DANCE");
                     for(int i=0;i<(white?4:3);i++)await Card<DefendPippi>();
                     Check("pose lit",Body(b).Get("values").AsInt32Array()[1],white?4:3);
                     var chaseUI=NCombatRoom.Instance!.Ui.Hand;
@@ -622,7 +770,8 @@ public static partial class ReplayCheck
                     b=await Enter<ChirouFight>(id);await Turn("DON");await Turn("RIM");await Turn("CUT");
                     var gems=Body(b).Get("values").AsInt32Array();
                     await CreatureCmd.SetCurrentHp(b,b.MaxHp/2);
-                    Check("locked gems",Body(b).Get("values").AsInt32Array()[0],white?4:3);
+                    Check("locked gems",Body(b).Get("values").AsInt32Array()[0],white||light?4:3);
+                    if(light && !white)Check("first cut block",b.Block,50);
                     var attackA=await AddHand<StrikePippi>();var attackB=await AddHand<StrikePippi>();
                     var defense=await AddHand<DefendPippi>();
                     Check("two attacks at zero",Price(attackA)+Price(attackB),0);
@@ -640,10 +789,62 @@ public static partial class ReplayCheck
                     for(int i=2;i<gems[0];i++)
                         if((gems[3]&(1<<i))==0)await Card<StrikePippi>(b);else await Card<DefendPippi>();
                     Yes("gems removed",!b.HasPower<GemJudgementPower>());
+                    if(light && !white)Check("mistake still counts after all notes",b.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().GetTotalDamage([me],b),56);
                     await Turn("FACET");Check("no facet growth",b.GetPowerAmount<StrengthPower>(),0);
+                    if(light && !white){
+                        Check("no healing after a mistake",b.CurrentHp,b.MaxHp/2);
+                        Check("Vigor spent on big note",b.GetPowerAmount<VigorPower>(),0);
+                    }
                     await Turn("DON");await Turn("RIM");await Turn("CUT");
-                    Check("second chart",Body(b).Get("values").AsInt32Array()[0],white?5:4);
-                    await Card<StrikePippi>(b);await Turn("FACET");break;
+                    Check("second chart",Body(b).Get("values").AsInt32Array()[0],white||light?5:4);
+                    if(light && !white){
+                        Check("second cut block",b.Block,100);
+                        await Card<DefendPippi>();
+                        Check("unfinished chart",b.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().GetTotalDamage([me],b),68);
+                    }
+                    else await Card<StrikePippi>(b);
+                    await Turn("FACET");break;
+                case "gemclear":
+                    b=await Enter<ChirouFight>(id);
+                    await CreatureCmd.SetCurrentHp(b,b.MaxHp-40);
+                    await Turn("DON");await Turn("RIM");await Turn("CUT");
+                    await Card<StrikePippi>(b);await Card<DefendPippi>();
+                    await Card<StrikePippi>(b);await Card<StrikePippi>(b);
+                    await Card<DefendPippi>();
+                    Check("perfect chart and extra play",b.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().GetTotalDamage([me],b),48);
+                    int hpBeforeNote=b.CurrentHp;
+                    await Turn("FACET");
+                    Check("perfect heals once",b.CurrentHp,hpBeforeNote+30);
+                    break;
+                case "rollnew":
+                    b=await Enter<TaikoFinalFight>(id);
+                    Yes("no drumroll on pair",!b.HasPower<TaikoRollPower>());
+                    await Turn("PAIR");
+                    int StrikesSoFar()=>CombatManager.Instance.History.Entries.OfType<DamageReceivedEntry>().Count(e=>e.Receiver==me && e.Dealer==b);
+                    int prior=StrikesSoFar();
+                    Check("five hits available",b.GetPower<TaikoRollPower>()!.DisplayAmount,5);
+                    await CardCmd.AutoPlay(ctx,await AddHand<DefendPippi>(),null);
+                    Check("autoplay ignored",StrikesSoFar(),prior);
+                    for(int j=1;j<=2;j++){
+                        await Card<DefendPippi>();
+                        Check("one early hit per play",StrikesSoFar(),prior+j);
+                        Check("remaining roll",b.GetPower<TaikoRollPower>()!.DisplayAmount,5-j);
+                    }
+                    await Turn("ROLL");
+                    Check("only remaining hits on enemy turn",StrikesSoFar(),prior+5);
+                    Yes("no drumroll on balloon",!b.HasPower<TaikoRollPower>());
+                    await Turn("BALLOON");await Turn("CRUSH");await Turn("BASS");
+                    await CreatureCmd.SetCurrentHp(b,b.MaxHp/3);
+                    await Turn("PAIR");
+                    Check("fast roll has seven hits",b.GetPower<TaikoRollPower>()!.DisplayAmount,7);
+                    prior=StrikesSoFar();
+                    for(int j=0;j<8;j++)await Card<DefendPippi>();
+                    Check("quota cannot be exceeded",StrikesSoFar(),prior+7);
+                    Yes("empty roll hidden",!b.HasPower<TaikoRollPower>());
+                    await Turn("ROLL");
+                    Check("no duplicate hits on empty roll",StrikesSoFar(),prior+7);
+                    Yes("fast roll still inflates",b.HasPower<DrumBalloonPower>());
+                    await Turn("CRUSH");break;
                 case "taikonew":
                     b=await Enter<TaikoFinalFight>(id);
                     await Turn("PAIR");await CreatureCmd.SetCurrentHp(b,b.MaxHp*2/3);

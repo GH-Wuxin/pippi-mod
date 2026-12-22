@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Platform;
@@ -93,42 +94,83 @@ public sealed class DanTrial : TwinRelic
         }
     }
 
+    private static readonly ConditionalWeakTable<CombatRoom,DanTrialVote> Ballots = new();
+
+    private static DanTrial[] Eligible(RunState run) => run.Players
+        .Select(p => p.GetRelic<DanTrial>()).OfType<DanTrial>()
+        .Where(t => !t.IsMelted && t.Revised && t.TrialAct != run.CurrentActIndex + 1).ToArray();
+
+    // Victory enables map travel even before the rewards screen opens. Keep the
+    // map viewable, but don't allow a route vote to bypass the rematch decision.
+    [HarmonyPatch(typeof(NMapScreen), nameof(NMapScreen.SetTravelEnabled))]
+    private static class HoldTravel
+    {
+        private static void Prefix(ref bool enabled)
+        {
+            if (enabled && RunManager.Instance.DebugOnlyGetState() is { CurrentRoomCount: 1,
+                CurrentRoom: CombatRoom { RoomType: RoomType.Elite, IsPreFinished: true } room } run &&
+                (Ballots.TryGetValue(room, out var vote) ? !vote.MapReleased : Eligible(run).Length != 0))
+                enabled = false;
+        }
+    }
+
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.ProceedFromTerminalRewardsScreenAsync))]
     private static class Challenge
     {
-        private static readonly ConditionalWeakTable<CombatRoom,Task> Ballots = new();
         private static bool Prefix(RunManager __instance, ref Task __result)
         {
             if (__instance.DebugOnlyGetState() is not { CurrentRoomCount: 1,
                 CurrentRoom: CombatRoom { RoomType: RoomType.Elite, IsPreFinished: true } room } run)
                 return true;
-            var trials = run.Players.Select(p => p.GetRelic<DanTrial>()).OfType<DanTrial>()
-                .Where(t => !t.IsMelted && t.Revised && t.TrialAct != run.CurrentActIndex + 1).ToArray();
-            if (trials.Length == 0) return true;
+            // Check the existing transition first. Rematch spends TrialAct before
+            // the fade, so checking eligibility first let a second click go to map.
             if (Ballots.TryGetValue(room, out var pending))
             {
-                if (pending.IsCompleted) return true;
-                __result = pending;
+                if (pending.MapReleased) return true;
+                __result = pending.Transition;
                 return false;
             }
-            __result = Ballots.GetValue(room,_ => Offer(__instance,run,room,trials));
+            var trials = Eligible(run);
+            if (trials.Length == 0) return true;
+            var vote = new DanTrialVote();
+            Ballots.Add(room,vote);
+            __result = vote.Transition = Offer(__instance,run,room,trials,vote);
             return false;
         }
 
-        private static async Task Offer(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials)
+        private static async Task Offer(RunManager manager, RunState run, CombatRoom room, DanTrial[] trials, DanTrialVote vote)
         {
             LocString Message(string key) => new("relics", trials[0].Id.Entry + "." + key);
             var body = VoteDetails(run,trials);
-            var votes = await Task.WhenAll(run.Players.Select(p => PpSharedEvents.Confirm(p,
-                Message("title"),body,Message("challenge"),Message("continue"))));
-            if (manager.DebugOnlyGetState() != run || run.CurrentRoom != room) return;
-            if (!votes.All(v => v))
+            bool accepted;
+            if (manager.NetService.Type is NetGameType.Host or NetGameType.Client)
             {
+                var local = await PpSharedEvents.AskLocally(Message("title"),body,Message("challenge"),Message("continue"));
+                if (manager.DebugOnlyGetState() != run || run.CurrentRoom != room || !manager.NetService.IsConnected) return;
+                accepted = await DanTrialNetwork.Vote(manager,run,room,local);
+                if (manager.DebugOnlyGetState() != run || !manager.NetService.IsConnected) return;
+            }
+            else
+            {
+                var votes = await Task.WhenAll(run.Players.Select(p => PpSharedEvents.Confirm(p,
+                    Message("title"),body,Message("challenge"),Message("continue"))));
+                accepted = votes.All(v => v);
+            }
+            if (manager.DebugOnlyGetState() != run || run.CurrentRoom != room) return;
+            if (!accepted)
+            {
+                vote.MapReleased = true;
                 manager.Proceed();
                 return;
             }
             await Rematch(manager,run,room,trials);
         }
+    }
+
+    private sealed class DanTrialVote
+    {
+        internal Task Transition = Task.CompletedTask;
+        internal bool MapReleased;
     }
 
     internal static LocString VoteDetails(RunState run, DanTrial[] trials)

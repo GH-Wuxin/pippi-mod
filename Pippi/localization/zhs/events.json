@@ -24,11 +24,11 @@
   "PIPPI_PPY.BANTER.PRY": "我刚叠的……",
   "PIPPI_PPY.BANTER.FIFTY": "到我了吗？",
   "PIPPI_PPY.BANTER.HUNDRED": "……",
-  "PIPPI_ROOM_SETTINGS.PROMPT.LIGHT": "选择至多2张牌加入牌组",
-  "PIPPI_ROOM_SETTINGS.OPTION.MAP_LARGE.LIGHT": "获得400金币和送货员。",
+  "PIPPI_ROOM_SETTINGS.PROMPT.LIGHT": "选择任意张牌加入牌组。",
+  "PIPPI_ROOM_SETTINGS.OPTION.MAP_LARGE.LIGHT": "获得400金币和{Gift}。",
   "PIPPI_ROOM_SETTINGS.OPTION.MAP_SMALL.LIGHT": "移除2张牌。随后可复制整个牌组。",
-  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "从15张全角色稀有牌中选至多2张加入牌组。",
-  "PIPPI_ROOM_SETTINGS.OPTION.DIM_0.LIGHT": "随机获得2件稀有遗物。",
+  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "从25张全角色牌中选择任意张加入牌组。",
+  "PIPPI_ROOM_SETTINGS.OPTION.DIM_0.LIGHT": "随机获得2件稀有遗物和2件随机遗物。",
   "PIPPI_PPY.INTENT.CURSES": "向你的手牌、抽牌堆和弃牌堆各加入1张随机诅咒。",
   "PIPPI_PPY.INTENT.SPIN": "向你的抽牌堆洗入1张随机诅咒和3张随机状态牌。",
   "PIPPI_PPY.INTENT.SPIN_WHITE": "向你的抽牌堆洗入2张随机诅咒和4张随机状态牌。",
@@ -698,5 +698,9 @@
   "PIPPI_ROOM_RECYCLE.BORROW_PROMPT": "选1张暂存牌加入本场手牌",
   "PIPPI_ROOM_TEST_PLAY.OPTION.TRY.LIGHT": "下场开局有[blue]20[/blue]格挡和[blue]1[/blue]层[gold]缓冲[/gold]。获胜只拿金币。",
   "PIPPI_ROOM_TEST_PLAY.OPTION.TRY.NORMAL": "接下来[blue]2[/blue]场开局有[blue]30[/blue]格挡和[blue]2[/blue]层[gold]缓冲[/gold]。胜利后补至开战前的生命值。",
-  "PIPPI_ROOM_BAN_ONE.LINEUP": "{Kind}　[gold]{Enemy}[/gold]　[gold]{Relics}[/gold]"
+  "PIPPI_ROOM_BAN_ONE.LINEUP": "{Kind}　[gold]{Enemy}[/gold]　[gold]{Relics}[/gold]",
+  "PIPPI_ROOM_SETTINGS.OPTION.LOUD.LIGHT": "从随机3件诺奴佩普的遗物中选择1件，去除其负面效果。",
+  "PIPPI_ROOM_SETTINGS.OPTION.QUIET.LIGHT": "从随机3件瓦库的遗物中选择1件，去除其负面效果。",
+  "PIPPI_ROOM_SETTINGS.BUTTON.SKIP": "跳过",
+  "PIPPI_ROOM_SETTINGS.OPTION.SKIP": "保留全部 pp。"
 }

@@ -57,7 +57,9 @@ public static partial class ReplayCheck
         Read(boss.GetPower<GemJudgementPower>()!,"下一张攻击牌","减少1点");
         await win("chirou");
         boss=await Enter<TaikoFinalFight>();
-        await Advance(3);
+        await Advance(1);
+        if(light && !white)Read(boss.GetPower<TaikoRollPower>()!,"手动打出","提前攻击");
+        await Advance(2);
         Read(boss.GetPower<DrumBalloonPower>()!,"再造成","取消第二拳");
         await win("taiko");
         boss=await Enter<PpyEncounter>();
@@ -66,13 +68,14 @@ public static partial class ReplayCheck
             if(owner.GetPower<T>()==null)await PowerCmd.Apply<T>(ctx,owner,amount,boss,null);
             return owner.GetPower<T>()!;
         }
-        Read(boss.GetPower<PpyLifePower>()!,white?"90%":"1点");
+        Read(boss.GetPower<PpyLifePower>()!,white?"90%":light?"50%":"1点");
         Check("challenge-only ban",boss.HasPower<PpyBanPower>()?1:0,white?1:0);
         var timing=await Ensure<PpyTimingPower>(boss);
         if(timing.DisplayAmount==0)await timing.AfterPlayerTurnStartLate(ctx,player);
         Check("number chosen",timing.DisplayAmount>0?1:0,1);
         Read(timing,timing.DisplayAmount==1&&!white?"现在打出":"第"+timing.DisplayAmount+"张牌","20%");
-        Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");
+        if(light && !white)Read(await Ensure<PpySpinnerPower>(boss),"10%","回复20点");
+        else Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");
         Read(await Ensure<PpySpinBonusPower>(boss),"50%");
         Read(await Ensure<PpyRankingPower>(boss),"累计伤害最高","增加1点");
         var penalty=await Ensure<PpyScorePenaltyPower>(me);

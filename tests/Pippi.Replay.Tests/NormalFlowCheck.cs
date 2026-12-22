@@ -112,22 +112,30 @@ public static partial class ReplayCheck
             }
             if (suite.EndsWith("-songs"))
             {
-                var a=await Add<KyouranHeyKids>(PileType.Draw);
-                var dup=await Add<KyouranHeyKids>(PileType.Draw);
-                var b=await Add<DiscoPrince>(PileType.Draw);
-                choices.Preferred=a;
-                await ManualBalance(await Add<SongSelect>(upgrade:true));
-                Yes("Two distinct songs", a.Pile == State.Hand && b.Pile == State.Hand && dup.Pile==draw);
-                Check("Selection does not auto-play",Plays(a)+Plays(b),0);
-                Check("Select+ costs zero",State.Energy,3);
-                await ManualBalance(a);
-                choices.Preferred=a;
-                await ManualBalance(b);
-                Yes("Disco returns the selected song",a.Pile==State.Hand && b.Pile?.Type==PileType.Exhaust);
-                int n=Draws();
-                await ManualBalance(a);
-                Check("Two draws plus the switch",Draws()-n,3);
-                Check("No setlist BPM",Bpm,170);
+                foreach (bool up in new[] { false, true })
+                {
+                    foreach (var card in draw.Cards.OfType<BeatmapCard>().ToArray()) await CardPileCmd.Add(card,PileType.Discard);
+                    var a=await Add<KyouranHeyKids>(PileType.Draw);
+                    var dup=await Add<KyouranHeyKids>(PileType.Draw);
+                    var b=await Add<TowerOfHeaven>(PileType.Draw);
+                    choices.Preferred=a;
+                    int energy=State.Energy;
+                    var select=await Add<SongSelect>(upgrade:up);
+                    await ManualBalance(select);
+                    Yes("Two distinct songs", a.Pile == State.Hand && b.Pile == State.Hand && dup.Pile==draw);
+                    Check("Selection does not auto-play",Plays(a)+Plays(b),0);
+                    Check("Song Select spends one energy",energy-State.Energy,1);
+                    Yes("Only Select+ retains both choices",a.ShouldRetainThisTurn == up && b.ShouldRetainThisTurn == up);
+                    Yes("Song Select exhausts",select.Pile?.Type == PileType.Exhaust);
+                    if (!up)
+                    {
+                        int n=Draws();
+                        await ManualBalance(b);
+                        await ManualBalance(a);
+                        Check("Two draws plus the switch",Draws()-n,3);
+                        await EmptyHand();
+                    }
+                }
                 return;
             }
             if (suite.EndsWith("-spend"))
@@ -152,7 +160,7 @@ public static partial class ReplayCheck
                 Check("Airman costs Energy",airman.EnergyCost.GetAmountToSpend(),1);
                 int hits = Hits();
                 await Play(airman);
-                Yes("Survivor returns Airman",airman.Pile==State.Hand);
+                Yes("Survivor puts Airman on top",State.DrawPile.Cards.FirstOrDefault()==airman);
                 Check("Survivor received two attacks",Hits()-hits,2);
                 var cheap = await Add<StrikePippi>(PileType.Discard);
                 var high = await Add<YomiYori>(PileType.Discard);

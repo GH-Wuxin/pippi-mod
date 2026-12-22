@@ -47,7 +47,7 @@ public sealed class BlueZenithPower : RareBuff
 public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 {
     public int ModifyMaxHandSizeLate(Player player, int currentMaxHandSize) =>
-        player == Owner.Player && LightMode.For(player) ? currentMaxHandSize + 2 * Amount : currentMaxHandSize;
+        player == Owner.Player ? currentMaxHandSize + (LightMode.For(player) ? 2 : 3) * Amount : currentMaxHandSize;
 
     private int _drawnThisTurn;
     private int _normalDraws;
@@ -58,7 +58,7 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
         if (player != Owner.Player)
             return count;
         _normalDraws = Math.Max(0, (int)count);
-        return count + (LightMode.For(player) ? 1 : 2) * Amount;
+        return count + Amount;
     }
 
     public override Task AfterModifyingHandDraw()
@@ -82,7 +82,7 @@ public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
     public override Task AfterCardDrawn(PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw)
     {
         if (fromHandDraw && card.Owner == Owner.Player && _extraDrawApplied &&
-            ++_drawnThisTurn > _normalDraws && _drawnThisTurn <= _normalDraws + (LightMode.For(card.Owner) ? 1 : 2) * Amount)
+            ++_drawnThisTurn > _normalDraws && _drawnThisTurn <= _normalDraws + Amount)
             PippiPowerDisplay.Signal(Owner, PowerStyle.GalaxyCollapse, PowerBeat.Draw);
         return Task.CompletedTask;
     }

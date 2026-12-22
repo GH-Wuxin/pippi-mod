@@ -21,7 +21,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(AngeDuBlancPur)] = new(2, 2, ("Block", 14, 19)),
         [typeof(Down)] = new(0, 0, ("Damage", 8, 10)),
         [typeof(AFoolMoonNight)] = new(1, 1, ("Damage", 4, 5)),
-        [typeof(CantDefeatAirman)] = new(1, 1, ("Damage", 4, 5)),
+        [typeof(CantDefeatAirman)] = new(1, 1, ("Damage", 6, 8)),
         [typeof(Lionheart)] = new(1, 1, ("Damage", 9, 12), ("Block", 7, 9)),
         [typeof(FirstStorm)] = new(1, 1, ("Damage", 6, 8)),
         [typeof(KyouranHeyKids)] = new(1, 1, ("Damage", 9, 12)),
@@ -29,7 +29,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(MouIiKai)] = new(0, 0),
         [typeof(HeatAbnormal)] = new(0, 0),
         [typeof(EverythingWillFreeze)] = new(1, 1, ("Block", 8, 12)),
-        [typeof(TrueDjMag)] = new(1, 1, ("Block", 5, 5)),
+        [typeof(TrueDjMag)] = new(1, 1),
         [typeof(GenryuuKaiko)] = new(1, 1, ("Cards", 2, 3)),
         [typeof(RuleCut)] = new(1, 0),
         [typeof(Uta)] = new(0, 0, ("Damage", 6, 9)),
@@ -38,10 +38,10 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(Gumbarlzo)] = new(1, 1, ("Damage", 9, 13)),
         [typeof(Mmmmmmm)] = new(2, 2, ("Damage", 2, 3)),
         [typeof(ImageMaterial)] = new(3, 3, ("Damage", 5, 7)),
-        [typeof(SoundChimera)] = new(2, 1),
+        [typeof(SoundChimera)] = new(3, 2),
         [typeof(CapriccioInBlue)] = new(2, 2),
         [typeof(ThroughTheFireAndFlames)] = new(2, 2, ("Damage", 8, 10)),
-        [typeof(OperationZenithfall)] = new(3, 3, ("Damage", 9, 9), ("PerChange", 1, 2)),
+        [typeof(OperationZenithfall)] = new(2, 2, ("Damage", 6, 9)),
         [typeof(YuuakuNoInori)] = new(2, 1),
         [typeof(SnapStop)] = new(1, 1, ("Damage", 0, 0), ("Weak", 1, 2)),
         [typeof(Accelerando)] = new(1, 1, ("Damage", 10, 14), ("Bpm", 35, 45)),
@@ -51,7 +51,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(CrossScreen)] = new(1, 1, ("Damage", 6, 9)),
         [typeof(KiaiTime)] = new(2, 2, ("Damage", 22, 28), ("Echo", 4, 5)),
         [typeof(SliderTick)] = new(1, 1, ("Damage", 5, 9)),
-        [typeof(PenLift)] = new(0, 0, ("Block", 4, 7)),
+        [typeof(PenLift)] = new(0, 0, ("Block", 4, 7), ("Vigor", 3, 3)),
         [typeof(GripTape)] = new(1, 1, ("Block", 8, 11)),
         [typeof(CountIn)] = new(0, 0, ("Block", 3, 6)),
         [typeof(TempoBrake)] = new(1, 1, ("Block", 6, 6), ("Extra", 9, 14), ("Bpm", 40, 40)),
@@ -90,7 +90,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(BoxSelect)] = new(1, 1, ("Block", 4, 6), ("Combo", 20, 30)),
         [typeof(global::Pippi.PippiCode.Cards.Stream)] = new(1, 1, ("Damage", 3, 4), ("Hits", 4, 4), ("Combo", 5, 5)),
         [typeof(Opener)] = new(0, 0, ("Damage", 5, 8)),
-        [typeof(PenDefense)] = new(1, 1, ("Block", 8, 11), ("Counter", 10, 14)),
+        [typeof(PenDefense)] = new(1, 1, ("Block", 8, 11), ("Counter", 6, 9)),
         [typeof(Flow)] = new(1, 1, ("Block", 9, 12), ("Cards", 1, 1)),
         [typeof(FullScreenJump)] = new(2, 2, ("Damage", 8, 11)),
         [typeof(BonusPp)] = new(1, 1, ("Block", 7, 10), ("Pp", 10, 15)),
@@ -98,11 +98,11 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(LowAr)] = new(1, 1, ("Block", 7, 10), ("Weak", 1, 1)),
         [typeof(BreakSection)] = new(1, 1, ("Block", 8, 12)),
         [typeof(FarmPp)] = new(1, 1, ("Damage", 10, 14), ("Pp", 8, 12)),
-        [typeof(DeleteBeatmap)] = new(1, 1, ("Cards", 2, 3), ("More", 3, 4)),
+        [typeof(DeleteBeatmap)] = new(1, 1, ("Cards", 2, 3)),
         [typeof(BurningHeart)] = new(1, 1, ("Guard", 3, 4)),
         [typeof(Bookmark)] = new(1, 1, ("Hit", 5, 8), ("Vulnerable", 1, 2)),
         [typeof(Burst)] = new(1, 1, ("Step", 2, 3)),
-        [typeof(Doubletap)] = new(1, 1, ("Block", 5, 9)),
+        [typeof(Doubletap)] = new(1, 1),
         [typeof(BpFifty)] = new(1, 1, ("Pp", 3, 4)),
         [typeof(EzPower)] = new(1, 0),
         [typeof(FingerSwitch)] = new(1, 1, ("Damage", 5, 7)),
@@ -111,7 +111,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(SongSelect)] = new(1, 0, ("Cards", 2, 2)),
         [typeof(AddToCollection)] = new(0, 0, ("RetainCount", 1, 2)),
         [typeof(SlashAlt)] = new(1, 1, ("Cards", 2, 3)),
-        [typeof(RestSlider)] = new(2, 1),
+        [typeof(RestSlider)] = new(2, 1, ("Guard", 3, 4)),
         [typeof(SideToSide)] = new(1, 1, ("Damage", 8, 11)),
         [typeof(AimLock)] = new(1, 1, ("Damage", 10, 14)),
         [typeof(Overaim)] = new(2, 2, ("Damage", 24, 32), ("Splash", 16, 16), ("Recoil", 4, 4)),
@@ -129,13 +129,13 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(DaidaiGenome)] = new(1, 1, ("Damage", 12, 16)),
         [typeof(CycleHit)] = new(1, 1, ("Vulnerable", 2, 3), ("Weak", 2, 3)),
         [typeof(SaveMe)] = new(1, 1, ("Block", 6, 9)),
-        [typeof(AiNoSukima)] = new(1, 1, ("Hit", 6, 9)),
+        [typeof(AiNoSukima)] = new(1, 1, ("Hit", 6, 8)),
         [typeof(EasyMod)] = new(2, 1),
         [typeof(NoFailMod)] = new(1, 1, ("Turns", 2, 3)),
         [typeof(HalfTimeMod)] = new(1, 1, ("Reduction", 2, 3)),
         [typeof(HardRockMod)] = new(2, 2, ("Vulnerable", 2, 3), ("Damage", 20, 24)),
-        [typeof(HiddenMod)] = new(2, 2),
-        [typeof(FlashlightMod)] = new(3, 3, ("Damage", 2, 2), ("Hits", 4, 4), ("Bpm", 60, 45)),
+        [typeof(HiddenMod)] = new(3, 3),
+        [typeof(FlashlightMod)] = new(3, 3, ("Bpm", 250, 200)),
         [typeof(DoubleTimeMod)] = new(1, 1, ("Bpm", 60, 60)),
         [typeof(NightcoreMod)] = new(3, 2),
         [typeof(SuddenDeathMod)] = new(2, 2, ("Frail", 3, 2), ("Combo", 0, 0)),
@@ -146,9 +146,9 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(CinemaMod)] = new(2, 2, ("Block", 12, 18)),
         [typeof(SpunOutMod)] = new(1, 1, ("Hit", 5, 8)),
         [typeof(TouchDeviceMod)] = new(2, 2, ("Damage", 6, 8), ("Taps", 4, 4)),
-        [typeof(ModForm)] = new(2, 2, ("Offers", 2, 3)),
+        [typeof(ModForm)] = new(2, 2),
         [typeof(CommunityRhythmGame)] = new(2, 1),
-        [typeof(PpRework)] = new(1, 1, ("Cards", 1, 2)),
+        [typeof(PpRework)] = new(2, 1),
         [typeof(Composure)] = new(1, 1, ("Bpm", 10, 15), ("Combo", 10, 15), ("Pp", 15, 15)),
         [typeof(NumberOne)] = new(1, 1, ("Hit", 12, 18)),
         [typeof(SeeYouNextTime)] = new(1, 1, ("Recovery", 24, 36)),
@@ -160,9 +160,9 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(YomiYori)] = new(2, 2, ("Damage", 24, 32)),
         [typeof(GalaxyCollapse)] = new(3, 2),
         [typeof(Ooparts)] = new(2, 2, ("Damage", 9, 13), ("Times", 2, 3)),
-        [typeof(DiscoPrince)] = new(0, 0, ("Heal", 5, 8)),
+        [typeof(DiscoPrince)] = new(0, 0, ("Heal", 4, 5)),
         [typeof(SidetrackedDay)] = new(1, 1, ("Block", 8, 12)),
-        [typeof(MyLove)] = new(1, 1, ("Block", 3, 4)),
+        [typeof(MyLove)] = new(1, 1, ("Block", 3, 3), ("PerChange", 1, 2)),
         [typeof(FuriosoMelodia)] = new(3, 3, ("Cards", 3, 4), ("Plays", 2, 2)),
         [typeof(StreamAttack)] = new(1, 1, ("Divisor", 20, 20), ("HitDamage", 10, 13)),
         [typeof(Vibro)] = new(1, 1),
@@ -195,8 +195,14 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         if (card is Tsukinami or Vibro) card.AddKeyword(CardKeyword.Innate);
         if (card is WaitForApproach approach && approach.HeldDamage != heldDamage)
             card.DynamicVars.Damage.UpgradeValueBy(approach.HeldDamage - heldDamage);
-        if (card is NoTitle or TrueDjMag || (card is CapriccioInBlue && card.Light)) card.RemovePrintedExhaust();
-        if (card is MouIiKai or HeatAbnormal) card.AddKeyword(CardKeyword.Retain);
+        if (card.Light && card is (NoTitle or SalvageCombo))
+        {
+            card.RemovePrintedKeyword(PippiCard.Delete);
+            card.AddKeyword(CardKeyword.Exhaust);
+        }
+        if (card is TrueDjMag || (card is NoTitle && !card.Light) || (card is CapriccioInBlue && card.Light))
+            card.RemovePrintedExhaust();
+        if (card is MouIiKai or HeatAbnormal or Doubletap) card.AddKeyword(CardKeyword.Retain);
         if (card is HiddenMod { GeneratedByModForm: false }) card.RemoveKeyword(CardKeyword.Ethereal);
     }
 }

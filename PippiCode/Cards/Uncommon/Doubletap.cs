@@ -18,7 +18,6 @@ public sealed class Doubletap() : PippiCard(0, CardType.Skill, CardRarity.Uncomm
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [Delete];
 
-    public override bool GainsBlock => Light;
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);

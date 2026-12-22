@@ -6,10 +6,14 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[在创意工坊订阅 1.3.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.3.2](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
 > 两种模式的角色强度均较高。**Pippi Light（默认）强度参考蕾忍。普通模式无对标，极度超模，不保证游戏平衡性及正常的游戏体验。** 在模组设置中关闭 Pippi Light 即可切换到普通模式，联机时以房主设置为准。
+
+**1.3.2 · Light 平衡调整。** 修改了部分卡牌、Combo、BPM 和遗物机制，调整了 Chirou、Taikonator 3000 和 ppy 的出招与回合，优化了特效和首领场地加载。查看[详细更新日志](docs/CHANGELOG-1.3.2.md)。
+
+**1.3.1 · 普通模式卡牌平衡与联机修复。** 调整普通模式的卡牌费用和删除机制，修复段位考核联机重赛投票。查看[详细更新日志](docs/CHANGELOG-1.3.1.md)。
 
 **1.3.0 · 普通模式重做。** 调整 Combo、BPM、切歌机制与初始牌组，重做大量卡牌、遗物和敌人，优化战斗动画，新增「删除」演出。查看[更新公告](docs/CHANGELOG-1.3.0.md)与[普通模式规则](docs/NORMAL-MECHANICS.md)。
 
@@ -19,10 +23,10 @@
 
 ## 安装
 
-模组 **1.3.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.3.2 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
-- **GitHub 源码**　1.3.0 的安装包通过创意工坊发布。GitHub 上的 v1.3.0 标签供开发使用，需要自行[构建](docs/BUILD.md)。
+- **手动安装**　[GitHub Releases](https://github.com/GH-Wuxin/pippi-mod/releases) 中如有对应版本的 `Pippi-版本号.zip`，将其中的 `Pippi` 文件夹解压到游戏的 `mods` 目录。也可以按[构建说明](docs/BUILD.md)自行编译。
 
 同一模组只保留一份。联机前请全队更新至同一版本。如已订阅工坊版，请先移出旧的手动安装包。
 
@@ -34,7 +38,7 @@ pippi 有 **157 张角色卡牌**，其中 **7 张仅在联机时出现**。打�
 - **Combo** 随攻击累积。普通模式每次命中获得 20 Combo，每累计获得 100 Combo 抽一张牌。部分牌可以花 Combo。首次达到 **1000 Combo** 解锁 **FC**。
 - **pp** 来自战斗评级。打了多少回合、损失多少生命都会影响评级。pp 可以在商店抵扣金币，在休息处追加行动，也能用来支付部分事件选项。
 
-Light 可以从起手的 **new beginnings** 与 **circles!** 体验切歌。首次开始播曲不计作切歌。之后更换到另一首，获得 2 点格挡，接着结算切歌相关效果。
+Light 可以从起手的 **new beginnings** 与 **circles!** 体验切歌。首次开始播曲不计作切歌。之后更换到另一首，获得 1 点格挡，接着结算切歌相关效果。
 
 两种模式下，锁歌只锁定你听到的音乐。打出其他谱面照常切歌，解锁后立即跟随当前曲目。
 
@@ -62,7 +66,7 @@ Light 的「删除」会将牌移出本场战斗，不计作消耗。普通模�
 | BPM 收益 | 首次达到 240 获得 1 敏捷，首次达到 600 获得手速 | 超出 150 的 BPM 可以跨回合储存，50 点抵 1 费 |
 | 支付方式 | 按牌面支付 | 先扣能量，再用 BPM 补足差额。X 费只用实际能量 |
 | 基础出牌奖励 | 攻击牌获得 10 Combo，技能牌获得 5 BPM | 每次命中获得 20 Combo，技能牌获得 10 BPM |
-| Combo 收益 | 首次达到 200 Combo 获得 1 力量，每次受到未格挡的伤害扣 5 Combo | 每累计获得 100 Combo 抽 1 张牌，受伤保留 Combo |
+| Combo 收益 | 首次达到 200 Combo 获得 1 力量，每失去 1 点生命扣 5 Combo | 每累计获得 100 Combo 抽 1 张牌，受伤保留 Combo |
 | FC（1000 Combo） | 攻击牌伤害提高 50%，每回合开始获得 1 力量 | 本场战斗造成三倍伤害 |
 
 两种模式的 Combo 上限都是 10000。普通模式的 12 张初始牌包括 new beginnings 和 circles!。「连击」「手速」和 new beginnings 固有。四段全中再打出「手速」，可达 110 Combo 和 200 BPM。详见[普通模式的卡牌与结算](docs/NORMAL-MECHANICS.md)。

@@ -29,6 +29,8 @@ public static partial class ReplayCheck
                 var second=System.Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE") is "light-pp-experience-pair" or "light-music-mixed-host" or "light-pair-guard-r3-bancho"
                     ? Player.CreateForNewRun<Pippi.PippiCode.Character.Pippi>(UnlockState.all,2) : Player.CreateForNewRun<Ironclad>(UnlockState.all,2);
                 var pair=new[] {source.Single(),second};
+                if (System.Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.EndsWith("-rattle-drain-four")==true)
+                    pair=[..pair,Player.CreateForNewRun<Ironclad>(UnlockState.all,3),Player.CreateForNewRun<Ironclad>(UnlockState.all,4)];
                 if(prm.ParameterType.IsInstanceOfType(pair)) __args[prm.Position]=pair;
                 else if (prm.ParameterType.IsInstanceOfType(pair.ToList())) __args[prm.Position]=pair.ToList();
                 else throw new NotSupportedException(prm.ToString());

@@ -113,7 +113,14 @@ public static partial class ReplayCheck
                 Check(source.Id + " solo Common", solo.Contains(source.Id) &&
                     source.Rarity == CardRarity.Common && source.CanBeGeneratedInCombat ? 1 : 0, 1);
                 var card = player.RunState.CreateCard(source, player);
-                int printedCost = source switch { KiaiTime => 2, SliderTick or PenLift or NewCombo => 0, _ => 1 };
+                int printedCost = source switch
+                {
+                    KiaiTime => 2,
+                    HitWindow when !light => 2,
+                    CountIn when light => 0,
+                    PenLift or NewCombo => 0,
+                    _ => 1
+                };
                 foreach (bool up in new[] { false, true })
                 {
                     if (up) CardCmd.Upgrade(card);
@@ -196,7 +203,7 @@ public static partial class ReplayCheck
                 SetReviewedCombo(0);
                 hp = Enemy.CurrentHp;
                 var kiai = await Play<KiaiTime>(up);
-                Test("Kiai hit", hp - Enemy.CurrentHp, Value(44, 56, 32, 42));
+                Test("Kiai hit", hp - Enemy.CurrentHp, Value(18, 24, 22, 28));
                 Test("Kiai exhausts", kiai.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
                 hp = enemies.Sum(foe => foe.CurrentHp);
                 await Play<SliderTick>(up);

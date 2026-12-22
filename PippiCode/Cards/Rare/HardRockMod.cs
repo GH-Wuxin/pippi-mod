@@ -14,12 +14,12 @@ namespace Pippi.PippiCode.Cards;
 public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
-        Light ? [new DamageVar(80, ValueProp.Move), new PowerVar<VulnerablePower>("Vulnerable", 3)] : [new DamageVar(80, ValueProp.Move)];
+        [new DamageVar(80, ValueProp.Move), new PowerVar<VulnerablePower>("Vulnerable", 3)];
 
     protected override async Task OnPlay(PlayerChoiceContext context, CardPlay play)
     {
         ArgumentNullException.ThrowIfNull(play.Target);
-        if (Light && play.Target.IsHittable)
+        if (play.Target.IsHittable)
             await PippiAttackAccents.ApplyVulnerable(context, play.Target, DynamicVars["Vulnerable"].BaseValue, Owner.Creature, this);
         await AttackTarget(context, play);
 
@@ -67,5 +67,6 @@ public sealed class HardRockMod() : PippiModCard(2, CardType.Attack, TargetType.
     protected override void UpgradeStandard()
     {
         DynamicVars.Damage.UpgradeValueBy(40);
+        DynamicVars["Vulnerable"].UpgradeValueBy(4);
     }
 }

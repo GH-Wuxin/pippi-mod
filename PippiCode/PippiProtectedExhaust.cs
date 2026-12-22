@@ -15,7 +15,7 @@ public abstract partial class PippiCard
     {
         var result = base.GetResultLocationForCardPlay();
         return !IsDupe && Keywords.Contains(Delete)
-            ? new CardLocation(Owner, Light ? PileType.None : PileType.Exhaust, CardPilePosition.Bottom)
+            ? new CardLocation(Owner, PileType.None, CardPilePosition.Bottom)
             : result;
     }
 }

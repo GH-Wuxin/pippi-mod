@@ -48,7 +48,7 @@ internal static class PpSharedEvents
         return accepted;
     }
 
-    private static async Task<bool> AskLocally(LocString title, LocString body, LocString yes, LocString no)
+    internal static async Task<bool> AskLocally(LocString title, LocString body, LocString yes, LocString no)
     {
         if (NModalContainer.Instance is not { OpenModal: null } container || NGenericPopup.Create() is not { } popup)
             return false;

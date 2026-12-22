@@ -1,4 +1,6 @@
 {
   "PIPPI-CHORD_LINK.title": "Chord Pair",
-  "PIPPI-CHORD_LINK.description": "One of the two cards linked by Chord."
+  "PIPPI-CHORD_LINK.description": "One of the two cards linked by Chord.",
+  "PIPPI-CHORD_LINK.title.light": "Pair",
+  "PIPPI-CHORD_LINK.description.light": "When one of these cards is in your Hand, add the other to your Hand."
 }

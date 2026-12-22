@@ -5,7 +5,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class SliderTick() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class SliderTick() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(6, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move)];

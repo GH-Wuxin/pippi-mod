@@ -153,7 +153,7 @@ public sealed class FreshBox : YuzuRelic
             !PileType.Hand.GetPile(player).Cards.Any(card => !card.ShouldRetainThisTurn))
             return;
 
-        var chosen = await CardSelectCmd.FromHand(context, player, ChooseAtMost(2),
+        var chosen = await CardSelectCmd.FromHand(context, player, ChooseAtMost(4),
             card => !card.ShouldRetainThisTurn, this);
         foreach (var card in chosen)
         {
@@ -228,7 +228,7 @@ public sealed class Pitting : YuzuRelic
             if (turn != Turn || !manager.IsCurrentLiveCombat(id)) return;
             if (chosen?.Pile == hand && chosen.Owner == player)
             {
-                SongDeletion.Track(chosen, PileType.Hand, true);
+                SongDeletion.Track(chosen, PileType.Hand);
                 await CardPileCmd.RemoveFromCombat(chosen);
             }
         }
@@ -245,6 +245,8 @@ public sealed class Hyperdash : YuzuRelic
 {
     private int _turn;
     private int _draws;
+    private HashSet<CardModel>? _discounted;
+    private HashSet<CardModel> Discounted => _discounted ??= new(ReferenceEqualityComparer.Instance);
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips => (IsMutable ? Reworked : Light)
         ? [new HoverTip(new LocString("card_keywords", "PIPPI-RECOVER.title"),
@@ -257,6 +259,7 @@ public sealed class Hyperdash : YuzuRelic
     public override Task BeforeCombatStart()
     {
         _turn = -1;
+        Discounted.Clear();
         _draws = 0;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
@@ -264,8 +267,7 @@ public sealed class Hyperdash : YuzuRelic
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
-        if (player == Owner && !Reworked)
-            BeginTurn();
+        if (player == Owner) BeginTurn();
         return Task.CompletedTask;
     }
 
@@ -274,7 +276,9 @@ public sealed class Hyperdash : YuzuRelic
         if (Reworked && oldPileType == PileType.Exhaust && card.Owner == Owner && card.Pile?.Type == PileType.Hand)
         {
             // Only waive energy. Combo, BPM and any other resource costs still apply.
-            card.EnergyCost.SetThisTurn(0);
+            BeginTurn();
+            if (!Discounted.Add(card)) return Task.CompletedTask;
+            card.EnergyCost.SetThisTurnOrUntilPlayed(0);
             Flash();
         }
         return Task.CompletedTask;
@@ -304,6 +308,7 @@ public sealed class Hyperdash : YuzuRelic
         if (_turn == Turn)
             return;
         _turn = Turn;
+        Discounted.Clear();
         _draws = 0;
         InvokeDisplayAmountChanged();
     }
@@ -317,7 +322,7 @@ public sealed class FullPlatter : YuzuRelic
     {
         modifiedCost = originalCost;
         if (Reworked && card.Owner == Owner && originalCost > 0 && !card.EnergyCost.CostsX &&
-            Owner.PlayerCombatState is { Hand.Cards.Count: >= 8 })
+            Owner.PlayerCombatState is { Hand.Cards.Count: >= 9 })
             modifiedCost = Math.Max(0, originalCost - 1);
         return modifiedCost != originalCost;
     }
@@ -351,39 +356,14 @@ public sealed class FullPlatter : YuzuRelic
 
 public sealed class EmptyPlatter : YuzuRelic
 {
-    private int _emptiedTurn;
     private bool _pending;
     private int _drawTurn;
 
     public override Task BeforeCombatStart()
     {
-        _emptiedTurn = 0;
         _pending = false;
         _drawTurn = -1;
         return Task.CompletedTask;
-    }
-
-    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
-    {
-        // Arm only on an actual nonempty -> empty transition in the play phase. The turn marker
-        // prevents a previous flush or Ethereal cleanup from funding a later turn with no cards.
-        if (oldPileType == PileType.Hand && card.Owner == Owner && Reworked &&
-            Owner.PlayerCombatState is { Phase: PlayerTurnPhase.Play, Hand.IsEmpty: true })
-            _emptiedTurn = Turn;
-        return Task.CompletedTask;
-    }
-
-    public override async Task AfterHandEmptied(PlayerChoiceContext context, Player player)
-    {
-        // This hook runs after the whole outer action, not while the played card is leaving the hand.
-        if (player != Owner || !Reworked || _emptiedTurn != Turn || !DuringOwnerTurn ||
-            player.PlayerCombatState is not { Phase: PlayerTurnPhase.Play, Hand.IsEmpty: true })
-            return;
-        _emptiedTurn = 0;
-        Flash();
-        await CardPileCmd.Draw(context, 3, player);
-        if (DuringOwnerTurn)
-            await PlayerCmd.GainEnergy(1, player);
     }
 
     public override Task BeforeSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
@@ -400,7 +380,12 @@ public sealed class EmptyPlatter : YuzuRelic
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
-        if (Reworked || player != Owner || !_pending)
+        if (Reworked && player == Owner)
+        {
+            Flash();
+            return PlayerCmd.GainEnergy(1, player);
+        }
+        if (player != Owner || !_pending)
             return Task.CompletedTask;
         _pending = false;
         _drawTurn = Turn;
@@ -414,6 +399,28 @@ public sealed class EmptyPlatter : YuzuRelic
 
 public sealed class BananaShower : YuzuRelic
 {
+    private int _progress;
+    public override bool ShowCounter => Reworked && CombatManager.Instance.IsInProgress;
+    public override int DisplayAmount => _progress;
+
+    public override Task BeforeCombatStart()
+    {
+        _progress = 0;
+        InvokeDisplayAmountChanged();
+        return Task.CompletedTask;
+    }
+
+    // Count successful draws (including this reward), not calls to Draw.
+    public override async Task AfterCardDrawnEarly(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
+    {
+        if (!Reworked || card.Owner != Owner || IsMelted || CombatManager.Instance.IsOverOrEnding) return;
+        _progress = (_progress + 1) % 5;
+        InvokeDisplayAmountChanged();
+        if (_progress != 0 || PileType.Hand.GetPile(Owner).Cards.Count >= LightHandLimit.For(Owner)) return;
+        Flash();
+        await CardPileCmd.Draw(context, 1, Owner, fromHandDraw);
+    }
+
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
     {
         if (Reworked || player != Owner || Turn != 3)
@@ -598,72 +605,32 @@ public sealed class FinishLine : YuzuRelic
     }
 }
 
-// Single-target draw sources share one bonus path. The bonus keeps native draw
-// history and never starts another Banana bonus, including through another relic.
+// Defer Finish Line until the entire draw (including bonus draws) has settled.
 [HarmonyPatch(typeof(CardPileCmd), nameof(CardPileCmd.Draw),
     typeof(PlayerChoiceContext), typeof(decimal), typeof(Player), typeof(bool))]
 internal static class YuzuDraw
 {
-    private static readonly AsyncLocal<Player?> BananaBonusOwner = new();
-
-    private static BananaShower? Banana(Player player) =>
-        BananaBonusOwner.Value != player && LightHandLimit.Enabled(player) &&
-        player.GetRelic<BananaShower>() is { IsMelted: false } banana ? banana : null;
-
     [HarmonyPriority(Priority.First)]
-    private static void Prefix(Player player, decimal count, out (FinishLine?, BananaShower?, CombatId?) __state)
+    private static void Prefix(Player player, out (FinishLine?, CombatId?) __state)
     {
         __state = default;
         if (!LightHandLimit.Enabled(player) || CombatManager.Instance.IsOverOrEnding) return;
         var finish = player.GetRelic<FinishLine>() is { IsMelted: false } active ? active : null;
-        var banana = count == 1 ? Banana(player) : null;
-        __state = (finish, banana, CombatManager.Instance.CurrentCombatId);
+        __state = (finish, CombatManager.Instance.CurrentCombatId);
         finish?.BeginDraw();
     }
 
-    private static void Postfix(PlayerChoiceContext choiceContext, bool fromHandDraw,
-        (FinishLine?, BananaShower?, CombatId?) __state, ref Task<IEnumerable<CardModel>> __result)
+    private static void Postfix(PlayerChoiceContext choiceContext, (FinishLine?, CombatId?) __state,
+        ref Task<IEnumerable<CardModel>> __result)
     {
-        if (__state.Item2 is { } banana)
-            __result = ExpandSingleDraw(__result, choiceContext, banana, __state.Item3, fromHandDraw);
         if (__state.Item1 is { } finish)
-            __result = finish.EndDraw(__result, __state.Item3, choiceContext);
-    }
-
-    private static async Task<IEnumerable<CardModel>> ExpandSingleDraw(Task<IEnumerable<CardModel>> initial,
-        PlayerChoiceContext context, BananaShower banana, CombatId? id, bool fromHandDraw)
-    {
-        var drawn = (await initial).ToArray();
-        if (drawn.Length != 1) return drawn;
-        return [.. drawn, .. await BananaBonus(context, banana, id, fromHandDraw)];
+            __result = finish.EndDraw(__result, __state.Item2, choiceContext);
     }
 
     internal static async Task TargetedCardDrawn(PlayerChoiceContext context, ICombatState combat, CardModel card)
     {
-        var id = CombatManager.Instance.CurrentCombatId;
-        // Only call after the exact card has reached hand via a real targeted draw.
         CombatManager.Instance.History.CardDrawn(combat, card, false);
         await Hook.AfterCardDrawn(combat, context, card, false);
         card.InvokeDrawn();
-        if (Banana(card.Owner) is { } banana)
-            await BananaBonus(context, banana, id, fromHandDraw: false);
-    }
-
-    private static async Task<IEnumerable<CardModel>> BananaBonus(PlayerChoiceContext context, BananaShower relic,
-        CombatId? id, bool fromHandDraw)
-    {
-        var player = relic.Owner;
-        if (Banana(player) != relic || !CombatManager.Instance.IsCurrentLiveCombat(id) ||
-            PileType.Hand.GetPile(player).Cards.Count >= LightHandLimit.For(player)) return [];
-
-        var previous = BananaBonusOwner.Value;
-        BananaBonusOwner.Value = player;
-        try
-        {
-            var extra = (await CardPileCmd.Draw(context, 1, player, fromHandDraw)).ToArray();
-            if (extra.Length > 0) relic.Flash();
-            return extra;
-        }
-        finally { BananaBonusOwner.Value = previous; }
     }
 }

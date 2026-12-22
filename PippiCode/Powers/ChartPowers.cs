@@ -37,14 +37,13 @@ public sealed class BreakGuardPower : RareBuff { }
 public sealed class SliderEncorePower : RareBuff { }
 public sealed class EmberGuardPower : RareBuff { }
 public sealed class ComposePower : RareBuff { }
-public sealed class VibroPower : RareBuff
-{
-    public override string CustomPackedIconPath => ModelDb.Power<BpmPower>().CustomPackedIconPath;
-    public override string CustomBigIconPath => ModelDb.Power<BpmPower>().CustomBigIconPath;
-}
 public sealed class ExhaustPpPower : RareBuff { }
-public sealed class HitGuardPower : RareBuff
+public sealed class HitGuardPower : InstancedPippiPower
 {
+    private bool _oddHit;
+    protected override string SmartDescriptionLocKey =>
+        IsMutable && Amount >= 2 ? Id.Entry + ".upgradedDescription" : base.SmartDescriptionLocKey;
+
     // Resolve separately for each hit, before the next hit or retaliation.
     public override Task AfterDamageGiven(PlayerChoiceContext context, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? source)
@@ -52,8 +51,9 @@ public sealed class HitGuardPower : RareBuff
         if (dealer != Owner || target.Side == Owner.Side || source?.Type != CardType.Attack ||
             !props.IsPoweredAttack() || result.TotalDamage <= 0 || Amount <= 0)
             return Task.CompletedTask;
+        if (Amount == 1 && (_oddHit = !_oddHit)) return Task.CompletedTask;
         PippiCardFolio.Echo(Owner, "hit_sound");
-        return CreatureCmd.GainBlock(Owner, Amount, ValueProp.Unpowered, null, fast: true);
+        return CreatureCmd.GainBlock(Owner, 1, ValueProp.Unpowered, null, fast: true);
     }
 }
 
@@ -95,5 +95,57 @@ public sealed class CrossHundredPower : RareBuff
         return total / 100;
     }
 }
-public sealed class SwapCostPower : RareBuff { }
+public sealed class SwapCostPower : RareBuff
+{
+    // Quote the shuffled prices after discounts so that a second discount cannot
+    // silently destroy the permutation. Do not change permanent or X costs.
+    private Dictionary<CardModel, int>? _quotes;
+    private Dictionary<CardModel, int> Quotes => _quotes ??= new(ReferenceEqualityComparer.Instance);
+    public override PowerStackType StackType => PowerStackType.Single;
+
+    internal void ShuffleCosts()
+    {
+        if (Owner.Player is not { PlayerCombatState: { } state } player) return;
+        var cards = state.Hand.Cards.Where(c => !c.EnergyCost.CostsX &&
+            !c.Keywords.Contains(CardKeyword.Unplayable) && c.EnergyCost.GetWithModifiers(CostModifiers.All) >= 0).ToArray();
+        if (cards.Length < 2) return;
+        var prices = cards.Select(c => c.EnergyCost.GetWithModifiers(CostModifiers.All)).ToArray();
+        var rng = player.RunState.Rng.CombatEnergyCosts;
+        for (int i = prices.Length - 1; i > 0; i--)
+        {
+            int j = rng.NextInt(i + 1);
+            (prices[i], prices[j]) = (prices[j], prices[i]);
+        }
+        for (int i = 0; i < cards.Length; i++) Quotes[cards[i]] = prices[i];
+        foreach (var c in cards)
+        {
+            c.InvokeEnergyCostChanged();
+            PippiPowerDisplay.CostRework(c);
+        }
+    }
+
+    public override bool TryModifyEnergyCostInCombatLate(CardModel card, decimal originalCost, out decimal modifiedCost)
+    {
+        modifiedCost = Quotes.TryGetValue(card, out int price) ? price : originalCost;
+        return modifiedCost != originalCost;
+    }
+
+    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
+    {
+        if (oldPileType == PileType.Hand && card.Pile?.Type != PileType.Hand && Quotes.Remove(card))
+            card.InvokeEnergyCostChanged();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side == CombatSide.Player && participants.Contains(Owner))
+        {
+            var reset = Quotes.Keys.ToArray();
+            Quotes.Clear();
+            foreach (var card in reset) card.InvokeEnergyCostChanged();
+        }
+        return Task.CompletedTask;
+    }
+}
 public sealed class AutoEchoPower : RareBuff { }

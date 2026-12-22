@@ -37,14 +37,14 @@ internal sealed partial class ChartRules
         {
             case Warmup:
                 await Tempo(ctx,card,V("Bpm"));
-                await Draw(1);
+                await Draw(V("Cards"));
                 break;
             case Miss:
                 if (await Burn(ctx,card,discard:card.IsUpgraded) > 0) await Tempo(ctx,card,20);
                 break;
             case PenLift:
                 await Block();
-                await Buff<VigorPower>(3);
+                await Buff<VigorPower>(V("Vigor"));
                 break;
             case CountIn:
                 await Block();
@@ -83,7 +83,7 @@ internal sealed partial class ChartRules
                 var toBurn = (await CardSelectCmd.FromHand(ctx,player,new CardSelectorPrefs(
                     CardSelectorPrefs.ExhaustSelectionPrompt,1),c=>c!=card,card)).FirstOrDefault();
                 if (toBurn != null && (await CardCmd.Exhaust(ctx,toBurn))?.success == true)
-                    await Draw(V(toBurn is BeatmapCard ? "More" : "Cards"));
+                    await Draw(V("Cards"));
                 break;
             case TempoBrake:
                 await Block();
@@ -166,7 +166,6 @@ internal sealed partial class ChartRules
                 await PowerCmd.Apply<MarginMarkPower>(ctx,target,V("Hit"),Self,card);
                 break;
             case Doubletap:
-                await Block();
                 await Buff<DoubletapPower>(1);
                 break;
             case SongSelect:
@@ -299,7 +298,7 @@ internal sealed partial class ChartRules
             case MuscleMemory: await Buff<MuscleTopPower>(card.IsUpgraded ? 2 : 1); break;
             case BackhandFlick: await Buff<ParryPlayPower>(1); break;
             case AutopilotMod: await Buff<AutoEchoPower>(1); break;
-            case PpRework: await Buff<SwapCostPower>(V("Cards")); break;
+            case PpRework: await Buff<SwapCostPower>(1); break;
             case Composure:
                 Fight.AddPowerPp(PowerStyle.Composure,15);
                 await Buff<ComposePower>(V("Bpm"));
@@ -309,7 +308,7 @@ internal sealed partial class ChartRules
                 await Buff<RegenPower>(V("Recovery"));
                 if (Self.IsAlive) await CreatureCmd.SetCurrentHp(Self,1);
                 break;
-            case RestSlider: await Buff<SliderEncorePower>(1); break;
+            case RestSlider: await Buff<SliderEncorePower>(V("Guard")); break;
             case HalfTimeMod: await Buff<FirstBeatPower>(V("Reduction")); break;
             default: throw new InvalidOperationException(card.Id.Entry);
         }

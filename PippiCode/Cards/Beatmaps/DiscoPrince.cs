@@ -6,7 +6,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class DiscoPrince() : BeatmapCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class DiscoPrince() : BeatmapCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars => [new HealVar(13)];

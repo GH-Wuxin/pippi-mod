@@ -85,16 +85,214 @@ public static partial class ReplayCheck
                 {
                     await ManualBalance(await Add<Burst>());
                     await ManualBalance(await Add<NumberOne>());
-                    await ManualBalance(await Add<Vibro>());
                     await ManualBalance(await Add<Combo>());
                     Check("4 hits with Burst and first contact", ComboAmount, 220);
                     int bpm = Bpm;
                     await ManualBalance(await Add<Jump>());
-                    Check("One payment into Vibro", Bpm-bpm,30);
+                    Check("Spending Combo does not grant BPM", Bpm-bpm,0);
                     Check("No second first-contact bonus", ComboAmount,220);
                     await ManualBalance(await Add<ComboX2>());
                     Check("Refund and two contacts", ComboAmount,310);
-                    Check("Refund does not pay Vibro again", Bpm-bpm,30);
+                    Check("Refund does not grant BPM", Bpm-bpm,0);
+                    break;
+                }
+                case "vibro":
+                {
+                    var vibro = await Add<Vibro>();
+                    Yes("Vibro retains", vibro.Keywords.Contains(CardKeyword.Retain) && !vibro.Keywords.Contains(CardKeyword.Innate));
+                    var upgraded = await Add<Vibro>(upgrade:true);
+                    Yes("Vibro+ also starts in hand", upgraded.Keywords.Contains(CardKeyword.Retain) && upgraded.Keywords.Contains(CardKeyword.Innate));
+                    SetReviewedCombo(30);
+                    await PowerCmd.Apply<StrengthPower>(_context, Owner, 3, Owner, null);
+                    await PowerCmd.Apply<WeakPower>(_context, Owner, 2, Enemy, null);
+                    await PlayerCmd.SetEnergy(3, player);
+                    int bpm = Bpm;
+                    await ManualBalance(vibro);
+                    Check("Double the two remaining energy", State.Energy, 4);
+                    Check("Double Combo once", ComboAmount, 60);
+                    Check("Double BPM", Bpm, 2 * bpm);
+                    Check("Double Strength", Owner.GetPowerAmount<StrengthPower>(), 6);
+                    Check("Leave debuffs alone", Owner.GetPowerAmount<WeakPower>(), 2);
+                    break;
+                }
+                case "attacks":
+                {
+                    foreach (var card in State.DrawPile.Cards.ToArray()) await CardPileCmd.Add(card, PileType.Discard);
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        await PowerCmd.Remove<VulnerablePower>(Enemy);
+                        var strike = await Add<StrikePippi>(PileType.Draw);
+                        var rock = await Add<HardRockMod>(upgrade:upgraded);
+                        int before = Hits();
+                        await ManualBalance(rock);
+                        Check("Hard Rock applies Vulnerable", Enemy.GetPowerAmount<VulnerablePower>(), upgraded ? 7 : 3);
+                        var first = CombatManager.Instance.History.Entries.OfType<DamageReceivedEntry>()
+                            .Where(e => e.Dealer == Owner && e.Receiver.Side != Owner.Side).Skip(before).First();
+                        Check("Vulnerable applies before Hard Rock damage", (int)first.Result.TotalDamage, upgraded ? 180 : 120);
+                        Check("Hard Rock plays drawn attack", Plays(strike), upgraded ? 2 : 1);
+                    }
+                    await PowerCmd.Remove<VulnerablePower>(Enemy);
+                    var other = Combat.HittableEnemies.Last();
+                    await PowerCmd.Apply<ArtifactPower>(_context, other, 11, other, null);
+                    int hp = Enemy.CurrentHp;
+                    await ManualBalance(await Add<Ooparts>());
+                    Check("OOPARTS initial damage", hp - Enemy.CurrentHp, 10);
+                    Check("First OOPART", Enemy.GetPowerAmount<OopartPower>(), 7);
+                    Check("Five Vulnerable", Enemy.GetPowerAmount<VulnerablePower>(), 5);
+                    Check("Five Weak", Enemy.GetPowerAmount<WeakPower>(), 5);
+                    Check("All eleven applications can be blocked", other.GetPowerAmount<ArtifactPower>(), 0);
+                    Yes("Artifact prevented all effects", !other.HasPower<OopartPower>() && !other.HasPower<VulnerablePower>() && !other.HasPower<WeakPower>());
+                    hp = other.CurrentHp;
+                    await ManualBalance(await Add<Ooparts>(upgrade:true));
+                    Check("OOPARTS+ damage", hp - other.CurrentHp, 20);
+                    Check("Repeat OOPART", Enemy.GetPowerAmount<OopartPower>(), 8);
+                    Check("Another seven Vulnerable", Enemy.GetPowerAmount<VulnerablePower>(), 12);
+                    Check("Another seven Weak", Enemy.GetPowerAmount<WeakPower>(), 12);
+                    Check("New target still takes seven", other.GetPowerAmount<OopartPower>(), 7);
+                    break;
+                }
+                case "gifts":
+                {
+                    foreach (var card in State.DrawPile.Cards.ToArray()) await CardPileCmd.Add(card, PileType.Discard);
+                    var first = await Add<DefendPippi>(PileType.Draw);
+                    for (int i=0; i<9; i++) await Add<DefendPippi>(PileType.Draw);
+                    choices.Preferred = first;
+                    int draws = Draws();
+                    await ManualBalance(await Add<FuriosoMelodia>());
+                    Check("Furioso draws six before the choice", Draws() - draws, 6);
+                    Check("Furioso plays a newly drawn card three times", Plays(first), 3);
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        await EmptyHand();
+                        var padoru = await Add<Padoru>(upgrade:upgraded);
+                        await ManualBalance(padoru);
+                        var gifts = State.Hand.Cards.OfType<BeatmapCard>().ToArray();
+                        Check("PADORU gives exactly three", gifts.Length, 3);
+                        Check("Three distinct charts", gifts.Select(c => c.Id).Distinct().Count(), 3);
+                        Yes("Only common charts, excluding PADORU", gifts.All(c => c.Rarity == CardRarity.Common && c is not Padoru));
+                        Yes("Matching upgrade level", gifts.All(c => c.IsUpgraded == upgraded));
+                        Yes("No gift discount", gifts.All(c => c.EnergyCost.GetWithModifiers(CostModifiers.Local) == c.EnergyCost.GetWithModifiers(CostModifiers.None)));
+                        Yes("PADORU exhausts", padoru.Pile?.Type == PileType.Exhaust);
+                    }
+                    break;
+                }
+                case "modform":
+                {
+                    var galaxy = await Add<GalaxyCollapse>();
+                    Check("Galaxy base cost", galaxy.EnergyCost.GetAmountToSpend(), 3);
+                    CardCmd.Upgrade(galaxy);
+                    Check("Galaxy upgraded cost", galaxy.EnergyCost.GetAmountToSpend(), 1);
+                    await ManualBalance(galaxy);
+                    Check("Galaxy raises the hand limit", Owner.GetPower<GalaxyCollapsePower>()!.ModifyMaxHandSizeLate(player,10), 13);
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        var form = await Add<ModForm>(upgrade:upgraded);
+                        Check("Mod Form costs one", form.EnergyCost.GetAmountToSpend(), 1);
+                        await ManualBalance(form);
+                    }
+                    Check("No instant Mod", State.Hand.Cards.OfType<PippiModCard>().Count(), 0);
+                    foreach (var card in State.DrawPile.Cards.ToArray()) await CardPileCmd.Add(card, PileType.Discard);
+                    for (int i=0; i<16; i++) await Add<DefendPippi>(PileType.Draw);
+                    await CreatureCmd.GainBlock(Owner, 300, ValueProp.Unpowered, null);
+                    await AdvanceBalance();
+                    Check("Galaxy refills four energy", State.Energy, 4);
+                    Check("Galaxy draws six", State.Hand.Cards.OfType<DefendPippi>().Count(), 6);
+                    var mods = State.Hand.Cards.OfType<PippiModCard>().ToArray();
+                    Check("One Mod per Form", mods.Length, 2);
+                    Check("Only one Mod upgraded", mods.Count(c => c.IsUpgraded), 1);
+                    Yes("Both free this turn", mods.All(c => c.EnergyCost.GetAmountToSpend() == 0));
+                    var keep = mods.First(c => !c.IsUpgraded);
+                    keep.GiveSingleTurnRetain();
+                    await CreatureCmd.GainBlock(Owner, 300, ValueProp.Unpowered, null);
+                    await AdvanceBalance();
+                    Yes("Last turn's Mod costs energy again", keep.EnergyCost.GetAmountToSpend() > 0);
+                    var fresh = State.Hand.Cards.OfType<PippiModCard>().Except(mods).ToArray();
+                    Check("Next turn gives two new Mods", fresh.Length, 2);
+                    Yes("Both new Mods free", fresh.All(c => c.EnergyCost.GetAmountToSpend() == 0));
+                    break;
+                }
+                case "sequence":
+                {
+                    var zxz = await Add<KeySequence>(upgrade:true);
+                    SetReviewedCombo(30);
+                    await PlayerCmd.SetEnergy(0, player);
+                    Yes("Z X Z+ cannot start for free at baseline BPM", !zxz.CanPlay());
+                    await PlayerCmd.SetEnergy(1, player);
+                    Yes("Z X Z spells out the sequence", Face(zxz).Contains(Text("连续打出一张攻击牌、一张技能牌和一张攻击牌", "an Attack, a Skill and an Attack in succession")));
+                    await ManualBalance(zxz);
+                    Check("Z X Z+ requires one energy", State.Energy, 0);
+                    await ManualBalance(await Add<Jump>());
+                    Check("First Jump spends thirty then earns twenty", ComboAmount, 20);
+                    await ManualBalance(await Add<NewCombo>());
+                    await ManualBalance(await Add<Jump>());
+                    Check("First free Attack Skill Attack", State.Energy, 2);
+                    await ManualBalance(await Add<PenLift>());
+                    await ManualBalance(await Add<Jump>());
+                    Check("Overlapping free sequence", State.Energy, 4);
+                    break;
+                }
+                case "streamx":
+                {
+                    foreach (var (combo, energy, upgrade, hits) in new[]
+                        { (44, 3, false, 2), (44, 2, true, 4), (14, 1, false, 0), (90, 0, false, 0) })
+                    {
+                        var stream = await Add<StreamAttack>(upgrade:upgrade);
+                        SetReviewedCombo(combo);
+                        await PlayerCmd.SetEnergy(energy, player);
+                        Yes("Normal Stream Attack costs X", stream.EnergyCost.CostsX);
+                        Check("X ignores the BPM reserve", stream.EnergyCost.GetAmountToSpend(), energy);
+                        string desc = Face(stream);
+                        Yes("Preview keeps formula and shows per-hit damage", desc.Contains("8×X")
+                            && desc.Contains(Text($"每次造成{8*energy}点伤害，共{hits}次", $"{8*energy} damage per hit, {hits} hits")));
+                        int hp = AllHp29(), before = Hits();
+                        await ManualBalance(stream);
+                        Check("Spend actual energy", State.Energy, 0);
+                        Check("X captured before energy was spent", stream.EnergyCost.CapturedXValue, energy);
+                        Check("Resolve hits from starting Combo", Hits()-before, hits);
+                        Check("Damage is eight times X per hit", hp-AllHp29(), 8 * energy * hits);
+                        Check("Combo is not spent", ComboAmount, combo + hits * 20);
+                    }
+                    await PlayerCmd.SetEnergy(4, player);
+                    SetReviewedCombo(60);
+                    int n = Hits();
+                    await Play<StreamAttack>();
+                    Check("An ordinary free autoplay spends no X", Hits()-n, 0);
+                    Check("Autoplay leaves actual energy alone", State.Energy, 4);
+                    break;
+                }
+                case "black":
+                {
+                    int targets = Combat.HittableEnemies.Count;
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        await EmptyHand();
+                        var black = await Add<TheBigBlack>(upgrade:upgraded);
+                        int hits = upgraded ? 20 : 15;
+                        int hp = AllHp29(), before = Hits();
+                        Check("Big Black costs three", black.EnergyCost.GetAmountToSpend(), 3);
+                        await ManualBalance(black);
+                        Check("Big Black hits each enemy", Hits()-before, hits*targets);
+                        Check("Big Black deals three per hit", hp-AllHp29(), 3*hits*targets);
+                    }
+                    break;
+                }
+                case "moon":
+                {
+                    int targets = Combat.HittableEnemies.Count;
+                    Yes("Multiple live enemies", targets > 1);
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        var moon = await Add<AFoolMoonNight>(upgrade:upgraded);
+                        Yes("Each attack targets a random enemy", moon.TargetType == TargetType.RandomEnemy);
+                        int n = Hits(), hp = AllHp29(), combo = ComboAmount;
+                        await ManualBalance(moon);
+                        Check("Three hits total across the group", Hits()-n, 3);
+                        Check("Total damage", hp-AllHp29(), upgraded ? 27 : 18);
+                        Check("Earn Combo for exactly three hits", ComboAmount-combo, 60);
+                    }
+                    int before = Hits();
+                    await ManualBalance(await Add<RepeatSlider>());
+                    Check("Repeat Slider still attacks every enemy four times", Hits()-before, 4 * targets);
                     break;
                 }
                 case "replay":
@@ -103,12 +301,27 @@ public static partial class ReplayCheck
                     var window = await Add<HitWindow>();
                     for(int i=0;i<8;i++) await Add<StrikePippi>(PileType.Draw);
                     int draws = Draws();
+                    int energy = State.Energy;
                     await ManualBalance(window);
+                    Check("Hit Window spends two energy", energy - State.Energy, 2);
                     Check("Window draws four", Draws()-draws, 4);
                     Yes("Replay names the skill",Face(gum).Contains(window.Title));
                     await ManualBalance(gum);
                     Check("Replay draws another four",Draws()-draws,8);
                     Yes("The original stays discarded",window.Pile?.Type == PileType.Discard);
+                    foreach (bool upgraded in new[] {false, true})
+                    {
+                        await EmptyHand();
+                        var fuel = await Add<DefendPippi>();
+                        var miss = await Add<Miss>(upgrade:upgraded);
+                        choices.Preferred = fuel;
+                        draws = Draws();
+                        energy = State.Energy;
+                        await ManualBalance(miss);
+                        Check("Miss spends one energy", energy - State.Energy, 1);
+                        Check("Miss draws after exhausting", Draws()-draws, upgraded ? 3 : 2);
+                        Yes("Miss exhausts the chosen card", fuel.Pile?.Type == PileType.Exhaust);
+                    }
                     break;
                 }
                 case "encore":
@@ -125,7 +338,7 @@ public static partial class ReplayCheck
                     int draws = Draws();
                     await ManualBalance(await Add<FuriosoMelodia>(upgrade:true));
                     Check("Furioso+ plays the selected card four times",Plays(strike),4);
-                    Check("Only song change and Combo draw",Draws()-draws,2);
+                    Check("Six cards plus song change and Combo draw",Draws()-draws,8);
                     break;
                 }
                 case "redirect":
@@ -154,6 +367,7 @@ public static partial class ReplayCheck
                     int n = Hits();
                     Yes("Flashlight is a Skill",flash.Type == CardType.Skill);
                     await ManualBalance(flash);
+                    Yes("Flashlight is deleted after play",flash.Keywords.Contains(PippiCard.Delete) && flash.Pile == null);
                     Check("No hidden Flashlight hits",Hits()-n,0);
                     Check("Flashlight pays once and triggers both rewards",Bpm-bpm,-85);
                     break;
@@ -184,21 +398,21 @@ public static partial class ReplayCheck
                     var lion = await Add<Lionheart>();
                     await CreatureCmd.GainBlock(Owner, 8, ValueProp.Unpowered, null);
                     int block = Owner.Block;
-                    string expected = Text($"{block + 16}点伤害", $"{block + 16} damage");
+                    string expected = Text($"{block + 12}点伤害", $"{block + 12} damage");
                     Yes("Lionheart uses resulting Block", Face(lion).Contains(expected));
                     await Face29(lion, expected, "Repaint held Lionheart after Block changes");
                     int hp = Enemy.CurrentHp;
                     await ManualBalance(lion);
-                    Check("Lionheart works at 0 Combo", Owner.Block, block + 16);
+                    Check("Lionheart works at 0 Combo", Owner.Block, block + 12);
                     Check("Aimed preview matches HP lost", hp - Enemy.CurrentHp, Owner.Block);
                     Check("No hidden Combo charge", ComboAmount, 20);
                     await PowerCmd.Apply<DexterityPower>(_context,Owner,3,Owner,null);
                     var plus = await Add<Lionheart>(upgrade:true);
                     block = Owner.Block;
                     hp = Enemy.CurrentHp;
-                    Yes("Lionheart+ includes Dexterity", Face(plus).Contains(Text($"{block + 25}点伤害", $"{block + 25} damage")));
+                    Yes("Lionheart+ includes Dexterity", Face(plus).Contains(Text($"{block + 18}点伤害", $"{block + 18} damage")));
                     await ManualBalance(plus);
-                    Check("Upgraded Block", Owner.Block, block + 25);
+                    Check("Upgraded Block", Owner.Block, block + 18);
                     Check("Upgraded attack", hp - Enemy.CurrentHp, Owner.Block);
                     break;
                 }
@@ -241,11 +455,80 @@ public static partial class ReplayCheck
                     Check("Uta has no second scaling rule", Hits()-n, 1);
                     break;
                 }
+                case "twosongs":
+                {
+                    // At baseline BPM, empty draw and discard piles used to let
+                    // these attacks redraw one another indefinitely at zero energy.
+                    await CardPileCmd.RemoveFromCombat(State.AllCards.ToArray(),skipVisuals:true);
+                    for (int i = 0; i < 8; i++) await Add<DefendPippi>();
+                    var bass = await Add<BassdropFreaks>();
+                    var ascent = await Add<AscensionToHeaven>();
+                    await PlayerCmd.SetEnergy(0,player);
+                    Check("No reserve at the start",Bpm,150);
+                    Yes("Neither attack can start at zero",!bass.CanPlay() && !ascent.CanPlay());
+                    await PlayerCmd.SetEnergy(2,player);
+                    await ManualBalance(bass);
+                    Check("First chart costs one",State.Energy,1);
+                    await ManualBalance(ascent);
+                    Check("New chart returns its cost once",State.Energy,1);
+                    Yes("Bassdrop redraw is intact",bass.Pile == State.Hand);
+                    await ManualBalance(bass);
+                    Check("Repeated chart spends real energy",State.Energy,0);
+                    Yes("Ascent is back but no longer playable",ascent.Pile == State.Hand && !ascent.CanPlay());
+                    break;
+                }
+                case "prices":
+                {
+                    var originals = ModelDb.All.OfType<CardModel>().Where(c => c.GetType().Name is
+                        "FlashOfSteel" or "PommelStrike" or "Impervious" or "Deflect" or "GoodInstincts" or
+                        "Finesse" or "SecretWeapon" or "Hologram" or "Backflip" or "PanicButton").ToArray();
+                    foreach (var source in originals)
+                    {
+                        var original = player.RunState.CreateCard(source, player);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            if (i > 0 && original.IsUpgradable) CardCmd.Upgrade(original);
+                            string face = PlainCardText(original.GetDescriptionForPile(PileType.Deck, Enemy));
+                            ReportLine($"BASEGAME {source.GetType().Name} {i} {original.EnergyCost.GetWithModifiers(CostModifiers.Local)} {original.Title} {face.Replace('\n',' ')}");
+                        }
+                    }
+                    var affected = ModelDb.All.OfType<PippiCard>().Where(c => c is GenryuuKaiko or RuleCut
+                        or EverythingWillFreeze or Quaver or MouIiKai or Uta or Bookmark or SongSelect or NumberOne
+                        or AscensionToHeaven or BassdropFreaks or Gumbarlzo or NoTitle or TrueDjMag or HeatAbnormal
+                        or DiscoPrince or YuuakuNoInori or KeySequence or SoundChimera or SuddenDeathMod or SkipIntro).ToArray();
+                    Check("Twenty adjusted cards plus unchanged #1", affected.Length, 21);
+                    foreach (var source in affected)
+                    {
+                        var card = player.RunState.CreateCard(source, player);
+                        bool costUpgrade = card is YuuakuNoInori or KeySequence or SoundChimera or SuddenDeathMod or SkipIntro;
+                        Check("Base price " + card.Id, card.EnergyCost.GetWithModifiers(CostModifiers.Local), costUpgrade ? 2 : 1);
+                        string original = card.GetDescriptionForPile(PileType.Deck, Enemy);
+                        CardCmd.Upgrade(card);
+                        Check("Upgraded price " + card.Id, card.EnergyCost.GetWithModifiers(CostModifiers.Local), card is NumberOne ? 0 : 1);
+                        if (card is not NumberOne && !costUpgrade)
+                            Yes("Upgrade has a visible benefit " + card.Id, original != card.GetDescriptionForPile(PileType.Deck, Enemy));
+                    }
+                    foreach (bool up in new[] {false, true})
+                    {
+                        var save = await Add<SaveMe>(upgrade:up);
+                        Check("Save Me still costs zero",save.EnergyCost.GetAmountToSpend(),0);
+                        Yes("Save Me retains and deletes",save.Keywords.Contains(CardKeyword.Retain) && save.Keywords.Contains(PippiCard.Delete));
+                        int block = Owner.Block;
+                        await ManualBalance(save);
+                        Check("Save Me actual block",Owner.Block-block,up ? 16 : 12);
+                        Yes("Save Me leaves combat",save.Pile == null);
+                    }
+                    var mark = await Add<Bookmark>(upgrade:true);
+                    Yes("Bookmark+ retains",mark.Keywords.Contains(CardKeyword.Retain));
+                    await ManualBalance(mark);
+                    Check("Bookmark+ keeps fifty percent",Enemy.GetPowerAmount<BookmarkPower>(),50);
+                    break;
+                }
                 case "targets":
                 {
                     int old = Owner.Block, draws = Draws();
                     var mark = await Add<Bookmark>(upgrade:true);
-                    Check("Upgraded mark costs zero", mark.EnergyCost.GetAmountToSpend(), 0);
+                    Check("Upgraded mark stays at one energy", mark.EnergyCost.GetAmountToSpend(), 1);
                     await ManualBalance(mark);
                     Check("No incidental guard",Owner.Block,old);
                     Check("No incidental draw",Draws(),draws);

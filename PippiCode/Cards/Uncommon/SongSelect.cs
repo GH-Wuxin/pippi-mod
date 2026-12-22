@@ -18,9 +18,9 @@ public sealed class SongSelect() : PippiCard(1, CardType.Skill, CardRarity.Uncom
     {
         var rules = ChartRules.For(Owner);
         var first = await rules.TakeIntoHand(context, this, PileType.Draw, c => c is BeatmapCard);
-        if (first != null)
-            await rules.TakeIntoHand(context, this, PileType.Draw, c => c is BeatmapCard && c.Id != first.Id);
+        if (first == null) return;
+        if (IsUpgraded) first.GiveSingleTurnRetain();
+        var second = await rules.TakeIntoHand(context, this, PileType.Draw, c => c is BeatmapCard && c.Id != first.Id);
+        if (IsUpgraded) second?.GiveSingleTurnRetain();
     }
-
-    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
 }

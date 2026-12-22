@@ -415,8 +415,8 @@ func cue(which: String, count: int) -> void:
 	_fx.cue(which, count)
 	match which:
 		"spin_tick":
-			if count >= 1 and count <= 4:
-				sound.emit("wheel_point_%d" % count)
+			if count >= 1:
+				sound.emit("wheel_point_%d" % (1+(count-1)%4))
 		"spin_bank":
 			sound.emit("wheel_gear")
 			_ribbon(true)

@@ -163,6 +163,12 @@ public sealed partial class BanchoDt
 public sealed partial class BanchoMap
 {
     private CardModel? _song;
+    private static bool CanCopy(CardModel card) =>
+        card is BeatmapCard { Type: CardType.Attack or CardType.Skill };
+
+    internal override bool CanOffer(Player player) =>
+        !LightHandLimit.Enabled(player) || player.Deck.Cards.Any(CanCopy);
+
     public override Task BeforeCombatStart()
     {
         _song = null;
@@ -173,7 +179,7 @@ public sealed partial class BanchoMap
     {
         if (_song == null)
         {
-            var pool = Owner.Deck.Cards.OfType<BeatmapCard>().Cast<CardModel>().ToArray();
+            var pool = Owner.Deck.Cards.Where(CanCopy).ToArray();
             if (pool.Length == 0) return;
             _song = pool.Length == 1 ? pool[0] :
                 (await CardSelectCmd.FromSimpleGrid(context, pool, Owner,

@@ -87,7 +87,7 @@ internal sealed partial class ChartRules
     private async Task DrawOtherSong(PlayerChoiceContext ctx, CardModel played)
     {
         if (_drewOtherChartThisTurn || _drawingOtherChart) return;
-        RelicModel? relic = Peppy.Active(player) ? player.GetRelic<Peppy>() : player.GetRelic<OsuStable>();
+        var relic = player.GetRelic<Peppy>();
         if (relic is not { IsMelted: false }) return;
         // Do not shuffle merely to search. A full hand, blocked draw or no valid
         // target leaves this turn's opportunity for the next independent chart.
@@ -115,29 +115,14 @@ internal sealed partial class ChartRules
         if (!Light) { await NormalLibrary(ctx,play); return; }
         if (!Live) return;
         if (Info(play).DrawOtherSong) await DrawOtherSong(ctx, play.Card);
-        if (play.Card.Type != CardType.Attack || !Live) return;
+        if (!Live) return;
+        Self.GetPower<SwapCostPower>()?.ShuffleCosts();
+        if (play.Card.Type != CardType.Attack) return;
         if (_redirected.Remove(play.Card))
         {
             PippiCardFolio.Echo(Self,"muscle_memory");
             await BonusBlock(5*Self.Powers.OfType<MuscleTopPower>().Count(p=>p.Amount>1));
         }
-        if (!Info(play).Sequence || Amount<SwapCostPower>() is not (> 0 and var draw)) return;
-        await CardPileCmd.Draw(ctx,draw,player);
-        bool HasCost(CardModel c) => !c.EnergyCost.CostsX && !c.Keywords.Contains(CardKeyword.Unplayable)
-            && c.EnergyCost.GetWithModifiers(CostModifiers.All) >= 0;
-        if (Hand.Where(HasCost).Select(c => c.EnergyCost.GetWithModifiers(CostModifiers.All)).Distinct().Take(2).Count() < 2)
-            return;
-        var prefs = new CardSelectorPrefs(new LocString("cards","PIPPI-V7_SWAP.selectionScreenPrompt"),2)
-            { Cancelable = true, RequireManualConfirmation = true };
-        var chosen = (await CardSelectCmd.FromHand(ctx,player,prefs,HasCost,
-            Self.GetPower<SwapCostPower>()!)).ToList();
-        if (chosen.Count != 2 || chosen.Any(c=>c.Pile?.Type!=PileType.Hand)) return;
-        int a=chosen[0].EnergyCost.GetWithModifiers(CostModifiers.All);
-        int b=chosen[1].EnergyCost.GetWithModifiers(CostModifiers.All);
-        if (a < 0 || b < 0 || a == b) return;
-        chosen[0].EnergyCost.SetThisTurn(b);
-        chosen[1].EnergyCost.SetThisTurn(a);
-        foreach (var c in chosen) PippiPowerDisplay.CostRework(c);
     }
 
     internal CardLocation Redirect(CardModel card, bool autoPlay, CardLocation location)

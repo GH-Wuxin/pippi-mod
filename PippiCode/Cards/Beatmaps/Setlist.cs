@@ -10,49 +10,13 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-// Normal charts share the regular Combo and BPM rules.
-public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, TargetType target) :
-    BeatmapCard(rarity == CardRarity.Basic ? cost : Math.Max(0, cost - 1), type, rarity, target)
+// Each chart declares its actual Normal cost and stats. Light may use a different print.
+public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, TargetType target,
+    params (string Name, decimal Base, decimal Upgraded)[] values) :
+    BeatmapCard(cost, type, rarity, target)
 {
-    // Most charts still share their printed values. Keep the original Normal
-    // print and upgrade together when a chart has been retuned for Light only.
-    private static readonly Dictionary<Type, LightCardValues> NormalPrints = new()
-    {
-        [typeof(NewBeginnings)] = new(0, 0, ("Cards", 2, 3)),
-        [typeof(Circles)] = new(1, 1, ("Damage", 12, 18)),
-        [typeof(KyuKurarin)] = new(0, 0, ("Cards", 2, 3)),
-        [typeof(Quaver)] = new(0, 0, ("Bpm", 20, 10)),
-        [typeof(Padoru)] = new(1, 0),
-        [typeof(TearRain)] = new(1, 1, ("Block", 3, 4)),
-        [typeof(TowerOfHeaven)] = new(1, 1, ("Block", 8, 12)),
-        [typeof(AngeDuBlancPur)] = new(2, 2, ("Block", 18, 24)),
-        [typeof(Down)] = new(0, 0, ("Damage", 8, 12)),
-        [typeof(AFoolMoonNight)] = new(1, 1, ("Damage", 6, 9)),
-        [typeof(CantDefeatAirman)] = new(2, 2, ("Damage", 10, 14)),
-        [typeof(Lionheart)] = new(1, 1, ("Block", 16, 22)),
-        [typeof(FirstStorm)] = new(1, 1, ("Damage", 12, 17)),
-        [typeof(KyouranHeyKids)] = new(1, 1, ("Damage", 12, 18)),
-        [typeof(NoTitle)] = new(0, 0),
-        [typeof(MouIiKai)] = new(0, 0),
-        [typeof(HeatAbnormal)] = new(0, 0),
-        [typeof(EverythingWillFreeze)] = new(1, 1),
-        [typeof(TrueDjMag)] = new(1, 1),
-        [typeof(GenryuuKaiko)] = new(1, 1, ("Cards", 3, 5)),
-        [typeof(RuleCut)] = new(1, 0),
-        [typeof(Uta)] = new(0, 0, ("Damage", 14, 20)),
-        [typeof(AscensionToHeaven)] = new(1, 1, ("Damage", 4, 6)),
-        [typeof(BassdropFreaks)] = new(1, 1, ("Damage", 18, 24)),
-        [typeof(Gumbarlzo)] = new(1, 1, ("Damage", 18, 26)),
-        [typeof(Mmmmmmm)] = new(2, 2, ("Damage", 5, 7)),
-        [typeof(ImageMaterial)] = new(3, 3, ("Damage", 8, 11)),
-        [typeof(SoundChimera)] = new(2, 1),
-        [typeof(CapriccioInBlue)] = new(3, 2),
-        [typeof(ThroughTheFireAndFlames)] = new(2, 2, ("Damage", 8, 10)),
-        [typeof(OperationZenithfall)] = new(3, 3, ("Damage", 8, 10)),
-        [typeof(YuuakuNoInori)] = new(2, 1),
-    };
-    private LightCardValues Print => !Light && NormalPrints.TryGetValue(GetType(), out var normal)
-        ? normal : LightCardValues.All[GetType()];
+    private readonly LightCardValues _normal = new(cost, cost, values);
+    private LightCardValues Print => Light ? LightCardValues.All[GetType()] : _normal;
     protected override IEnumerable<DynamicVar> StandardVars => Print.Create([]);
     protected override void UpgradeStandard()
     {
@@ -62,18 +26,18 @@ public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, Ta
         if (this is RuleCut) AddKeyword(CardKeyword.Retain);
     }
     public override TargetType TargetType =>
-        !Light && this is (AFoolMoonNight or AscensionToHeaven or ThroughTheFireAndFlames)
+        !Light && this is (AscensionToHeaven or ThroughTheFireAndFlames)
             ? TargetType.AllEnemies : base.TargetType;
     public override bool GainsBlock =>
         this is TearRain or TowerOfHeaven or AngeDuBlancPur or Lionheart ||
-        (Light && this is (TrueDjMag or Quaver or EverythingWillFreeze));
+        (Light && this is (Quaver or EverythingWillFreeze));
     protected override bool IsPlayable => CombatState is null || this switch
     {
         Quaver => ChartRules.CanPay(Owner, Light ? 20 : DynamicVars["Bpm"].IntValue),
         Down when Light => ChartRules.CanPay(Owner, 30),
         BassdropFreaks when Light => ChartRules.CanPay(Owner, 40),
         Lionheart => !Light || CurrentCombo >= 30,
-        MouIiKai => CurrentCombo >= 50,
+        MouIiKai => CurrentCombo >= (Light ? 80 : 50),
         _ => true
     };
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
@@ -81,20 +45,20 @@ public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, Ta
         ChartRules.PlaySong(context, play, this);
 }
 
-public sealed class NewBeginnings() : SetlistCard(0, CardType.Skill, CardRarity.Basic, TargetType.Self)
+public sealed class NewBeginnings() : SetlistCard(0, CardType.Skill, CardRarity.Basic, TargetType.Self, ("Cards", 2, 3))
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust, CardKeyword.Innate];
 }
 
-public sealed class Circles() : SetlistCard(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy)
+public sealed class Circles() : SetlistCard(1, CardType.Attack, CardRarity.Basic, TargetType.AnyEnemy, ("Damage", 12, 18))
 { }
 
-public sealed class KyuKurarin() : SetlistCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class KyuKurarin() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, ("Cards", 2, 3))
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class Quaver() : SetlistCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class Quaver() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, ("Bpm", 20, 10))
 { }
 
 public sealed class Padoru() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
@@ -102,29 +66,29 @@ public sealed class Padoru() : SetlistCard(1, CardType.Skill, CardRarity.Common,
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class TearRain() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class TearRain() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, ("Block", 3, 4))
 { }
 
-public sealed class TowerOfHeaven() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class TowerOfHeaven() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, ("Block", 8, 12))
 { }
 
-public sealed class AngeDuBlancPur() : SetlistCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class AngeDuBlancPur() : SetlistCard(1, CardType.Skill, CardRarity.Common, TargetType.Self, ("Block", 18, 24))
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain];
 }
 
-public sealed class Down() : SetlistCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class Down() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, ("Damage", 8, 12))
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class AFoolMoonNight() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.RandomEnemy)
+public sealed class AFoolMoonNight() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.RandomEnemy, ("Damage", 6, 9))
 { }
 
-public sealed class CantDefeatAirman() : SetlistCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class CantDefeatAirman() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, ("Damage", 10, 14))
 { }
 
-public sealed class Lionheart() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class Lionheart() : SetlistCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, ("Block", 12, 15))
 {
     protected override IEnumerable<DynamicVar> StandardVars => Light ? base.StandardVars : [.. base.StandardVars, new GuardDamage()];
 
@@ -142,21 +106,21 @@ public sealed class Lionheart() : SetlistCard(1, CardType.Attack, CardRarity.Com
     }
 }
 
-public sealed class FirstStorm() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies)
+public sealed class FirstStorm() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AllEnemies, ("Damage", 12, 17))
 { }
 
-public sealed class KyouranHeyKids() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class KyouranHeyKids() : SetlistCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy, ("Damage", 12, 18))
 { }
 
-public sealed class NoTitle() : SetlistCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class NoTitle() : SetlistCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class MouIiKai() : SetlistCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class MouIiKai() : SetlistCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 { }
 
-public sealed class HeatAbnormal() : SetlistCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class HeatAbnormal() : SetlistCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
@@ -171,7 +135,7 @@ public sealed class TrueDjMag() : SetlistCard(1, CardType.Skill, CardRarity.Unco
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class GenryuuKaiko() : SetlistCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
+public sealed class GenryuuKaiko() : SetlistCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self, ("Cards", 3, 5))
 {
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
@@ -181,30 +145,30 @@ public sealed class RuleCut() : SetlistCard(1, CardType.Skill, CardRarity.Uncomm
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class Uta() : SetlistCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class Uta() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy, ("Damage", 14, 20))
 { }
 
-public sealed class AscensionToHeaven() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class AscensionToHeaven() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy, ("Damage", 4, 6))
 { }
 
-public sealed class BassdropFreaks() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AllEnemies)
+public sealed class BassdropFreaks() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AllEnemies, ("Damage", 18, 24))
 { }
 
-public sealed class Gumbarlzo() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class Gumbarlzo() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy, ("Damage", 18, 26))
 { }
 
-public sealed class Mmmmmmm() : SetlistCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.RandomEnemy)
+public sealed class Mmmmmmm() : SetlistCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.RandomEnemy, ("Damage", 5, 7))
 {
     internal const int RandomHits = 7;
 }
 
-public sealed class ImageMaterial() : SetlistCard(3, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
+public sealed class ImageMaterial() : SetlistCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy, ("Damage", 8, 11))
 { }
 
 public sealed class SoundChimera() : SetlistCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 { }
 
-public sealed class CapriccioInBlue() : SetlistCard(3, CardType.Skill, CardRarity.Rare, TargetType.Self)
+public sealed class CapriccioInBlue() : SetlistCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
     internal CardModel? Encore { get; set; }
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int count) =>
@@ -222,14 +186,14 @@ public sealed class CapriccioInBlue() : SetlistCard(3, CardType.Skill, CardRarit
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Exhaust];
 }
 
-public sealed class ThroughTheFireAndFlames() : SetlistCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+public sealed class ThroughTheFireAndFlames() : SetlistCard(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy, ("Damage", 8, 10))
 { }
 
-public sealed class OperationZenithfall() : SetlistCard(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
+public sealed class OperationZenithfall() : SetlistCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy, ("Damage", 8, 10))
 {
-    private const int BaseHits = 3;
+    private const int BaseHits = 2;
 
-    internal int LightHits(int changes) => BaseHits + changes * DynamicVars["PerChange"].IntValue;
+    internal int LightHits(int changes) => BaseHits + changes;
 
     protected override void AddExtraArgsToDescription(LocString description)
     {
@@ -247,8 +211,9 @@ public sealed class OperationZenithfall() : SetlistCard(3, CardType.Attack, Card
             description.Add("NormalLive", live);
             return;
         }
-        bool inCombat = CombatState is not null && CombatManager.Instance.IsInProgress && Owner.PlayerCombatState is not null;
+        bool inCombat = !IsCanonical && CombatState is not null && CombatManager.Instance.IsInProgress && Owner.PlayerCombatState is not null;
         int hits = inCombat ? ChartRules.For(Owner).PreviewZenithfallHits(this) : BaseHits;
+        description.Add("LightLive", inCombat);
         description.Add("ZenithHits", hits);
     }
 }

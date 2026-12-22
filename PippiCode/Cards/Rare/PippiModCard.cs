@@ -10,13 +10,10 @@ public abstract class PippiModCard(int cost, CardType type, TargetType target)
     internal void ApplyModFormKeywords()
     {
         GeneratedByModForm = true;
-        if (!Keywords.Contains(Delete)) AddKeyword(this is NoFailMod ? Delete : CardKeyword.Exhaust);
+        RemovePrintedExhaust();
+        RemovePrintedKeyword(CardKeyword.Retain);
+        RemovePrintedKeyword(BaseLib.Cards.BaseLibKeywords.Purge);
+        AddKeyword(Delete);
         AddKeyword(CardKeyword.Ethereal);
     }
-
-    // Vanilla powers ordinarily go to None before checking the Exhaust keyword.
-    protected override CardLocation GetResultLocationForCardPlay() =>
-        GeneratedByModForm && !IsDupe && Type == CardType.Power && !Keywords.Contains(Delete)
-            ? new CardLocation(Owner, PileType.Exhaust, CardPilePosition.Bottom)
-            : base.GetResultLocationForCardPlay();
 }

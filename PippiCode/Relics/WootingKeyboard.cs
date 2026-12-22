@@ -20,12 +20,10 @@ public sealed class WootingKeyboard : PippiRelic
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power, decimal amount,
         Creature? applier, CardModel? cardSource)
     {
-        if (power is not BpmPower || power.Owner != Owner.Creature || IsMelted ||
+        if (LightMode.For(Owner) || power is not BpmPower || power.Owner != Owner.Creature || IsMelted ||
             Owner.Creature.IsDead || amount <= 0) return Task.CompletedTask;
         int before = Math.Max(0, power.Amount - (int)amount);
-        int crossed = LightMode.For(Owner)
-            ? (before < 260 && power.Amount >= 260 ? 1 : 0)
-            : power.Amount / 100 - Math.Max(BpmPower.StartingBpm, before) / 100;
+        int crossed = power.Amount / 100 - Math.Max(BpmPower.StartingBpm, before) / 100;
         if (crossed <= 0) return Task.CompletedTask;
         Flash();
         return PlayerCmd.GainEnergy(crossed, Owner);

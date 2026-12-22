@@ -14,7 +14,7 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class KeySequence() : PippiCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
+public sealed class KeySequence() : PippiCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
     protected override IEnumerable<DynamicVar> StandardVars => [new EnergyVar(2)];
 

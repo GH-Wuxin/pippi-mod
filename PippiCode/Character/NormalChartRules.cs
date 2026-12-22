@@ -89,19 +89,6 @@ internal sealed partial class ChartRules
         }
         finally { _drawingOtherChart = false; }
     }
-    private async Task<int> NormalRecoverAll(PileType from, Func<CardModel,bool> accept)
-    {
-        var pile = Pile(from);
-        int count = 0;
-        foreach (var c in pile.Cards.Where(accept).ToArray())
-        {
-            if (!Live || Hand.Count >= CardPile.MaxCardsInHand) break;
-            if (c.Pile != pile) continue;
-            var result = await CardPileCmd.Add(c, PileType.Hand);
-            if (result.success && c.Pile?.Type == PileType.Hand) count++;
-        }
-        return count;
-    }
 
     private async Task NormalAuto(PlayerChoiceContext ctx, CardPlay play, IEnumerable<CardModel> ordered, PileType from, bool guest=false)
     {
@@ -156,7 +143,7 @@ internal sealed partial class ChartRules
                 break;
             case Padoru:
                 var pool = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<BeatmapCard>()
-                    .Where(c => c is not (Padoru or BlueZenith) && c.EnergyCost.Canonical == 0 && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+                    .Where(c => c is not Padoru && c.Rarity == CardRarity.Common)
                     .OrderBy(c => c.Id.Entry, StringComparer.Ordinal);
                 var gifts = CardFactory.GetDistinctForCombat(player, pool, 3, player.RunState.Rng.CombatCardGeneration);
                 foreach (var gift in gifts)
@@ -180,9 +167,6 @@ internal sealed partial class ChartRules
             case Down:
                 if(target?.IsHittable==true) await PowerCmd.Apply<VulnerablePower>(ctx,target,card.IsUpgraded?2:1,Self,card);
                 await Hit(ctx,play,D(),2);
-                break;
-            case AFoolMoonNight:
-                await NormalVolley(ctx,play,D(),3);
                 break;
             case Lionheart:
                 await Block();

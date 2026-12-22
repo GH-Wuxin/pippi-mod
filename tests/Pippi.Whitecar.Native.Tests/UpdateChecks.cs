@@ -53,14 +53,14 @@ internal static class UpdateChecks
             check(keywords.Contains(delete) == !light && keywords.Contains(Enum.Parse(keyword, "Exhaust")) == light,
                 "Warmup selects the correct keyword for each mode");
             var destination = AccessTools.Method(warmup.GetType(), "GetResultLocationForCardPlay").Invoke(warmup, null)!;
-            check(AccessTools.Field(destination.GetType(), "pileType").GetValue(destination)!.ToString() == "Exhaust",
-                "Warmup enters Exhaust under both rules");
+            check(AccessTools.Field(destination.GetType(), "pileType").GetValue(destination)!.ToString() == (light?"Exhaust":"None"),
+                "Warmup follows its printed keyword");
             var noFail = Stub(M("Cards.NoFailMod"));
             Prop(noFail,"IsMutable",true);
             Set(noFail, "_lightTemplate",light);
             var deletedLocation = AccessTools.Method(noFail.GetType(),"GetResultLocationForCardPlay").Invoke(noFail,null)!;
-            check(AccessTools.Field(deletedLocation.GetType(),"pileType").GetValue(deletedLocation)!.ToString() == (light?"None":"Exhaust"),
-                "Light deletion cannot be recovered from Exhaust");
+            check(AccessTools.Field(deletedLocation.GetType(),"pileType").GetValue(deletedLocation)!.ToString() == "None",
+                "Deleted cards cannot be recovered from Exhaust in either mode");
         }
         object Template(string name, bool light)
         {
@@ -98,18 +98,23 @@ internal static class UpdateChecks
             check(Value(approach, "Damage") == (light ? 338 : 1260), "Replay retains the charged hit");
             Prop(use, "PlayIndex", 1);
             resolve.Invoke(approach, [null, use]);
-            check(Value(approach, "Damage") == (light ? 18 : 60), "Only the last play clears stored damage");
+            check(Value(approach, "Damage") == (light ? 18 : 1260), "Only Light clears stored damage on the final play");
             var clover = Template("HarumachiClover", light);
             check(Value(clover, "Turns") == (light ? 3 : 4) && Value(clover, "Plays") == (light ? 1 : 2), "Clover rules");
             Upgrade(clover);
             check(Value(clover, "Turns") == 4 && Value(clover, "Plays") == (light ? 1 : 2), "Clover upgrade");
+            var rotate = Template("HostRotate", light);
+            bool Retains() => ((IEnumerable)Get(rotate, "Keywords")!).Cast<object>().Contains(Enum.Parse(keyword, "Retain"));
+            check(light ? Value(rotate, "Cards") == 2 : !Retains(), "Host Rotate base draw or transfer");
+            Upgrade(rotate);
+            check(light ? Value(rotate, "Cards") == 3 : Retains(), "Host Rotate upgraded draw or Retain");
             foreach (var (name, key, normal, normalPlus, easy, easyPlus) in new[]
             {
-                ("HostRotate", "Cards", 4, 6, 2, 3), ("Mutual", "Guard", 6, 9, 5, 8),
-                ("Spectate", light ? "Combo" : "Guard", 4, 6, 8, 12), ("Multiplayer", "Damage", 30, 40, 15, 20),
-                ("Ready", "Guard", 20, 30, 8, 12), ("Collab", "Plays", 2, 2, 1, 1),
+                ("Mutual", "Guard", 6, 9, 5, 8),
+                ("Spectate", "Combo", 25, 35, 8, 12), ("Multiplayer", "Damage", 30, 40, 15, 20),
+                ("Ready", "Guard", 24, 32, 8, 12), ("Collab", "Plays", 2, 2, 1, 1),
                 ("SlashAlt", light ? "Cards" : "Times", 1, 2, 2, 3),
-                ("AddToCollection", "RetainCount", 1, 2, 1, 2), ("SeeYouNextTime", "Recovery", 8, 10, 5, 7)
+                ("AddToCollection", "RetainCount", 1, 2, 1, 2), ("SeeYouNextTime", "Recovery", 8, 10, 24, 36)
             })
             {
                 var card = Template(name, light);

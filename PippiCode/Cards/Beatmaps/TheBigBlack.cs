@@ -12,7 +12,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
-    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(6, ValueProp.Move), new DynamicVar("Hits", 15)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new DamageVar(3, ValueProp.Move), new DynamicVar("Hits", 15)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {

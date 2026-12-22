@@ -24,11 +24,11 @@
   "PIPPI_PPY.BANTER.PRY": "I just built that up…",
   "PIPPI_PPY.BANTER.FIFTY": "My turn yet?",
   "PIPPI_PPY.BANTER.HUNDRED": "…",
-  "PIPPI_ROOM_SETTINGS.PROMPT.LIGHT": "Choose up to 2 cards to add to your deck.",
-  "PIPPI_ROOM_SETTINGS.OPTION.MAP_LARGE.LIGHT": "Gain 400 Gold and The Courier.",
+  "PIPPI_ROOM_SETTINGS.PROMPT.LIGHT": "Choose any number of cards to add to your deck.",
+  "PIPPI_ROOM_SETTINGS.OPTION.MAP_LARGE.LIGHT": "Gain 400 Gold and {Gift}.",
   "PIPPI_ROOM_SETTINGS.OPTION.MAP_SMALL.LIGHT": "Remove 2 cards. You may then duplicate your entire deck.",
-  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "Choose up to 2 of 15 Rare cards from all characters to add to your deck.",
-  "PIPPI_ROOM_SETTINGS.OPTION.DIM_0.LIGHT": "Gain 2 random Rare Relics.",
+  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "Choose any number of 25 cards from all characters to add to your deck.",
+  "PIPPI_ROOM_SETTINGS.OPTION.DIM_0.LIGHT": "Gain 2 random Rare Relics and 2 other random Relics.",
   "PIPPI_PPY.INTENT.CURSES": "Add 1 random Curse each to your hand, draw pile, and discard pile.",
   "PIPPI_PPY.INTENT.SPIN": "Shuffle 1 random Curse and 3 random Status cards into your draw pile.",
   "PIPPI_PPY.INTENT.SPIN_WHITE": "Shuffle 2 random Curses and 4 random Status cards into your draw pile.",
@@ -698,5 +698,9 @@
   "PIPPI_ROOM_RECYCLE.BORROW_PROMPT": "选1张暂存牌加入本场手牌",
   "PIPPI_ROOM_TEST_PLAY.OPTION.TRY.LIGHT": "下场开局有[blue]20[/blue]格挡和[blue]1[/blue]层[gold]缓冲[/gold]。获胜只拿金币。",
   "PIPPI_ROOM_TEST_PLAY.OPTION.TRY.NORMAL": "接下来[blue]2[/blue]场开局有[blue]30[/blue]格挡和[blue]2[/blue]层[gold]缓冲[/gold]。胜利后补至开战前的生命值。",
-  "PIPPI_ROOM_BAN_ONE.LINEUP": "{Kind}　[gold]{Enemy}[/gold]　[gold]{Relics}[/gold]"
+  "PIPPI_ROOM_BAN_ONE.LINEUP": "{Kind}　[gold]{Enemy}[/gold]　[gold]{Relics}[/gold]",
+  "PIPPI_ROOM_SETTINGS.OPTION.LOUD.LIGHT": "Choose 1 of 3 random Relics from Nonupeipe without its downside.",
+  "PIPPI_ROOM_SETTINGS.OPTION.QUIET.LIGHT": "Choose 1 of 3 random Relics from Vakuu without its downside.",
+  "PIPPI_ROOM_SETTINGS.BUTTON.SKIP": "Skip",
+  "PIPPI_ROOM_SETTINGS.OPTION.SKIP": "Keep all your pp."
 }

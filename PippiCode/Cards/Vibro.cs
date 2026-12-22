@@ -14,14 +14,13 @@ public sealed class Vibro() : PippiCard(1, CardType.Power, CardRarity.Ancient, T
 {
     CharacterModel ITomeCard.TomeCharacter => ModelDb.Character<PippiModel>();
 
-    protected override IEnumerable<CardKeyword> StandardKeywords => Light ? [CardKeyword.Retain] : [];
+    protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain];
     protected override IEnumerable<IHoverTip> ExtraHoverTips
     {
         get
         {
             yield return HoverTipFactory.FromPower<BpmPower>();
             yield return HoverTipFactory.FromPower<ComboPower>();
-            if (Light) yield return HoverTipFactory.FromPower<KeySequencePower>();
         }
     }
 
@@ -29,17 +28,12 @@ public sealed class Vibro() : PippiCard(1, CardType.Power, CardRarity.Ancient, T
     {
         // Snapshot after payment, before BPM milestones or Full Combo can award bonuses.
         var owner = Owner.Creature;
-        if (!Light)
-        {
-            await PowerCmd.Apply<VibroPower>(context, owner, 1, owner, this);
-            return;
-        }
         int energy = Owner.PlayerCombatState!.Energy;
         int combo = CurrentCombo;
         var buffs = owner.Powers.Where(p => p.Amount > 0 && p.TypeForCurrentAmount == PowerType.Buff &&
             p.StackType == PowerStackType.Counter &&
             p is not (ComboPower or PippiChallengeIndicatorPower or HarumachiCloverPower or UnforgivingShellPower) &&
-            (p is BpmPower or KeySequencePower))
+            (!Light || p is BpmPower))
             .Select(p => (Power: p, Gain: p is KeySequencePower ? Math.Min(p.Amount, int.MaxValue - p.Amount) : p.Amount))
             .ToArray();
 

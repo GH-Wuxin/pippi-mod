@@ -120,14 +120,14 @@ internal sealed class PippiFight
         return Task.FromResult(lost);
     }
 
-    internal Task ApplyInjury(Creature creature)
+    internal Task ApplyInjury(Creature creature, int hpLost)
     {
         if (creature.Player?.PlayerCombatState == null || !LightMode.For(creature.Player) ||
             Peppy.Active(creature.Player) || Combo == 0)
             return Task.CompletedTask;
         if (creature.GetPower<GripTapePower>() is { } tape)
             return tape.PreventComboLoss();
-        int next = Math.Max(0, Combo - 5);
+        int next = (int)Math.Max(0, Combo - 5L * hpLost);
         int change = next - Combo;
         Combo = next;
         if (change != 0)
@@ -217,8 +217,7 @@ internal sealed class PippiFight
 
             fight.HealthLost += loss;
             PippiPowerDisplay.Refresh(__instance);
-            // Source-aware injury handling runs in ComboPower.AfterDamageGiven. A raw HP setter
-            // cannot distinguish a paid HP cost from an enemy hit or a status card.
+            // Combo loss is handled by the HP-change hook, including paid life.
             if (__instance.GetPower<SuddenDeathModPower>() is { } suddenDeath)
             {
                 PippiPowerDisplay.Signal(__instance, PowerStyle.SuddenDeath, PowerBeat.Spent);

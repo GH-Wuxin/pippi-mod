@@ -7,7 +7,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Opener() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
+public sealed class Opener() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>

@@ -16,21 +16,19 @@ var songs: Array = []
 var covers: Array[Texture2D] = []
 var elapsed := 0.0
 var speed := 1.0
-var vanish := false
 var cue := 0
 var audio_bus: StringName
-var destination := Vector2.ZERO
 var start_delta := Vector2.ZERO
 var rng := RandomNumberGenerator.new()
 var sparks: Array[Vector4] = []
 var quiet := false
 var font: Font
 
-func begin(key: String, title: String, portrait: Texture2D, origin: Vector2, exhaust: Vector2,
-        light: bool, bus: String, rate: float, visual_seed: int, overlapping: bool):
+func begin(key: String, title: String, portrait: Texture2D, origin: Vector2,
+        bus: String, rate: float, visual_seed: int, overlapping: bool, warm_only := false):
+    set_process(false)
     rng.seed = visual_seed
     speed = rate
-    vanish = light
     audio_bus = bus
     quiet = overlapping
     font = ThemeDB.fallback_font
@@ -41,9 +39,12 @@ func begin(key: String, title: String, portrait: Texture2D, origin: Vector2, exh
     global_position = origin.clamp(bounds.position + Vector2(540, 255) * k, bounds.end - Vector2(560, 255) * k)
     scale = Vector2.ONE * k
     start_delta = to_local(origin)
-    destination = to_local(exhaust)
     songs.append(MAPS.get(key, [title, "", "", 0.0]))
     covers.append(portrait)
+    if warm_only:
+        elapsed = .34
+        queue_redraw()
+        return
     # Draw without replacement from the installed charts. Never touch the run RNG.
     var pool := MAPS.keys()
     pool.erase(key)
@@ -59,9 +60,14 @@ func begin(key: String, title: String, portrait: Texture2D, origin: Vector2, exh
         sparks.append(Vector4(rng.randf_range(-310,350), rng.randf_range(-66,66),
             rng.randf_range(130,550), rng.randf_range(-140,140)))
     queue_redraw()
+    if DisplayServer.get_name() == "headless": set_process(true)
+    else: RenderingServer.frame_post_draw.connect(_first_draw, CONNECT_ONE_SHOT)
+
+func _first_draw():
+    if is_inside_tree(): set_process(true)
 
 func _process(delta: float):
-    elapsed += delta * speed
+    elapsed += minf(delta * speed, .05)
     if elapsed > 1.04:
         queue_free()
         return
@@ -157,8 +163,3 @@ func _draw():
             draw_texture_rect(TRAIL,Rect2(p-Vector2.ONE*26,Vector2.ONE*52),false,Color(1,1,1,f*a*.65))
         var d := 182-36*press
         draw_texture_rect(CURSOR,Rect2(_pointer(t)-Vector2.ONE*d*.5,Vector2.ONE*d),false,Color(1,1,1,a))
-    if not vanish and t>.46 and t<.9:
-        var f := smoothstep(.46,.9,t)
-        var p := Vector2(240,0).lerp(destination,f)+Vector2(92,-170)*sin(f*PI)
-        var d := 17.0*(1-f)
-        draw_colored_polygon(PackedVector2Array([p+Vector2(d,0),p+Vector2(-d,d),p+Vector2(-d,-d)]),PINK)

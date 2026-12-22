@@ -7,61 +7,31 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Character;
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Localization;
+using Pippi.PippiCode.Progression.Events;
 
 namespace Pippi.PippiCode.Powers;
 
 public sealed class ModFormPower : InstancedPippiPower
 {
     protected override string SmartDescriptionLocKey =>
-        IsMutable && Amount >= 2 && !LightMode.For(Owner.Player) ? Id.Entry + ".upgradedDescription" : base.SmartDescriptionLocKey;
+        IsMutable && Amount >= 2 ? Id.Entry + ".upgradedDescription" : base.SmartDescriptionLocKey;
     private int _lastGrant = -1;
 
-    public override Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState) =>
-        player == Owner.Player ? ChooseMod(choiceContext) : Task.CompletedTask;
-
-    internal async Task ChooseMod(PlayerChoiceContext choiceContext)
+    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {
-        var player = Owner.Player!;
+        if (player != Owner.Player) return;
         int turn = player.PlayerCombatState!.TurnNumber;
         if (_lastGrant == turn || Owner.IsDead)
             return;
         _lastGrant = turn;
         var mods = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<PippiModCard>();
-        var choices = CardFactory.GetDistinctForCombat(player, mods, !LightMode.For(player) ? 1 : Amount < 2 ? 2 : 3, player.RunState.Rng.CombatCardGeneration).ToList();
-        if (choices.Count == 0)
-            return;
-        foreach (var card in choices.OfType<PippiModCard>())
-        {
-            if (!LightMode.For(player) && Amount >= 2)
-                CardCmd.Upgrade(card);
-            if (LightMode.For(player)) card.ApplyModFormKeywords();
-        }
+        if (CardFactory.GetDistinctForCombat(player, mods, 1, player.RunState.Rng.CombatCardGeneration)
+            .FirstOrDefault() is not PippiModCard card) return;
         PippiPowerDisplay.Claim(Owner, PowerStyle.ModForm);
-        if (!LightMode.For(player))
-        {
-            await CardPileCmd.AddGeneratedCardToCombat(choices[0], PileType.Hand, player);
-            PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, PowerBeat.Select);
-            return;
-        }
-        PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, value: choices.Count);
-        PippiPowerDisplay.ShowModChoices(Owner, choices.Count);
-        CardModel? picked;
-        try
-        {
-            picked = (await CardSelectCmd.FromSimpleGrid(choiceContext, choices, player,
-                new CardSelectorPrefs(new LocString("cards", "PIPPI-MOD_FORM.selectionScreenPrompt"), 1))).FirstOrDefault();
-        }
-        finally
-        {
-            PippiPowerDisplay.ShowModChoices(Owner, 0);
-        }
-        if (picked is not null)
-        {
-            await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, player);
-            if (picked.Pile?.Type == PileType.Hand)
-                PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, PowerBeat.Select);
-        }
+        if (Amount >= 2) CardCmd.Upgrade(card);
+        if (LightMode.For(player)) card.ApplyModFormKeywords();
+        else EventCardMarks.MakeFreeThisTurn(card, player);
+        await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, player);
+        PippiPowerDisplay.Signal(Owner, PowerStyle.ModForm, PowerBeat.Select);
     }
 }

@@ -17,11 +17,11 @@ public sealed class FuriosoMelodia() : BeatmapCard(3, CardType.Skill, CardRarity
 {
     private CardModel? _pendingReplay;
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [Delete];
-    protected override IEnumerable<DynamicVar> StandardVars => [new DynamicVar("Plays", 3)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new CardsVar(6), new DynamicVar("Plays", 3)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
-        if (Light) await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
+        await CardPileCmd.Draw(context, DynamicVars.Cards.BaseValue, Owner);
         if (CombatManager.Instance.IsOverOrEnding || Owner.Creature.IsDead)
             return;
         var prompt = SelectionScreenPrompt;

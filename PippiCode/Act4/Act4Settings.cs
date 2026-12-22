@@ -44,10 +44,13 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() => CurrentPage switch
     {
-        Page.Mapping => [Choice("MAP_LARGE", LargeMapping), Choice("MAP_SMALL", SmallMapping)],
+        Page.Mapping => [Choice("MAP_LARGE", LargeMapping, Light
+            ? Text("OPTION.MAP_LARGE.LIGHT", ("Gift", MappingGift().Title)) : null), Choice("MAP_SMALL", SmallMapping)],
         Page.Copy => [Choice("COPY_YES", CopyDeck), Choice("COPY_NO", () => Advance(Page.Volume, "map_small"))],
         Page.Volume => [Choice("LOUD", () => Volume(true)), Choice("QUIET", () => Volume(false))],
         Page.Dim => [Choice("DIM_100", DimCards), Choice("DIM_0", DimRelics)],
+        Page.Chart when Light => [ChartOption("JUMPS", false), ChartOption("STREAMS", true),
+            Choice("SKIP", () => Advance(Page.Done, "save"))],
         Page.Chart => [ChartOption("JUMPS", false), ChartOption("STREAMS", true)],
         _ => []
     };
@@ -94,11 +97,15 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
         }
     }
 
+    private RelicModel MappingGift() => Player.GetRelic<TheCourier>() == null
+        ? ModelDb.Relic<TheCourier>()
+        : Player.GetRelic<MembershipCard>() == null ? ModelDb.Relic<MembershipCard>() : ModelDb.Relic<OldCoin>();
+
     private async Task LargeMapping()
     {
         await PlayerCmd.GainGold(Light ? 400 : 1000, Player);
-        if (Player.GetRelic<TheCourier>() == null)
-            await RelicCmd.Obtain(ModelDb.Relic<TheCourier>().ToMutable(), Player);
+        if (Light || Player.GetRelic<TheCourier>() == null)
+            await RelicCmd.Obtain(MappingGift().ToMutable(), Player);
         await Advance(Page.Volume, "map_large");
     }
 
@@ -132,7 +139,27 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
             .Where(relic => relic.IsStackable || Player.Relics.All(owned => owned.Id != relic.Id)).ToArray();
         if (choices.Length != 0)
         {
-            var relic = choices[PageRng(loud ? "loud" : "quiet").NextInt(choices.Length)].ToMutable();
+            var rng = PageRng(loud ? "loud" : "quiet");
+            RelicModel relic;
+            if (Light)
+            {
+                int count = Math.Min(3, choices.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    int j = i + rng.NextInt(choices.Length - i);
+                    (choices[i], choices[j]) = (choices[j], choices[i]);
+                }
+                var offers = choices.Take(count).Select(PurifiedGifts.Preview).ToArray();
+                var selected = await RelicSelectCmd.FromChooseARelicScreen(Player, offers);
+                if (selected == null)
+                {
+                    // The native selector can be backed out of. Keep both volume options usable.
+                    DrawPage();
+                    return;
+                }
+                relic = selected;
+            }
+            else relic = choices[rng.NextInt(choices.Length)].ToMutable();
             PurifiedGifts.Mark(Player, relic);
             await RelicCmd.Obtain(relic, Player);
         }
@@ -142,19 +169,19 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
     private async Task DimCards()
     {
         var pool = ModelDb.AllCharacters.SelectMany(character => character.CardPool.AllCards)
-            .Where(card => card.Rarity == CardRarity.Rare && card.IsAllowedInRun(Player.RunState)).DistinctBy(card => card.Id)
+            .Where(card => (Light || card.Rarity == CardRarity.Rare) && card.IsAllowedInRun(Player.RunState)).DistinctBy(card => card.Id)
             .OrderBy(card => card.Id.Category, StringComparer.Ordinal)
             .ThenBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
         var rng = PageRng("dim_cards");
         List<CardModel> offers = [];
-        int limit = Light ? 15 : 30;
+        int limit = Light ? 25 : 30;
         while (offers.Count < limit && pool.Count > 0)
         {
             int index = rng.NextInt(pool.Count);
             offers.Add(Player.RunState.CreateCard(pool[index], Player));
             pool.RemoveAt(index);
         }
-        var chosen = await PickCards(offers, 0, Light ? 2 : 5, Text(Light ? "PROMPT.LIGHT" : "PROMPT"));
+        var chosen = await PickCards(offers, 0, Light ? offers.Count : 5, Text(Light ? "PROMPT.LIGHT" : "PROMPT"));
         if (chosen.Length > 0)
             await DeckPreview.Add(chosen);
         RemoveUnused(offers);
@@ -163,7 +190,20 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
 
     private async Task DimRelics()
     {
-        var relics = RoomRelics.Roll(Player, PageRng("dim_relics"), RelicRarity.Rare, Light ? 2 : 4);
+        var rng = PageRng("dim_relics");
+        var relics = RoomRelics.Roll(Player, rng, RelicRarity.Rare, Light ? 2 : 4).ToList();
+        if (Light)
+        {
+            var pool = new[] { RelicRarity.Common, RelicRarity.Uncommon, RelicRarity.Rare }
+                .SelectMany(r => RoomRelics.Available(Player, r))
+                .Where(r => relics.All(g => g.Id != r.Id)).ToList();
+            for (int i = 0; i < 2 && pool.Count != 0; i++)
+            {
+                int index = rng.NextInt(pool.Count);
+                relics.Add(pool[index]);
+                pool.RemoveAt(index);
+            }
+        }
         foreach (var relic in relics)
             await RelicCmd.Obtain(relic.ToMutable(), Player);
         await Advance(Page.Chart, "bright");

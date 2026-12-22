@@ -424,13 +424,23 @@ func machine():
     origin=n.live_body.strike_origin
     head=n.live_body.head_center
     if n.masked:return
+    var beats:int=n.val(4)
+    if beats>0:
+        var start:=Vector2(-13.0*(beats-1),-35)
+        var end:=start+Vector2(26*(beats-1),0)
+        line(start,end,DARK,24)
+        line(start,end,GOLD,16)
+        for j in beats:
+            var beat:=start+Vector2(26*j,0)
+            dot(beat,12,DARK)
+            dot(beat,9,GOLD if j>=n.val(5) else tint(IVORY,.24))
     var total:int=n.val(0)
     var count:int=n.val(1)
     var port:Vector2=n.live_body.valve
     var balloon:=Vector2(185+4*sin(clock*2.7),-317+4*breath)
     var growing:=kind=="balloon" and u<1 and total==0
     var loaded:=total>0 and count<total and kind!="bass"
-    var fast_roll:bool=kind=="roll" and n.val(3)==2 and n.beat_no>=n.beat_count-2
+    var fast_roll:bool=kind=="roll" and beats==0 and n.val(3)==2 and n.beat_no>=n.beat_count-2
     if not (growing or loaded or fast_roll):
         if n.signal_kind=="pop" and n.cue_age<.52:glints(balloon,n.cue_age/.52,GOLD,105)
         return

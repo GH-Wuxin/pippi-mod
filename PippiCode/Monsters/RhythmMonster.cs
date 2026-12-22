@@ -89,7 +89,8 @@ public abstract partial class RhythmMonster : CustomMonsterModel
 
     internal bool InSequence {get;private set;}
     protected async Task Attack(IReadOnlyList<Creature> targets, string name, int damage, int count = 1,
-        Func<int, string>? beatName = null, Action<IEnumerable<DamageResult>>? observe = null)
+        Func<int, string>? beatName = null, Action<IEnumerable<DamageResult>>? observe = null,
+        int beatOffset = 0, int? sequenceLength = null)
     {
         int beat = 0;
         InSequence=count>1;
@@ -100,7 +101,7 @@ public abstract partial class RhythmMonster : CustomMonsterModel
                 .AfterAttackerAnim(async () =>
                 {
                     string pose=beatName?.Invoke(beat) ?? name;
-                    m = await PaintedMonsterView.WindUp(this, pose, targets, ++beat, count);
+                    m = await PaintedMonsterView.WindUp(this, pose, targets, beatOffset + ++beat, sequenceLength ?? count);
                     m.Contact();
                 }).Execute(null);
             observe?.Invoke(attack.Results.SelectMany(hit => hit));

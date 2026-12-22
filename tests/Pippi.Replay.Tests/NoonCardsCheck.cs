@@ -74,12 +74,25 @@ public static partial class ReplayCheck
                     if (suite.StartsWith("normal-"))
                     {
                         Yes("Normal Kiai names its trigger", Face(kiai).Contains(Text("song change", "切歌")));
+                        await PowerCmd.ModifyAmount(_context, Owner.GetPower<BpmPower>()!, 450-Bpm, Owner, null);
+                        int before = AllHp29();
                         await ManualBalance(kiai);
+                        Check("No peak bonus at 450 BPM", before - AllHp29(), 18);
                         Yes("Normal Kiai still exhausts", kiai.Pile?.Type == PileType.Exhaust);
                         int start = AllHp29();
                         await CardCmd.Exhaust(_context,await Add<DefendPippi>(PileType.Draw));
                         await CardCmd.Exhaust(_context,await Add<DefendPippi>(PileType.Discard));
                         Check("Normal has no Kiai follow-up damage", start - AllHp29(), 0);
+                        var upgraded = await Add<KiaiTime>(upgrade:true);
+                        before = AllHp29();
+                        await ManualBalance(upgraded);
+                        Check("Upgraded Kiai at 450 BPM", before - AllHp29(), 24);
+                        await Play<TowerOfHeaven>();
+                        await PowerCmd.Apply<StrengthPower>(_context, Owner, 2, Owner, null);
+                        before = AllHp29();
+                        await Play<AngeDuBlancPur>();
+                        Check("Song change plays both with Strength", before - AllHp29(), 20 + 26);
+                        Check("Both return to the Exhaust Pile", new[] { kiai, upgraded }.Count(c => c.Pile?.Type == PileType.Exhaust), 2);
                         break;
                     }
                     string Rule(int hit) => Text($"While in your Exhaust Pile, deal {hit} damage to a random enemy whenever you Exhaust another card.",

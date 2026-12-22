@@ -1,3 +1,5 @@
+using Godot;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Helpers;
@@ -22,6 +24,7 @@ internal static class BossRoomWarmup
             !run.Map.GetPointsInRow(coord.row).Any(point => point.coord == coord && point.Children.Contains(boss)))
             return;
         Warm(run.Act.BossEncounter);
+        if (run.Act.SecondBossEncounter is { } second) Warm(second);
     }
 
     private static void Warm(EncounterModel boss)
@@ -31,5 +34,46 @@ internal static class BossRoomWarmup
             .Distinct(StringComparer.Ordinal).ToArray();
         var session = PreloadManager.Cache.CreateSession("Pippi boss at camp", paths);
         TaskHelper.RunSafely(NAssetLoader.Instance.LoadInTheBackground(session));
+    }
+}
+
+// Start once the map is ready, before a first deletion or boss entry. Keep
+// resources on the run so the cache is released on exit, including abandons.
+[HarmonyPatch(typeof(NMapScreen), nameof(NMapScreen.SetMap))]
+internal static class PippiStageCache
+{
+    private const string Vfx = MainFile.ResPath + "/scenes/vfx/";
+
+    private static void Postfix(RunState ____runState)
+    {
+        if (DisplayServer.GetName() == "headless" || NRun.Instance is not { } root) return;
+        var act = ____runState.Act;
+        Callable.From(() =>
+        {
+            if (!GodotObject.IsInstanceValid(root) || !root.IsInsideTree() || root.IsQueuedForDeletion()) return;
+            try
+            {
+                var cache = root.GetNodeOrNull<Node>("PippiWarmup");
+                if (cache == null)
+                {
+                    cache = GD.Load<PackedScene>(Vfx + "warmup.tscn").Instantiate();
+                    root.AddChild(cache);
+                    foreach (var scene in new[] { "command_delete", "purge", "song_delete" })
+                        cache.Call("request", Vfx + scene + ".tscn");
+                }
+
+                // On a double-boss map Taiko occupies the second slot.
+                foreach (var encounter in new[] { act.BossEncounter, act.SecondBossEncounter })
+                {
+                    if (encounter is not (MainMenuEncounter or ChirouFight or TaikoFinalFight or PpyEncounter)) continue;
+                    foreach (var path in encounter.ExtraAssetPaths.Where(p => p.EndsWith(".tscn", StringComparison.Ordinal)))
+                        cache.Call("request", path);
+                }
+            }
+            catch (Exception ex)
+            {
+                MainFile.Logger.Warn($"Pippi visual preload skipped. {ex.Message}");
+            }
+        }).CallDeferred();
     }
 }

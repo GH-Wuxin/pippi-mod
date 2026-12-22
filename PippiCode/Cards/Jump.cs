@@ -12,7 +12,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class Jump() : PippiCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    internal const int LightComboCost = 15;
+    internal const int LightComboCost = 30;
     protected override bool IsPlayable => CombatState is null || CurrentCombo >= DynamicVars["ComboCost"].IntValue;
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>

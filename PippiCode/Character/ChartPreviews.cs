@@ -28,7 +28,7 @@ internal sealed partial class ChartRules
             yield return (card, v.Name) switch
             {
                 (HighAr or EndingSpike or SnapStop, "Damage") => new ContextDamageVar(v.BaseValue),
-                (BreakSection, "Block") => new ContextBlockVar(v.BaseValue),
+                (BreakSection or MyLove, "Block") => new ContextBlockVar(v.BaseValue),
                 (TempoBrake, "Extra") => new BlockVar("Extra", v.BaseValue, ValueProp.Move),
                 _ => v,
             };
@@ -58,7 +58,10 @@ internal sealed partial class ChartRules
     {
         public override void UpdateCardPreview(CardModel card, CardPreviewMode mode, Creature? target, bool hooks)
         {
-            decimal value = ForPreview(card)?.RetainedBlock(card, BaseValue) ?? BaseValue;
+            var chart = ForPreview(card);
+            decimal value = chart == null ? BaseValue : card is MyLove
+                ? BaseValue + (chart._turnChanges + (chart.WillChangeSong(card) ? 1 : 0)) * card.DynamicVars["PerChange"].IntValue
+                : chart.RetainedBlock(card, BaseValue);
             if (value == BaseValue)
             {
                 base.UpdateCardPreview(card, mode, target, hooks);
@@ -85,7 +88,6 @@ internal sealed partial class ChartRules
     private bool WillChangeSong(CardModel card) => (card is BeatmapCard && IsChanging(card)) || Alternates(card);
     private static int AscentHits(int bpm) => bpm / 50;
     private int ReuploadHits() => 1 + Pile(PileType.Exhaust).Cards.Count;
-    private static int LoveBlocks(int changes) => 2 + changes;
     private int StackBlocks() => _blockedLast ? 4 : 3;
     private int BpmOnNextChart(CardModel card)
     {
@@ -99,8 +101,8 @@ internal sealed partial class ChartRules
         return Math.Min(BpmPower.Cap(Self), bpm);
     }
 
-    private static bool HasContextText(PippiCard card) => card is AscensionToHeaven or MyLove or Reupload
-        or FirstStorm or RepeatSlider or FingerSwitch or FullScreenJump or Stack or SliderTail or SnapStop or EndingSpike;
+    private static bool HasContextText(PippiCard card) => card is AscensionToHeaven or MyLove
+        or RepeatSlider or FingerSwitch or Stack or SliderTail or SnapStop or EndingSpike;
 
     // Begin snapshots pending hits before the song changes. AdditionalHits spends
     // them on the first attack command only. Never invoke either from a preview.
@@ -128,7 +130,7 @@ internal sealed partial class ChartRules
         ImageMaterial => 4,
         BassdropFreaks when !Light => 1,
         ThroughTheFireAndFlames when !Light => 1 + _normalExhausts,
-        BassdropFreaks or FlashlightMod or TheBigBlack or Cards.Stream => card.DynamicVars["Hits"].IntValue,
+        BassdropFreaks or TheBigBlack or Cards.Stream => card.DynamicVars["Hits"].IntValue,
         AscensionToHeaven => AscentHits(BpmOnNextChart(card)),
         FirstStorm => _cards == 0 ? 2 : 1,
         RepeatSlider when Light => _multiple ? 3 : 2,
@@ -199,7 +201,7 @@ internal sealed partial class ChartRules
     {
         bool context = card.Light && HasContextText(card);
         var chart = ForPreview(card);
-        if (!card.Light) AddNormalArgs(card, description, chart);
+        if (!card.Light || card is ImageMaterial) AddNormalArgs(card, description, chart);
         if (!context && card.Type != CardType.Attack) return;
         int hits = 0;
         if (card.Type == CardType.Attack)
@@ -216,12 +218,13 @@ internal sealed partial class ChartRules
             bool showHits = hits > primary || (chart is not null && card switch
             {
                 FingerSwitch or AscensionToHeaven or FullScreenJump => !card.Light,
-                Reupload or FirstStorm or ThroughTheFireAndFlames => !card.Light && primary > 1,
+                Reupload or FirstStorm => primary > 1,
+                ThroughTheFireAndFlames => !card.Light && primary > 1,
                 SideToSide => !card.Light && primary == 2,
                 ChordSnap => primary > 2,
                 _ => false,
             });
-            if (!card.Light)
+            if (!card.Light || card is FirstStorm or Reupload or ChordSnap or FullScreenJump)
             {
                 description.Add("NormalLive", chart is not null && (card is not Lionheart || card.Pile?.Type == PileType.Hand));
                 if (card is ChordSnap chord)
@@ -243,7 +246,6 @@ internal sealed partial class ChartRules
         }
         int n = card switch
         {
-            MyLove => LoveBlocks(chart.Changes + (chart.WillChangeSong(card) ? 1 : 0)),
             Stack => chart.StackBlocks(),
             SliderTail => chart.RetainedOthers(card) * 4,
             _ => hits,
@@ -292,12 +294,12 @@ internal sealed partial class ChartRules
     internal bool Highlights(PippiCard card) => card switch
     {
         EndingSpike or FingerSwitch or Gumbarlzo => CompletesSequence(card),
-        SidetrackedDay or DiscoPrince => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => c is BeatmapCard),
+        SidetrackedDay => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => c is BeatmapCard),
         SaveMe => WillChangeSong(card) && Hand.Any(c => c != card && !c.ShouldRetainThisTurn),
         KyouranHeyKids => WillChangeSong(card) && CardsToDraw(),
         Tsukinami => WillChangeSong(card),
-        MyLove => Changes > 0 || WillChangeSong(card),
-        OperationZenithfall => _actualSongChanges > 0 || IsChanging(card),
+        MyLove => _turnChanges > 0 || WillChangeSong(card),
+        OperationZenithfall => _turnChanges > 0 || WillChangeSong(card),
         Flow => _previous == CardType.Attack && CardsToDraw(),
         Opener => _attacks == 0 && CardsToDraw(),
         FirstStorm => _cards == 0,

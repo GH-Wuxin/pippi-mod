@@ -12,5 +12,5 @@ public sealed class GalaxyCollapse() : BeatmapCard(3, CardType.Power, CardRarity
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play) =>
         PowerCmd.Apply<GalaxyCollapsePower>(context, Owner.Creature, 1, Owner.Creature, this);
 
-    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-2);
 }

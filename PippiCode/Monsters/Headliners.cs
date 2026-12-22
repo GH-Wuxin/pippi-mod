@@ -168,7 +168,11 @@ public sealed class Chirou : LateActor
     public override float DeathAnimLengthOverride => 2.14f;
     public override int MinInitialHp=>Rules.Hp(416,816);
     protected override Task Rule()=>Task.CompletedTask;
+    private static bool LightChart=>Rules.Light && !W;
     private int size,pattern,cycle;
+    internal bool Missed {get;private set;}
+    private bool Complete=>size>0 && CombatState.Players.Where(p=>p.Creature.IsAlive).All(p=>NextFor(p.NetId)==null);
+    private bool Perfect=>!Missed && Complete;
     private Dictionary<ulong,int> progress=new();
     protected override void DeepCloneFields(){base.DeepCloneFields();progress=new();}
     private ulong LocalId=>LocalContext.GetMe(CombatState)?.NetId??0;
@@ -189,8 +193,11 @@ public sealed class Chirou : LateActor
     private bool second,planned,cutSecond;
     private int Barrage=>3+(W?1:0)+(planned?1:0);
     private int Shard=>H(7,10);
-    private int Big=>cutSecond?H(36,52):H(32,46);
-    protected override int[] Display=>Judged==size?[]:[size,Judged,(1<<Judged)-1,pattern,cutSecond?1:0];
+    private int Big=>cutSecond?H(LightChart?56:36,52):H(LightChart?48:32,46);
+    private int Bonus=>cutSecond?12:8;
+    private int Announced=>Big+(LightChart && size>0 && !Perfect?Bonus:0);
+    protected override int[] Display=>Judged==size && !Missed?[]:
+        [size,Judged,(1<<Judged)-1,pattern,cutSecond?1:0,Missed?1:0];
     internal override void OnPlan(string previous)
     {
         second|=Phase!=0;
@@ -200,14 +207,24 @@ public sealed class Chirou : LateActor
 
     public override async Task BeforeCardPlayed(CardPlay play)
     {
-        if(!Creature.IsAlive || !Showing("FACET") || !PippiBalance.IsManual(play) ||
-           play.Card.Type!=NextFor(play.Player.NetId))return;
+        if(!Creature.IsAlive || !Showing("FACET") || !PippiBalance.IsManual(play))return;
         var id=play.Player.NetId;
+        if(NextFor(id) is not {} expected)return;
+        if(play.Card.Type!=expected)
+        {
+            // A mistake breaks this chart's perfect judgement, not its remaining discounts.
+            if(LightChart && !Missed)
+            {
+                Missed=true;
+                Creature.GetPower<GemJudgementPower>()?.Refresh();
+                await Changed();
+            }
+            return;
+        }
         progress[id]=progress.GetValueOrDefault(id)+1;
-        if(CombatState.Players.Where(p=>p.Creature.IsAlive).All(p=>NextFor(p.NetId)==null)
-           && Creature.GetPower<GemJudgementPower>() is {} power)await PowerCmd.Remove(power);
+        if(Complete && Creature.GetPower<GemJudgementPower>() is {} power)await PowerCmd.Remove(power);
         RefreshCosts();
-        await Changed(NextFor(id)==null?"clear":"gem");
+        await Changed(NextFor(id)==null && !Missed?"clear":"gem");
     }
     public override async Task AfterCurrentHpChanged(Creature c,decimal delta)
     {
@@ -218,24 +235,30 @@ public sealed class Chirou : LateActor
     private Task Cut(IReadOnlyList<Creature> _) => Gesture("cut",[],async ()=>{
         second|=Phase!=0;
         cutSecond=second;
-        size=3+(W?1:0)+(cutSecond?1:0);
+        Missed=false;
+        size=3+(LightChart || W?1:0)+(cutSecond?1:0);
         pattern=new[]{0b10010,0b01101,0b11001,0b00110}[cycle++%4];
         progress.Clear();
         await Apply<GemJudgementPower>();
         RefreshCosts();
-        await Block(Creature,T(20,32)+(W?9:0));
+        await Block(Creature,LightChart?(cutSecond?100:50):T(20,32)+(W?9:0));
         Sync(Stage);
     });
     private async Task Finish(IReadOnlyList<Creature> t)
     {
-        bool all=CombatState.Players.Where(p=>p.Creature.IsAlive).All(p=>NextFor(p.NetId)==null);
-        size=0;progress.Clear();
+        bool perfect=Perfect;
+        size=0;Missed=false;progress.Clear();
         if(Creature.GetPower<GemJudgementPower>() is {} power)await PowerCmd.Remove(power);
         RefreshCosts();Sync(Stage);
-        if(all)await Gesture("perfect",[],()=>Task.CompletedTask);
+        if(perfect)await Gesture("perfect",[],async ()=>{
+            if(LightChart)await CreatureCmd.Heal(Creature,30);
+        });
+        else if(LightChart && Creature.IsAlive)
+            await PowerCmd.Apply<VigorPower>(Context(),Creature,Bonus,Creature,null);
         if(Creature.IsAlive)await Attack(t,"facet",Big);
     }
     internal override IReadOnlyList<AbstractIntent> DisplayIntents(MoveState move)=>move.Id switch {
+        "FACET_MOVE" when LightChart && Perfect=>[One(Big),new HealIntent()],
         "DON_MOVE" when !planned=>[One(H(17,24))],
         _=>move.Intents
     };
@@ -246,7 +269,7 @@ public sealed class Chirou : LateActor
             TempoForecast.Counted(()=>Don(),()=>planned?2:1));
         var rim=Series("RIM","rim",Shard,()=>Barrage);
         var cut=new MoveState("CUT_MOVE",Cut,new DefendIntent());
-        var finish=new MoveState("FACET_MOVE",Finish,new SingleAttackIntent(()=>Big));
+        var finish=new MoveState("FACET_MOVE",Finish,new SingleAttackIntent(()=>Announced));
         return Cycle([centre,rim,cut,finish],Hit("ECHO","don",H(11,15)));
     }
 }
@@ -258,7 +281,10 @@ public sealed class Taikonator : LateActor
     public override int MinInitialHp=>Rules.Hp(704,1392);
     protected override Task Rule()=>Task.CompletedTask;
     internal int Durability=>Math.Max(0,balloon-pops);
-    private int balloon,pops,gear,planned;
+    private int balloon,pops,gear,planned,earlyHits;
+    private static bool LightRoll=>Rules.Light && !W;
+    internal int Remaining=>Math.Max(0,Roll-earlyHits);
+    internal bool Rolling=>LightRoll && Showing("ROLL") && Remaining>0;
     private bool Open=>balloon>0 && pops<balloon;
     private int Fist=>H(32,48);
     private int Roll=>5+planned+(W?1:0);
@@ -266,7 +292,30 @@ public sealed class Taikonator : LateActor
     private int Bass=>H(43,64)+planned*T(4,6);
     private int Gain=>T(3,5)+(W?1:0);
     internal override int GainBeforeBonus(string id)=>id=="BASS_MOVE"?Gain:0;
-    protected override int[] Display=>[balloon,pops,gear,planned];
+    protected override int[] Display=>[balloon,pops,gear,planned,Rolling?Roll:0,earlyHits];
+
+    public override async Task AfterSideTurnStart(CombatSide side,IReadOnlyList<Creature> units,ICombatState combat)
+    {
+        await base.AfterSideTurnStart(side,units,combat);
+        if(side!=CombatSide.Player || !Creature.IsAlive || !LightRoll)return;
+        if(Rolling && !Creature.HasPower<TaikoRollPower>())await Apply<TaikoRollPower>();
+        if(!Rolling && Creature.GetPower<TaikoRollPower>() is {} stale)await PowerCmd.Remove(stale);
+    }
+    public override async Task AfterCardPlayedLate(PlayerChoiceContext ctx,CardPlay play)
+    {
+        // Wait for the last resolution of the manual play. All players share the announced roll.
+        if(play.IsAutoPlay || play.Card.IsDupe || !play.IsLastInSeries || !Creature.IsAlive ||
+            Creature.CombatState?.CurrentSide!=CombatSide.Player || CombatManager.Instance.IsOverOrEnding || !Rolling)return;
+        int offset=earlyHits++;
+        if(Creature.GetPower<TaikoRollPower>() is {} roll)
+        {
+            if(Remaining==0)await PowerCmd.Remove(roll);
+            else roll.Refresh();
+        }
+        if(!Creature.IsAlive || CombatManager.Instance.IsOverOrEnding)return;
+        await Attack(CombatState.PlayerCreatures.ToArray(),"roll",H(6,9),beatOffset:offset,sequenceLength:Roll);
+        if(Creature.IsAlive && Creature.CombatState!=null && !CombatManager.Instance.IsOverOrEnding)await Changed();
+    }
 
     private void Shift()
     {
@@ -276,7 +325,11 @@ public sealed class Taikonator : LateActor
     internal override void OnPlan(string previous)
     {
         Shift();
-        if(previous!="STUNNED")planned=gear;
+        if(previous!="STUNNED")
+        {
+            planned=gear;
+            if(NextMove.Id=="ROLL_MOVE")earlyHits=0;
+        }
         if(NextMove.Id=="CRUSH_MOVE" && balloon==0)Switch("BALLOON");
         // Gear two drops the recovery beat. Gear three folds inflation into the roll.
         if(NextMove.Id=="BASS_MOVE" && planned>=1 && previous=="CRUSH_MOVE")Switch("PAIR");
@@ -303,6 +356,8 @@ public sealed class Taikonator : LateActor
     });
     internal override IReadOnlyList<AbstractIntent> DisplayIntents(MoveState move)=>move.Id switch {
         "CRUSH_MOVE" when balloon>0&&!Open=>[One(Fist)],
+        "ROLL_MOVE" when LightRoll && Remaining==0=>planned==2?[new BuffIntent()]:[new StunIntent()],
+        "ROLL_MOVE" when LightRoll && Remaining==1=>planned==2?[One(H(6,9)),new BuffIntent()]:[One(H(6,9))],
         "ROLL_MOVE" when planned==2=>[..move.Intents,new BuffIntent()],
         _=>move.Intents
     };
@@ -311,11 +366,13 @@ public sealed class Taikonator : LateActor
         var pair=new MoveState("PAIR_MOVE",t=>Attack(t,"pair",Pair,2),TempoForecast.Counted(()=>Pair,()=>2));
         var roll=new MoveState("ROLL_MOVE",async t=>{
             bool fast=planned==2;
-            await Attack(t,"roll",H(6,9),Roll);
+            if(Creature.GetPower<TaikoRollPower>() is {} power)await PowerCmd.Remove(power);
+            Sync(Stage);
+            if(Remaining>0)await Attack(t,"roll",H(6,9),Remaining,beatOffset:earlyHits,sequenceLength:Roll);
             if(!Creature.IsAlive)return;
             if(fast)await Inflate(t);
             Follow(fast?"CRUSH_MOVE":"BALLOON_MOVE");
-        },Many(H(6,9),()=>Roll));
+        },Many(H(6,9),()=>Remaining));
         var inflate=new MoveState("BALLOON_MOVE",Inflate,new BuffIntent());
         var slam=new MoveState("CRUSH_MOVE",async t=>{
             await Attack(t,"crush",Fist,Open?2:1);

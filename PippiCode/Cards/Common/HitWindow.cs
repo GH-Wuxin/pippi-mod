@@ -7,7 +7,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class HitWindow() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class HitWindow() : PippiCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new CardsVar(4)];

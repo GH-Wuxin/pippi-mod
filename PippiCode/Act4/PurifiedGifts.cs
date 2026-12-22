@@ -26,9 +26,21 @@ internal static class PurifiedGifts
             ModelDb.Relic<ChoicesParadox>(), ModelDb.Relic<MusicBox>(), ModelDb.Relic<LordsParasol>(),
             ModelDb.Relic<JeweledMask>()];
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RelicModel, object> Offers = new();
+    private static bool HasPenalty(RelicModel gift) =>
+        gift is BlessedAntler or BloodSoakedRose or WhisperingEarring or Fiddle or PreservedFog or SereTalon or DistinguishedCape;
+
+    internal static RelicModel Preview(RelicModel model)
+    {
+        var offer = model.ToMutable();
+        if (HasPenalty(offer)) Offers.Add(offer, new object());
+        return offer;
+    }
+
     internal static void Mark(Player owner, RelicModel gift)
     {
-        if (gift is BlessedAntler or BloodSoakedRose or WhisperingEarring or Fiddle or PreservedFog or SereTalon or DistinguishedCape)
+        Offers.Remove(gift);
+        if (HasPenalty(gift))
             Picked[owner] = gift.Id.Entry;
     }
 
@@ -42,7 +54,7 @@ internal static class PurifiedGifts
         {
             if (__instance is BanchoGift gift)
                 __result = gift.Describe();
-            else if (Clean(__instance))
+            else if (Offers.TryGetValue(__instance, out _) || Clean(__instance))
                 __result = new LocString("relics", "PIPPI_ACT4_PURE." + __instance.Id.Entry);
         }
     }

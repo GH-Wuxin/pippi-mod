@@ -13,6 +13,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Screens;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
@@ -70,19 +71,24 @@ public static partial class ReplayCheck
         int hp = player.Creature.CurrentHp;
         int deck = player.Deck.Cards.Count;
         Check("first win did not spend the retry",dan.TrialAct,0);
+        Check("travel locked before rematch vote",NMapScreen.Instance!.IsTravelEnabled?1:0,0);
         Task vote = manager.ProceedFromTerminalRewardsScreenAsync();
         await WaitFor(()=>NModalContainer.Instance?.OpenModal is NGenericPopup,"rematch question");
+        Check("double click joins one question",ReferenceEquals(vote,manager.ProceedFromTerminalRewardsScreenAsync())?1:0,1);
         var prompt=(NGenericPopup)NModalContainer.Instance!.OpenModal!;
         var ballot=(LocString)AccessTools.Method(typeof(DanTrial),"VoteDetails").Invoke(null,[run,new[]{dan}])!;
         var ballotText=ballot.GetFormattedText();
         Check("vote names owner and both multipliers",(ballotText.Contains("P1")||ballotText.Contains("1P"))&&ballotText.Split('×').Length==3?1:0,1);
         ReportLine("VOTE "+ballotText.Replace('\n',' '));
         AccessTools.Method(typeof(NGenericPopup),accept?"OnYesButtonPressed":"OnNoButtonPressed").Invoke(prompt,[null]);
+        if (accept && run.CurrentRoom==first && dan.TrialAct!=0)
+            Check("spent charge cannot bypass fade",ReferenceEquals(vote,manager.ProceedFromTerminalRewardsScreenAsync())?1:0,1);
         await vote;
         if (!accept)
         {
             Check("decline does not consume",dan.TrialAct,0);
             Check("no rematch after decline",run.CurrentRoom==first?1:0,1);
+            Check("decline enables travel",NMapScreen.Instance.IsTravelEnabled?1:0,1);
             return;
         }
         Check("same map floor",run.TotalFloor,floor);
@@ -100,6 +106,7 @@ public static partial class ReplayCheck
         Check("act survives native save",restored.TrialAct,dan.TrialAct);
         Check("floor survives native save",restored.TrialFloor,floor);
         await manager.ProceedFromTerminalRewardsScreenAsync();
+        Check("travel restored after second win",NMapScreen.Instance.IsTravelEnabled?1:0,1);
         Check("no third fight",NModalContainer.Instance?.OpenModal is NGenericPopup?1:0,0);
     }
 

@@ -21,6 +21,8 @@ public sealed class Chord : TwinRelic
         ? Owner.Deck.Cards.Where(card => ChordLink.Slot(card) > 0)
             .OrderBy(ChordLink.Slot)
             .Select(card => (IHoverTip)new CardHoverTip(card))
+            .Prepend(new HoverTip(new LocString("enchantments", "PIPPI-CHORD_LINK.title"),
+                new LocString("enchantments", "PIPPI-CHORD_LINK.description")))
         : [];
 
     public override bool IsAllowedAtNeow(Player player) =>

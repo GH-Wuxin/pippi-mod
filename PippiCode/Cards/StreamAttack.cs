@@ -3,18 +3,21 @@ using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Powers;
+using Pippi.PippiCode.Progression.Events;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.Ancient, TargetType.RandomEnemy)
+public sealed class StreamAttack() : PippiCard(0, CardType.Attack, CardRarity.Ancient, TargetType.RandomEnemy)
 {
+    protected override bool HasEnergyCostX => !Light;
     protected override IEnumerable<DynamicVar> StandardVars =>
-        [new DynamicVar("Divisor", 15)];
+        [new DynamicVar("Divisor", 15), new DynamicVar("HitDamage", 8)];
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         Light ? [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()] : [HoverTipFactory.FromPower<ComboPower>()];
@@ -29,10 +32,13 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
         {
             (damage, hits) = GetStreamValues(previewCost: true);
             hits = ChartRules.For(Owner).PreviewHitCount(this, hits);
-            var preview = new DamageVar(damage, ValueProp.Move);
-            var mode = UpgradePreviewType == CardUpgradePreviewType.Combat ? CardPreviewMode.Upgrade : CardPreviewMode.Normal;
-            preview.UpdateCardPreview(this, mode, null, runGlobalHooks: true);
-            damage = (int)preview.PreviewValue;
+            if (damage > 0)
+            {
+                var preview = new DamageVar(damage, ValueProp.Move);
+                var mode = UpgradePreviewType == CardUpgradePreviewType.Combat ? CardPreviewMode.Upgrade : CardPreviewMode.Normal;
+                preview.UpdateCardPreview(this, mode, null, runGlobalHooks: true);
+                damage = (int)preview.PreviewValue;
+            }
         }
         description.Add("StreamDamage", damage);
         description.Add("StreamHits", hits);
@@ -59,9 +65,21 @@ public sealed class StreamAttack() : PippiCard(1, CardType.Attack, CardRarity.An
 
     private (int Damage, int Hits) GetStreamValues(bool previewCost = false)
     {
-        var creature = Owner.Creature;
-        int combo = PippiFight.For(creature)?.Combo ?? 0;
-        int divisor = DynamicVars["Divisor"].IntValue;
-        return (Light ? DynamicVars["HitDamage"].IntValue : 12, combo / divisor);
+        int hits = CurrentCombo / DynamicVars["Divisor"].IntValue;
+        int damage = DynamicVars["HitDamage"].IntValue;
+        if (Light) return (damage, hits);
+
+        // Snapshot Combo once per play. Resolve the native captured X after payment.
+        int x = previewCost ? PreviewX() : ResolveEnergyXValue();
+        return x > 0 ? ((int)Math.Min(int.MaxValue, (long)damage * x), hits) : (0, 0);
+    }
+
+    private int PreviewX()
+    {
+        // Mirror event cards that preserve X while free, or pay an extra surcharge.
+        bool free = EventCardMarks.FreeXThisTurn(this);
+        int cost = free ? Owner.PlayerCombatState!.Energy : EnergyCost.GetAmountToSpend();
+        int x = Hook.ModifyXValue(CombatState!, this, cost);
+        return free ? x : Math.Max(0, x - EventCardMarks.Surcharge(this));
     }
 }

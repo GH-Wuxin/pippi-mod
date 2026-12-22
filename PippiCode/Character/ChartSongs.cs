@@ -97,7 +97,7 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage(),2);
                 if (play.IsLastInSeries && target is { IsAlive:true } && card.Pile?.Type == PileType.Play &&
                     play.ResultPile == PileType.Discard && Live)
-                    await CardPileCmd.Add(card,PileType.Hand);
+                    await CardPileCmd.Add(card, PileType.Draw, CardPilePosition.Top);
                 break;
             case Lionheart:
                 if (Light && !await SpendCombo(ctx,30,play)) return;
@@ -116,7 +116,7 @@ internal sealed partial class ChartRules
                 await Auto(ctx,play,draw.Cards.FirstOrDefault());
                 break;
             case MouIiKai:
-                if (await SpendCombo(ctx,50,play) || !Light)
+                if (!Light || await SpendCombo(ctx,80,play))
                     await Auto(ctx,play,discard.Cards.LastOrDefault(c => c.Type == CardType.Attack));
                 break;
             case HeatAbnormal:
@@ -124,16 +124,13 @@ internal sealed partial class ChartRules
                 await Tempo(ctx,card,Amount<BpmPower>());
                 break;
             case MyLove:
-                int repetitions = LoveBlocks(Changes);
-                for (int i=0; i<repetitions && Live; i++)
-                    await CreatureCmd.GainBlock(Self,V("Block"),ValueProp.Move,play,fast:true);
+                await CreatureCmd.GainBlock(Self,V("Block") + _turnChanges * V("PerChange"),ValueProp.Move,play);
                 break;
             case EverythingWillFreeze:
                 await Block();
                 foreach (var c in Hand.ToArray()) c.GiveSingleTurnRetain();
                 break;
             case TrueDjMag:
-                await Block();
                 var guest = discard.Cards.OfType<BeatmapCard>().LastOrDefault();
                 if (guest == null) break;
                 bool added = Light && _djGuests.Add(guest);
@@ -179,7 +176,6 @@ internal sealed partial class ChartRules
                 break;
             case DiscoPrince:
                 await CreatureCmd.Heal(Self,V("Heal"));
-                if (changed) await Top(ctx,card,PileType.Discard,c => c is BeatmapCard);
                 break;
             case Tsukinami:
                 await PowerCmd.Apply<StrengthPower>(ctx,Self,1,Self,card);

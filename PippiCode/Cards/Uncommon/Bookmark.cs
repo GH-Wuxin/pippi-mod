@@ -29,5 +29,5 @@ public sealed class Bookmark() : PippiCard(1, CardType.Skill, CardRarity.Uncommo
             await PowerCmd.Apply<BookmarkPower>(context, target, DynamicVars["Percent"].BaseValue, Owner.Creature, this);
     }
 
-    protected override void UpgradeStandard() => EnergyCost.UpgradeBy(-1);
+    protected override void UpgradeStandard() => AddKeyword(CardKeyword.Retain);
 }

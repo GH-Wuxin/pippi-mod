@@ -57,7 +57,7 @@ public static partial class ReplayCheck
     private static bool RenderRattleProbeQueue(GameAction action) =>
         action is not PlayCardAction play || LocalContext.IsMe(play.Player);
 
-    private static async Task VerifyRattleDrain(Player player, bool duo, bool settle, bool white)
+    private static async Task VerifyRattleDrain(Player player, int seats, bool settle, bool white)
     {
         var manager = RunManager.Instance;
         await manager.EnterRoomDebug(RoomType.Elite, MapPointType.Elite, ModelDb.Encounter<RattleOniFight>().ToMutable(), false);
@@ -77,7 +77,7 @@ public static partial class ReplayCheck
             await CardPileCmd.Add(seat.PlayerCombatState!.Hand.Cards.ToArray(),PileType.Discard);
             await PlayerCmd.GainEnergy(30,seat);
         }
-        Check("Native seats", combat.Players.Count, duo ? 2 : 1);
+        Check("Native seats", combat.Players.Count, seats);
         int Goal() => body.Get("goal").AsInt32();
         int Pins() => Goal() - body.Get("remaining").AsInt32();
         int Strength() => enemy.GetPowerAmount<StrengthPower>();
@@ -108,24 +108,29 @@ public static partial class ReplayCheck
             Check(typeof(T).Name + " manually played by seat " + seat.NetId,action.State.ToString()=="Finished"?1:0,1);
             await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
         }
-        Check("three knots in every party",Goal(),3);
+        Check("shared knots scale with party",Goal(),2*seats+1);
+        Check("roll strikes", (int)AccessTools.Property(typeof(RattleOni),"RollHits").GetValue(monster)!,
+            (white ? 4 : 3) + (seats>=3 ? 1 : 0));
         await PlaySeat<StrikePippi>(player,replay:true);
         Check("first attack and its repeat do not tie",Pins(),0);
         await PlaySeat<DefendPippi>(player,auto:true);
         Check("automatic skill does not tie",Pins(),0);
-        if(duo){
-            var partner=combat.Players.Single(p=>p!=player);
+        int tied=0;
+        foreach(var partner in combat.Players.Where(p=>p!=player)){
             await PlaySeat<DefendPippi>(partner);
-            Check("first play tracked separately",Pins(),0);
+            Check("first play tracked separately",Pins(),tied);
             await PlaySeat<StrikePippi>(partner);
-            Check("other seat contributes",Pins(),1);
+            Check("other seat contributes",Pins(),++tied);
+            await PlaySeat<DefendPippi>(partner);
+            Check("other seat switches back",Pins(),++tied);
         }
         await PlaySeat<StrikePippi>(player);
-        Check("same color preserves shared count",Pins(),duo?1:0);
+        Check("same color preserves shared count",Pins(),tied);
         await PlaySeat<DefendPippi>(player);
-        Check("switch counts once",Pins(),duo?2:1);
+        Check("switch counts once",Pins(),tied+1);
         await PlaySeat<StrikePippi>(player);
-        if(!duo)await PlaySeat<DefendPippi>(player);
+        Check("one knot remaining",Pins(),Goal()-1);
+        await PlaySeat<DefendPippi>(player);
         Check("locked",Pins(),Goal());
         await PlaySeat<StrikePippi>(player);
         Check("locked until finish",Pins(),Goal());
@@ -151,7 +156,7 @@ public static partial class ReplayCheck
         await CreatureCmd.SetMaxHp(me,500);
         await CreatureCmd.Heal(me,500);
         await SettleTurn("Opening");await SettleTurn("Roll");
-        Check("still tied after two turns",Pins(),3);
+        Check("still tied after two turns",Pins(),Goal());
         Check("two hit finish",monster.NextMove.Intents.OfType<AttackIntent>().Single().Repeats,2);
         await SettleTurn("Finisher");
         Check("knots reset",Pins(),0);
@@ -162,8 +167,8 @@ public static partial class ReplayCheck
     {
         var tree=(SceneTree)Engine.GetMainLoop();
         bool movie=!string.IsNullOrWhiteSpace(Engine.GetWriteMoviePath());
-        bool duo = suite == "drain-pair";
-        if (duo)
+        int seats = suite switch { "drain-four"=>4, "drain-pair"=>2, _=>1 };
+        if (seats>1)
         {
             PrepareChartPair();
             new Harmony("qa.rattle.offline-ui").Patch(AccessTools.Method(typeof(NCardPlayQueue), "OnActionEnqueued"),
@@ -171,15 +176,15 @@ public static partial class ReplayCheck
         }
         var player=Player.CreateForNewRun<PippiCharacter>(UnlockState.all,1);
         ActModel act=light?ModelDb.Act<Underdocks>():ModelDb.Act<Overgrowth>();
-        IReadOnlyList<ModifierModel> modifiers = duo && light ? [ModelDb.Modifier<PippiLightRules>().ToMutable()] : [];
+        IReadOnlyList<ModifierModel> modifiers = seats>1 && light ? [ModelDb.Modifier<PippiLightRules>().ToMutable()] : [];
         var run=await game.StartNewSingleplayerRun(player,false,
             [act,ModelDb.Act<Hive>(),ModelDb.Act<Glory>()],modifiers,"RATTLEONI",GameMode.Standard,false,0,null);
-        if (suite is "drain" or "drain-pair" or "untie-cycle" or "untie-white-cycle")
+        if (suite is "drain" or "drain-pair" or "drain-four" or "untie-cycle" or "untie-white-cycle")
         {
             Check("Correct native mode marker", run.Modifiers.Any(modifier => modifier is PippiLightRules) ? 1 : 0, light ? 1 : 0);
             bool white = suite == "untie-white-cycle";
             if (white) SetChallenges(run,64|2);
-            await VerifyRattleDrain(player, duo, suite.Contains("cycle"), white);
+            await VerifyRattleDrain(player, seats, suite.Contains("cycle"), white);
             return;
         }
         var me=player.Creature;

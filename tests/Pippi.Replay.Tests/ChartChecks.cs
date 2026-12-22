@@ -42,12 +42,27 @@ public static partial class ReplayCheck
                     Check("Songs "+rank,all.OfType<BeatmapCard>().Count(c=>c.Rarity==rank),music);
                 }
                 Check("single reward cards", all.Count(c=>c is not PartyCard && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare),142);
-                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),54);
-                Check("skills",all.Count(c=>c.Type==CardType.Skill),69);
+                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),53);
+                Check("skills",all.Count(c=>c.Type==CardType.Skill),70);
                 Check("powers",all.Count(c=>c.Type==CardType.Power),34);
             }
             if (suite.EndsWith("forms"))
             {
+                if (!light)
+                {
+                    var commons = all.Where(c => c.Rarity == CardRarity.Common).ToArray();
+                    Check("Normal common pool", commons.Length, 47);
+                    foreach (var card in commons)
+                    {
+                        var expected = card switch
+                        {
+                            Jump or EndingSpike or BonusPp or PenLift or Warmup or NewCombo => 0,
+                            Lionheart or BreakSection or FullScreenJump or HighAr or KiaiTime or SpeedChange or HitWindow => 2,
+                            _ => 1
+                        };
+                        Check("printed cost "+card.Id,card.EnergyCost.Canonical,expected);
+                    }
+                }
                 foreach (var source in all)
                 {
                     var mutable=player.RunState.CreateCard(source,player);
@@ -56,7 +71,10 @@ public static partial class ReplayCheck
                         if(i>0 && mutable.IsUpgradable) CardCmd.Upgrade(mutable);
                         var text=mutable.GetDescriptionForPile(PileType.Deck,Enemy);
                         Check("text "+source.Id+" "+i,string.IsNullOrWhiteSpace(text) || text.Contains('{') || text.Contains(".lightDescription") || text.Contains("攻技攻") || text.Contains("MISSING") ? 0:1,1);
-                        ReportLine($"CARD {source.GetType().Name} {i} {mutable.EnergyCost.GetWithModifiers(CostModifiers.Local)} {mutable.Type} {mutable.Rarity} {mutable.Title} {text.Replace('\n',' ')}");
+                        string cost = mutable.EnergyCost.CostsX ? "X" : mutable.EnergyCost.GetWithModifiers(CostModifiers.Local).ToString();
+                        Check("X cost only for normal Stream Attack " + source.Id + " " + i, mutable.EnergyCost.CostsX ? 1 : 0,
+                            !light && source is StreamAttack ? 1 : 0);
+                        ReportLine($"CARD {source.GetType().Name} {i} {cost} {mutable.Type} {mutable.Rarity} {mutable.Title} {text.Replace('\n',' ')}");
                     }
                     if (source is BeatmapCard)
                     {
@@ -95,6 +113,7 @@ public static partial class ReplayCheck
                 return;
             }
             await PlayerCmd.GainEnergy(30,player);
+            if (suite.Contains("-charts-light40-")) { await VerifyLight40(suite); return; }
             if (suite.Contains("-charts-short-")) { await VerifyShortCards(suite); return; }
             if (suite.Contains("-charts-links-")) { await VerifySongLinks(suite); return; }
             if (suite.Contains("-charts-normalpass-")) { await VerifyNormalPass(suite, light); return; }
@@ -206,8 +225,8 @@ public static partial class ReplayCheck
                 try { await Play<Stream>(); }
                 finally { Owner.BlockChanged-=OnBlock; }
                 Check("3 5 7 9",before-target.CurrentHp,24);
-                Check("Hit Sound guard per hit",blocks,4);
-                Check("Hit Sound total",Owner.Block-baseBlock,4);
+                Check("Hit Sound guard every two hits",blocks,2);
+                Check("Hit Sound total",Owner.Block-baseBlock,2);
                 SetReviewedCombo(0);
                 await EmptyHand();
                 for(int i=0;i<4;i++)await Add<DefendPippi>();
@@ -236,7 +255,7 @@ public static partial class ReplayCheck
                 Check("New Beginnings recovered again",song.Pile?.Type==PileType.Hand ? 1:0,1);
                 Check("Circles cannot return Heat",heat.Pile==null ? 1:0,1);
                 var air=await Play<CantDefeatAirman>();
-                Check("Airman back",air.Pile?.Type==PileType.Hand ? 1:0,1);
+                Check("Survivor puts Airman on top",PileType.Draw.GetPile(player).Cards.FirstOrDefault()==air ? 1:0,1);
                 await Play<NoFailMod>();
                 Check("No Fail duration",Owner.GetPowerAmount<NoFailModPower>(),2);
                 Check("deleted card excluded",PileType.Exhaust.GetPile(player).Cards.OfType<NoFailMod>().Count(),0);

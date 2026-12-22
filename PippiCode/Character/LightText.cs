@@ -8,9 +8,12 @@ internal static class LightText
 {
     private static readonly Dictionary<string, HashSet<string>> Keys = new(StringComparer.Ordinal)
     {
-        ["card_keywords"] = new(StringComparer.Ordinal) { "PIPPI-BEATMAP.description", "PIPPI-DELETE.description" },
+        ["enchantments"] = new(StringComparer.Ordinal) { "PIPPI-CHORD_LINK.title", "PIPPI-CHORD_LINK.description" },
+        ["card_keywords"] = new(StringComparer.Ordinal) { "PIPPI-BEATMAP.description" },
         ["powers"] = new(StringComparer.Ordinal)
         {
+            "PIPPI-PPY_LIFE_POWER.description",
+            "PIPPI-PPY_SPINNER_POWER.description",
             "PIPPI-NO_FAIL_MOD_POWER.description",
             "PIPPI-NO_FAIL_MOD_POWER.smartDescription",
             "PIPPI-UNFORGIVING_SHELL_POWER.description",
@@ -63,6 +66,9 @@ internal static class LightText
             "PIPPI-KEY_SEQUENCE_POWER.smartDescription",
             "PIPPI-MOD_FORM_POWER.description",
             "PIPPI-MOD_FORM_POWER.smartDescription",
+            "PIPPI-MOD_FORM_POWER.upgradedDescription",
+            "PIPPI-GAP_CHORD_POWER.description",
+            "PIPPI-GAP_CHORD_POWER.smartDescription",
             "PIPPI-COMPOSE_POWER.description",
             "PIPPI-COMPOSE_POWER.smartDescription",
             "PIPPI-BACKHAND_FLICK_POWER.description",
@@ -145,6 +151,10 @@ internal static class LightText
     private static void Prefix(string ____name, ref string __0)
     {
         if (Keys.TryGetValue(____name, out var keys) && keys.Contains(__0) && LightMode.Current)
+        {
+            if (__0.StartsWith("PIPPI-PPY_", StringComparison.Ordinal) &&
+                Difficulty.PippiChallengeModes.Whitecar(MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState())) return;
             __0 += ".light";
+        }
     }
 }

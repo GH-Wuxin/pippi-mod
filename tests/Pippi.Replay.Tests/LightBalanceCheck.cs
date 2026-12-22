@@ -122,7 +122,7 @@ public static partial class ReplayCheck
                 int dex=Owner.GetPowerAmount<DexterityPower>();
                 await PowerCmd.Apply<DexterityPower>(_context,Owner,5-dex,Owner,null);
                 int block=Owner.Block;
-                int expected = light ? (up ? 49 : 35) : (1 + 5) * love.DynamicVars["Times"].IntValue;
+                int expected = light ? (3 + 5) : (1 + 5) * love.DynamicVars["Times"].IntValue;
                 await Play(love);
                 Check("My Love actual block at five Dexterity "+up,Owner.Block-block,expected);
                 var touch=await Add<TouchDeviceMod>(upgrade:up);
@@ -234,10 +234,10 @@ public static partial class ReplayCheck
         {
             await EmptyHand();
             var saved = await Add<SaveMe>();
-            Check("Delete appears on the card", saved.Keywords.Contains(PippiCard.Delete) ? 1 : 0, 1);
+            Check("Save Me only has Delete in Normal", saved.Keywords.Contains(PippiCard.Delete) ? 1 : 0, light ? 0 : 1);
             Check("Delete has no printed Exhaust", saved.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, 0);
             await Play(saved);
-            Check("Delete goes to the exhaust pile", saved.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
+            Check("Save Me follows its printed keyword", (light ? saved.Pile?.Type == PileType.Discard : saved.Pile == null) ? 1 : 0, 1);
             await EmptyHand();
 
             // Put enough attacks above all other cards to cover the initial draw
@@ -288,17 +288,17 @@ public static partial class ReplayCheck
             Check("Direct BPM assignment respects the mode cap", Bpm, bpmCap);
             bpm.SetAmount(120);
             var vibro = await Add<Vibro>();
-            Check("Vibro retains before upgrading", vibro.Keywords.Contains(CardKeyword.Retain) ? 1 : 0, 1);
+            Check("Vibro only retains in Normal", vibro.Keywords.Contains(CardKeyword.Retain) ? 1 : 0, light ? 0 : 1);
             Check("Vibro is not Innate before upgrading", vibro.Keywords.Contains(CardKeyword.Innate) ? 1 : 0, 0);
             CardCmd.Upgrade(vibro);
-            Check("Vibro+ retains and is Innate", vibro.Keywords.Contains(CardKeyword.Retain) &&
+            Check("Vibro+ has the mode-specific keywords", vibro.Keywords.Contains(CardKeyword.Retain) == !light &&
                 vibro.Keywords.Contains(CardKeyword.Innate) ? 1 : 0, 1);
             await PlayerCmd.SetEnergy(3, player);
             await Play(vibro);
             Check("Both versions of Vibro double BPM", Bpm, 240);
             Check("Vibro doubles unspent energy on autoplay", State.Energy, 6);
             Check("Vibro doubles Combo", ComboAmount, 66);
-            Check("Vibro doubles Z X Z stacks", Owner.GetPowerAmount<KeySequencePower>(), 2);
+            Check("Vibro only doubles Z X Z in Normal", Owner.GetPowerAmount<KeySequencePower>(), light ? 1 : 2);
 
             await EmptyHand();
             var fodder = await Add<DefendPippi>();
@@ -315,28 +315,30 @@ public static partial class ReplayCheck
             Check("Highest Combo respects the cap", (int)AccessTools.Property(fightType, "HighestCombo").GetValue(fight)!, 10_000);
         }
 
-        private async Task VerifyBountyRepeat(CardModel original, bool light)
+        internal async Task VerifyBountyRepeat(CardModel original, bool light)
         {
+            await WaitFor(() => State.Phase == PlayerTurnPhase.Play, "bounty turn");
+            await EmptyHand();
             var bounty = State.AllCards.Single(card => card.DeckVersion == original);
             var target = Enemy;
-            int Marks() => target.Powers.OfType<MapBountyPower>().Count();
+            await CreatureCmd.GainMaxHp(target, 3000);
+            await CreatureCmd.Heal(target, 3000);
             await CardPileCmd.Add(bounty, PileType.Hand);
             await Play(bounty, extra: 1);
-            Check("One bounty per play series", Marks(), 1);
-            Check("Bounty's destination matches its mode",
-                bounty.Pile?.Type == (light ? PileType.Discard : PileType.Exhaust) ? 1 : 0, 1);
-            await CardPileCmd.Add(bounty, PileType.Draw, CardPilePosition.Top);
-            await CardPileCmd.Draw(_context, 1, player);
-            Check("The original bounty card was redrawn", bounty.Pile?.Type == PileType.Hand ? 1 : 0, 1);
-            await Play(bounty);
-            Check("The original bounty can register again in Light", Marks(), light ? 2 : 1);
-
+            Check("Bounty replay resolved twice", Plays(bounty), 2);
+            Check("No lingering mark on a surviving target", target.Powers.OfType<MapBountyPower>().Count(), 0);
+            Check("Only Light prints Exhaust", bounty.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 1 : 0);
+            Check("Bounty follows its printed keyword",
+                (light ? bounty.Pile?.Type == PileType.Exhaust : bounty.Pile == null) ? 1 : 0, 1);
+            Check("The permanent deck keeps the original", player.Deck.Cards.Contains(original) ? 1 : 0, 1);
+            Check("Only Exhaust leaves a recoverable card", State.AllCards.Contains(bounty) ? 1 : 0, light ? 1 : 0);
             if (light)
             {
-                await Play<MapBounty>();
-                Check("A combat-generated bounty grants its first mark", Marks(), 3);
-                await Play<MapBounty>();
-                Check("Combat-generated bounties share one claim", Marks(), 3);
+                await CardPileCmd.Add(bounty, PileType.Draw, CardPilePosition.Top);
+                await CardPileCmd.Draw(_context, 1, player);
+                Check("Light can recover and redraw the exact card", bounty.Pile == State.Hand ? 1 : 0, 1);
+                await Play(bounty);
+                Check("The recovered card exhausts again", bounty.Pile?.Type == PileType.Exhaust ? 1 : 0, 1);
             }
         }
 

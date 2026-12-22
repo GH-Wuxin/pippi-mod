@@ -25,6 +25,9 @@ func chirou():
         var note:=Vector2((-1 if first_note else 1)*(size*28+4),-35)
         ring(note,31+breath*2,GOLD,2.5)
         disc(note,26,RED)
+        if n.val(5)>0:
+            line(note-Vector2(10,10),note+Vector2(10,10),IVORY,5)
+            line(note+Vector2(10,-10),note+Vector2(-10,10),IVORY,5)
     for j in size:
         var p:=Vector2((j-(size-1)*.5)*56+offset,-35)
         var blue:bool=(n.val(3)&(1<<j))!=0

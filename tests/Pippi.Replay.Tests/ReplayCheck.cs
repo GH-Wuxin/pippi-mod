@@ -94,6 +94,13 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
+            if (suite == "light-trial-party")
+            {
+                await CheckTrialParty(game);
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.StartsWith("summit-story-"))
             {
                 await VerifySummitStory(game, suite.Contains("-auto"));
@@ -351,7 +358,7 @@ public static partial class ReplayCheck
                 zenith = player.RunState.CreateCard<BlueZenith>(player);
                 await CardPileCmd.Add([perfect, zenith], PileType.Deck);
             }
-            if (suite.EndsWith("-balance", StringComparison.Ordinal))
+            if (suite.EndsWith("-balance", StringComparison.Ordinal) || suite.EndsWith("-delete-bounty", StringComparison.Ordinal))
             {
                 balanceBounty = player.RunState.CreateCard<MapBounty>(player);
                 await CardPileCmd.Add(balanceBounty, PileType.Deck);
@@ -402,6 +409,8 @@ public static partial class ReplayCheck
                 await VerifyOoparts(player, suite);
             else if (suite == "easy-stream")
                 await fixture.VerifyEasyAndStream();
+            else if (suite.EndsWith("-delete-bounty",StringComparison.Ordinal))
+                await fixture.VerifyBountyRepeat(balanceBounty!,light);
             else if (suite.EndsWith("-balance",StringComparison.Ordinal))
                 await fixture.VerifyBalance(light, suite.Contains("english"), balanceBounty!);
             else if (suite == "light")

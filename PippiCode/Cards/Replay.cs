@@ -5,7 +5,7 @@ using Pippi.PippiCode.Character;
 
 namespace Pippi.PippiCode.Cards;
 
-public sealed class Replay() : PippiCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
+public sealed class Replay() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);

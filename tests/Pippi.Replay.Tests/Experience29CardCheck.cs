@@ -46,15 +46,15 @@ public static partial class ReplayCheck
                     await ManualBalance(await Add<Circles>());
                     var love = await Add<MyLove>();
                     var finish = await Add<OperationZenithfall>(upgrade:true);
-                    await Face29(love, Which("3 Block 5 times", "格挡5次"), "02 My Love anticipates switch three");
-                    await Face29(finish, Which("9 damage 9 times", "9点伤害9次"), "02 Zenithfall+ anticipates switch three");
+                    await Face29(love, Which("6 Block", "6点格挡"), "02 My Love anticipates switch three");
+                    await Face29(finish, Which("9 damage 5 times", "9点伤害5次"), "02 Zenithfall+ anticipates switch three");
                     int block = Owner.Block;
                     await ManualBalance(love);
-                    Check("02 My Love actual five grants plus song Block", Owner.Block - block, 17);
-                    await Face29(finish, Which("9 damage 11 times", "9点伤害11次"), "02 held Zenithfall+ refreshes");
+                    Check("02 My Love after three changes plus song Block", Owner.Block - block, 3 + 3 + 1);
+                    await Face29(finish, Which("9 damage 6 times", "9点伤害6次"), "02 held Zenithfall+ refreshes");
                     hp = Enemy.CurrentHp;
                     await ManualBalance(finish);
-                    Check("02 Zenithfall actual 9 x 11", hp - Enemy.CurrentHp, 99);
+                    Check("02 Zenithfall actual 9 x 6", hp - Enemy.CurrentHp, 54);
 
                     await Add<DefendPippi>(PileType.Exhaust);
                     await Add<StrikePippi>(PileType.Exhaust);

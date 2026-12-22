@@ -18,17 +18,12 @@ public sealed class SaveMe() : BeatmapCard(0, CardType.Skill, CardRarity.Uncommo
     public override bool GainsBlock => true;
 
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, Delete];
-    protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(28)];
+    protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(12)];
 
     protected override async Task PlayBeatmap(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PippiBalance.GainGrowthBlock(choiceContext, cardPlay, DynamicVars.Block.BaseValue);
     }
 
-
-
-    protected override void UpgradeStandard()
-    {
-        DynamicVars.Block.UpgradeValueBy(10);
-    }
+    protected override void UpgradeStandard() => DynamicVars.Block.UpgradeValueBy(4);
 }

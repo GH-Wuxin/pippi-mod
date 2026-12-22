@@ -1,5 +1,13 @@
 # Pippi replay regression
 
+## Elite encounters and Dan Trial
+
+Run `light-trial-party` in four concurrent headless processes with Steam disabled. Give each process its own fresh profile, log and `PIPPI_REPLAY_REPORT`. Set `PIPPI_PARTY_SEAT` to 1 through 4 and point all four copies of `PIPPI_PARTY_DIR` at the same new, empty directory. The directory carries packets and synchronization markers for one run. Seat 1 hosts, seat 3 holds Dan Trial, and seat 4 disconnects in the second act.
+
+This exercises the native message bus and combat synchronization over a local file transport. It checks Rattle Oni's displayed and resolved attacks, a split vote, unanimous consent with a late gold pickup, rematch rewards and a disconnect during the next vote. The single-player suites are `light-r3-trial-yes` and `light-r3-trial-no`.
+
+Use `light-rattle-drain-pair` and `light-rattle-drain-four` to check alternating cards from different seats. Run `normal-finale-revised-agentnew` with a rendering driver to save `agent.png` beside the report. Headless runs check the draw order and visibility of the live cutouts.
+
 ## Light V7
 
 Run one suite per isolated, offline game process with a dedicated user directory and a matching build of ReplayCheck. Use the same release DLL, PCK and manifest for all suites. Keep Steam disabled. The local setting is captured at the start of a new run.

@@ -65,7 +65,7 @@ public static partial class ReplayCheck
             await PlayerCmd.SetEnergy(3, player);
             int first = State.TurnNumber;
             await ManualBalance(only);
-            Yes("Score V2 leaves play", light ? only.Pile == null : only.Pile?.Type == PileType.Exhaust);
+            Yes("Score V2 leaves combat", only.Pile == null);
             Check("Empty hand is valid", Credits(), 1);
             Check("No energy refill", State.Energy, 0);
             Check("No old draw effect", State.Hand.Cards.Count, 0);
@@ -87,8 +87,9 @@ public static partial class ReplayCheck
             var regular = await Add<ScoreV2Mod>();
             await PlayerCmd.SetEnergy(5, player);
             await ManualBalance(regular);
-            Yes("Entire original hand exhausted", new[] { curse, status, retained }.All(c => c.Pile?.Type == PileType.Exhaust) && (light ? regular.Pile == null : regular.Pile?.Type == PileType.Exhaust));
-            Check("Dark Embrace draws only on Exhaust", State.Hand.Cards.Count, light ? 3 : 4);
+            Yes("Entire original hand exhausted", new[] { curse, status, retained }.All(c => c.Pile?.Type == PileType.Exhaust));
+            Yes("Score V2 itself is deleted", regular.Pile == null);
+            Check("Dark Embrace draws for the three exhausted cards only", State.Hand.Cards.Count, 3);
             Check("Unspent energy remains", State.Energy, 2);
             await PowerCmd.Remove<DarkEmbracePower>(Owner);
             await ManualBalance(await Add<DefendPippi>());

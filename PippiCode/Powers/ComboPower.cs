@@ -138,13 +138,8 @@ public sealed partial class ComboPower : PippiPower
         if (numberOne > 0) PippiPowerDisplay.Signal(Owner, PowerStyle.NumberOne);
     }
 
-    public override Task AfterDamageGiven(PlayerChoiceContext choiceContext, Creature? dealer, DamageResult result,
-        ValueProp props, Creature target, CardModel? cardSource)
-    {
-        if (target == Owner && result.Receiver == Owner && result.UnblockedDamage > 0 && LightMode.For(Owner.Player) &&
-            (dealer?.Side == CombatSide.Enemy || cardSource?.Type is CardType.Status or CardType.Curse ||
-                (dealer is null && cardSource is null)))
-            return PippiFight.For(Owner)?.ApplyInjury(Owner) ?? Task.CompletedTask;
-        return Task.CompletedTask;
-    }
+    public override Task AfterCurrentHpChanged(Creature creature, decimal delta) =>
+        creature == Owner && delta < 0 && LightMode.For(Owner.Player)
+            ? PippiFight.For(Owner)?.ApplyInjury(Owner, (int)-delta) ?? Task.CompletedTask
+            : Task.CompletedTask;
 }
