@@ -19,9 +19,6 @@ static func opening(canvas: Node2D, style: int, floor: Vector2, t: float, alpha:
 			var pull := 1.0 - unfurl
 			_stamp(canvas, Brush.SPLINTERS, floor + Vector2(62, -55), Vector2(150, 126) * (0.50 + 0.69 * pull),
 				SILVER, alpha * (0.40 + 0.59 * pull), 2.64 - t * 0.42)
-		Style.AUTO:
-			_stamp(canvas, Brush.DUST, floor + Vector2(162, 3), Vector2(221, 53) * (0.53 + 0.52 * unfurl),
-				GOLD, pass_light * 0.91)
 		Style.CINEMA:
 			for s: float in [-1.0, 1.0]:
 				_lamp(canvas, floor + Vector2(s * 109.0, -256), floor + Vector2(s * 36.0, -33),

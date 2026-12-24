@@ -20,7 +20,7 @@ public sealed class RelaxMod() : PippiModCard(3, CardType.Skill, TargetType.Self
     {
         if (Light)
         {
-            await PlayerCmd.GainEnergy(4, Owner);
+            await PlayerCmd.GainEnergy(DynamicVars["EnergyGain"].IntValue, Owner);
             await TakeOver(context);
             return;
         }

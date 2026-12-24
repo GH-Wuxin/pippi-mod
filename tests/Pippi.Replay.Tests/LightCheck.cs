@@ -142,17 +142,17 @@ public static partial class ReplayCheck
                     if(i==1) CardCmd.Upgrade(card);
                     string desc=card.GetDescriptionForPile(PileType.Deck,Enemy);
                     if (card is AutoMod)
-                        Check("Light Auto reads its draw pile limit", card.DynamicVars.Cards.IntValue, i == 0 ? 3 : 4);
+                        Check("Light Auto reads its permanent deck limit", card.DynamicVars.Cards.IntValue, i == 0 ? 3 : 4);
                     if(string.IsNullOrWhiteSpace(desc) || desc.Contains('{') || desc.Contains(".lightDescription"))
                         throw new InvalidOperationException(card.Id+" unresolved: "+desc);
                     forms.Add(new { id=card.GetType().Name, level=i,cost=card.EnergyCost.GetWithModifiers(CostModifiers.Local),
                         desc,vars=card.DynamicVars.ToDictionary(x=>x.Key,x=>x.Value.BaseValue),keywords=card.Keywords.Select(k=>k.ToString()).ToArray()});
                 }
             }
-            Check("All 157 Light cards in base and upgraded forms",forms.Count,314);
+            Check("All 159 Light cards in base and upgraded forms",forms.Count,318);
             var pool = player.Character.CardPool;
-            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 150);
-            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 157);
+            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 152);
+            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 159);
             Check("Warmup now exhausts",ModelDb.Card<Warmup>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,1);
             Check("Delete is distinct from Exhaust",ModelDb.Card<NoFailMod>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,0);
             File.WriteAllText(Report+".catalog.json",System.Text.Json.JsonSerializer.Serialize(forms));
@@ -169,7 +169,11 @@ public static partial class ReplayCheck
             lm.SetValue(null,true);
             var old=RunState.FromSerializable(save);
             var classic=old.Players[0].Deck.Cards.OfType<Combo>().First();
-            Check("Classic save under Light setting",classic.DynamicVars["Combo"].IntValue,60);
+            // The Normal starter has four hits and Innate. Only Light has a Combo variable.
+            Check("Classic save uses original damage",classic.DynamicVars.Damage.IntValue,3);
+            Check("Classic save keeps Innate",classic.Keywords.Contains(CardKeyword.Innate)?1:0,1);
+            Check("Classic save has no Light Combo bonus",classic.DynamicVars.Any(v=>v.Key=="Combo")?1:0,0);
+            Check("Classic save keeps four hits",classic.GetDescriptionForPile(PileType.Deck,null).Contains("4次")?1:0,1);
             Check("Classic starter cost from old save",classic.EnergyCost.GetWithModifiers(CostModifiers.Local),1);
         }
 

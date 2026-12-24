@@ -442,22 +442,6 @@ func paint(id: String,t: float,src: Vector2,_beats: int,flags: int) -> void:
 			for i in 3:
 				var p := Vector2(-63.0+42*i,61.0-15*sin(i+t*2))
 				chevron(p,14.0,ink(SKY,a*0.76))
-		"auto_mod":
-			# Four piles enter one crank mechanism; the visible slots pass beneath a moving carriage.
-			var colors := [C,P,V,Y]
-			for i in 4:
-				var theta := (i+0.5)*PI/2
-				var p := v(theta,151.0)*Vector2(1.13,0.78)
-				slip(p,29,-0.16+i*0.11,ink(colors[i],a),i)
-				trail(p,0.61*p+v(theta+PI*0.5,37),O,t*1.56-0.097*i,ink(colors[i],a),5.6,0.64)
-			disc(O,55,ink(INK,a*0.88))
-			ring(O,50.0,ink(ICE,a),4.2)
-			for i in 12:
-				tick(O,49,TAU*i/12.0+t*4.6,11.0,ink(C,a),8.0)
-			seg(Vector2(-79,0),Vector2(79,0),ink(B,a),16)
-			var q := Vector2(74.0*sin(TAU*t),0)
-			seg(q-Vector2(0,15),q+Vector2(0,15),ink(W,a),4.6,0.76)
-			label(Vector2(0,-24),"AUTO",16,ink(W,a))
 		"furioso_melodia":
 			# Thin corona, dark disc, a vertical lightning filament, then the encore.
 			haze(O,194.0,28.0,ink(CORAL,a*0.73))

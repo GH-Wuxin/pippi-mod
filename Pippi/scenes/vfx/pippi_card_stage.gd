@@ -145,7 +145,7 @@ func _source_point() -> Vector2:
 		if style == Moves.Style.TOUCH and _figure.has_method("tablet_pad"):
 			var pad: Vector2 = _figure.call("tablet_pad", phase)
 			if pad.is_finite():
-				return pad
+				return _figure.to_global(pad)
 		if _figure.has_method("signature_source_point"):
 			var tip: Vector2 = _figure.call("signature_source_point", style)
 			if tip.is_finite():

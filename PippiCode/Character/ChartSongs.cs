@@ -25,6 +25,29 @@ internal sealed partial class ChartRules
     internal static Task PlaySong(PlayerChoiceContext ctx, CardPlay play, BeatmapCard card) =>
         For(play.Player).ResolveSong(ctx,play,card);
 
+    // Snapshot only this player's available piles. Exhaust triggers can draw, return
+    // or create cards, so never restart enumeration or count failed moves.
+    private async Task BurnLibrary(PlayerChoiceContext ctx, BeatmapCard source, int loss)
+    {
+        var cards = CardPile.GetCards(player, PileType.Hand, PileType.Draw, PileType.Discard)
+            .Where(c => c != source).ToArray();
+        int count = 0;
+        foreach (var c in cards)
+        {
+            if (!Live) return;
+            if (c.Pile?.Type is not (PileType.Hand or PileType.Draw or PileType.Discard)) continue;
+            bool inHand = c.Pile.Type == PileType.Hand;
+            if ((await CardCmd.Exhaust(ctx, c, skipVisuals: !inHand))?.success == true) count++;
+        }
+        for (int i = 0; i < count && Live && Combat.HittableEnemies.Count > 0; i++)
+        {
+            var victim = player.RunState.Rng.CombatTargets.NextItem(Combat.HittableEnemies);
+            if (victim == null) break;
+            VfxCmd.PlayOnCreatureCenter(victim, "vfx/pippi_stream_hit");
+            await CreatureCmd.SetCurrentHp(victim, Math.Max(0, victim.CurrentHp - loss));
+        }
+    }
+
     private async Task ResolveSong(PlayerChoiceContext ctx, CardPlay play, BeatmapCard card)
     {
         if (!Live) return;
@@ -76,8 +99,9 @@ internal sealed partial class ChartRules
                 await CardPileCmd.AddGeneratedCardToCombat(gift,PileType.Hand,player);
                 break;
             case TearRain:
+                if (!await SpendBpm(ctx,card,30,play)) break;
                 await Block();
-                await Burn(ctx,card);
+                await Burn(ctx,card,count:V("ExhaustCount"));
                 break;
             case TowerOfHeaven:
                 await Block();
@@ -88,7 +112,7 @@ internal sealed partial class ChartRules
                 await Block();
                 break;
             case Down:
-                if (await SpendBpm(ctx,card,30,play) || !Light) await Hit(ctx,play,Damage(),2);
+                if (await SpendCombo(ctx,45,play)) await Hit(ctx,play,Damage(),2);
                 break;
             case AFoolMoonNight:
                 await Hit(ctx,play,Damage(),3);
@@ -116,7 +140,7 @@ internal sealed partial class ChartRules
                 await Auto(ctx,play,draw.Cards.FirstOrDefault());
                 break;
             case MouIiKai:
-                if (!Light || await SpendCombo(ctx,80,play))
+                if (await SpendBpm(ctx,card,35,play))
                     await Auto(ctx,play,discard.Cards.LastOrDefault(c => c.Type == CardType.Attack));
                 break;
             case HeatAbnormal:
@@ -152,7 +176,7 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage(),AscentHits(Amount<BpmPower>()));
                 break;
             case BassdropFreaks:
-                if (await SpendBpm(ctx,card,40,play) || !Light) await Hit(ctx,play,Damage(),Light ? V("Hits") : 2);
+                if (await SpendCombo(ctx,50,play)) await Hit(ctx,play,Damage(),V("Hits"));
                 break;
             case Gumbarlzo:
                 await Hit(ctx,play,Damage());
@@ -181,18 +205,26 @@ internal sealed partial class ChartRules
                 await PowerCmd.Apply<StrengthPower>(ctx,Self,1,Self,card);
                 if (changed) await PowerCmd.Apply<RitualPower>(ctx,Self,1,Self,card);
                 break;
-            case CapriccioInBlue:
-                await Auto(ctx,play,draw.Cards.FirstOrDefault(c => c.Type == CardType.Skill));
-                if (Live) await Auto(ctx,play,draw.Cards.FirstOrDefault(c => c.Type == CardType.Attack));
+            case CapriccioInBlue blue:
+            {
+                if (play.IsFirstInSeries && !CanPay(player, blue.TotalBpmCost)) break;
+                int price = V("Bpm");
+                // Replays repeat the earned Dexterity, never the payment triggers.
+                int steps = play.IsFirstInSeries ? V("Payments") : PaymentsFor(play).BpmPaid / price;
+                for (int i = 0; i < steps && Live; i++)
+                {
+                    if (play.IsFirstInSeries && !await SpendBpm(ctx, card, price, play)) break;
+                    if (Live) await PowerCmd.Apply<CapriccioInBluePower>(ctx, Self, V("TempDex"), Self, card);
+                }
                 break;
+            }
             case YomiYori:
                 if (!await SpendCombo(ctx,100,play)) return;
                 using (PippiSignatureAttack.Begin(Self,SignatureAttack.Yomi,"vfx/vfx_big_slash_impact",[target!]))
                     await Hit(ctx,play,Damage(),2);
                 break;
             case ThroughTheFireAndFlames:
-                int count = await Burn(ctx,card,many:true);
-                await Hit(ctx,play,Damage(),count+1);
+                await BurnLibrary(ctx,card,V("HpLoss"));
                 break;
             case OperationZenithfall zenithfall:
                 await Hit(ctx,play,Damage(),Light ? ResolvedZenithfallHits(zenithfall) : 3 + Changes);

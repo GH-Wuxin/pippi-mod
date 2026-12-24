@@ -154,6 +154,9 @@ internal static class PippiCombatAnimations
         if (creature.IsDead)
             return trigger is CreatureAnimator.deathTrigger or CreatureAnimator.reviveTrigger;
 
+        if (PippiSkillDisplay.AutoActive(__instance.Body))
+            return trigger is CreatureAnimator.deathTrigger or CreatureAnimator.reviveTrigger;
+
         if (trigger == CreatureAnimator.attackTrigger && PippiSignatureAttack.IsCasting(__instance.Body))
             return false;
 

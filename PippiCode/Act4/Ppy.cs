@@ -54,16 +54,12 @@ public sealed class Ppy : CustomMonsterModel
     internal bool IsSpinning => _spinWindow != 0;
     internal bool ForcedTurn => _forcedTurn;
     internal bool LightBoss => Light && !Whitecar;
-    // Count tenths against the full HP pool. Rounding each lap separately
-    // would drift for party sizes and modifiers with non-divisible max HP.
-    internal int SpinCircles => LightBoss ? (int)(_spinDamage * 10 / Math.Max(1, Creature.MaxHp))
-        : Math.Min(4, (int)(_spinDamage / SpinUnit));
-    internal int SpinLeft => LightBoss ? (int)(((SpinCircles + 1L) * Creature.MaxHp + 9) / 10 - _spinDamage)
-        : (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
-    internal int HealPerLap => PippiBalance.BossHealing(CombatState, 20);
-    internal int SpinHeal => SpinCircles * HealPerLap;
+    private const int HitsPerLap = 10;
+    private int _spinHits;
+    internal int SpinCircles => LightBoss ? _spinHits / HitsPerLap : Math.Min(4, (int)(_spinDamage / SpinUnit));
+    internal int SpinLeft => LightBoss ? 0 : (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
     internal bool Light => LightMode.Current;
-    internal int SpinPercent => LightBoss ? 10 : Whitecar ? 12 : 15;
+    internal int SpinPercent => Whitecar ? 12 : 15;
     private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * SpinPercent / 100m));
     internal bool Whitecar => PippiChallengeModes.Whitecar(RunManager.Instance.DebugOnlyGetState());
     internal int ReadyFloor => Whitecar ? Creature.MaxHp - Creature.MaxHp / 10 : Light ? Creature.MaxHp - Creature.MaxHp / 2 : 1;
@@ -74,8 +70,8 @@ public sealed class Ppy : CustomMonsterModel
     internal const int StatDrains = 6;
     private int WarmupHits => Whitecar ? 18 : Light ? 10 : 12;
     private int TimingDamage => Whitecar ? 6 : Light ? 3 : 4;
-    private int TimingHits => Whitecar ? 16 : 12;
-    private int TimingHeavy => Whitecar ? 160 : Light ? 50 : 80;
+    private int TimingHits => Whitecar ? 16 : Light ? 10 : 12;
+    private int TimingHeavy => Whitecar ? 160 : Light ? 42 : 80;
     private int StatusCount => Whitecar ? 10 : 5;
     private int AccelerateDamage => Whitecar ? 100 : Light ? 38 : 70;
     private int RankDamage => Whitecar ? 5 : Light ? 6 : 4;
@@ -188,36 +184,80 @@ public sealed class Ppy : CustomMonsterModel
 
         if (LightBoss)
         {
-            // One MoveState per enemy turn. The opening moves already point to
-            // the first recurring stream, so keep those states when merging.
             phase1 = [phase1[0], Move("CALIBRATE", async t =>
             {
                 await Calibrate(t);
                 if (Creature.IsAlive) await Attack(t, 1, WarmupHits);
             }, new DefendIntent(), new MultiAttackIntent(1, () => WarmupHits)), phase1[3], phase1[4]];
-            phase2 = [phase2[1], phase2[2], phase2[3], Move("TIMING_STATUS", async t =>
-            {
-                await AddStatuses(t, StatusCount);
-                if (Creature.IsAlive) await TapSetup(t, false);
-            }, new StatusIntent(StatusCount), new DefendIntent())];
-            phase4 = [
-                Move("RANK_STREAM", async t =>
+            phase2 = [
+                phase2[1],
+                phase2[3],
+                Move("ENERGY_DOWN", async t =>
                 {
-                    await RankStream(t);
-                    if (Creature.IsAlive) await Unban(t.Where(x => x.IsAlive).ToArray());
-                }, new MultiAttackIntent(RankDamage, () => RankHits), new DebuffIntent()),
-                Move("RANK_HEAVY", async t =>
-                {
-                    await RankHeavy(t);
-                    if (Creature.IsAlive) await Transfer(t.Where(x => x.IsAlive).ToArray());
-                }, new SingleAttackIntent(() => HeavyBase), new DebuffIntent(), new BuffIntent()),
-                Move("RANK_SHIELD", async t =>
-                {
-                    await RankShield(t);
-                    if (Creature.IsAlive) await RankBuff(2);
-                }, new DefendIntent(), new BuffIntent())
+                    await Attack(t, 16, gesture: "drive");
+                    if (Rising || Creature.IsDead) return;
+                    await Block(40);
+                    await Grant<StrengthPower>(1);
+                }, new SingleAttackIntent(16), new DefendIntent(), new BuffIntent())
             ];
-            rankOpening.FollowUpState = phase4[0];
+            phase3 = [
+                Move("SPIN_ACCELERATE", async t =>
+                {
+                    await Attack(t, 32, gesture: "accelerate");
+                    if (!Rising && Creature.IsAlive) await AddStatuses(t.Where(x => x.IsAlive).ToArray(), 3);
+                }, new SingleAttackIntent(32), new ShuffleIntent(3, "ACCELERATE")),
+                Move("SPIN_WILD", async t =>
+                {
+                    await Attack(t, 5, 6);
+                    if (Rising || Creature.IsDead) return;
+                    foreach (var target in t.Where(x => x.IsAlive))
+                    {
+                        await Give<VulnerablePower>(target, 2);
+                        await Give<WeakPower>(target, 2);
+                    }
+                }, new MultiAttackIntent(5, () => 6), new DebuffIntent()),
+                Move("SPIN_HEAVY", async t =>
+                {
+                    await Attack(t, SpinHeavy, heavy: true);
+                    if (Rising || Creature.IsDead) return;
+                    foreach (var target in t.Where(x => x.IsAlive))
+                        if (target.Player is { } player) await AddCards(player, CardType.Curse, 1);
+                }, new SingleAttackIntent(SpinHeavy), new ShuffleIntent(1, "FINISH"))
+            ];
+            phase4 = [
+                Move("DEV_STREAM", async t =>
+                {
+                    await PpyPresentation.Move(this, "cards");
+                    foreach (var target in t.Where(x => x.IsAlive))
+                    {
+                        if (target.Player is not { } player) continue;
+                        await AddCards(player, CardType.Status, 3);
+                        await AddCards(player, CardType.Curse, 2);
+                    }
+                    await Attack(t, 3, 12);
+                }, new ShuffleIntent(5, "DEV_STREAM"), new MultiAttackIntent(3, () => 12)),
+                Move("DEV_RECOVER", async _ =>
+                {
+                    PpyPresentation.Cue(this, "restore");
+                    await CreatureCmd.Heal(Creature, Math.Ceiling(Creature.MaxHp * 0.15m));
+                    await Cleanse();
+                    await Grant<ArtifactPower>(6 * CombatState.Players.Count);
+                    await Grant<RitualPower>(1);
+                }, new HealIntent(), new BuffIntent()),
+                Move("DEV_HEAVY", async t =>
+                {
+                    await Attack(t, 100, heavy: true);
+                    if (Rising || Creature.IsDead) return;
+                    foreach (var target in t.Where(x => x.IsAlive))
+                    {
+                        await Give<VulnerablePower>(target, 2);
+                        await Give<WeakPower>(target, 2);
+                        await Give<FrailPower>(target, 2);
+                    }
+                }, new SingleAttackIntent(100), new DebuffIntent())
+            ];
+            timingOpening = phase2[0];
+            rankOpening = phase4[0];
         }
 
         var afterRise = new ConditionalBranchState("NEXT_PHASE");
@@ -235,7 +275,8 @@ public sealed class Ppy : CustomMonsterModel
             for (int i = 0; i < loop.Length; i++)
                 loop[i].FollowUpState = loop[(i + 1) % loop.Length];
         }
-        List<MonsterState> moves = [..phase1, ..phase2, ..phase3, ..phase4, timingOpening, rankOpening, _rise, afterRise];
+        List<MonsterState> moves = [..phase1, ..phase2, ..phase3, ..phase4, _rise, afterRise];
+        if (!LightBoss) moves.AddRange([timingOpening, rankOpening]);
         return new MonsterMoveStateMachine(moves, phase1[0]);
     }
 
@@ -289,6 +330,11 @@ public sealed class Ppy : CustomMonsterModel
             }
             return;
         }
+        if (LightBoss && Phase == 2)
+        {
+            _spinWindow = 0;
+            PpyPresentation.Cue(this, "spin_end");
+        }
         Rising = true;
         HiddenCombat.InvalidateLayer(Creature);
         SetMoveImmediate(_rise, forceTransition: true);
@@ -322,6 +368,7 @@ public sealed class Ppy : CustomMonsterModel
         Rising = false;
         await BanchoStats.PhaseChanged(CombatState);
         await PpyPresentation.Move(this, "rise");
+        if (LightBoss) await StartLightPhase();
     }
 
     private async Task ClearWarmup(IReadOnlyList<Creature> targets)
@@ -498,11 +545,79 @@ public sealed class Ppy : CustomMonsterModel
             CombatManager.Instance.SetReadyToEndTurn(player, canBackOut: false);
     }
 
+    private async Task StartLightPhase()
+    {
+        switch (Phase)
+        {
+            case 1:
+                await Grant<PpyReadingPower>(1);
+                break;
+            case 2:
+                _spinWindow = 1;
+                _spinHits = 0;
+                await Grant<PpySpinnerPower>(1);
+                PpyPresentation.Cue(this, "spin_light");
+                await PpyPresentation.Move(this, "spin");
+                foreach (var target in CombatState.PlayerCreatures.Where(t => t.IsAlive))
+                {
+                    await Give<WeakPower>(target, 2);
+                    await Give<FrailPower>(target, 2);
+                }
+                break;
+            case 3:
+                await Grant<PpyDeveloperPower>(1);
+                break;
+        }
+    }
+
+    private static int MeterFloor(Creature target) =>
+        target.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : BpmPower.StartingBpm;
+
+    // Use the model's visibility, never the local HUD. The same stream and
+    // stable ordering must select the same effect on every client.
+    private async Task StepLightSpinner()
+    {
+        _spinHits++;
+        PpyPresentation.Cue(this, "spin_step", _spinHits * 360 / HitsPerLap);
+        if (_spinHits % HitsPerLap != 0) return;
+        PpyPresentation.Cue(this, "spin_tick", SpinCircles);
+        Creature.GetPower<PpySpinnerPower>()?.CompleteLap();
+        foreach (var player in CombatState.Players)
+        {
+            var target = player.Creature;
+            if (target.IsDead) continue;
+            var fight = PippiFight.For(target);
+            var choices = target.Powers.Where(p => VisibleBuff(p) && p switch
+            {
+                ComboPower => fight is { Combo: > 0 },
+                BpmPower => p.Amount > MeterFloor(target),
+                _ => p.TypeForCurrentAmount is PowerType.Buff or PowerType.Debuff
+            }).OrderBy(p => p.Id.Entry, StringComparer.Ordinal).ToArray();
+            if (choices.Length == 0) continue;
+            var power = choices[RunRng.MonsterAi.NextInt(choices.Length)];
+            PpyPresentation.Send(this, target, "weaken");
+            switch (power)
+            {
+                case ComboPower combo when fight != null:
+                    int old = fight.Combo;
+                    fight.Combo = 0;
+                    combo.NotifyComboChanged(-old);
+                    PippiFight.RefreshHandCosts(player);
+                    break;
+                case BpmPower bpm:
+                    await PowerCmd.ModifyAmount(new ThrowingPlayerChoiceContext(), bpm, MeterFloor(target) - bpm.Amount, Creature, null);
+                    break;
+                default:
+                    await PowerCmd.Remove(power);
+                    break;
+            }
+        }
+    }
+
     private async Task SpinStart(IReadOnlyList<Creature> targets)
     {
         _spinDamage = 0;
         _spinWindow = 1;
-        if (LightBoss) PpyPresentation.Cue(this, "spin_light");
         await Grant<PpySpinnerPower>(1);
         await PpyPresentation.Move(this, "spin");
         foreach (var target in targets)
@@ -522,9 +637,7 @@ public sealed class Ppy : CustomMonsterModel
         if (Whitecar) await Grant<RitualPower>(25);
     }
 
-    private AbstractIntent[] SpinIntents() => LightBoss
-        ? SpinCircles == 0 ? [new SingleAttackIntent(34)] : [new SingleAttackIntent(34), new HealIntent()]
-        : SpinCircles switch
+    private AbstractIntent[] SpinIntents() => SpinCircles switch
     {
         4 => [new StunIntent()],
         3 => [new SingleAttackIntent(Light ? 34 : 60)],
@@ -537,16 +650,6 @@ public sealed class Ppy : CustomMonsterModel
         _spinWindow = 0;
         PpyPresentation.Cue(this, "spin_end");
         if (Creature.HasPower<PpySpinnerPower>()) await PowerCmd.Remove<PpySpinnerPower>(Creature);
-        if (LightBoss)
-        {
-            await Attack(targets, 34, gesture: "cash_out");
-            if (circles > 0 && Creature.IsAlive && !Rising)
-            {
-                PpyPresentation.Cue(this, "restore");
-                await CreatureCmd.Heal(Creature, SpinHeal);
-            }
-            return;
-        }
         if (circles == 4)
         {
             SpinBonus = true;
@@ -660,13 +763,13 @@ public sealed class Ppy : CustomMonsterModel
 
     internal void CapturePlay(CardPlay play)
     {
-        if (Phase == 1 && play.Card.Type == CardType.Attack)
+        if (!LightBoss && Phase == 1 && play.Card.Type == CardType.Attack)
             _replayHits[play.Card] = [];
     }
 
     internal void RecordPlay(CardPlay play)
     {
-        if (Phase != 1 || !_replayHits.Remove(play.Card, out var hits) || hits.Count == 0) return;
+        if (LightBoss || Phase != 1 || !_replayHits.Remove(play.Card, out var hits) || hits.Count == 0) return;
         var record = new AttackRecord(play.Card, hits.ToArray());
         _thisTurn.Add(record);
         if (NextMove.Id == "REPLAY" || (!Whitecar && NextMove.Id == "TIMING_OPEN"))
@@ -681,10 +784,16 @@ public sealed class Ppy : CustomMonsterModel
         if (result.TotalDamage > 0 && CombatState.CurrentSide == CombatSide.Player)
             PpyPresentation.React(this, result.WasFullyBlocked);
         if (Phase == 1 && result.TotalDamage > 0 && source != null && _replayHits.TryGetValue(source, out var hits))
-            hits.Add(LightBoss ? (int)Math.Ceiling(result.TotalDamage / 10m) : Math.Max(1, (int)result.TotalDamage / (Whitecar ? 5 : 10)));
+            hits.Add(Math.Max(1, (int)result.TotalDamage / (Whitecar ? 5 : 10)));
 
         long lost = Math.Max(0, result.UnblockedDamage);
         if (lost == 0) return;
+        if (LightBoss)
+        {
+            if (Phase == 2 && IsSpinning && !Rising && Creature.IsAlive && Creature.HasPower<PpySpinnerPower>())
+                await StepLightSpinner();
+            return;
+        }
         if (BanActive && Creature.IsAlive)
         {
             int lines = PippiChallengeSchedule.CrossedLines(Creature.CurrentHp, Creature.MaxHp, Whitecar);
@@ -696,11 +805,11 @@ public sealed class Ppy : CustomMonsterModel
             _banLines |= lines;
         }
 
-        if (_spinWindow != 0 && Phase == 2 && (LightBoss || SpinCircles < 4))
+        if (_spinWindow != 0 && Phase == 2 && SpinCircles < 4)
         {
             int before = SpinCircles;
             _spinDamage += lost;
-            if (!LightBoss && SpinCircles == 4 && Creature.GetPower<PpySpinnerPower>() is { } spin) await PowerCmd.Remove(spin);
+            if (SpinCircles == 4 && Creature.GetPower<PpySpinnerPower>() is { } spin) await PowerCmd.Remove(spin);
             else Creature.GetPower<PpySpinnerPower>()?.Refresh();
             if (before != SpinCircles)
             {
@@ -785,6 +894,11 @@ public sealed class Ppy : CustomMonsterModel
             (0, "WARMUP_FINISH") => (FinishDamage, 1),
             (1, "TIMING_STREAM") => (TimingDamage, TimingHits),
             (1, "TIMING_HEAVY") => (TimingHeavy, 1),
+            (1, "ENERGY_DOWN") when LightBoss => (16, 1),
+            (2, "SPIN_ACCELERATE") when LightBoss => (32, 1),
+            (2, "SPIN_WILD") => (5, 6),
+            (3, "DEV_STREAM") => (3, 12),
+            (3, "DEV_HEAVY") => (100, 1),
             (2, "SPIN_HEAVY") => (SpinHeavy, 1),
             (3, "RANK_STREAM") => (RankDamage, RankHits),
             (3, "RANK_HEAVY") => (HeavyBase, 1),
@@ -792,7 +906,7 @@ public sealed class Ppy : CustomMonsterModel
         };
         if (hits == 0)
             return null;
-        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits, heavy: candidate.Id is "TIMING_HEAVY" or "SPIN_HEAVY" or "RANK_HEAVY"));
+        return new(candidate.Intents.OfType<AttackIntent>().ToArray(), targets => Attack(targets, candidate.Id == "RANK_HEAVY" ? HeavyBase : damage, hits, heavy: candidate.Id is "TIMING_HEAVY" or "SPIN_HEAVY" or "RANK_HEAVY" or "DEV_HEAVY"));
     }
 
     internal bool InSeries {get;private set;}

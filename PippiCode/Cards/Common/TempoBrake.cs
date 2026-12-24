@@ -11,7 +11,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class TempoBrake() : PippiCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override bool IsPlayable => Light || CombatState is null || ChartRules.CanPay(Owner, DynamicVars["Bpm"].IntValue);
+    protected override bool IsPlayable => CombatState is null || ChartRules.CanPay(Owner, DynamicVars["Bpm"].IntValue);
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
     public override bool GainsBlock => true;
     protected override IEnumerable<DynamicVar> StandardVars =>

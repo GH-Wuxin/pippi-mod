@@ -59,6 +59,7 @@ var _wheel_time := 0.0
 var _angle := 0.0
 var _circles := 0
 var _light_spin := false
+var _turn_target := -PI/2.0
 var _bank := -1
 var _tick := -10.0
 var _blink := -10.0
@@ -117,6 +118,7 @@ func start(move: String, phase: int, lead: float) -> void:
 	if move == "spin":
 		_spinning = true
 		_angle = -PI/2.0
+		_turn_target = _angle
 		_circles = 0
 		_bank = -1
 		_wheel_time = 0.0
@@ -149,7 +151,10 @@ func update(delta: float, hand: Vector2) -> void:
 	_wheel = move_toward(_wheel,1.0 if _spinning else 0.0,delta * (3.4 if _spinning else 2.55))
 	if _spinning:
 		_wheel_time += delta
-		_angle += delta * (5.35 + .64*_circles + (4.15 if _bank >= 0 else 0.0) + 5.2*_pulse(_tick,.25))
+		if _light_spin:
+			_angle = lerpf(_angle,_turn_target,1.0-exp(-delta*19.0))
+		else:
+			_angle += delta * (5.35 + .64*_circles + (4.15 if _bank >= 0 else 0.0) + 5.2*_pulse(_tick,.25))
 	queue_redraw()
 
 func beat(move: String,index: int,total: int,hand: Vector2) -> void:
@@ -515,6 +520,8 @@ func cue(which: String,count: int) -> void:
 	match which:
 		"spin_light":
 			_light_spin = true
+		"spin_step":
+			_turn_target = -PI/2.0+deg_to_rad(float(count))
 		"spin_tick":
 			_circles = maxi(count,0)
 			_tick = _clock
@@ -591,6 +598,7 @@ func _bar(p: Vector2,q: Vector2,w: float,c: Color,a: float) -> void:
 	_disc(q,w*.5,c,a)
 
 func _gem(p: Vector2,r: float,c: Color,a: float,spin:=0.0) -> void:
+	if r < .1 or a < .005: return
 	var pts := PackedVector2Array()
 	for j in range(8):
 		var v := Vector2.from_angle(j*PI*.25+spin)*r*(1.0 if j%2==0 else .265)
@@ -905,20 +913,31 @@ func _wheel_field(a: float) -> void:
 	for j in range(48):
 		var dir := Vector2.from_angle(j*TAU/48+_angle*.18)
 		_ln(p+dir*(r-12),p+dir*(r-(22 if j%4==0 else 16)),PAPER,2.2 if j%4==0 else 1.3,a*.48)
-	var segments := 10 if _light_spin else 4
-	var step := TAU/segments
-	for j in range(segments):
-		var theta := -PI/2.0+step*j
-		var c := col if _light_spin else (SKY if j<2 else (GOLD if j==2 else ROSE))
-		var filled := j<_circles
-		var bright: float = .96 if filled else .19
-		var gap := .065 if j%2==0 else .027
-		var gap_out := .065 if j%2==1 else .027
-		_arc(p,r-5,theta+gap,theta+step-gap_out,c,9.0,a*bright)
-		if filled:
-			_arc(p,r-5,theta+gap,theta+step-gap_out,PAPER,2.0,a*.76)
-		var mid := p+Vector2.from_angle(theta+step*.5)*(r-5)
-		_disc(mid,5.5,PAPER,a*(.96 if filled else .28))
+	if _light_spin:
+		var start := -PI/2.0
+		var sweep := fposmod(_angle-start,TAU)
+		if sweep > TAU-.005: sweep = 0.0
+		_ring(p,r-5.0,col,8.0,.17*a)
+		if sweep > .005:
+			_arc(p,r-5.0,start,start+sweep,col,8.0,.95*a)
+			_arc(p,r-5.0,start,start+sweep,PAPER,2.0,.8*a)
+		_disc(p+Vector2.UP*(r-5),5.0,PAPER,a)
+		_shine(p+Vector2.from_angle(_angle)*(r-5),9.0,GOLD,a)
+	else:
+		var segments := 4
+		var step := TAU/segments
+		for j in range(segments):
+			var theta := -PI/2.0+step*j
+			var c := SKY if j<2 else (GOLD if j==2 else ROSE)
+			var filled := j<_circles
+			var bright: float = .96 if filled else .19
+			var gap := .065 if j%2==0 else .027
+			var gap_out := .065 if j%2==1 else .027
+			_arc(p,r-5,theta+gap,theta+step-gap_out,c,9.0,a*bright)
+			if filled:
+				_arc(p,r-5,theta+gap,theta+step-gap_out,PAPER,2.0,a*.76)
+			var mid := p+Vector2.from_angle(theta+step*.5)*(r-5)
+			_disc(mid,5.5,PAPER,a*(.96 if filled else .28))
 	for j in range(3):
 		var phi := _angle+j*TAU/3
 		_arc(p,r*.60,phi,phi+1.46,col,8.0,.42*a)

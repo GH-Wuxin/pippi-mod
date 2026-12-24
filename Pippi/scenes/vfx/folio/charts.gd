@@ -211,8 +211,13 @@ func paint(id: String, t: float, src: Vector2, beat: int, flags: int) -> void:
 			for j in 12:
 				var ang := TAU*j/12+u*0.2
 				seg(v(ang,56),v(ang,93),bc if j%3==0 else ac,12,0.6)
-			_slip(v(u,41),u,ac,0.59)
-			_slip(v(u+PI,41),u+PI,bc,0.59)
+			if flags & 4:
+				for j in 4:
+					var phase:=t-.18*j
+					note(v(j*PI*.5-PI*.5,40),14,ink(a,env(phase*2.4)),j+1,20*(1-k(phase,.03,.2)))
+			else:
+				_slip(v(u,41),u,ac,0.59)
+				_slip(v(u+PI,41),u+PI,bc,0.59)
 		"through_the_fire_and_flames":
 			for j in 5:
 				p=Vector2(-121,(j-2)*16+53)

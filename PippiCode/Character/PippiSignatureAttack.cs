@@ -39,7 +39,7 @@ internal sealed class PippiSignatureAttack : IDisposable
 
     private PippiSignatureAttack(Node2D rig, Node2D stage, SignatureAttack style, string hitEffect,
         Godot.Collections.Array<Vector2> centers, Godot.Collections.Array<Vector2> feet,
-        AttackCommand? command, int phase, Vector2? focus)
+        AttackCommand? command, int phase, Vector2? focus, CanvasItem? receiver)
     {
         _rig = rig;
         _stage = stage;
@@ -47,6 +47,8 @@ internal sealed class PippiSignatureAttack : IDisposable
         _throwsStylus = style is SignatureAttack.Overaim or SignatureAttack.OveraimBounce;
         _command = command;
         _style = style;
+        if (style != SignatureAttack.OveraimBounce)
+            PippiCardFolio.ResumePose(rig, centers.Count == 1 ? centers[0] : Vector2.Inf, receiver);
         _motion = style == SignatureAttack.OveraimBounce ? 0 : rig.Call("begin_signature", (int)style, phase).AsInt32();
         if (style == SignatureAttack.Overaim && centers.Count > 0 && rig.HasMethod("aim_signature"))
             rig.Call("aim_signature", _motion, centers[0]);
@@ -64,16 +66,19 @@ internal sealed class PippiSignatureAttack : IDisposable
     {
         if (TestMode.IsOn || attacker.IsDead || attacker.Player?.Character is not Pippi ||
             attacker.GetCreatureNode()?.Body is not Node2D rig || !rig.HasMethod("begin_signature") ||
+            PippiSkillDisplay.AutoActive(rig) ||
             attacker.GetVfxContainer() is not { } layer ||
             !ResourceLoader.Exists(CardStagePath) || GD.Load<PackedScene>(CardStagePath) is not { } packed)
             return null;
 
         Godot.Collections.Array<Vector2> centers = [];
         Godot.Collections.Array<Vector2> feet = [];
+        CanvasItem? receiver = null;
         foreach (var target in targets)
         {
             if (target.GetCreatureNode() is { } creature)
             {
+                receiver = centers.Count == 0 ? creature : null;
                 centers.Add(creature.VfxSpawnPosition);
                 feet.Add(creature.Visuals?.GlobalPosition ?? creature.GlobalPosition);
             }
@@ -100,13 +105,14 @@ internal sealed class PippiSignatureAttack : IDisposable
             stage.Call("attach_targets", points, backLayers);
         }
         return new PippiSignatureAttack(rig, stage, style, hitEffect, centers, feet, command, phase,
-            focus?.GetCreatureNode()?.VfxSpawnPosition);
+            focus?.GetCreatureNode()?.VfxSpawnPosition, receiver);
     }
 
     internal static Node2D? OpenTouchTablet(Creature attacker, int taps)
     {
         if (TestMode.IsOn || attacker.IsDead || attacker.Player?.Character is not Pippi ||
-            attacker.GetCreatureNode()?.Body is not Node2D rig || !rig.HasMethod("open_touch_tablet"))
+            attacker.GetCreatureNode()?.Body is not Node2D rig || !rig.HasMethod("open_touch_tablet") ||
+            PippiSkillDisplay.AutoActive(rig))
             return null;
         return rig.Call("open_touch_tablet", taps).AsGodotObject() as Node2D;
     }

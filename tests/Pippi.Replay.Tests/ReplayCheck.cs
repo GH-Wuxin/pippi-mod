@@ -94,7 +94,8 @@ public static partial class ReplayCheck
                 menuHint.GetFormattedText();
             }
             lightSetting.SetValue(null, light);
-            if (suite == "light-trial-party" || suite.StartsWith("light-chirou-party-") || suite.StartsWith("light-ppy-party-"))
+            if (suite is "light-trial-party" or "light-performer-party-2" or "normal-performer-party-2" or "light-performer-party-5" ||
+                suite.StartsWith("light-chirou-party-") || suite.StartsWith("light-ppy-party-"))
             {
                 string[] parts = suite.Split('-');
                 await CheckParty(game, parts[1], parts[1] == "trial" ? 4 : int.Parse(parts[^1]));

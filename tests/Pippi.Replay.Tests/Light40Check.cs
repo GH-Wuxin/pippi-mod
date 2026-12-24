@@ -72,10 +72,10 @@ public static partial class ReplayCheck
                 Check("First change + rest", Owner.Block - block, 1 + 3);
                 block = Owner.Block;
                 await Play<MyLove>(true);
-                Check("Two changes + dex-free Love + rest", Owner.Block - block, 1 + 3 + 4 + 3);
+                Check("Two changes + dex-free Love + rest", Owner.Block - block, 1 + 3 + 6 + 3);
                 block = Owner.Block;
                 await Play<MyLove>(true);
-                Check("Same song does not add another change", Owner.Block - block, 3 + 4 + 3);
+                Check("Same song does not add another change", Owner.Block - block, 3 + 6 + 3);
                 await AdvanceBalance();
                 hits = Hits();
                 await Play<OperationZenithfall>(true);

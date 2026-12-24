@@ -126,11 +126,11 @@ public static partial class ReplayCheck
                 await Play(love);
                 Check("My Love actual block at five Dexterity "+up,Owner.Block-block,expected);
                 var touch=await Add<TouchDeviceMod>(upgrade:up);
-                Check("Touch hit damage "+up,touch.DynamicVars.Damage.IntValue,light?(up?12:10):(up?50:40));
-                Check("Touch taps "+up,touch.DynamicVars["Taps"].IntValue,light?4:(up?4:3));
+                Check("Touch hit damage "+up,touch.DynamicVars.Damage.IntValue,light?8:(up?50:40));
+                Check("Touch taps "+up,touch.DynamicVars["Taps"].IntValue,light?(up?5:4):(up?4:3));
                 int index=CombatManager.Instance.History.Entries.Count();
                 await Play(touch);
-                Check("Actual Touch hit count "+up,CombatManager.Instance.History.Entries.Skip(index).OfType<DamageReceivedEntry>().Count(e=>e.Dealer==Owner),light?4:(up?4:3));
+                Check("Actual Touch hit count "+up,CombatManager.Instance.History.Entries.Skip(index).OfType<DamageReceivedEntry>().Count(e=>e.Dealer==Owner),light?(up?5:4):(up?4:3));
                 await EmptyHand();
             }
             if(!light){
@@ -268,11 +268,11 @@ public static partial class ReplayCheck
             Check("Nightcore+ keeps Exhaust only in Light", nc.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 1 : 0);
             int bpmCap = light ? 600 : 1000;
             var bpm = Owner.GetPower<BpmPower>()!;
-            // Start below the Light cap so +300 BPM is distinguishable from doubling.
-            bpm.SetAmount(light ? 200 : 550);
+            bpm.SetAmount(light ? 240 : 550);
             await PlayerCmd.SetEnergy(3, player);
             await Play(nc);
-            Check("Nightcore adds 300 BPM before tempo payment", Bpm, light ? 500 : 550 + 300 - 35);
+            Check("Nightcore immediate balance", Bpm, light ? 5 : 550 + 300 - 35);
+            if (light) Check("Nightcore reserve",Owner.GetPowerAmount<NightcoreReservePower>(),320);
             Check("Nightcore keeps unspent energy on autoplay", State.Energy, 3);
             Check("Nightcore keeps Combo", ComboAmount, 33);
             Check("Nightcore keeps Z X Z stacks", Owner.GetPowerAmount<KeySequencePower>(), 1);

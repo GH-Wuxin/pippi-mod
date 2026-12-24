@@ -315,12 +315,21 @@ public static partial class ReplayCheck
                 {
                     foreach (bool plus in new[]{false,true})
                     {
-                        await SetTempo(140);
+                        await SetTempo(239);
                         var n=await Add<NightcoreMod>(upgrade:plus);
-                        Check("NC cost",CostOf(n),plus?2:3);
+                        Check("NC cost",CostOf(n),plus?1:2);
+                        Yes("NC blocked below 240",!n.CanPlay());
+                        await SetTempo(240);
+                        await PlayerCmd.SetEnergy(3,player);
                         await ManualBalance(n);
-                        Check("NC 180 + 5",Bpm,325);
+                        Check("NC spends 240, then earns skill BPM",Bpm,5);
+                        Check("NC delayed BPM",Power<NightcoreReservePower>(),320);
                         Yes("NC exhaust",n.Pile?.Type==PileType.Exhaust);
+                        await Guard();
+                        await AdvanceBalance();
+                        Check("NC pays out once",Bpm,325);
+                        Check("NC reserve clears",Power<NightcoreReservePower>(),0);
+                        await EmptyHand();
                     }
                     await Guard();
                     int shield=Owner.Block, max=Owner.MaxHp;
@@ -345,12 +354,13 @@ public static partial class ReplayCheck
                         var left=await Add<StrikePippi>();
                         var right=await Add<DefendPippi>();
                         var rx=await Add<RelaxMod>(upgrade:plus);
-                        Check("relax cost",CostOf(rx),plus?2:3);
+                        Check("relax cost",CostOf(rx),3);
                         await ManualBalance(rx);
                         Check("relax skip unavailable",Plays(locked),0);
                         Check("relax strike",Plays(left),1);
                         Check("relax defend",Plays(right),1);
-                        Check("relax energy",State.Energy,plus?3:2);
+                        Check("relax energy",State.Energy,plus?4:3);
+                        Yes("Relax exhausts",rx.Pile?.Type==PileType.Exhaust);
                         Check("no auto-end",State.TurnNumber,turn);
                         Yes("player control",State.Phase==PlayerTurnPhase.Play);
                         await PlayerCmd.GainEnergy(5,player);

@@ -1,163 +1,125 @@
-extends "res://Pippi/scenes/vfx/pippi_skill_ink.gd"
+extends RefCounted
 
-const Pigment := preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
-const Ballistic := preload("res://Pippi/scenes/creature_visuals/pippi_ballistic.gd")
-const CASING := Color("#4b3e50")
-const METAL := Color("#af8b70")
-const AMBER := Color("#e4bc93")
-const INK_PINK := Color("#c98da5")
-const PEDAL_X := -81.0
-const REST_SURFACE := -12.0
-const PEDAL_TRAVEL := 6.0
-const PEDAL_ART_OFFSET := Vector2(31.4, 5.0)
-const FRAME_ORIGIN := Vector2(12, 3)
-const FRAME_HEIGHT := 106.0
-const SLOT := FRAME_ORIGIN + Vector2(37, -FRAME_HEIGHT * 0.82)
-const OPEN_TIME := 0.25
-const CLOSE_TIME := 0.22
-const PAGE_TIME := 0.46
-const PAGE_SPACING := 0.070
-const MAX_PAGE_LAG := 0.34
+# Auto's entire surface is in the performer's local space. A point on the
+# drawing area, the nib and its reflection share the same transform, even
+# while the user is choosing a target or the battlefield is mirrored.
+const CENTER:=Vector2(150,-103)
+const SLANT:=.67
+const RIM:=Color("241d31")
+const BLUE:=Color("87ecfa")
+const PINK:=Color("ff99c3")
+const SHELL:=Color("424052")
+const GLASS:=Color("262b40")
 
-var age := 0.0
-var stopped_at := -1.0
-var pressed_at := -1.0
-var pages: Array[float] = []
-var _dispensed := 0
-var _waiting := 0
-var _pedal_depth := 0.0
+static func project_point(x:float,y:float)->Vector2:
+	return CENTER+Vector2(x-SLANT*y,y)
 
-func advance(to_time: float, sole: Vector2) -> void:
-	var delta := maxf(0.0, to_time - age)
-	age = to_time
-	if sole.is_finite() and absf(sole.x - PEDAL_X) < 16.0 and sole.y >= REST_SURFACE:
-		_pedal_depth = clampf(sole.y - REST_SURFACE, 0.0, PEDAL_TRAVEL)
-		if pressed_at < 0.0:
-			pressed_at = age
-			for i in range(_waiting):
-				dispense()
-			_waiting = 0
-	else:
-		_pedal_depth = move_toward(_pedal_depth, 0.0, delta * 56.0)
-	while not pages.is_empty() and pages[0] + PAGE_TIME < age:
-		pages.pop_front()
-	queue_redraw()
+# Two swift arcs and a wider return stroke. Age is deliberately independent
+# of the held body pose. There is no modulo jump at the end of a phrase.
+static func pen_path(age:float)->Vector2:
+	var u:=(age-.33)*4.92
+	var x:=-10.0+39.0*sin(u)+5.8*sin(2.6*u+.15)
+	var y:=10.6*sin(2.0*u+.31)+2.45*cos(1.4*u)
+	return project_point(x,y)
 
-func dispense() -> void:
-	if pressed_at < 0.0:
-		_waiting = mini(_waiting + 1, 5)
-		return
-	var launch := maxf(age, pressed_at + 0.13)
-	if not pages.is_empty():
-		launch = maxf(launch, pages[-1] + PAGE_SPACING)
-	if launch > age + MAX_PAGE_LAG:
-		return
-	pages.append(launch)
-	_dispensed += 1
-	if stopped_at >= 0.0:
-		stopped_at = maxf(stopped_at, launch + 0.20)
+static func writing(t:float)->float:
+	return smoothstep(20,22,t)*(1.0-smoothstep(42,44,t))
 
-func stop() -> void:
-	if stopped_at < 0.0:
-		stopped_at = maxf(age, 0.54)
-		if not pages.is_empty():
-			stopped_at = maxf(stopped_at, pages[-1] + 0.20)
+static func hands_up(t:float)->float:
+	return smoothstep(13,30,t)*(1.0-smoothstep(39,56,t))
 
-func _deployment(at: float) -> float:
-	return smoothstep(pressed_at, pressed_at + OPEN_TIME, at) if pressed_at >= 0.0 else 0.0
+static func joy(age:float,t:float)->float:
+	# The illustration's smile on the first phrase. Keep watching the tip
+	# on longer chains, and look up again before the barrel comes back.
+	var smile:=smoothstep(.39,.495,age)*(1.0-smoothstep(1.19,1.34,age))
+	return smile*(1.0-smoothstep(39,45,t))
 
-func _draw() -> void:
-	var shutdown := age - stopped_at if stopped_at >= 0.0 else -1.0
-	var deployed := _deployment(age)
-	var closing := 0.0 if shutdown < 0.0 else smoothstep(0.01, CLOSE_TIME, shutdown)
-	var a := smoothstep(0.02, 0.14, age) * (1.0 - smoothstep(0.45, 0.79, shutdown))
-	if a <= 0.002:
-		return
-	var open := deployed * (1.0 - closing)
-	var since_page := PAGE_TIME
-	for index in range(pages.size() - 1, -1, -1):
-		if pages[index] <= age:
-			since_page = age - pages[index]
-			break
-	var flash := smoothstep(0.0, 0.034, since_page) * (1.0 - smoothstep(0.053, 0.17, since_page))
-	var p := FRAME_ORIGIN
-	var height := FRAME_HEIGHT
-	var slot := SLOT
-	_poly(_circle_path(p + Vector2(0, -1), Vector2(100, 8)).slice(0, 36), Color(SHADOW, a * 0.51))
-	_pedal(a)
-	if not _paint(Art.FRAME, p - Vector2(0, height * 0.5), Vector2(158, height), Color(Color.WHITE, a)):
-		_plate(p - Vector2(0, height * 0.5), Vector2(150, height), Color(CASING, a), Color(METAL, a))
-	_drive(p, height, open, a)
-	_lid(p - Vector2(1.0, height - 0.8), open, a)
-	var lamp := p + Vector2(58.0, -height * 0.64)
-	var lit := (0.40 * open + 0.60 * flash) * a
-	_disc(lamp, 7.3, Color(SHADOW, a * 0.91))
-	_disc(lamp, 4.6, Color(AMBER, lit))
-	_star(lamp, 4.7, Color(CREAM, lit * 0.78), 0.13)
-	if flash > 0.01:
-		_paint(Art.BRUSH, slot + Vector2(4, 0), Vector2(34, 6), Color(AMBER, flash * a * 0.91), -0.11)
-		_glint(slot + Vector2(17, -3), Vector2(24, -6), 2.45, Color(AMBER, flash * a))
-	for index in range(pages.size() - 1, -1, -1):
-		var t := (age - pages[index]) / PAGE_TIME
-		if t < 0.0:
-			continue
-		if t >= 1.0:
-			break
-		_eject(slot, t, _dispensed - pages.size() + index, a)
-	if shutdown >= 0.14:
-		_dust(p + Vector2(-23, 1), (shutdown - 0.14) / 0.36, Color(CREAM, a * 0.68), 61.0)
-		_chimney(p + Vector2(-37, -height), shutdown - 0.18, a, -1.0)
-		_chimney(p + Vector2(42, -height), shutdown - 0.25, a, 1.0)
+static func spread_arms(p,t:float,age:float):
+	var u:=hands_up(t)
+	if u<=0:return
+	var d:Dictionary=p.data
+	p.palms=u
+	var lift:=sin(age*4.4)
+	var drift:=sin(age*3.2+.38)
+	# The near hand sweeps below the elbow on its way out. Interpolating
+	# the hand positions directly would collapse the forearm mid-swing.
+	var arc:=sin(u*PI)
+	var near:Vector2=d.shoulderN+Vector2(-32.0,14.5+2.5*lift)
+	var far:Vector2=d.shoulderF+Vector2(33.3,15.5-2.1*drift)
+	var initial:Vector2=d.handN-d.elbowN
+	d.elbowN=Vector2(d.elbowN).lerp(near,u)+Vector2(-4,11)*arc
+	d.elbowF=Vector2(d.elbowF).lerp(far,u)
+	var raised:=Vector2(-19.8+2.4*drift,-33.8-1.9*lift)
+	var sweep:=lerpf(initial.angle(),raised.angle()+TAU,u)
+	var reach:=lerpf(initial.length(),raised.length(),u)-9.5*arc
+	d.handN=d.elbowN+Vector2.from_angle(sweep)*reach
+	d.handF=Vector2(d.handF).lerp(far+Vector2(10.8+2.2*lift,-37.8+1.5*drift),u)
+	for side in ["N","F"]:
+		var h:Vector2=d["hand"+side]
+		var elbow:Vector2=d["elbow"+side]
+		var shoulder:Vector2=d["shoulder"+side]
+		for i in 3:
+			elbow=shoulder+(elbow-shoulder).limit_length(36.3)
+			elbow=h+(elbow-h).limit_length(41.5)
+		d["elbow"+side]=elbow
+		var fore:=h-elbow
+		var angle:=(-1.93+.065*drift) if side=="N" else (-1.32+.065*lift)
+		var axis:=Vector2.from_angle(lerp_angle(fore.angle(),angle,smoothstep(.5,1,u)))
+		d["wrist"+side]=Vector2(d["wrist"+side]).lerp(h-axis*minf(8.9,fore.length()*.5),smoothstep(0,.38,u))
+	p.digits()
 
-func _pedal(a: float) -> void:
-	var press := _pedal_depth / PEDAL_TRAVEL
-	var tread := Vector2(PEDAL_X, REST_SURFACE + _pedal_depth)
-	var end := tread + PEDAL_ART_OFFSET
-	if not _paint(Art.PEDAL, end, Vector2(104, 28), Color(Color.WHITE, a)):
-		_plate(tread + Vector2(18, 9), Vector2(83, 18), Color(CASING, a), Color(METAL, a))
-	_glint(tread + Vector2(-12, -2), Vector2(-17, -4), 2.0, Color(AMBER, a * press * 0.71))
+static func plate(a,lo:Vector2,hi:Vector2,fill:Color,border:Color,width:float):
+	var p:=PackedVector2Array([project_point(lo.x,lo.y),project_point(hi.x,lo.y),
+		project_point(hi.x,hi.y),project_point(lo.x,hi.y)])
+	a.draw_colored_polygon(p,fill)
+	p.append(p[0])
+	a.draw_polyline(p,border,width,true)
 
-func _lid(hinge: Vector2, open: float, a: float) -> void:
-	var sheet := Paint.get_sheet(Art.LID)
-	var projection := 61.0 * sin(0.35 - open * 1.15)
-	var height := maxf(1.6, absf(projection))
-	var flip_y := 1.0 if projection >= 0.0 else -1.0
-	var ink := Color(Color.WHITE.lerp(Color("#d2b3a7"), open * 0.44), a)
-	# The upper edge is the hinge. Only the projected depth changes as it turns.
-	draw_set_transform(hinge, 0.0, Vector2(1, flip_y))
-	if sheet != null:
-		draw_texture_rect_region(sheet, Rect2(-76.5, -2.0, 153, height), Rect2(Paint.CELLS[Art.LID]), ink, false)
-	else:
-		draw_rect(Rect2(-76.5, -2.0, 153, height), Color(METAL, a))
-	draw_set_transform(Vector2.ZERO)
-
-func _drive(p: Vector2, height: float, open: float, a: float) -> void:
-	var visible := smoothstep(0.13, 0.58, open)
-	if visible <= 0.002:
-		return
-	var turning := maxf(0.0, age - pressed_at) * 6.3
-	var bay := p + Vector2(0, -height * 0.48)
-	_paint(Art.GEAR, bay + Vector2(-19, -2), Vector2(46, 46), Color(Color.WHITE, visible * a), turning)
-	_paint(Art.GEAR, bay + Vector2(17, -7), Vector2(32, 32), Color(AMBER, visible * a), -turning * 1.43)
-	_paint(Art.GEAR, bay + Vector2(21, 14), Vector2(17, 17), Color(SILVER, visible * a * 0.85), turning * 1.81)
-
-func _eject(from: Vector2, t: float, index: int, a: float) -> void:
-	var exit_path := Vector2(54.0 + (index % 3) * 11.0, -46.0 - (index % 2) * 15.0)
-	var velocity := Ballistic.launch_velocity(from, from + exit_path, PAGE_TIME, Ballistic.GRAVITY)
-	var point := Ballistic.point(from, velocity, Ballistic.GRAVITY, t * PAGE_TIME)
-	var trail := Ballistic.point(from, velocity, Ballistic.GRAVITY, maxf(0.0, t - 0.13) * PAGE_TIME)
-	var fade := a * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.56, 1.0, t))
-	var width := 30.0 * maxf(0.45, absf(cos(t * PI * 1.12)))
-	var ink := Color(INK_PINK if index % 2 == 0 else AMBER, fade)
-	Pigment.tapered_line(self, trail, point, 5.0, ink.lightened(0.28))
-	_page(point, lerpf(-0.73, 0.40, t), ink, width * 1.21, 50.0)
-	_glint(point + Vector2(-4, 6), exit_path.normalized() * 29.0, 2.5, Color(CREAM, fade * 0.77))
-
-func _chimney(at: Vector2, time: float, a: float, side: float) -> void:
-	for i in range(3):
-		var t := (time - i * 0.052) / 0.42
-		if t >= 0.0 and t < 1.0:
-			var p := at + Vector2(side * sin(t * 3.7) * 9.0, -t * 44.0)
-			var opacity := a * sin(PI * t) * 0.27
-			_paint(Art.BRUSH, p, Vector2(17.0 + t * 22.0, 12.0 + t * 9.0),
-				Color(CREAM.lerp(SILVER, 0.40), opacity), side * 0.55)
+static func draw(a):
+	var state=a.play
+	var tick:float=state.tick
+	var amount:=smoothstep(8,18,tick)*(1.0-smoothstep(49,62,tick))
+	if amount<.003:return
+	var down:=Vector2(0,5.2)
+	var top_left:=project_point(-89,-27)
+	var corner:=project_point(-89,27)
+	var right:=project_point(89,27)
+	var top_right:=project_point(89,-27)
+	var scale:=Vector2(.68+.32*amount,.32+.68*amount)
+	a.draw_set_transform(CENTER*(Vector2.ONE-scale)+Vector2(0,26*(1-amount)),0,scale)
+	a.draw_colored_polygon([top_left+down,top_right+down,right+down,corner+down],Color("101426",amount*.67))
+	a.draw_colored_polygon([corner,right,top_right,top_right+down,right+down,corner+down],Color("15192c",amount))
+	plate(a,Vector2(-89,-27),Vector2(89,27),Color(SHELL,amount),Color(RIM,amount),2.5)
+	a.draw_line(top_left,top_right,Color("a4adc5",amount*.79),1.15,true)
+	a.draw_line(corner,right,Color("878fa8",amount*.65),1.04,true)
+	a.draw_line(right,top_right,Color("9399b6",amount*.76),1.04,true)
+	plate(a,Vector2(-82,-22),Vector2(61,22),Color(GLASS,amount),Color("191628",amount),1.7)
+	for x in [-1,1]:
+		for y in [-1,1]:
+			var at:=project_point(-10+x*65.0,y*18.0)
+			a.draw_polyline([at+Vector2(-7*x,0),at,at+Vector2(SLANT*y*3,-3*y)],Color("bfcbe3",.60*amount),.85,true)
+	var accent:=BLUE if state.auto_cards%2==0 else PINK
+	var pulse:float=1.0-smoothstep(.04,.27,state.impact_age)
+	for i in 5:
+		var y:=-17.4+i*8.75
+		var glow:=pulse if i==posmod(state.auto_cards-1,5) else 0.0
+		plate(a,Vector2(66,y-2.9),Vector2(82,y+2.9),Color(Color("202236").lerp(accent,glow),amount),Color("10131d",amount),.96)
+		a.draw_line(project_point(68,y-2.45),project_point(80,y-2.45),Color("a1b1d4",.57*amount),.85,true)
+	a.draw_line(project_point(-81,24.7),project_point(-71,24.7),Color(BLUE,amount),1.28,true)
+	a.draw_set_transform(Vector2.ZERO)
+	var strength:=writing(tick)
+	if strength<=.01:return
+	var tip:=pen_path(state.age)
+	# A short translucent stroke lives on the glass, not on the character.
+	var prev:=tip
+	for i in range(1,18):
+		var older:=pen_path(state.age-i*.014)
+		var fade:=strength*pow(1.0-i/18.0,1.7)
+		a.draw_line(prev,older,Color(accent,fade*.22),4.2,true)
+		a.draw_line(prev,older,Color(accent.lightened(.45),fade*.97),1.3,true)
+		prev=older
+	a.draw_set_transform(tip,0,Vector2(1,.46))
+	a.draw_circle(Vector2.ZERO,8.4+2.0*pulse,Color(accent,.18*strength))
+	a.draw_arc(Vector2.ZERO,6.0+10*(1-pulse),0,TAU,24,Color(accent,strength*(.33+.65*pulse)),1.65,true)
+	a.draw_circle(Vector2.ZERO,2.5,Color("ffffff",strength),true,-1,true)
+	a.draw_set_transform(Vector2.ZERO)

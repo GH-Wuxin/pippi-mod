@@ -117,12 +117,8 @@ internal sealed partial class ChartRules
         if (Info(play).DrawOtherSong) await DrawOtherSong(ctx, play.Card);
         if (!Live) return;
         Self.GetPower<SwapCostPower>()?.ShuffleCosts();
-        if (play.Card.Type != CardType.Attack) return;
-        if (_redirected.Remove(play.Card))
-        {
+        if (play.Card.Type == CardType.Attack && _redirected.Remove(play.Card))
             PippiCardFolio.Echo(Self,"muscle_memory");
-            await BonusBlock(5*Self.Powers.OfType<MuscleTopPower>().Count(p=>p.Amount>1));
-        }
     }
 
     internal CardLocation Redirect(CardModel card, bool autoPlay, CardLocation location)
@@ -207,7 +203,7 @@ internal sealed partial class ChartRules
             var hits = attack.Results.SelectMany(x=>x).Where(x=>x.OriginalTarget.Side != Self.Side && x.TotalDamage>0).ToArray();
             await RegisterAttackHits(ctx, play, hits.Length);
             if (play.Card is AFoolMoonNight && hits.Length > 0)
-                await ComboGain(ctx, play.Card, 5 * hits.Length);
+                await ComboGain(ctx, play.Card, 15 * hits.Length);
             if (note.CompletedHits == attack.Results.Count() && hits.Length > 0)
                 foreach (var other in Combat.HittableEnemies.ToArray())
                 {
@@ -222,11 +218,6 @@ internal sealed partial class ChartRules
         if (received.Length==0) return;
         if (!received.Any(h=>h.BlockedDamage>0) || received.Any(h=>h.UnblockedDamage>0)) return;
         _blocked=true;
-        if (enemy.IsHittable && Amount<ParryInkPower>() is >0 and var damage)
-        {
-            PippiCardFolio.Echo(enemy,"pen_defense",Self);
-            await CreatureCmd.Damage(ctx,enemy,damage,ValueProp.Unpowered,Self);
-        }
         if (!_countering.Add(enemy)) return;
         try
         {
@@ -268,6 +259,15 @@ internal sealed partial class ChartRules
             if (drain>0) await PowerCmd.ModifyAmount(ctx,bpm,-drain,Self,null);
         }
         _heat=0;
+        // Halving is a timed expiration, never a purchase or an injury.
+        if (_comboHalvings > 0)
+        {
+            int before = Fight.Combo;
+            Fight.Combo >>= Math.Min(30, _comboHalvings);
+            _comboHalvings = 0;
+            Self.GetPower<ComboPower>()?.NotifyComboChanged(Fight.Combo - before);
+            RefreshLightPreviews();
+        }
         int doubles=_doubleBlock;
         _doubleBlock=0;
         if (doubles>0) PippiCardFolio.Echo(Self,"salvage_combo");

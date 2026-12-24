@@ -29,7 +29,6 @@ internal sealed partial class ChartRules
             {
                 (HighAr or EndingSpike or SnapStop, "Damage") => new ContextDamageVar(v.BaseValue),
                 (BreakSection or MyLove, "Block") => new ContextBlockVar(v.BaseValue),
-                (TempoBrake, "Extra") => new BlockVar("Extra", v.BaseValue, ValueProp.Move),
                 _ => v,
             };
     }
@@ -88,7 +87,7 @@ internal sealed partial class ChartRules
     private bool WillChangeSong(CardModel card) => (card is BeatmapCard && IsChanging(card)) || Alternates(card);
     private static int AscentHits(int bpm) => bpm / 50;
     private int ReuploadHits() => 1 + Pile(PileType.Exhaust).Cards.Count;
-    private int StackBlocks() => _blockedLast ? 4 : 3;
+    internal int StackBlocks() => _blockedLast ? 4 : 3;
     private int BpmOnNextChart(CardModel card)
     {
         int bpm = Light ? Amount<BpmPower>() : BpmPayment.AfterPayment(card, Amount<BpmPower>());
@@ -137,7 +136,7 @@ internal sealed partial class ChartRules
         FingerSwitch when Light => CompletesSequence(card) ? 4 : 2,
         FingerSwitch => _previous == CardType.Skill ? 5 : 3,
         RepeatSlider => card.DynamicVars["Hits"].IntValue,
-        FullScreenJump => FullScreenJump.HitsFor(Fight.Combo),
+        FullScreenJump => FullScreenJump.HitsFor(Fight.Combo, Light),
         SideToSide when Combat.HittableEnemies.Count == 1 => 2,
         ChordSnap chord => chord.PreviewHits(Combat.HittableEnemies.Count == 1 ? Combat.HittableEnemies.First() : null),
         Reupload => ReuploadHits(),
@@ -306,7 +305,7 @@ internal sealed partial class ChartRules
         FarmPp => _changedThisTurn || Alternates(card),
         RepeatSlider => _multiple,
         HighAr or SpeedChange => _bpmPayments > 0,
-        FullScreenJump => Fight.Combo >= 200,
+        FullScreenJump => Fight.Combo >= FullScreenJump.LightThreshold,
         Stack => _blockedLast,
         BreakSection or SliderTail => RetainedOthers(card) > 0,
         Reupload => ReuploadHits() > 1,
@@ -315,13 +314,11 @@ internal sealed partial class ChartRules
         ChordSnap => HasTargets(card, t => DistinctDebuffs(t) > 0),
         AimLock => _lastTarget is not null && HasTargets(card, t => t != _lastTarget) && CardsToDraw(),
         Overaim => HasTargets(card, t => NextEnemy(t) is not null),
-        SideToSide => PippiFight.EnemiesFromLeft(Combat).Where(t => t.IsHittable).ToArray() is { Length: > 1 } ends
-            && (ends[0].HasPower<WeakPower>() || ends[^1].HasPower<WeakPower>()),
         SliderTick => Pile(PileType.Draw).Cards.FirstOrDefault()?.Type == CardType.Attack,
-        TempoBrake => CanPay(player, 40),
+        TempoBrake => CanPay(player, 50),
         HitThreeHundred => Fight.HealthLost > 0 && Self.CurrentHp < Self.MaxHp,
         DeleteBeatmap => Hand.Any(c => c != card && c is BeatmapCard) && CardsToDraw(),
-        ComboX2 => Math.Max(_comboPaid, Fight.ComboSpent - _comboBase) > 0,
+        ComboX2 => Fight.Combo > 0,
         _ => false,
     };
 }

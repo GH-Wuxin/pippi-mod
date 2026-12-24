@@ -68,7 +68,6 @@ const SKILL_STEPS := {
 }
 const POWER_STEPS := {
 	PowerPoses.Power.FREEDOM_DIVE: Vector3(61, 40, 0.13),
-	PowerPoses.Power.GALAXY_COLLAPSE: Vector3(7, 16, 0.24),
 }
 
 # Every drawing is registered to its shoe baseline and the same apparent head width.
@@ -88,6 +87,7 @@ var active_motion: StringName = &"idle"
 
 var _painted_pose := Sprite2D.new()
 var _stylus := Stylus.new()
+var _player: Stylus.Performer
 var _tossed_stylus := TossedStylus.new()
 var _holding_toss_recoil := false
 var _cosmetic_rng := RandomNumberGenerator.new()
@@ -99,6 +99,7 @@ var _displayed_pose: StringName = &""
 var _drawing_origin := Vector2.ZERO
 var _sob_time := 0.0
 var _low_health := false
+var _wounded_at_defeat := false
 var _note_released := false
 var _note_origin := Vector2.ZERO
 var _signature := Signature.new()
@@ -119,6 +120,8 @@ var _combo_tempo := 0.0
 var _skill_id := 0
 var _skill_seat := Sprite2D.new()
 var _seat_support := Node2D.new()
+var _using_seat_score := false
+var _seat_is_cinema := false
 var _headphones := Sprite2D.new()
 var _hourglass := Hourglass.new()
 var _net := SafetyNet.new()
@@ -130,7 +133,6 @@ var _artifact_seal := ArtifactSeal.new()
 var _power_wear := PowerWear.new()
 var _collection_folder := CollectionFolder.new()
 var _touch_tablet: TouchTablet
-var _auto_return := 0.0
 var _footwork := Footwork.new()
 var _motion_entry := MotionEntry.new()
 var _landing_at := Vector2.ZERO
@@ -146,14 +148,19 @@ func _ready() -> void:
 	add_child(_painted_pose)
 	_stylus.name = "Stylus"
 	add_child(_stylus)
+	_player = _stylus.use_performer()
 	_tossed_stylus.name = &"TossedStylus"
 	_tossed_stylus.z_index = 7
 	_tossed_stylus.hide()
 	add_child(_tossed_stylus)
+	# The flying pen and the hand must agree on the exact frame of release
+	# and reception, including when the frame crosses a contact.
+	_tossed_stylus.set_process(false)
 	_seat_support.name = &"SkillSeatSupport"
 	_seat_support.draw.connect(_draw_seat_support)
 	_seat_support.hide()
 	add_child(_seat_support)
+	move_child(_seat_support, _stylus.get_index())
 	_skill_seat.name = "SkillSeat"
 	_skill_seat.texture = SEATED
 	_skill_seat.centered = false
@@ -165,7 +172,7 @@ func _ready() -> void:
 	_headphones.name = &"NightcoreHeadphones"
 	_headphones.texture = NIGHTCORE_HEADPHONES
 	_headphones.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_headphones.scale = Vector2.ONE * 0.55
+	_headphones.scale = Vector2.ONE * 0.51
 	_headphones.hide()
 	add_child(_headphones)
 	_hourglass.name = &"HalfTimeHourglass"
@@ -212,6 +219,8 @@ func _ready() -> void:
 
 
 func play_motion(motion: StringName) -> void:
+	if is_auto_active() and motion != &"die":
+		return
 	if not _animator.has_animation(motion):
 		return
 	if _defer_toss_recoil(motion):
@@ -237,9 +246,30 @@ func land_summit_attack() -> void:
 
 
 func _on_animation_started(motion: StringName) -> void:
+	if is_auto_active() and motion != &"die":
+		_animator.stop(true)
+		return
 	if _defer_toss_recoil(motion):
 		_animator.stop(true)
 		return
+	if motion == &"die" or motion == &"revive":
+		_player.reset()
+		if motion == &"die":
+			# Healing can arrive before the revive trigger. Keep the same artwork until she gets up.
+			_wounded_at_defeat = _low_health
+			_displayed_pose = &""
+			_sob_time = 0.0
+		else:
+			# Do not blend back from the upright pose hidden behind the final drawing.
+			_player.last_state = &"revive"
+		_using_seat_score = false
+		_seat_support.hide()
+		_combo_tempo = 0
+		_combo_guard = 0
+	elif motion == &"hurt":
+		if _heavy_recoil or _player.play.id == &"overaim":
+			_player.interrupt()
+		_player.hurt = 0.32
 	_holding_toss_recoil = false
 	if motion == &"block":
 		_capture_motion_entry()
@@ -251,8 +281,6 @@ func _on_animation_started(motion: StringName) -> void:
 	_power_card.kind = 0
 	_tossed_stylus.cancel()
 	_skill_seat.hide()
-	if motion in [&"hurt", &"die"]:
-		_auto_return = 0.0
 	if motion != &"hurt":
 		_heavy_recoil = false
 	if motion == &"attack":
@@ -283,7 +311,89 @@ func set_low_health(enabled: bool) -> void:
 		_apply_drawing()
 
 
+# A nested play can come from another queue or a vanilla card. Ownership
+# belongs to this body and the original skill token, never the whole party.
+func has_card_props(key: StringName) -> bool:
+	return key in Stylus.Performer.Direction.FREE or key in Stylus.Performer.Direction.HELD
+
+
+func is_auto_active() -> bool:
+	return _skill.kind == SkillPoses.Style.AUTO and _player.play.id == &"auto_mod" and _player.play.hold
+
+
+func note_auto_card() -> bool:
+	if not is_auto_active():
+		return false
+	beat_skill(_skill_id, SkillPoses.Cue.QUEUE)
+	return true
+
+
+func begin_card_motion(key: StringName, light: bool, upgraded: bool, at: Vector2,
+		redirect: bool, anchor: CanvasItem = null) -> void:
+	if is_auto_active() or Stylus.Performer.Catalog.score(key, light) == null:
+		return
+	_player.begin(key, light, upgraded, at, anchor)
+	_using_seat_score = key in [&"camp_overtime", &"cinema_mod"]
+	_seat_is_cinema = key == &"cinema_mod"
+	_seat_support.hide()
+	_player.play.allow_redirect = redirect
+	# An auto-play can start while the previous prop is returning. Keep the
+	# visible pose captured above and flush its pending impact paintings.
+	_holding_toss_recoil = false
+	_tossed_stylus.cancel()
+	_skill.kind = 0
+	_power_card.kind = 0
+	_signature.kind = 0
+	_skill_seat.hide()
+	_painted_pose.hide()
+	_stylus.show()
+	_footwork.return_home()
+	if _animator.current_animation != &"idle":
+		play_motion(&"idle")
+
+
+# Display-only snapshots. Resolve the paid action once, before any queue
+# or card pile mutations. Nested plays must not replace Auto's context.
+func set_visual_change(changed: bool) -> void:
+	if _player.play.id == &"kyouran_hey_kids":
+		_player.play.changed_song = changed
+
+
+func set_stack_layers(layers: int) -> void:
+	if _player.play.id == &"stack":
+		_player.play.guard_layers = clampi(layers, 3, 5)
+
+
+func set_card_visual_context(key: StringName, combo: int, members: int, hand: int, recoverable: int = 0) -> void:
+	if _player.play.id != key or is_auto_active():
+		return
+	_player.play.combo_before = maxi(0,combo)
+	_player.play.participants = maxi(1,members)
+	if key == &"collab":
+		_player.relay.seats = _player.play.participants
+	_player.play.cards_in_hand = maxi(0,hand)
+	_player.play.recoverable = maxi(0, recoverable)
+
+
+func is_card_motion_active() -> bool:
+	return _player.play.active() and _stylus.visible
+
+
+func continue_card_motion(key: StringName, light: bool, upgraded: bool, focus: Vector2,
+		anchor: CanvasItem = null, redirect := true) -> void:
+	if is_auto_active():
+		return
+	if _player.play.id != key:
+		begin_card_motion(key, light, upgraded, focus, redirect, anchor)
+	elif focus.is_finite() and _player.play.allow_redirect:
+		# A new choice (especially on Touch Device) changes the gaze with the
+		# wind-up. Waiting for the hit would leave her looking at the last tap.
+		_player.play.follow(focus, anchor)
+
+
 func begin_signature(kind: int, phase: int) -> int:
+	if is_auto_active():
+		return 0
 	if kind == Signature.CardMotion.Style.OVERAIM:
 		_motion_entry.clear()
 	else:
@@ -293,26 +403,31 @@ func begin_signature(kind: int, phase: int) -> int:
 	_power_card.kind = 0
 	_tossed_stylus.cancel()
 	_skill_seat.hide()
-	_auto_return = 0.0
 	_signature_id += 1
 	_hop_landing_age = INF
 	if kind == Style.STRIKE:
 		phase = _pick_attack_variant()
 	_stylus.free_hands = kind in [Style.FINGER_SWITCH, Style.SIDE_TO_SIDE, Style.ENDING_SPIKE, Style.COMBO_X2, Style.OPENER]
 	_signature.start(kind, phase)
+	_player.play.start_signature(_signature_id, phase)
+	if kind == Style.TOUCH:
+		_player.play.step_offset = maxi(0, phase - _player.play.beat - 1)
 	_start_footwork(_attack_step(kind, phase))
 	_apply_signature()
 	if kind == Signature.CardMotion.Style.OVERAIM:
-		_tossed_stylus.begin(self)
+		_tossed_stylus.begin(self, _player.play.id == &"overaim")
 	return _signature_id
 
 
 func time_signature(id: int, lead: float, interval: float, count := 1) -> void:
 	if id == _signature_id and _signature.kind != 0:
 		_signature.schedule(lead, interval, count)
+		_player.play.schedule(id, lead, interval, count)
 
 
 func _attack_step(kind: int, phase: int) -> Vector3:
+	if _player.play.active():
+		return _player.play.step_for(phase)
 	if kind == Style.SIDE_TO_SIDE and phase == 1:
 		return Vector3.ZERO
 	if kind in [Style.STRIKE, Style.HARD_ROCK, Style.JUMP, Style.DAIDAI_GENOME,
@@ -376,7 +491,10 @@ func strike_signature(id: int, world_point: Vector2, beat: int) -> void:
 		return
 	if _signature.kind == Signature.CardMotion.Style.TOUCH and is_instance_valid(_touch_tablet):
 		_touch_tablet.tap(_signature.variant)
+	var prior_hits := _signature.hits
 	_signature.strike(beat)
+	if prior_hits != _signature.hits:
+		_player.play.contact(id, world_point)
 	_signature.advance(0.0)
 	_apply_signature()
 
@@ -386,6 +504,7 @@ func finish_signature(id: int) -> void:
 		if _signature.hits == 0 and _signature.kind == Signature.CardMotion.Style.OVERAIM:
 			_tossed_stylus.cancel()
 		_signature.finish(_holding_signature_prop())
+		_player.play.finish_signature(id)
 
 
 func _holding_signature_prop() -> bool:
@@ -398,10 +517,8 @@ func is_signature_casting() -> bool:
 
 
 func begin_skill(kind: int) -> int:
-	return _start_skill(kind)
-
-
-func _start_skill(kind: int, return_only := false) -> int:
+	if is_auto_active():
+		return 0
 	var visible_pose := _skill.samples if _skill.kind != 0 else _stylus.shown_pose()
 	var visible_layer := _current_painting()
 	var visible_angle := visible_layer.rotation_degrees
@@ -410,10 +527,12 @@ func _start_skill(kind: int, return_only := false) -> int:
 	_signature.kind = 0
 	_power_card.kind = 0
 	_tossed_stylus.cancel()
-	_auto_return = 0.0
 	_skill_id += 1
 	_stylus.free_hands = false
-	_skill.start(kind, visible_pose, Vector2.ZERO, visible_angle, return_only)
+	_using_seat_score = _player.play.id in [&"camp_overtime", &"cinema_mod"]
+	_skill.start(kind, visible_pose, Vector2.ZERO, visible_angle)
+	if _player.play.active() and not _player.play.attack:
+		_player.play.hold = _skill._holding and (kind == SkillPoses.Style.AUTO or not _player.play.flies())
 	_start_footwork(SKILL_STEPS.get(kind, Vector3.ZERO))
 	_apply_skill()
 	return _skill_id
@@ -421,19 +540,16 @@ func _start_skill(kind: int, return_only := false) -> int:
 
 func beat_skill(id: int, cue: int) -> void:
 	if _skill.kind != 0 and id == _skill_id:
+		if _skill.kind == SkillPoses.Style.AUTO and cue == SkillPoses.Cue.QUEUE:
+			_player.play.auto_cards += 1
 		_skill.beat(cue)
+		_player.play.pulse(cue)
 
 
 func finish_skill(id: int) -> void:
 	if _skill.kind != 0 and id == _skill_id:
 		_skill.finish()
-
-
-func finish_auto() -> void:
-	if _skill.kind == SkillPoses.Style.AUTO:
-		_skill.return_from_auto()
-	else:
-		_auto_return = 0.94
+		_player.play.hold = false
 
 
 func is_skill_active() -> bool:
@@ -441,6 +557,8 @@ func is_skill_active() -> bool:
 
 
 func recover_skill() -> void:
+	if is_auto_active():
+		return
 	finish_skill(begin_skill(SkillPoses.Style.NO_FAIL))
 	_skill.beat(SkillPoses.Cue.RESCUE)
 
@@ -483,9 +601,9 @@ func paint_body(sudden: Vector4, hidden: Vector2, clock: float, heart := Vector3
 		_sprite_ink.set_shader_parameter("collar_frame", Vector3(-26, -161, 1))
 		_sprite_ink.set_shader_parameter("wrist_frame", Vector4(0, -124, 0.19, 0.98))
 	if was_painted != show_ink:
+		# Keep the ink on the animated body and seated pose, clear of the hand-drawn crying face.
 		_stylus.set_body_ink(_surface_ink if show_ink else null)
 		_skill_seat.material = _sprite_ink if show_ink else null
-		_painted_pose.material = _sprite_ink if show_ink else null
 	if show_ink:
 		for ink: ShaderMaterial in [_surface_ink, _sprite_ink]:
 			ink.set_shader_parameter("presence", sudden.x)
@@ -510,7 +628,7 @@ func paint_body(sudden: Vector4, hidden: Vector2, clock: float, heart := Vector3
 			var sternum := _stylus.head_center.lerp(belt, 0.47)
 			_surface_ink.set_shader_parameter("chest", sternum + Vector2(6.0, 0.0))
 			_surface_ink.set_shader_parameter("waist", belt)
-		_sprite_ink.set_shader_parameter("body_scale", _skill_seat.scale.x if _skill_seat.visible else _painted_pose.scale.x)
+		_sprite_ink.set_shader_parameter("body_scale", _skill_seat.scale.x)
 
 
 func _detail_region(key: StringName) -> Vector4:
@@ -531,8 +649,8 @@ func set_nightcore_headphones(presence: float, beat: float) -> void:
 		return
 	var portrait: Node2D = _skill_seat if _skill_seat.visible else _stylus
 	var center := SEATED_FACE.get_center() - SEATED_FLOOR if _skill_seat.visible else _stylus.head_center
-	_headphones.rotation = portrait.rotation
-	_headphones.position = to_local(portrait.to_global(center)) + Vector2(-5.0, -18.0).rotated(_headphones.rotation)
+	_headphones.rotation = portrait.rotation + (_player.rig.face_angle if _stylus.visible else 0.0)
+	_headphones.position = to_local(portrait.to_global(center)) + Vector2(-8.0, -11.0).rotated(_headphones.rotation)
 	var opacity := presence
 	if _hidden_visible:
 		opacity *= 1.0 - 0.43 * float(_surface_ink.get_shader_parameter("hidden"))
@@ -580,6 +698,9 @@ func spun_out_origin() -> Vector2:
 
 
 func set_rest_guard(presence: float, impact: float, clock: float, remaining := 0) -> void:
+	if _painted_pose.visible:
+		_rest_guard.hide()
+		return
 	var grip := to_local(action_hand_position()) if _stylus.visible else Vector2(12, -105)
 	_rest_guard.position = grip + Vector2(7, 6)
 	_rest_guard.rotation = -0.39 + (_stylus.rotation * 0.5 if _stylus.visible else 0.0)
@@ -587,6 +708,9 @@ func set_rest_guard(presence: float, impact: float, clock: float, remaining := 0
 
 
 func set_combo_clasp(presence: float, split: float) -> void:
+	if _painted_pose.visible:
+		_combo_clasp.hide()
+		return
 	var latch := Vector2(-42, -143)
 	if _stylus.visible:
 		var clasp := _stylus.collar_position() + Vector2(-17, 18)
@@ -690,13 +814,15 @@ func power_prop_point(kind: int) -> Vector2:
 
 
 func _play_power(kind: int, rescue: bool) -> void:
+	if is_auto_active():
+		return
 	_capture_motion_entry()
 	_animator.stop(true)
 	_skill.kind = 0
 	_signature.kind = 0
 	_tossed_stylus.cancel()
-	_auto_return = 0.0
 	_stylus.free_hands = false
+	_using_seat_score = false
 	_power_card.acquire(kind, rescue)
 	_start_footwork(Vector3.ZERO if rescue else POWER_STEPS.get(kind, Vector3.ZERO))
 	_apply_pose(_power_card)
@@ -726,6 +852,11 @@ func _start_footwork(step: Vector3) -> void:
 
 
 func _place_stylus(lean: float) -> void:
+	if _player != null:
+		_stylus.rotation = 0.0
+		_stylus.position = _footwork.offset
+		_stylus.register_pose()
+		return
 	var airborne := _footwork.airborne()
 	var rotation_limit := 8.5 if airborne else 5.5
 	if _stylus._skill_cel != null and _stylus._skill_cel.fixed_contacts and not _stylus.free_hands:
@@ -752,24 +883,11 @@ func ground_shadow_lift() -> float:
 	return -_footwork.offset.y
 
 
-func pedal_anchor() -> Vector2:
-	var cel: PoseFrame = Paint.layer(&"pedal", _low_health)[0]
-	var shoes := cel.shoes()
-	var anchored := PoseFrame.stance_origin(shoes, Vector2.ZERO, 0.0) + shoes[1]
-	return to_global(anchored)
-
-
-func pedal_sole() -> Vector2:
-	if _skill.kind != SkillPoses.Style.AUTO or not _stylus.visible or _footwork.airborne():
-		return Vector2.INF
-	if _stylus._skill_cel != Paint.layer(&"pedal", _low_health)[0]:
-		return Vector2.INF
-	return _stylus.to_global(_stylus.shoes()[1])
-
-
 func striking_key(skill_style := 0) -> int:
 	if skill_style > 0 and _skill.kind != skill_style:
 		return -1
+	if _player.play.active():
+		return _player.inputs.channel if _stylus.visible and not _footwork.airborne() else -1
 	if not _stylus.visible or _stylus._skill_cel == null or _footwork.airborne():
 		return -1
 	if _stylus._skill_cel == Paint.layer(&"key_left", _low_health)[0]:
@@ -798,27 +916,30 @@ func skill_hand(style: int) -> Vector2:
 
 
 func open_touch_tablet(total: int) -> Node2D:
+	if is_auto_active():
+		return null
 	if is_instance_valid(_touch_tablet):
 		_touch_tablet.hide()
 		_touch_tablet.queue_free()
 	_touch_tablet = TouchTablet.new()
 	_touch_tablet.name = &"TouchDeviceTablet"
-	_touch_tablet.z_index = 1
 	add_child(_touch_tablet)
+	move_child(_touch_tablet, _stylus.get_index())
 	_touch_tablet.open(self, total)
 	return _touch_tablet
 
 
 func tablet_pad(beat: int) -> Vector2:
-	var clip := &"key_left" if beat % 2 == 0 else &"key_right"
-	var layer := Paint.layer(clip, _low_health)
-	var cel: PoseFrame = layer[0]
-	var floor_point := Vector2(_footwork.grounded.x, 0.0)
-	return PoseFrame.stance_origin(cel.shoes(), floor_point, 0.0) + layer[1]
+	# The board stays anchored even while a manual target choice is open.
+	return _footwork.offset + _player.Inputs.TOUCH[beat % 2]
 
 
 func hand_speed_pads() -> PackedVector2Array:
 	var pads := PackedVector2Array()
+	if _player.play.active():
+		for pad in _player.Inputs.PADS:
+			pads.append(to_global(_footwork.grounded + pad))
+		return pads
 	for clip in [&"key_left", &"key_right"]:
 		var layer := Paint.layer(clip, _low_health)
 		var cel: PoseFrame = layer[0]
@@ -835,7 +956,7 @@ func _apply_skill() -> void:
 		if sample[0] == &"seat":
 			seated += float(sample[2])
 	seated = clampf(seated, 0.0, 1.0)
-	_skill_seat.visible = seated >= 0.5
+	_skill_seat.visible = seated >= 0.5 and not _using_seat_score and not _player.play.active()
 	_skill_seat.position = _footwork.offset + SEATED_OFFSET
 	_skill_seat.rotation_degrees = clampf(_skill.lean, -1.5, 1.5)
 	_skill_seat.texture = WOUNDED_SEATED if _low_health else SEATED
@@ -848,7 +969,7 @@ func _apply_skill() -> void:
 
 func _apply_pose(motion: SkillPoses) -> void:
 	_painted_pose.hide()
-	var seated: bool = motion.clip == &"seat"
+	var seated: bool = motion.clip == &"seat" and not _using_seat_score and not _player.play.active()
 	_skill_seat.visible = seated
 	_stylus.visible = not seated
 	_skill_seat.modulate.a = 1.0
@@ -948,7 +1069,21 @@ func _apply_drawing() -> void:
 	_stylus.modulate.a = 1.0
 	_skill_seat.hide()
 	var frame := motion_time * Motions.FPS
-	var pose := Wounded.pose_for(active_motion, floori(frame + 0.001)) if _low_health and active_motion == &"die" else drawn_pose
+	if active_motion == &"revive":
+		# Lift her head one cel before handing the get-up back to the rig.
+		_painted_pose.visible = drawn_pose != &"ready"
+		_stylus.visible = not _painted_pose.visible
+		if _painted_pose.visible:
+			var rising_pose := drawn_pose
+			if _wounded_at_defeat:
+				rising_pose = &"wounded_die_3" if drawn_pose == &"defeat" else &"wounded_die_2"
+			_apply_defeat_pose(rising_pose)
+		else:
+			_place_stylus(0.0)
+		_note_released = false
+		_effects.queue_redraw()
+		return
+	var pose := Wounded.pose_for(active_motion, floori(frame + 0.001)) if _wounded_at_defeat and active_motion == &"die" else drawn_pose
 	var attacking := active_motion == &"attack"
 	var holding_pen := active_motion != &"die" or pose in [&"ready", &"hit", &"low_health"]
 	_stylus.visible = holding_pen
@@ -996,6 +1131,8 @@ func _process(delta: float) -> void:
 	_motion_entry.advance(delta)
 	var prior_position := _footwork.offset
 	_footwork.advance(delta)
+	if _tossed_stylus.visible:
+		_tossed_stylus._process(delta)
 	_landing_age += delta
 	_hop_landing_age += delta
 	if _footwork.landed:
@@ -1016,10 +1153,6 @@ func _process(delta: float) -> void:
 			_skill.kind = 0
 			_skill_seat.hide()
 			play_motion(&"idle")
-	if _auto_return > 0.0:
-		_auto_return -= delta
-		if _skill.kind == 0 and _power_card.kind == 0 and _signature.kind == 0 and _animator.current_animation == &"idle":
-			_start_skill(SkillPoses.Style.AUTO, true)
 	if _signature.kind != 0:
 		if _signature.advance(delta, _holding_signature_prop()):
 			if _signature.released >= 0.0 and _signature.released <= delta:
@@ -1031,6 +1164,23 @@ func _process(delta: float) -> void:
 	elif _skill.kind == 0 and _power_card.kind == 0 and prior_position != _footwork.offset:
 		_apply_drawing()
 	delta = real_delta
+	if _stylus.visible:
+		if _skill.kind == 0:
+			_player.play.hold = false
+		if _signature.kind == 0 and _player.play.signature != 0 and not _player.play.ended:
+			_player.play.finish_signature(_player.play.signature)
+		var speed := float(get_meta("pippi_motion_rate", 1.0)) if _player.play.active() else 1.0
+		_player.worn = _low_health
+		_player.heavy = _heavy_recoil
+		var state := active_motion if _animator.is_playing() else &"idle"
+		if active_motion == &"die":
+			# Only the brief lead-in still holds the pen. The death cels take over at 4 / 15.
+			_player.worn = _wounded_at_defeat
+			state = &"hurt" if not _wounded_at_defeat and drawn_pose == &"hit" else &"idle"
+		if state == &"idle" and _ending_rest:
+			state = &"gather"
+		_player.step(delta, speed, state, motion_time * Motions.FPS, _attack_variant, _tossed_stylus)
+		_stylus.register_pose()
 	if drawn_pose == &"defeat" and _painted_pose.visible:
 		_sob_time += delta
 		var beat := fmod(_sob_time, 1.16)
@@ -1048,16 +1198,13 @@ func _process(delta: float) -> void:
 	_update_doubletap_cuff(delta)
 	_update_artifact_seal(delta)
 	_locate_power_wear(delta)
-	_seat_support.visible = _skill.kind in [SkillPoses.Style.CAMP_OVERTIME, SkillPoses.Style.CINEMA] and _skill_seat.visible
-	if _seat_support.visible:
-		_seat_support.position = _skill_seat.position + Vector2(-48, -74)
-		_seat_support.queue_redraw()
+	_update_seat_support()
 	var folder_anchor := Vector2(36, -97) + _footwork.offset
 	if _stylus.visible:
 		folder_anchor = to_local(_stylus.to_global(_stylus.waist_position() + Vector2(42, 13)))
-	var folder_tilt := _stylus.rotation if _stylus.visible else _skill_seat.rotation
+	var folder_tilt := _stylus.rotation + _player.rig.bend * 0.35 if _stylus.visible else _skill_seat.rotation
 	_collection_folder.follow(folder_anchor, folder_tilt - 0.18, delta)
-	if drawn_pose == &"defeat":
+	if _painted_pose.visible:
 		_collection_folder.hide()
 	_effects.queue_redraw()
 
@@ -1066,26 +1213,26 @@ func _update_doubletap_cuff(delta: float) -> void:
 	var wrist := Vector2(32, -116) + _footwork.offset
 	var angle := 0.0
 	if _stylus.visible:
-		var grip: Vector2 = _stylus.hand_position
-		var forearm := (grip - _stylus.waist_position()).normalized()
-		wrist = to_local(_stylus.to_global(grip - forearm * 12.0 + Vector2(0, 2)))
-		angle = clampf(forearm.angle(), -0.86, 0.71) + _stylus.rotation
-	_doubletap.follow(wrist, angle, delta, drawn_pose != &"defeat")
+		var cuff := _stylus.wrist_frame()
+		var middle := cuff.origin.lerp(_player.d.elbowN, 0.21)
+		wrist = to_local(_stylus.to_global(middle))
+		angle = cuff.get_rotation() + _stylus.rotation
+	_doubletap.follow(wrist, angle, delta, not _painted_pose.visible)
 
 
 func _update_artifact_seal(delta: float) -> void:
 	var pin := Vector2(22, -153) + _footwork.offset
 	var angle := 0.0
 	if _stylus.visible:
-		var collar := _stylus.head_center.lerp(_stylus.waist_position(), 0.51)
-		pin = to_local(_stylus.to_global(collar + Vector2(18, 5)))
-		angle = _stylus.rotation
-	_artifact_seal.follow(pin, angle, delta, drawn_pose != &"defeat")
+		var collar := _stylus.collar_position()
+		pin = to_local(_stylus.to_global(collar + Vector2(8, 3).rotated(_player.rig.bend)))
+		angle = _player.rig.bend + _stylus.rotation
+	_artifact_seal.follow(pin, angle, delta, not _painted_pose.visible)
 
 
 func _locate_power_wear(delta: float) -> void:
 	_power_wear.advance_skill_pieces(delta)
-	_power_wear.show_pieces(_power_wear.has_pieces() and drawn_pose != &"defeat")
+	_power_wear.show_pieces(_power_wear.has_pieces() and not _painted_pose.visible)
 	if not _power_wear.visible:
 		return
 	if not _stylus.visible:
@@ -1101,16 +1248,16 @@ func _locate_power_wear(delta: float) -> void:
 	var waist: Vector2 = _stylus.waist_position()
 	var wrist := _stylus.wrist_frame().origin
 	var collar := _stylus.collar_position()
-	var belt := collar.lerp(waist, 0.73)
+	var belt := waist + Vector2(0, -1).rotated(_player.rig.bend)
 	var shoes := _stylus.shoes()
 	var mounts := PackedVector2Array([
-		wrist, collar, collar + Vector2(-21, 17), belt,
-		belt + Vector2(0, 28), shoes[0], shoes[1], _stylus.head_center,
+		wrist, collar, collar + Vector2(-16, 11).rotated(_player.rig.bend), belt,
+		belt + Vector2(_player.rig.wind * 0.18, 23), shoes[0], shoes[1], _stylus.head_center,
 	])
 	for i in range(mounts.size()):
 		mounts[i] = to_local(_stylus.to_global(mounts[i]))
-	_power_wear.locate(mounts, _stylus.rotation, delta, _stylus.wrist_frame().get_rotation() + _stylus.rotation,
-		_stylus.costume_pose().collar_exposed)
+	_power_wear.locate(mounts, _player.rig.bend + _stylus.rotation, delta,
+		_stylus.wrist_frame().get_rotation() + _stylus.rotation, true, _player.rig.face_angle)
 
 
 func _apply_defeat_pose(pose: StringName) -> void:
@@ -1144,7 +1291,7 @@ func _drawing_for(pose: StringName) -> Array:
 func portrait_material() -> Material:
 	if _stylus.visible:
 		return _stylus.portrait_material()
-	return null if _skill_seat.visible or _painted_pose.material == _sprite_ink else _painted_pose.material
+	return null if _skill_seat.visible else _painted_pose.material
 
 
 func action_hand_position() -> Vector2:
@@ -1158,6 +1305,8 @@ func _apply_toss_pose() -> void:
 
 
 func toss_released() -> Vector2:
+	if _tossed_stylus.scripted:
+		return to_global(_footwork.offset + Vector2(62, -164))
 	_apply_toss_pose()
 	return action_hand_position()
 
@@ -1167,6 +1316,8 @@ func toss_has_stable_footing() -> bool:
 
 
 func toss_catch_position() -> Vector2:
+	if _tossed_stylus.scripted:
+		return to_global(_footwork.offset + Vector2(49, -160))
 	var layer := Paint.layer(&"catch", _low_health)
 	var cel: PoseFrame = layer[0]
 	var hand: Vector2 = layer[1]
@@ -1190,7 +1341,12 @@ func _build_animations() -> void:
 		_add_keys(animation, &"drawing_tilt", clip.get("tilt", [[0, 0.0]]), frame_rate)
 		library.add_animation(motion, animation)
 	library.add_animation(&"powerup", library.get_animation(&"power"))
-	library.add_animation(&"revive", library.get_animation(&"idle"))
+	var revive := Animation.new()
+	revive.length = 68.0 / Motions.FPS
+	_add_keys(revive, &"active_motion", [[0, &"revive"]], Motions.FPS, Animation.UPDATE_DISCRETE)
+	_add_keys(revive, &"drawn_pose", [[0, &"defeat"], [12, &"crouch_low"], [24, &"ready"]], Motions.FPS, Animation.UPDATE_DISCRETE)
+	_add_keys(revive, &"motion_time", [[0,0.0], [68,revive.length]], Motions.FPS)
+	library.add_animation(&"revive", revive)
 	_animator.add_animation_library(&"", library)
 
 
@@ -1220,13 +1376,11 @@ func _draw_effects() -> void:
 		var angle := -1.9 + 1.3 * t
 		_effects.draw_arc(at, 6.0 + 13.0 * t, angle, angle + PI * (1.0 - t),
 			16, Color(GOLD, 0.76 * sin(PI * t)), 1.8, true)
-	if _signature.kind != 0 or _skill.kind != 0 or _power_card.kind != 0:
+	if _signature.kind != 0 or _skill.kind != 0 or _power_card.kind != 0 or _player.play.active():
 		return
 	match active_motion:
 		&"hurt":
 			_draw_recoil()
-		&"block":
-			_draw_pen_guard()
 		&"attack":
 			_draw_stylus_impact()
 		&"cast":
@@ -1237,8 +1391,28 @@ func _draw_effects() -> void:
 			_draw_defeat()
 
 
+func _update_seat_support() -> void:
+	if _using_seat_score:
+		var f := _player.play.tick
+		var rise := 86.0 if _seat_is_cinema else 70.0
+		var weight := smoothstep(11.0, 27.0, f) * (1.0 - smoothstep(rise, rise + 14.0, f))
+		_seat_support.visible = weight > 0.001 and _player.play.active() and _stylus.visible
+		if not _seat_support.visible:
+			return
+		_seat_support.modulate.a = weight
+		_seat_support.position = _footwork.offset + Vector2(-39, -74 + 12 * (1.0 - weight))
+	else:
+		_seat_support.visible = _skill.kind in [SkillPoses.Style.CAMP_OVERTIME, SkillPoses.Style.CINEMA] and _skill_seat.visible
+		if not _seat_support.visible:
+			return
+		_seat_is_cinema = _skill.kind == SkillPoses.Style.CINEMA
+		_seat_support.modulate.a = 1.0
+		_seat_support.position = _skill_seat.position + Vector2(-48, -74)
+	_seat_support.queue_redraw()
+
+
 func _draw_seat_support() -> void:
-	if _skill.kind == SkillPoses.Style.CINEMA:
+	if _seat_is_cinema:
 		DeckArt.stamp(_seat_support, &"CinemaSeat", Vector2(17, -13), Vector2(179, 210), 0.0, 1.0)
 	else:
 		DeckArt.stamp(_seat_support, &"CampLog", Vector2(17, 19), Vector2(157, 110), 0.0, 1.0)
@@ -1263,24 +1437,6 @@ func _draw_recoil() -> void:
 		var ray := Vector2.from_angle(-1.16 + 0.63 * i)
 		var at := origin + ray * (7.0 + 21.0 * age)
 		_draw_star(at, (5.0 - i * 0.7) * (1.0 - age), Color(GOLD, 1.0 - age), 0.2 + i)
-
-
-func _draw_pen_guard() -> void:
-	var frame := motion_time * Motions.FPS
-	if frame < 10.0 or frame >= 53.0:
-		return
-	var opacity := smoothstep(10.0, 17.0, frame) * (1.0 - smoothstep(35.0, 53.0, frame))
-	var center: Vector2 = _stylus.barrel_cap.lerp(_stylus.nib, 0.81)
-	var pulse := 1.0 - smoothstep(23.0, 34.0, frame) if frame >= 23.0 else 0.0
-	var edge := PackedVector2Array()
-	for i in range(35):
-		var angle := lerpf(-1.58, 1.58, i / 34.0)
-		edge.append(center + Vector2(cos(angle) * (18.0 + 4.0 * pulse), sin(angle) * 39.0))
-	var surface := edge.duplicate()
-	surface.append(center - Vector2(4, 0))
-	_effects.draw_colored_polygon(surface, Color(LILAC, 0.13 * opacity))
-	_effects.draw_polyline(edge, Color(LILAC, 0.90 * opacity), 2.6, true)
-	_draw_star(center + Vector2(21,-3), 8.0 * pulse, Color(GOLD, opacity * pulse), 0.12)
 
 
 func _draw_slider() -> void:

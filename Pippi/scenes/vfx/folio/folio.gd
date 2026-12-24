@@ -6,7 +6,19 @@ const Party := preload("res://Pippi/scenes/vfx/folio/party.gd")
 const Powers := preload("res://Pippi/scenes/vfx/folio/powers.gd")
 const Expansion := preload("res://Pippi/scenes/vfx/folio/expansion.gd")
 const Charts := preload("res://Pippi/scenes/vfx/folio/charts.gd")
+const Flights := preload("res://Pippi/scenes/creature_visuals/performer/flights.gd")
 const CAP := 12
+
+# Local to the 1.25x battle rig. Only self-casts use these anchors. The
+# disc turns at the same hub as the pen. The small readouts stay beside
+# the shoulder, where neither hand can cover their numbers.
+const MARKS := {
+	"spun_out_mod": Flights.SPINNER,
+	"number_one": Vector2(-100, -195),
+	"count_in": Vector2(-102, -202),
+	"hit_sound": Vector2(-92, -184),
+	"grip_tape": Vector2(-81, -164),
+}
 const SEQUENCES := [
 	"strike_pippi combo jump repeat_slider high_ar stream opener full_screen_jump ending_spike farm_pp finger_switch pen_pry combo_x2 side_to_side aim_lock overaim map_bounty fingerlock wait_for_approach hard_rock_mod flashlight_mod touch_device_mod daidai_genome ooparts the_big_black yomi_yori stream_attack",
 	"defend_pippi hand_speed warmup speed_change replay miss stack box_select pen_defense flow bonus_pp low_ar break_section delete_beatmap bookmark doubletap ez_power song_select add_to_collection salvage_combo skip_intro camp_overtime hit_three_hundred cycle_hit save_me double_time_mod relax_mod auto_mod furioso_melodia community_rhythm_game cinema_mod no_fail_mod score_v2_mod disco_prince my_love sidetracked_day tsukinami the_unforgiving",
@@ -79,8 +91,12 @@ func inscribe(key: String, start: Vector2, at: Vector2, index: int, flags: int) 
 		item.group = _set[key]
 		item.painter = _brushes[item.group].new(item)
 	item.key = key
-	item.start = start
-	item.at = at
+	if show_behind_parent:
+		item.start = to_local(start)
+		item.at = MARKS.get(key, to_local(at))
+	else:
+		item.start = start
+		item.at = at
 	item.index = index
 	item.flags = flags
 	item.life = duration(key) * (0.6 if flags & 1024 else 1.0)
@@ -114,9 +130,14 @@ func _process(delta: float) -> void:
 func _place(item: Impression) -> void:
 	var small := bool(item.flags & 1024)
 	var s := 0.64 if small else 1.0
-	item.position = to_local(item.at)
+	if show_behind_parent:
+		s *= 0.65 if MARKS.has(item.key) else 0.80
+		item.position = item.at
+		item.src = (item.start - item.at) / s
+	else:
+		item.position = to_local(item.at)
+		item.src = (to_local(item.start) - item.position) / s
 	item.scale = Vector2.ONE * s
-	item.src = (to_local(item.start) - item.position) / s
 	var t := item.age / item.life
 	var volume := item.volume * (1.0 - smoothstep(0.78, 1.0, t))
 	if item.group != 4 and item.group != 2:

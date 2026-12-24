@@ -84,6 +84,13 @@ public static partial class ReplayCheck
             await Duo<Collab>();
             await Duo<HostRotate>();
             await Duo<TagCoOp>();
+            foreach(var seat in Combat.Players)
+            {
+                Check("TAG preserves normal draw",MegaCrit.Sts2.Core.Hooks.Hook.ShouldDraw(Combat,seat,true,out _)?1:0,1);
+                Check("TAG prevents extra draw",MegaCrit.Sts2.Core.Hooks.Hook.ShouldDraw(Combat,seat,false,out _)?1:0,0);
+            }
+            await PowerCmd.Remove<Pippi.PippiCode.Powers.TagCoOpPower>(player.Creature);
+            Check("Removing TAG releases ally draw",MegaCrit.Sts2.Core.Hooks.Hook.ShouldDraw(Combat,ally,false,out _)?1:0,1);
         }
     }
 }

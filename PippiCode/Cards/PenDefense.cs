@@ -20,7 +20,7 @@ public sealed class PenDefense() : PippiCard(1, CardType.Skill, CardRarity.Commo
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new GrowthBlockVar(14), new DynamicVar("Combo", 20)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [] : [HoverTipFactory.FromPower<ComboPower>()];
+        [HoverTipFactory.FromPower<ComboPower>()];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);

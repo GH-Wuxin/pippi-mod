@@ -31,7 +31,7 @@ public sealed class TheBigBlack() : BeatmapCard(3, CardType.Attack, CardRarity.R
         ValueProp props, Creature target, CardModel? cardSource) =>
         Light && cardSource == this && props.IsPoweredAttack() && dealer == Owner.Creature && target.Side != dealer.Side &&
         result.TotalDamage > 0 && dealer.GetPower<ComboPower>() is { } combo
-            ? combo.GainCombo(choiceContext, 3, this) : Task.CompletedTask;
+            ? combo.GainCombo(choiceContext, 5, this) : Task.CompletedTask;
 
     protected override void UpgradeStandard() => DynamicVars["Hits"].UpgradeValueBy(5);
 }

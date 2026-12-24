@@ -26,6 +26,7 @@ var _skill_parts: Dictionary[int, Array] = {}
 var _mounts := PackedVector2Array()
 var _turn := 0.0
 var _wrist_angle := 0.0
+var _head_angle := 0.0
 var _collar_visible := true
 var _mod_choices := 0
 var _tray_open := 0.0
@@ -84,7 +85,8 @@ func show_pieces(shown: bool) -> void:
 	visible = shown
 
 
-func locate(mounts: PackedVector2Array, turn: float, delta: float, wrist_angle: float, collar_visible: bool) -> void:
+func locate(mounts: PackedVector2Array, turn: float, delta: float, wrist_angle: float, collar_visible: bool, head_angle := 0.0) -> void:
+	_head_angle = head_angle
 	_wrist_angle = wrist_angle
 	_collar_visible = collar_visible
 	_mounts = mounts
@@ -170,9 +172,9 @@ func _draw() -> void:
 					var tint := Color.WHITE if piece.state > 0 else Color("99bde0")
 					Art.stamp(self, &"Wing", at, Vector2(27, 18 + kick * 9), angle, a, true, tint)
 			Power.BLUE_ZENITH:
-				_zenith_crystals(head + Vector2(-29, 8), piece)
+				_zenith_crystals(head + Vector2(-29, 8).rotated(_head_angle), piece)
 			Power.HARUMACHI:
-				_clover(head + Vector2(-25, -17), piece)
+				_clover(head + Vector2(-25, -17).rotated(_head_angle), piece)
 	for kind in _skill_parts:
 		var part: Array = _skill_parts[kind]
 		var amount := int(part[0])

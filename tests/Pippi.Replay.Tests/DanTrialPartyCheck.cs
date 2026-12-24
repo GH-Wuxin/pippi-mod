@@ -132,13 +132,15 @@ public static partial class ReplayCheck
         }
         var manager=RunManager.Instance;
         int ownerSeat=scenario=="trial"?3:playerCount;
-        var players=Enumerable.Range(1,playerCount).Select(n=>n==ownerSeat
+        bool performers = scenario == "performer";
+        bool standard = performers && System.Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")!.StartsWith("normal-");
+        var players=Enumerable.Range(1,playerCount).Select(n=>n==ownerSeat || performers
             ? Player.CreateForNewRun<PippiCharacter>(UnlockState.all,(ulong)n)
             : Player.CreateForNewRun<Ironclad>(UnlockState.all,(ulong)n)).ToArray();
         var owner=players[ownerSeat-1];
         var run=RunState.CreateForNewRun(players,
             [ModelDb.Act<Overgrowth>().ToMutable(),ModelDb.Act<Hive>().ToMutable(),ModelDb.Act<Glory>().ToMutable()],
-            [ModelDb.Modifier<PippiLightRules>().ToMutable()],GameMode.Standard,false,0,"TRIALPARTY");
+            standard ? [] : [ModelDb.Modifier<PippiLightRules>().ToMutable()],GameMode.Standard,false,0,"TRIALPARTY");
         var me=run.Players.Single(p=>p.NetId==id);
         manager.SetUpTest(run,service,disableCombatStateSync:false);
         manager.GenerateRooms();
@@ -154,7 +156,11 @@ public static partial class ReplayCheck
         await (Task)AccessTools.Method(typeof(NGame),"StartRun").Invoke(game,[run])!;
         if(scenario!="trial")
         {
-            try{await CheckBossParty(run,me,scenario,phase=>Barrier(phase));}
+            try
+            {
+                if (performers) await CheckPerformerParty(run, me, phase=>Barrier(phase), !standard);
+                else await CheckBossParty(run,me,scenario,phase=>Barrier(phase));
+            }
             finally{tree.ProcessFrame-=service.Update;}
             return;
         }

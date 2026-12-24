@@ -43,7 +43,7 @@ const PROFILES := {
 	Style.SAVE_ME: [0.72, true, false, [[&"brace_open", 0, -6, 1, -2], [&"bend_knees", 0, -5, 5, -2], [&"huddle", 0, -5, 8, 1], [&"huddle", 0, -6, 8, 0], [&"bend_knees", 0, -4, 6, -1], [&"gather", 0, -1, 4, -2]]],
 	Style.DOUBLE_TIME: [0.64, true, false, [[&"brace_open", 0, -3, 3, -4], [&"pedal", 0, -4, 6, -2], [&"pedal", 0, 10, 6, 5], [&"reach", 0, 35, -2, 8], [&"release", 0, 47, -4, 10], [&"gather", 0, 32, 4, 1]]],
 	Style.RELAX: [0.69, true, false, [[&"gather", 0, -4, 3, -3], [&"offer", 0, 3, 2, -2], [&"offer", 0, 4, 2, -2], [&"open_hands", 0, 9, 2, 2], [&"gather", 0, 3, 1, -1]]],
-	Style.AUTO: [0.77, true, false, [[&"point", 0, 5, 0, 3], [&"pedal", 0, 14, 4, 5], [&"pedal", 0, 18, 5, 7], [&"pedal", 0, 16, 5, 6], [&"offer", 0, -15, -2, -5], [&"offer", 0, -42, 1, -6]]],
+	Style.AUTO: [0.65, true, true, [[&"offer", 0, 3, 1, 1], [&"brace_open", 0, 0, 0, 0]]],
 	Style.FURIOSO: [0.72, true, true, [[&"cast", 13, -5, 5, -3], [&"arc", 6, -15, -4, -6], [&"arc", 11, -18, -5, -9], [&"arc", 20, 62, -12, 12], [&"cast", 49, 42, -7, 7], [&"catch", 0, 8, 0, 0]]],
 	Style.COMMUNITY: [0.7, true, true, [[&"offer", 0, -19, 2, -5], [&"open_hands", 0, 4, -7, 2], [&"point", 0, 31, -3, 7], [&"offer", 0, 21, 1, 4]]],
 	Style.CINEMA: [0.91, true, false, [[&"open_hands", 0, -16, 1, -6], [&"offer", 0, -1, 3, 2], [&"lower_hands", 0, -4, 4, 1], [&"bend_knees", 0, -9, 5, -1], [&"bend_knees", 0, -12, 6, 0], [&"seat", 0, -13, 10, -0.5], [&"seat", 0, -13, 10, -0.5]]],
@@ -56,7 +56,6 @@ const PROFILES := {
 	Style.UNFORGIVING: [0.84, true, false, [[&"reach", 0, -5, 2, -2], [&"palm_guard", 0, -14, 4, -2], [&"bend_knees", 0, -17, 5, -3], [&"huddle", 0, -23, 7, -4], [&"bend_knees", 0, -21, 7, -2], [&"brace_open", 0, -14, 4, -1]]],
 }
 const NEUTRAL := [&"idle", 0.0, 0.0, 0.0, 0.0]
-const AUTO_RETURN := [[&"pedal", 0, -29, 4, -7], [&"gather", 0, -13, 4, 5], [&"offer", 0, 2, 0, 1]]
 const SETTLE := 0.26
 var kind := 0
 var clip: StringName = &"idle"
@@ -86,18 +85,18 @@ static func cue_start(style: int, cue: int) -> float:
 			return clampf(duration * 0.34, 0.16, 0.25)
 	return minf(duration * 0.26, 0.21)
 
-func start(style: int, auto_return := false) -> void:
-	start_profile(style, PROFILES[style], auto_return)
+func start(style: int) -> void:
+	start_profile(style, PROFILES[style])
 
-func start_profile(style: int, profile: Array, auto_return := false) -> void:
+func start_profile(style: int, profile: Array) -> void:
 	kind = style
 	_time = 0.0
 	_last_beat = -1.0
-	_duration = 0.38 if auto_return else float(profile[0])
+	_duration = float(profile[0])
 	carry_pen = not bool(profile[1])
 	_held = bool(profile[2])
-	_keys = AUTO_RETURN if auto_return else profile[3]
-	_settle_at = _duration if auto_return else -1.0
+	_keys = profile[3]
+	_settle_at = -1.0
 	advance(0.0)
 
 func beat(cue: int) -> void:

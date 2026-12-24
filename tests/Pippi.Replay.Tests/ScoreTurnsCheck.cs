@@ -86,7 +86,9 @@ public static partial class ReplayCheck
             retained.AddKeyword(CardKeyword.Retain);
             var regular = await Add<ScoreV2Mod>();
             await PlayerCmd.SetEnergy(5, player);
+            if(light) choices.Count=3;
             await ManualBalance(regular);
+            choices.Count=null;
             Yes("Entire original hand exhausted", new[] { curse, status, retained }.All(c => c.Pile?.Type == PileType.Exhaust));
             Yes("Score V2 itself is deleted", regular.Pile == null);
             Check("Dark Embrace draws for the three exhausted cards only", State.Hand.Cards.Count, 3);
@@ -112,6 +114,7 @@ public static partial class ReplayCheck
 
             await EmptyHand();
             await Play<ScoreV2Mod>();
+            if(light && Bpm<240)await PowerCmd.ModifyAmount(_context,Owner.GetPower<BpmPower>()!,240-Bpm,Owner,null);
             await Play<NightcoreMod>();
             Check("Neither Nightcore doubles bonus turns", Credits(), 1);
             await Play<Vibro>();

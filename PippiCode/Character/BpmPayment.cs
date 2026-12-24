@@ -18,8 +18,6 @@ internal static class BpmPayment
     {
         FlashlightMod or Quaver { Light: false } => card.DynamicVars["Bpm"].IntValue,
         Quaver => 20,
-        Down { Light: true } => 30,
-        BassdropFreaks { Light: true } => 40,
         TempoBrake { Light: false } => 20,
         _ => 0
     };

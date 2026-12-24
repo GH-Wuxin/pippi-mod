@@ -2,6 +2,11 @@ shader_type canvas_item;
 #include "res://Pippi/scenes/creature_visuals/pippi_paint.gdshaderinc"
 
 uniform bool gesture_matte = false;
+uniform bool articulated = false;
+uniform mat3 to_pippi;
+// The rig is drawn as one transparent canvas group. Apply the tint and
+// opacity once to its silhouette so hidden elbows cannot show through.
+uniform sampler2D silhouette : hint_screen_texture, repeat_disable, filter_nearest;
 uniform float presence = 0.0;
 uniform float pressure = 0.0;
 uniform float contact = 0.0;
@@ -35,6 +40,9 @@ varying vec2 paint_at;
 void vertex() {
 	paint_tint = COLOR;
 	paint_at = VERTEX * body_scale;
+	if (articulated) {
+		paint_at = (to_pippi * vec3((MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy, 1.0)).xy;
+	}
 }
 
 float coverage(float a, float feather) {
@@ -189,22 +197,34 @@ vec3 perfect_seal(vec3 base, vec2 at) {
 }
 
 void fragment() {
-	// Keep the same mip level and detail response when a skill or power changes materials.
-	vec4 base = texture(TEXTURE, UV, gesture_matte ? -0.12 : -0.39);
-	vec2 radius = max(TEXTURE_PIXEL_SIZE, fwidth(UV)) * 0.88;
-	vec4 near_x = texture(TEXTURE, UV + vec2(radius.x, 0.0)) + texture(TEXTURE, UV - vec2(radius.x, 0.0));
-	vec4 near_y = texture(TEXTURE, UV + vec2(0.0, radius.y)) + texture(TEXTURE, UV - vec2(0.0, radius.y));
-	vec4 average = (near_x + near_y) * 0.25;
-	vec4 paint = read_paint(base, average);
-	if (!gesture_matte && cel_tone.w > 0.0) {
-		paint.a = mix(paint.a, smoothstep(0.10, 0.90, paint.a), 0.55);
+	vec4 paint;
+	float inner;
+	if (articulated) {
+		paint = textureLod(silhouette, SCREEN_UV, 0.0);
+		if (paint.a < 0.001) discard;
+		paint.rgb /= paint.a;
+		vec2 px = SCREEN_PIXEL_SIZE * (1.8 + 1.2 * contact);
+		inner = min(
+			min(textureLod(silhouette, SCREEN_UV + vec2(px.x, 0.0), 0.0).a, textureLod(silhouette, SCREEN_UV - vec2(px.x, 0.0), 0.0).a),
+			min(textureLod(silhouette, SCREEN_UV + vec2(0.0, px.y), 0.0).a, textureLod(silhouette, SCREEN_UV - vec2(0.0, px.y), 0.0).a));
+	} else {
+		// Keep the same mip level and detail response on painted poses.
+		vec4 base = texture(TEXTURE, UV, gesture_matte ? -0.12 : -0.39);
+		vec2 radius = max(TEXTURE_PIXEL_SIZE, fwidth(UV)) * 0.88;
+		vec4 near_x = texture(TEXTURE, UV + vec2(radius.x, 0.0)) + texture(TEXTURE, UV - vec2(radius.x, 0.0));
+		vec4 near_y = texture(TEXTURE, UV + vec2(0.0, radius.y)) + texture(TEXTURE, UV - vec2(0.0, radius.y));
+		vec4 average = (near_x + near_y) * 0.25;
+		paint = read_paint(base, average);
+		if (!gesture_matte && cel_tone.w > 0.0) {
+			paint.a = mix(paint.a, smoothstep(0.10, 0.90, paint.a), 0.55);
+		}
+		vec2 px = max(fwidth(UV), TEXTURE_PIXEL_SIZE) * (2.4 + 1.4 * contact);
+		inner = min(
+			min(texture(TEXTURE, UV + vec2(px.x, 0.0)).a, texture(TEXTURE, UV - vec2(px.x, 0.0)).a),
+			min(texture(TEXTURE, UV + vec2(0.0, px.y)).a, texture(TEXTURE, UV - vec2(0.0, px.y)).a));
 	}
 	float feather = clamp(fwidth(paint.a) * 0.30, 0.074, 0.16);
 	float solid = coverage(paint.a, feather);
-	vec2 px = max(fwidth(UV), TEXTURE_PIXEL_SIZE) * (2.4 + 1.4 * contact);
-	float inner = min(
-		min(texture(TEXTURE, UV + vec2(px.x, 0.0)).a, texture(TEXTURE, UV - vec2(px.x, 0.0)).a),
-		min(texture(TEXTURE, UV + vec2(0.0, px.y)).a, texture(TEXTURE, UV - vec2(0.0, px.y)).a));
 	float rim = max(0.0, solid - coverage(inner, feather));
 	float value = dot(paint.rgb, vec3(0.30, 0.59, 0.11));
 	float shadow = 1.0 - smoothstep(0.22, 0.64, value);
@@ -295,5 +315,5 @@ void fragment() {
 		color = mix(color, vec3(0.83, 0.75, 0.96), seam);
 		solid *= 1.0 - away;
 	}
-	COLOR = vec4(color * paint_tint.rgb, solid * paint_tint.a);
+	COLOR = articulated ? vec4(color, solid) : vec4(color * paint_tint.rgb, solid * paint_tint.a);
 }

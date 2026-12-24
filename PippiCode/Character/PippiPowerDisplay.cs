@@ -386,8 +386,12 @@ internal sealed class PippiPowerDisplay
                 return;
             _lit = true;
             display._applied.Add(style);
-            display._body.Call("begin_power_card", (int)style);
-            display._stage.Call("acquire", (int)style);
+            if (!PippiSkillDisplay.AutoActive(display._body))
+            {
+                display._body.Call("begin_power_card", (int)style);
+                if (!PippiCardFolio.HasCardProps(display._body, Card))
+                    display._stage.Call("acquire", (int)style);
+            }
             display.UpdateMarks();
         }
 

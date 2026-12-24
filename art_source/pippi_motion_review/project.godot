@@ -1,0 +1,21 @@
+config_version=5
+[application]
+config/name="Pippi | Rehearsal"
+run/main_scene="res://review.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/auto_accept_quit=true
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/driver.windows="windows"
+window/stretch/mode="canvas_items"
+window/vsync/vsync_mode=0
+[rendering]
+renderer/rendering_method="mobile"
+anti_aliasing/quality/msaa_2d=3
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.09, 0.08, 0.13, 1)
+[debug]
+file_logging/enable_file_logging=false

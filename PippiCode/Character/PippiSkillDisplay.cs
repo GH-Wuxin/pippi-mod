@@ -5,6 +5,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
@@ -98,12 +99,12 @@ internal sealed class PippiSkillDisplay
     private readonly PippiSkillDisplay? _parent;
     private readonly CardPlay _play;
     private readonly Node2D _body;
-    private readonly Node2D _stage;
+    private readonly Node2D? _stage;
     private readonly int _motion;
     private readonly int _hp;
     private bool _finished;
 
-    private PippiSkillDisplay(CardPlay play, SkillStyle style, Node2D body, Node2D stage)
+    private PippiSkillDisplay(CardPlay play, SkillStyle style, Node2D body, Node2D? stage)
     {
         _play = play;
         Style = style;
@@ -111,12 +112,15 @@ internal sealed class PippiSkillDisplay
         _stage = stage;
         _hp = play.Player.Creature.CurrentHp;
         _parent = Current.Value;
-        var creature = play.Player.Creature.GetCreatureNode()!;
         _motion = body.Call("begin_skill", (int)style).AsInt32();
-        if (Owner.GetBackVfxContainer() is { } backLayer)
-            stage.Call("set_back_layer", backLayer);
-        FastPresentation.Pace(stage);
-        stage.Call("begin", (int)style, body, creature.VfxSpawnPosition, Owner.GetPowerAmount<BpmPower>());
+        if (stage != null)
+        {
+            var creature = play.Player.Creature.GetCreatureNode()!;
+            if (Owner.GetBackVfxContainer() is { } backLayer)
+                stage.Call("set_back_layer", backLayer);
+            FastPresentation.Pace(stage);
+            stage.Call("begin", (int)style, body, creature.VfxSpawnPosition, Owner.GetPowerAmount<BpmPower>());
+        }
         Current.Value = this;
     }
 
@@ -125,6 +129,9 @@ internal sealed class PippiSkillDisplay
 
     internal static bool Supports(CardPlay play) => !PippiCardFolio.OwnsCast(play) && Styles.ContainsKey(play.Card.GetType()) && ResourceLoader.Exists(ScenePath) &&
         play.Player.Creature.GetCreatureNode()?.Body is Node2D body && body.HasMethod("begin_skill");
+
+    internal static bool AutoActive(Node? body) => body is not null && body.HasMethod("is_auto_active") &&
+        body.Call("is_auto_active").AsBool();
 
     internal static bool Holding(Node2D? body) => body is not null && body.HasMethod("is_skill_active") &&
         body.Call("is_skill_active").AsBool();
@@ -137,28 +144,59 @@ internal sealed class PippiSkillDisplay
             SkillStyle.PenDefense or SkillStyle.Hit300 or SkillStyle.Salvage or SkillStyle.BonusPp or SkillStyle.Bookmark or
             SkillStyle.BoxSelect or SkillStyle.BreakSection or SkillStyle.DeleteBeatmap;
 
-    // The enlarged pen and metronome icons would cross the face and the real stylus during the parry.
-    // Keep the power name, its persistent icon, and the native block feedback.
+    // Keep the native label, persistent icon, timings and block feedback. Only
+    // move the transient buff illustration while Pippi is performing a card.
     [HarmonyPatch(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx._Ready))]
     private static class GuardIcon
     {
         private static void Postfix(NPowerAppliedVfx __instance, PowerModel ____power)
         {
-            if (____power is not (PenDefensePower or BpmPower) || ____power.Owner.Player?.Character is not Pippi ||
-                ____power.Owner.GetCreatureNode()?.Body is not Node rig || !rig.HasMethod("is_guarding")) return;
-            if (rig.Call("is_guarding").AsBool())
-                __instance.GetNodeOrNull<TextureRect>("Icon")?.Hide();
+            if (____power.Owner.Player?.Character is not Pippi ||
+                ____power.Owner.GetCreatureNode()?.Body is not Node2D rig ||
+                __instance.GetNodeOrNull<TextureRect>("Icon") is not { } icon) return;
+            if (____power is PenDefensePower or BpmPower && rig.HasMethod("is_guarding") &&
+                rig.Call("is_guarding").AsBool())
+            {
+                icon.Hide();
+                return;
+            }
+            if (____power is not (PippiPower or IntangiblePower) || ____power.TypeForCurrentAmount != PowerType.Buff ||
+                !rig.HasMethod("is_card_motion_active") || !rig.Call("is_card_motion_active").AsBool()) return;
+
+            // Anchor above the rear shoulder even when the player faces left.
+            // The game tweens scale and opacity, so keep both properties intact.
+            var local = __instance.GetGlobalTransformWithCanvas().AffineInverse() * rig.GetGlobalTransformWithCanvas();
+            var center = local * new Vector2(-111, -302);
+            var side = 94f * local.X.Length();
+            if (side < 1 || !center.IsFinite()) return;
+            Resize(icon, center, side);
+            if (icon.GetNodeOrNull<TextureRect>("IconEcho") is { } echo)
+                Resize(echo, icon.Size * .5f, side);
+        }
+
+        private static void Resize(TextureRect icon, Vector2 center, float side)
+        {
+            icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+            icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+            icon.Size = Vector2.One * side;
+            icon.PivotOffset = icon.Size * .5f;
+            icon.Position = center - icon.PivotOffset;
         }
     }
 
     private static PippiSkillDisplay? Begin(CardPlay play)
     {
         var actor = play.Player.Creature;
-        return actor.Player?.Character is Pippi && !actor.IsDead && !PippiCardFolio.OwnsCast(play) &&
-            Styles.TryGetValue(play.Card.GetType(), out var style) &&
-            actor.GetCreatureNode()?.Body is Node2D body && body.HasMethod("begin_skill") &&
-            MakeStage(actor.GetVfxContainer(), "begin") is { } stage
-                ? new PippiSkillDisplay(play, style, body, stage) : null;
+        if (TestMode.IsOn || actor.Player?.Character is not Pippi || actor.IsDead || PippiCardFolio.OwnsCast(play) ||
+            !Styles.TryGetValue(play.Card.GetType(), out var style) ||
+            actor.GetCreatureNode()?.Body is not Node2D body || !body.HasMethod("begin_skill"))
+            return null;
+        // Auto draws its tablet in the performer's coordinate space. A queued skill
+        // can still update its powers and wear indicators without opening a second stage.
+        if (style == SkillStyle.Auto || AutoActive(body) || PippiCardFolio.HasCardProps(body, play.Card))
+            return new PippiSkillDisplay(play, style, body, null);
+        return MakeStage(actor.GetVfxContainer(), "begin") is { } stage
+            ? new PippiSkillDisplay(play, style, body, stage) : null;
     }
 
     private static Node2D? MakeStage(Node? parent, string entry)
@@ -177,11 +215,12 @@ internal sealed class PippiSkillDisplay
 
     private void Pulse(SkillCue cue, Vector2? at = null, int variant = 0)
     {
-        if (_finished || !GodotObject.IsInstanceValid(_stage))
+        if (_finished || _motion == 0)
             return;
         if (GodotObject.IsInstanceValid(_body))
             _body.Call("beat_skill", _motion, (int)cue);
-        _stage.Call("pulse", (int)cue, at ?? Vector2.Zero, at.HasValue, variant);
+        if (_stage is not null && GodotObject.IsInstanceValid(_stage))
+            _stage.Call("pulse", (int)cue, at ?? Vector2.Zero, at.HasValue, variant);
     }
 
     internal static void Confirm(CardModel card, int count = 1)
@@ -348,7 +387,7 @@ internal sealed class PippiSkillDisplay
     internal static IDisposable? TrackQueue(CardPlay root, CardModel child)
     {
         if (Current.Value is not { } live || live._play != root ||
-            live.Style is not (SkillStyle.Auto or SkillStyle.Relax or SkillStyle.Furioso))
+            live.Style is not (SkillStyle.Relax or SkillStyle.Furioso))
             return null;
         return new QueuedPlay(live, child);
     }
@@ -366,6 +405,10 @@ internal sealed class PippiSkillDisplay
             }
         }
 
+        // Follow the actual player, including cards chained indirectly by another
+        // auto-play or replay. Only the outer Auto owns the pose and its release.
+        if (Figure(play.Player.Creature, "note_auto_card") is { } rig && rig.Call("note_auto_card").AsBool())
+            return;
         if (Queue.Value is not { } queue || queue.Card != play.Card ||
             (queue.Display.Style != SkillStyle.Furioso && !play.IsFirstInSeries))
             return;
@@ -402,13 +445,9 @@ internal sealed class PippiSkillDisplay
             Pulse(SkillCue.Heal);
         _finished = true;
         Detach();
-        if (GodotObject.IsInstanceValid(_body))
-        {
+        if (_motion != 0 && GodotObject.IsInstanceValid(_body))
             _body.Call("finish_skill", _motion);
-            if (Style == SkillStyle.Auto)
-                _body.Call("finish_auto");
-        }
-        if (GodotObject.IsInstanceValid(_stage))
+        if (_stage is not null && GodotObject.IsInstanceValid(_stage))
             _stage.Call("finish");
     }
 

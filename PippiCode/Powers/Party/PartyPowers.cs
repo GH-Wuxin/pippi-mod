@@ -48,6 +48,13 @@ public sealed class TagCoOpPower : PippiPower
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        if (oldOwner.CombatState is { } combat && oldOwner.Player is { } player)
+            PartyRelay.Stop(combat, player);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class ReadyPower : InstancedPippiPower

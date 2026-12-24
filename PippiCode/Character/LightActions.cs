@@ -86,8 +86,7 @@ internal sealed partial class ChartRules
                     await Draw(V("Cards"));
                 break;
             case TempoBrake:
-                await Block();
-                if (await SpendBpm(ctx,card,40,play)) await Block(V("Extra"));
+                if (await SpendBpm(ctx,card,V("Bpm"),play)) await Block();
                 break;
             case HitWindow:
                 await Draw(V("Cards"));
@@ -220,11 +219,8 @@ internal sealed partial class ChartRules
                 if (ends.Length == 0) break;
                 var left=ends[0]; var right=ends[^1];
                 if (left == right) { await Hit(ctx,play,Damage(),2,left); break; }
-                bool weakL=left.HasPower<WeakPower>(), weakR=right.HasPower<WeakPower>();
                 await Hit(ctx,play,Damage(),1,left);
                 await Hit(ctx,play,Damage(),1,right);
-                if (weakL && right.IsAlive) await PowerCmd.Apply<WeakPower>(ctx,right,1,Self,card);
-                if (weakR && left.IsAlive) await PowerCmd.Apply<WeakPower>(ctx,left,1,Self,card);
                 break;
             case AimLock:
                 await Hit(ctx,play,Damage());
@@ -246,22 +242,22 @@ internal sealed partial class ChartRules
                 if (held>0 && Live) await Block(4*held);
                 break;
             case FullScreenJump:
-                await Hit(ctx,play,Damage(),Fight.Combo >= 200 ? 3 : 2);
+                await Hit(ctx,play,Damage(),FullScreenJump.HitsFor(Fight.Combo, light: true));
                 break;
             case ComboX2:
-                await Hit(ctx,play,Damage());
-                if (Live) await ComboGain(ctx,card,Math.Max(_comboPaid,Fight.ComboSpent-_comboBase));
+                _comboHalvings++;
+                await ComboGain(ctx,card,Fight.Combo);
                 break;
             case Overaim:
                 var neighbor = NextEnemy(target);
                 await Hit(ctx,play,Damage());
                 if (neighbor?.IsHittable == true)
                 {
-                    var splash = await CreatureCmd.Damage(ctx,neighbor,16,ValueProp.Unpowered,Self,card,play);
+                    var splash = await CreatureCmd.Damage(ctx,neighbor,V("Splash"),ValueProp.Unpowered,Self,card,play);
                     if (splash.Any(hit => hit.OriginalTarget == neighbor && hit.TotalDamage > 0))
                         await RegisterAttackHits(ctx, play, 1);
                 }
-                else if (Live) await CreatureCmd.Damage(ctx,Self,4,ValueProp.Unblockable|ValueProp.Unpowered,card,play);
+                else if (Live) await CreatureCmd.Damage(ctx,Self,V("Recoil"),ValueProp.Unblockable|ValueProp.Unpowered,card,play);
                 break;
             case ChordSnap:
                 await Hit(ctx,play,Damage(),2 + DistinctDebuffs(target));
@@ -295,7 +291,7 @@ internal sealed partial class ChartRules
             case ComboBreak: await Buff<BreakGuardPower>(V("Guard")); break;
             case SpunOutMod: await Buff<SpinWavePower>(V("Hit")); break;
             case HitSound: await Buff<HitGuardPower>(V("Guard")); break;
-            case MuscleMemory: await Buff<MuscleTopPower>(card.IsUpgraded ? 2 : 1); break;
+            case MuscleMemory: await Buff<MuscleTopPower>(1); break;
             case BackhandFlick: await Buff<ParryPlayPower>(1); break;
             case AutopilotMod: await Buff<AutoEchoPower>(1); break;
             case PpRework: await Buff<SwapCostPower>(1); break;

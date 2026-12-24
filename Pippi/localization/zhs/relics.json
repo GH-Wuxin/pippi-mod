@@ -115,7 +115,7 @@
   "PIPPI-BIG_NOTE.flavor": "两手同时敲，分数会高些。",
   "PIPPI-DRUM_ROLL.title": "滚奏",
   "PIPPI-DRUM_ROLL.description": "每打出3张攻击牌或技能牌，获得4点能量，抽4张牌。",
-  "PIPPI-DRUM_ROLL.description.light": "改为每次命中获得10 Combo。",
+  "PIPPI-DRUM_ROLL.description.light": "改为每次命中获得15 Combo。",
   "PIPPI-DRUM_ROLL.flavor": "黄条还没走完，接着敲。",
   "PIPPI-KIAI.title": "Kiai",
   "PIPPI-KIAI.description": "拾起时，失去8点最大生命值。在每场战斗的第2回合开始时，额外获得2点能量。本回合你打出的攻击牌造成的伤害提高50%。",

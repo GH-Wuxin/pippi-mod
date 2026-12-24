@@ -23,7 +23,8 @@ public sealed class FullScreenJump() : PippiCard(2, CardType.Attack, CardRarity.
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);
 
-    internal static int HitsFor(int combo) => combo >= 200 ? 3 : 2;
+    internal const int LightThreshold = 350;
+    internal static int HitsFor(int combo, bool light = false) => combo >= (light ? LightThreshold : 200) ? 3 : 2;
 
     private async Task PlayStandard(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {

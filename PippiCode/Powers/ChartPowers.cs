@@ -1,3 +1,4 @@
+using BaseLib.Abstracts;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -6,6 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 
@@ -58,6 +60,13 @@ public sealed class HitGuardPower : InstancedPippiPower
 }
 
 public sealed class MuscleTopPower : InstancedPippiPower { }
+
+public sealed class CapriccioInBluePower : TemporaryDexterityPower, ICustomPower
+{
+    public override AbstractModel OriginModel => ModelDb.Card<Cards.CapriccioInBlue>();
+    public string CustomPackedIconPath => ModelDb.Power<SpeedPotionPower>().PackedIconPath;
+    public string CustomBigIconPath => ModelDb.Power<SpeedPotionPower>().ResolvedBigIconPath;
+}
 public sealed class CrescendoPower : RareBuff { }
 public sealed class MarginMarkPower : InstancedPippiPower
 {
@@ -80,7 +89,18 @@ public sealed class FirstBeatPower : RareBuff
         return Task.CompletedTask;
     }
 }
-public sealed class ParryInkPower : RareBuff { }
+public sealed class ParryInkPower : RareBuff
+{
+    public override async Task AfterDamageReceived(PlayerChoiceContext ctx, Creature target, DamageResult result,
+        ValueProp props, Creature? dealer, CardModel? cardSource)
+    {
+        if (target != Owner || dealer?.Side != CombatSide.Enemy || !props.IsPoweredAttack() ||
+            !result.WasFullyBlocked || result.BlockedDamage <= 0 || Owner.GetPower<ComboPower>() is not { } combo)
+            return;
+        PippiSkillDisplay.SetWear(Owner, SkillStyle.PenDefense, 1, reacted: true);
+        await combo.GainCombo(ctx, Amount, null);
+    }
+}
 public sealed class ParryPlayPower : RareBuff { }
 public sealed class CrossHundredPower : RareBuff
 {

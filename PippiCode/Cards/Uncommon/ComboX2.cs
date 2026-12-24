@@ -10,8 +10,10 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class ComboX2() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    public override CardType Type => Light ? CardType.Skill : base.Type;
+    public override TargetType TargetType => Light ? TargetType.Self : base.TargetType;
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ComboPower>()];
-    protected override IEnumerable<DynamicVar> StandardVars =>
+    protected override IEnumerable<DynamicVar> StandardVars => Light ? [] :
         [new DamageVar(18, ValueProp.Move)];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>

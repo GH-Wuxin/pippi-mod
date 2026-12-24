@@ -84,20 +84,25 @@ public static partial class ReplayCheck
                 var name = typeof(T).Name;
                 ReportLine($"MOTION {name} hits={Hits()-start} origin={origin:F3} end={clock:F3} rate={rig.GetMeta("pippi_motion_rate", 1f).AsSingle():F2} first={impacts.FirstOrDefault()-origin:F3} gaps={string.Join(",", gaps.Select(t => t.ToString("F3")))}");
                 Check(name + " damage", Hits() > start ? 1 : 0, 1);
-                if (!instant && !light && typeof(T) == typeof(Mmmmmmm))
+                if (!instant && typeof(T) == typeof(Mmmmmmm))
                 {
-                    Check("seven hits plus one volley", Hits()-start, 7 + Combat.HittableEnemies.Count);
-                    Check("eight waves", impacts.Count, 8);
+                    // Both current modes have seven random single-target beats.
+                    // Preserve the older build's extra volley in comparison runs.
+                    bool legacyVolley = baseline && !light;
+                    Check("random damage events", Hits()-start, 7 + (legacyVolley ? Combat.HittableEnemies.Count : 0));
+                    Check("random waves", impacts.Count, legacyVolley ? 8 : 7);
                     if (!fast && !native)
                         Check("random hit spacing", gaps.Take(6).All(d =>
                             baseline ? d is >= .19 and < .30 : d is >= .30 and < .55) ? 1 : 0, 1);
                 }
                 if (typeof(T) == typeof(TheBigBlack))
                 {
-                    Check("fifteen hits on each enemy", Hits()-start, 15 * Combat.HittableEnemies.Count);
+                    int waves = light ? 7 : 15;
+                    Check("base hit count", card.DynamicVars["Hits"].IntValue, waves);
+                    Check("all enemies on each beat", Hits()-start, waves * Combat.HittableEnemies.Count);
                     if (!instant)
                     {
-                        Check("one contact per wave", impacts.Count, 15);
+                        Check("one contact per wave", impacts.Count, waves);
                         // A Combo draw may pause the command. Keep that native wait and measure
                         // the ordinary beats separately, without allowing an unexplained stall.
                         Check("long rhythm", gaps.Select((gap, i) =>

@@ -34,6 +34,23 @@ internal static class PartyRelay
             EndOthers(combat, relay);
     }
 
+    internal static void Stop(ICombatState combat, Player owner)
+    {
+        if (!Relays.TryGetValue(combat, out var relay) || relay.Starter != owner) return;
+        Relays.Remove(combat);
+        var previous = combat.Players.FirstOrDefault(p => p != owner && p.Creature.HasPower<TagCoOpPower>());
+        if (previous != null) Start(combat, previous);
+        else Refresh(combat);
+    }
+
+    [HarmonyPostfix, HarmonyPatch(typeof(Hook), nameof(Hook.ShouldDraw))]
+    private static void LimitDraw(ICombatState __0, bool __2, ref AbstractModel? __3, ref bool __result)
+    {
+        if (!__result || __2 || !Relays.TryGetValue(__0, out var relay) || !LightMode.For(relay.Starter)) return;
+        __3 = relay.Starter.Creature.GetPower<TagCoOpPower>();
+        __result = false;
+    }
+
     internal static Player? Current(ICombatState combat)
     {
         if (!Relays.TryGetValue(combat, out var relay) || relay.Ending) return null;

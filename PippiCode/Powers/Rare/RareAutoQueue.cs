@@ -47,7 +47,9 @@ internal sealed class RareAutoQueue : IDisposable
     internal async Task<bool> Play(CardModel card, Func<Task> play)
     {
         if (_remaining <= 0 || HiddenCombat.Remaining(_player) == 0 || !_snapshot.Contains(card) ||
-            _played.Contains(card) || card.Pile?.Type is not (PileType.Hand or PileType.Draw or PileType.Discard or PileType.Exhaust) ||
+            _played.Contains(card) ||
+            (!(card.IsDupe && card.Pile == null && _root.Card is Cards.AutoMod { Light: true }) &&
+             card.Pile?.Type is not (PileType.Hand or PileType.Draw or PileType.Discard or PileType.Exhaust)) ||
             !CanAutoPlay(_combat, card))
             return false;
         _played.Add(card);

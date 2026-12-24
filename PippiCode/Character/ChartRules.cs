@@ -87,7 +87,7 @@ internal sealed partial class ChartRules(Player player)
     internal int Changes { get; private set; }
     private int _turnChanges;
     private int _wootingSpent;
-    private int _cards, _attacks, _bpmPayments, _comboPaid, _comboBase, _heat, _doubleBlock;
+    private int _cards, _attacks, _bpmPayments, _comboHalvings, _heat, _doubleBlock;
     private int _extraHits, _doubleTime;
     private int PendingAttackHits => NextExtraHits + (Light ? 0 : _normalChimeraHits);
     private int NextExtraHits
@@ -120,11 +120,10 @@ internal sealed partial class ChartRules(Player player)
         SetQuaver(false);
         if (!Light || clearedChimera) RefreshNormalPreviews();
         _turnChanges = 0;
-        _cards = _attacks = _bpmPayments = _comboPaid = NextExtraHits = _doubleTime = 0;
+        _cards = _attacks = _bpmPayments = NextExtraHits = _doubleTime = 0;
         _bigNote = _magnetUsed = false;
         _drewOtherChartThisTurn = _drawingOtherChart = false;
         _magnetReturning = null;
-        _comboBase = Fight.ComboSpent;
         _penultimate = _previous = CardType.None;
         _lastTarget = null;
         _changedThisTurn = _multiple = false;
@@ -209,7 +208,7 @@ internal sealed partial class ChartRules(Player player)
         var payments = play is not null ? PaymentsFor(play) : null;
         if (payments is not null && !play!.IsFirstInSeries) return payments.BpmPaid > 0;
         if (!CanPay(player, amount) || Self.GetPower<BpmPower>() is not { } bpm) return false;
-        if (payments is not null) payments.BpmPaid = amount;
+        if (payments is not null) payments.BpmPaid += amount;
         int charged = Light && Self.HasPower<FreedomDivePower>()
             ? Math.Min(amount, Math.Max(0, bpm.Amount - FreedomDivePower.Floor)) : amount;
         if (charged > 0) await PowerCmd.ModifyAmount(ctx, bpm, -charged, Self, card);
@@ -253,7 +252,6 @@ internal sealed partial class ChartRules(Player player)
             player.GetRelic<Tuning>()!.Flash();
             await Tempo(ctx, play.Card, amount);
         }
-        _comboPaid += amount;
         await BonusBlock(Amount<BreakGuardPower>());
         return true;
     }
@@ -428,16 +426,18 @@ internal sealed partial class ChartRules(Player player)
                 _ => src.Id.Entry + ".selectionScreenPrompt"
             }),1))).FirstOrDefault();
     }
-    private async Task<int> Burn(PlayerChoiceContext ctx, CardModel src, bool many = false, bool discard = false)
+    internal async Task<int> Burn(PlayerChoiceContext ctx, CardModel src, bool many = false, bool discard = false, int count = 1)
     {
         if (discard)
         {
             var one = await Choose(ctx,src,Hand.Concat(Pile(PileType.Discard).Cards));
             return one != null && (await CardCmd.Exhaust(ctx,one))?.success == true ? 1 : 0;
         }
-        if (!Hand.Any(c => c != src)) return 0;
-        var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, many ? 0 : 1,
-            many ? Hand.Count : 1) { RequireManualConfirmation = many };
+        int available = Hand.Count(c => c != src);
+        if (available == 0) return 0;
+        int limit = many ? available : Math.Min(count, available);
+        var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, many ? 0 : limit, limit)
+            { RequireManualConfirmation = many };
         var chosen = (await CardSelectCmd.FromHand(ctx,player,prefs,c => c != src,src)).ToArray();
         int n = 0;
         foreach (var card in chosen)

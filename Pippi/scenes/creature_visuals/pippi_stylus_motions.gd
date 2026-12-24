@@ -5,6 +5,7 @@ const PowerFlipbook = preload("res://Pippi/scenes/creature_visuals/pippi_power_f
 const PoseFrame = preload("res://Pippi/scenes/creature_visuals/pippi_pose_mesh.gd")
 const Gestures = preload("res://Pippi/scenes/creature_visuals/pippi_gesture_art.gd")
 const GESTURE_ALPHA := preload("res://Pippi/scenes/creature_visuals/pippi_gesture_alpha.gdshader")
+const Performer := preload("res://Pippi/scenes/creature_visuals/performer/actor.gd")
 const VARIANTS := [&"tap", &"arc", &"hop"]
 const IDLE_FRAMES := 336
 const ATTACK_FRAMES := 58
@@ -116,6 +117,34 @@ var nib := Vector2.ZERO
 var barrel_cap := Vector2.ZERO
 var head_center := Vector2.ZERO
 var hand_position := Vector2.ZERO
+var performer: Performer
+
+func use_performer() -> Performer:
+    performer = Performer.new()
+    performer.name = &"Pippi"
+    add_child(performer)
+    register_pose()
+    return performer
+
+func register_pose() -> void:
+    if performer == null: return
+    var p := performer.d
+    nib = p.nib
+    barrel_cap = p.tail
+    head_center = p.head
+    hand_position = performer.action_hand()
+    if _body_ink == null: return
+    var wrist := wrist_frame()
+    var collar := collar_position()
+    _body_ink.set_shader_parameter("wrist_frame", Vector4(wrist.origin.x, wrist.origin.y, wrist.x.x, wrist.x.y))
+    _body_ink.set_shader_parameter("collar_frame", Vector3(collar.x, collar.y, 1.0))
+    # Canvas-group vertices are expressed in canvas units. Supply all
+    # three columns explicitly: a mat3 uniform expects a Basis, and losing
+    # the translation would apply Hidden to the entire actor at screen X.
+    var inv := global_transform.affine_inverse()
+    _body_ink.set_shader_parameter("to_pippi", Basis(
+        Vector3(inv.x.x, inv.x.y, 0), Vector3(inv.y.x, inv.y.y, 0),
+        Vector3(inv.origin.x, inv.origin.y, 1)))
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -261,6 +290,20 @@ func shown_pose() -> Array[Array]:
 
 func set_body_ink(ink: ShaderMaterial) -> void:
     _body_ink = ink
+    if performer != null:
+        if ink != null: ink.set_shader_parameter("articulated", true)
+        # Group only while a status is active. All 43 joints remain independently
+        # drawable but the resulting silhouette receives a single layer of ink.
+        RenderingServer.canvas_item_set_canvas_group_mode(get_canvas_item(),
+            RenderingServer.CANVAS_GROUP_MODE_TRANSPARENT if ink != null else RenderingServer.CANVAS_GROUP_MODE_DISABLED,
+            6.0, true, 4.0)
+        # The group owns a generated rectangle. Clear it when leaving
+        # group mode, before it can be drawn as a plain white quad.
+        if ink == null:
+            RenderingServer.canvas_item_clear(get_canvas_item())
+        material = ink
+        register_pose()
+        return
     material = _body_ink if _body_ink != null else _paint_material
     queue_redraw()
 
@@ -287,6 +330,15 @@ func _refresh_material() -> void:
 
 
 func shoes() -> PackedVector2Array:
+    if performer != null:
+        var p := performer.d
+        var soles := PackedVector2Array()
+        for side in ["N", "F"]:
+            var axis: Vector2 = p["toe"+side] - p["ankle"+side]
+            var angle := axis.angle() - Vector2(20,18).angle()
+            var edge := Vector2(20 if angle > 0 else -7, 18).rotated(angle)
+            soles.append(p["ankle"+side] + edge)
+        return soles
     if _skill_cel != null:
         return _skill_cel.shoes(_registration)
     if _playing_power:
@@ -295,6 +347,7 @@ func shoes() -> PackedVector2Array:
 
 
 func waist_position() -> Vector2:
+    if performer != null: return performer.d.hips
     if _skill_cel != null:
         return _registration * _skill_cel.marks[BELT]
     if _playing_power:
@@ -421,14 +474,20 @@ func costume_transform() -> Transform2D:
 
 
 func wrist_frame() -> Transform2D:
+    if performer != null:
+        var p := performer.d
+        return Transform2D(Vector2(p.handN - p.elbowN).angle(), p.wristN)
     return costume_transform() * costume_pose().wrist
 
 
 func collar_position() -> Vector2:
+    if performer != null:
+        return performer.d.neck + Vector2(4,11).rotated(performer.rig.bend)
     return costume_transform() * costume_pose().collar
 
 
 func _draw() -> void:
+    if performer != null: return
     if _source == null and not _playing_power and _skill_cel == null:
         return
     _refresh_material()
@@ -446,4 +505,3 @@ func _draw() -> void:
         _power.draw_on(self, _carry_pen)
     elif _source != null:
         _source.surface().draw_painting(self, _registration)
-

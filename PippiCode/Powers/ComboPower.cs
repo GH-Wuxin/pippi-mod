@@ -117,7 +117,7 @@ public sealed partial class ComboPower : PippiPower
                     awards = Chart.Info(cardPlay).TargetHits;
                     if (awards > 0) roll.Flash();
                 }
-                await GainCombo(choiceContext, 10 * awards, cardPlay.Card);
+                await GainCombo(choiceContext, 15 * awards, cardPlay.Card);
             }
             else if (cardPlay.Card.Type == CardType.Skill)
                 await PowerCmd.Apply<BpmPower>(choiceContext, Owner,

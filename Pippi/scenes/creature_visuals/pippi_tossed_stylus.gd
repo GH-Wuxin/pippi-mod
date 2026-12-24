@@ -1,6 +1,8 @@
 extends Node2D
 
 const Pen := preload("res://Pippi/scenes/creature_visuals/pippi_power_flipbook.gd")
+const StylusArt := preload("res://Pippi/images/creature_visuals/pippi/stylus/power_stylus.png")
+const RigGeometry := preload("res://Pippi/scenes/creature_visuals/performer/bones.gd")
 const Pigment := preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
 const Ballistic := preload("res://Pippi/scenes/creature_visuals/pippi_ballistic.gd")
 const MIN_WINDUP := 0.16
@@ -45,10 +47,12 @@ var _initial_angle := 0.0
 var _point := Vector2.ZERO
 var _angle := 0.0
 var _world_scale := 1.0
+var scripted := false
 
 
-func begin(body: Node2D) -> void:
+func begin(body: Node2D, articulated := false) -> void:
 	_body = body
+	scripted = articulated
 	_age = 0.0
 	_release_at = -1.0
 	_recoil = false
@@ -57,7 +61,7 @@ func begin(body: Node2D) -> void:
 	_caught_at = -1.0
 	_settled = false
 	_world_scale = global_transform.x.length()
-	_angle = HAND_ANGLE
+	_angle = _hand_angle(HAND_ANGLE)
 	_point = _center_at_grip(_body.action_hand_position(), _angle)
 	show()
 	queue_redraw()
@@ -161,7 +165,7 @@ func _advance_flight(delta: float) -> void:
 		if _contacts.is_empty():
 			_returning = true
 			var grip: Vector2 = _body.toss_catch_position()
-			var ending := _angle + angle_difference(_angle, CATCH_ANGLE) + TAU
+			var ending := _angle + angle_difference(_angle, _hand_angle(CATCH_ANGLE)) + TAU
 			var center := _center_at_grip(grip, ending)
 			var seconds := clampf(_point.distance_to(center) / (1550.0 * _world_scale), 0.16, 0.32)
 			_fly_to(center, ending, seconds)
@@ -195,11 +199,18 @@ func _at(seconds: float) -> Vector2:
 	return Ballistic.point(_start, _velocity, Ballistic.GRAVITY * _world_scale, seconds)
 
 
+func _hand_angle(angle: float) -> float:
+	return global_transform.basis_xform(Vector2.from_angle(angle)).angle() if scripted else angle
+
+
 func _center_at_grip(grip: Vector2, angle: float) -> Vector2:
-	return grip + Vector2.from_angle(angle) * Pen.PEN_LENGTH * (0.5 - Pen.GRIP_FRACTION) * _world_scale
+	var offset := Pen.PEN_LENGTH * 0.5 - (52.0 if scripted else Pen.PEN_LENGTH * Pen.GRIP_FRACTION)
+	return grip + Vector2.from_angle(angle) * offset * _world_scale
 
 
 func _draw() -> void:
+	if scripted and (not _launched or _caught_at >= 0.0):
+		return
 	var axis := Vector2.from_angle(_angle)
 	var grip := _point + axis * Pen.PEN_LENGTH * (Pen.GRIP_FRACTION - 0.5) * _world_scale
 	var local_angle := (to_local(_point + axis) - to_local(_point)).angle()
@@ -208,4 +219,10 @@ func _draw() -> void:
 			var end := maxf(0.0, _elapsed - i * 0.012)
 			var start := maxf(0.0, end - 0.012)
 			Pigment.tapered_line(self, to_local(_at(start)), to_local(_at(end)), 3.7 - i, Color(INK, 0.56 - i * 0.15))
-	Pen.draw_pen(self, to_local(grip), local_angle, Color.WHITE)
+	if scripted:
+		draw_set_transform(to_local(_point), local_angle)
+		draw_texture_rect(StylusArt, Rect2(-RigGeometry.LENGTH * .5, -RigGeometry.RADIUS,
+			RigGeometry.LENGTH, RigGeometry.RADIUS * 2), false)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		Pen.draw_pen(self, to_local(grip), local_angle, Color.WHITE)

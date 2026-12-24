@@ -32,14 +32,14 @@ public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Unco
         if (left == right)
         {
             await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).WithHitCount(2).OnlyPlayAnimOnce()
-                .ExecutePresented(choiceContext, this);
+                .ExecutePresented(choiceContext, this, target: left);
             return;
         }
 
-        await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).ExecutePresented(choiceContext, this);
+        await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(left).ExecutePresented(choiceContext, this, target: left);
         if (!right.IsHittable)
             return;
-        await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(right).ExecutePresented(choiceContext, this, phase: 1);
+        await PippiCardAttacks.Create(this, cardPlay, 4).Targeting(right).ExecutePresented(choiceContext, this, phase: 1, target: right);
     }
 
     protected override void UpgradeStandard()

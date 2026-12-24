@@ -1,0 +1,1415 @@
+[
+ {
+  "id": "strike_pippi",
+  "name": "打击",
+  "type": "攻击",
+  "party": false,
+  "move": "换势点按",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "combo",
+  "name": "连击",
+  "type": "攻击",
+  "party": false,
+  "move": "高低连点",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "jump",
+  "name": "大跳",
+  "type": "攻击",
+  "party": false,
+  "move": "收膝落笔",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "repeat_slider",
+  "name": "折返滑条",
+  "type": "攻击",
+  "party": false,
+  "move": "来回引导",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "high_ar",
+  "name": "高AR",
+  "type": "攻击",
+  "party": false,
+  "move": "抢拍急点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "stream",
+  "name": "连打",
+  "type": "攻击",
+  "party": false,
+  "move": "短程连打",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "opener",
+  "name": "起手式",
+  "type": "攻击",
+  "party": false,
+  "move": "报拍领奏",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "full_screen_jump",
+  "name": "全屏跳",
+  "type": "攻击",
+  "party": false,
+  "move": "大跨步腾跃",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ending_spike",
+  "name": "尾杀",
+  "type": "攻击",
+  "party": false,
+  "move": "尾拍压到底",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "farm_pp",
+  "name": "刷pp",
+  "type": "攻击",
+  "party": false,
+  "move": "点收分数",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "finger_switch",
+  "name": "切指",
+  "type": "攻击",
+  "party": false,
+  "move": "食指中指轮换",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "pen_pry",
+  "name": "笔尖撬盾",
+  "type": "攻击",
+  "party": false,
+  "move": "低探上挑",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "combo_x2",
+  "name": "Combo x2",
+  "type": "攻击",
+  "party": false,
+  "move": "两拍复写",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "side_to_side",
+  "name": "左右横跳",
+  "type": "攻击",
+  "party": false,
+  "move": "左右移步",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "aim_lock",
+  "name": "锁定落点",
+  "type": "攻击",
+  "party": false,
+  "move": "屏息定点",
+  "light": "锁住后回手抽两张",
+  "hit": false
+ },
+ {
+  "id": "overaim",
+  "name": "Overaim",
+  "type": "攻击",
+  "party": false,
+  "move": "越线回接",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "map_bounty",
+  "name": "谱面悬赏",
+  "type": "攻击",
+  "party": false,
+  "move": "勾掉悬赏",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "fingerlock",
+  "name": "卡指",
+  "type": "攻击",
+  "party": false,
+  "move": "卡指松拳",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "wait_for_approach",
+  "name": "等缩圈",
+  "type": "攻击",
+  "party": false,
+  "move": "等圈定拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "hard_rock_mod",
+  "name": "Hard Rock",
+  "type": "攻击",
+  "party": false,
+  "move": "举高重落",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "flashlight_mod",
+  "name": "Flashlight",
+  "type": "技能",
+  "party": false,
+  "move": "聚光横扫",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "touch_device_mod",
+  "name": "Touch Device",
+  "type": "攻击",
+  "party": false,
+  "move": "敲击数位板",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "daidai_genome",
+  "name": "Daidai Genome",
+  "type": "攻击",
+  "party": false,
+  "move": "从下到上划开",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ooparts",
+  "name": "OOPARTS",
+  "type": "攻击",
+  "party": false,
+  "move": "双手托起古物",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "the_big_black",
+  "name": "The Big Black",
+  "type": "攻击",
+  "party": false,
+  "move": "重拍交替扫落",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "yomi_yori",
+  "name": "Yomi yori",
+  "type": "攻击",
+  "party": false,
+  "move": "俯身回摆",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "stream_attack",
+  "name": "打串",
+  "type": "攻击",
+  "party": false,
+  "move": "随机换线",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "defend_pippi",
+  "name": "防御",
+  "type": "技能",
+  "party": false,
+  "move": "压低重心",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "hand_speed",
+  "name": "手速",
+  "type": "技能",
+  "party": false,
+  "move": "左右交替敲键",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "warmup",
+  "name": "热手图",
+  "type": "技能",
+  "party": false,
+  "move": "活动手指和脚踝",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "speed_change",
+  "name": "变速",
+  "type": "技能",
+  "party": false,
+  "move": "从慢拍切到快拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "replay",
+  "name": "回放",
+  "type": "技能",
+  "party": false,
+  "move": "逆转倒带",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "miss",
+  "name": "miss",
+  "type": "技能",
+  "party": false,
+  "move": "踩空回神",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "stack",
+  "name": "Stack",
+  "type": "技能",
+  "party": false,
+  "move": "从低到高逐层叠放",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "box_select",
+  "name": "框选",
+  "type": "技能",
+  "party": false,
+  "move": "顺时针框选",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "pen_defense",
+  "name": "拿笔防卫",
+  "type": "技能",
+  "party": false,
+  "move": "反手架住再推回",
+  "light": "架住后向前反点",
+  "hit": false
+ },
+ {
+  "id": "flow",
+  "name": "Flow",
+  "type": "技能",
+  "party": false,
+  "move": "沉肩划过长弧",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "bonus_pp",
+  "name": "Bonus pp",
+  "type": "技能",
+  "party": false,
+  "move": "摘下一分",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "low_ar",
+  "name": "低AR",
+  "type": "技能",
+  "party": false,
+  "move": "慢慢对焦",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "break_section",
+  "name": "休息段",
+  "type": "技能",
+  "party": false,
+  "move": "放下笔缓一口气",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "delete_beatmap",
+  "name": "删除谱面",
+  "type": "技能",
+  "party": false,
+  "move": "反向划掉谱面",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "bookmark",
+  "name": "标记",
+  "type": "技能",
+  "party": false,
+  "move": "点住再勾下标记",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "doubletap",
+  "name": "Doubletap",
+  "type": "技能",
+  "party": false,
+  "move": "示意两次后连敲",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ez_power",
+  "name": "EZ之力",
+  "type": "技能",
+  "party": false,
+  "move": "从三张里挑一张",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "song_select",
+  "name": "选图",
+  "type": "技能",
+  "party": false,
+  "move": "左右各挑一首",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "add_to_collection",
+  "name": "加入收藏夹",
+  "type": "技能",
+  "party": false,
+  "move": "把收藏抱回胸口",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "salvage_combo",
+  "name": "混康",
+  "type": "技能",
+  "party": false,
+  "move": "捞起快断的连击",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "skip_intro",
+  "name": "跳过前奏",
+  "type": "技能",
+  "party": false,
+  "move": "向前划走前奏",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "camp_overtime",
+  "name": "篝火加时券",
+  "type": "技能",
+  "party": false,
+  "move": "坐下歇一歇",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "hit_three_hundred",
+  "name": "300",
+  "type": "技能",
+  "party": false,
+  "move": "满分小跳",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "cycle_hit",
+  "name": "Cycle Hit",
+  "type": "技能",
+  "party": false,
+  "move": "绕一周还给对面",
+  "light": "转一圈交叉点两次",
+  "hit": false
+ },
+ {
+  "id": "save_me",
+  "name": "Save Me",
+  "type": "技能",
+  "party": false,
+  "move": "蹲身护住头",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "double_time_mod",
+  "name": "Double Time",
+  "type": "技能",
+  "party": false,
+  "move": "双倍踩拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "relax_mod",
+  "name": "Relax",
+  "type": "技能",
+  "party": false,
+  "move": "松开一只手让牌过去",
+  "light": "伸出手接管下一拍",
+  "hit": false
+ },
+ {
+  "id": "auto_mod",
+  "name": "Auto",
+  "type": "技能",
+  "party": false,
+  "move": "双手展开，笔在数位板上自动点绘",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "furioso_melodia",
+  "name": "Furioso Melodia",
+  "type": "技能",
+  "party": false,
+  "move": "双拍指挥",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "community_rhythm_game",
+  "name": "社区音游",
+  "type": "技能",
+  "party": false,
+  "move": "邀请大家上场",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "cinema_mod",
+  "name": "Cinema",
+  "type": "技能",
+  "party": false,
+  "move": "坐好看演出",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "no_fail_mod",
+  "name": "No Fail",
+  "type": "技能",
+  "party": false,
+  "move": "失衡撑起再站稳",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "score_v2_mod",
+  "name": "Score V2",
+  "type": "技能",
+  "party": false,
+  "move": "清场翻页",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "disco_prince",
+  "name": "DISCO PRINCE",
+  "type": "技能",
+  "party": false,
+  "move": "迪斯科指天点地",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "my_love",
+  "name": "My Love",
+  "type": "技能",
+  "party": false,
+  "move": "把心意递出去",
+  "light": "两拍之间护在心口",
+  "hit": false
+ },
+ {
+  "id": "sidetracked_day",
+  "name": "Sidetracked Day",
+  "type": "技能",
+  "party": false,
+  "move": "听到岔路的声音",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "tsukinami",
+  "name": "Tsukinami",
+  "type": "技能",
+  "party": false,
+  "move": "望月行礼",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "the_unforgiving",
+  "name": "The Unforgiving",
+  "type": "技能",
+  "party": false,
+  "move": "封住最后一拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "host_rotate",
+  "name": "Host Rotate",
+  "type": "技能",
+  "party": true,
+  "move": "旋笔交棒给队友",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "spectate",
+  "name": "观战",
+  "type": "技能",
+  "party": true,
+  "move": "搭手望向队友",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "mutual",
+  "name": "Mutual",
+  "type": "能力",
+  "party": true,
+  "move": "从自己指向队友",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "multiplayer",
+  "name": "Multiplayer",
+  "type": "攻击",
+  "party": true,
+  "move": "领拍合击",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "tag_co_op",
+  "name": "TAG Co-op",
+  "type": "能力",
+  "party": true,
+  "move": "左右轮流点名",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ready",
+  "name": "Ready",
+  "type": "能力",
+  "party": true,
+  "move": "跺脚举手示意",
+  "light": "招手示意再给队友牌",
+  "hit": false
+ },
+ {
+  "id": "collab",
+  "name": "Collab",
+  "type": "技能",
+  "party": true,
+  "move": "一人一句对答",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "burning_heart",
+  "name": "打了烧心",
+  "type": "能力",
+  "party": false,
+  "move": "抚胸燃起再高举",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "burst",
+  "name": "Burst",
+  "type": "能力",
+  "party": false,
+  "move": "握拳后猛然张开",
+  "light": "从一指到满掌",
+  "hit": false
+ },
+ {
+  "id": "bp_fifty",
+  "name": "bp50也是pp",
+  "type": "能力",
+  "party": false,
+  "move": "掌心亮出五指",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "slash_alt",
+  "name": "打切！",
+  "type": "能力",
+  "party": false,
+  "move": "踏步交替切指",
+  "light": "切指后把牌抽回",
+  "hit": false
+ },
+ {
+  "id": "rest_slider",
+  "name": "休息滑条",
+  "type": "能力",
+  "party": false,
+  "move": "沿着滑条缓缓卸力",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "key_sequence",
+  "name": "Z X Z",
+  "type": "能力",
+  "party": false,
+  "move": "左右左三次敲击",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "backhand_flick",
+  "name": "反手甩笔",
+  "type": "能力",
+  "party": false,
+  "move": "甩出再反手接",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "supporter",
+  "name": "Supporter",
+  "type": "能力",
+  "party": false,
+  "move": "挥手应援",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "combo_break",
+  "name": "断Combo",
+  "type": "能力",
+  "party": false,
+  "move": "拉开扣环再扣住",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ai_no_sukima",
+  "name": "Ai no Sukima",
+  "type": "能力",
+  "party": false,
+  "move": "心跳之间伸手",
+  "light": "从心口指向舞台",
+  "hit": false
+ },
+ {
+  "id": "autopilot_mod",
+  "name": "Autopilot",
+  "type": "能力",
+  "party": false,
+  "move": "寻找目标自动对准",
+  "light": "两次对准同一个落点",
+  "hit": false
+ },
+ {
+  "id": "composure",
+  "name": "沉淀",
+  "type": "能力",
+  "party": false,
+  "move": "下沉静息",
+  "light": "放手后把节奏收回来",
+  "hit": false
+ },
+ {
+  "id": "easy_mod",
+  "name": "Easy",
+  "type": "能力",
+  "party": false,
+  "move": "歪头比个二",
+  "light": "歪头比个一",
+  "hit": false
+ },
+ {
+  "id": "half_time_mod",
+  "name": "Half Time",
+  "type": "能力",
+  "party": false,
+  "move": "把沙漏缓缓翻过来",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "hidden_mod",
+  "name": "Hidden",
+  "type": "能力",
+  "party": false,
+  "move": "遮眼退后",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "mod_form",
+  "name": "Mod形态",
+  "type": "能力",
+  "party": false,
+  "move": "闭眼悬浮，HD、HR、DT、FL、PF 环绕",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "nightcore_mod",
+  "name": "Nightcore",
+  "type": "技能",
+  "party": false,
+  "move": "扶耳机跟拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "number_one",
+  "name": "#1",
+  "type": "能力",
+  "party": false,
+  "move": "指天庆祝第一",
+  "light": "把第一名指向全场",
+  "hit": false
+ },
+ {
+  "id": "perfect_mod",
+  "name": "Perfect",
+  "type": "能力",
+  "party": false,
+  "move": "画圆后行礼",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "pp_rework",
+  "name": "pp rework",
+  "type": "能力",
+  "party": false,
+  "move": "目光跟随换位的费用牌，落位时轻轻点头",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "see_you_next_time",
+  "name": "See you next time",
+  "type": "能力",
+  "party": false,
+  "move": "边挥别边鞠躬",
+  "light": "挥手后屈膝重新站起来",
+  "hit": false
+ },
+ {
+  "id": "spun_out_mod",
+  "name": "Spun Out",
+  "type": "能力",
+  "party": false,
+  "move": "托着转盘转两圈",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "sudden_death_mod",
+  "name": "Sudden Death",
+  "type": "能力",
+  "party": false,
+  "move": "绷紧身体迎接判定",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "freedom_dive",
+  "name": "FREEDOM DiVE",
+  "type": "能力",
+  "party": false,
+  "move": "大跳后俯冲落地",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "blue_zenith",
+  "name": "Blue Zenith",
+  "type": "能力",
+  "party": false,
+  "move": "沿蓝线爬到顶点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "galaxy_collapse",
+  "name": "Galaxy Collapse",
+  "type": "能力",
+  "party": false,
+  "move": "螺旋收向掌心",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "harumachi_clover",
+  "name": "Harumachi Clover",
+  "type": "能力",
+  "party": false,
+  "move": "采四叶草",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "vibro",
+  "name": "Vibro",
+  "type": "能力",
+  "party": false,
+  "move": "指尖震颤",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "snap_stop",
+  "name": "急停",
+  "type": "攻击",
+  "party": false,
+  "move": "急停架笔",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "accelerando",
+  "name": "变速红线",
+  "type": "攻击",
+  "party": false,
+  "move": "踩拍加速",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "off_beat",
+  "name": "错拍",
+  "type": "攻击",
+  "party": false,
+  "move": "假拍后反点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "follow_points",
+  "name": "跟随点",
+  "type": "攻击",
+  "party": false,
+  "move": "依次连点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "double_note",
+  "name": "双连",
+  "type": "攻击",
+  "party": false,
+  "move": "上点下点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "cross_screen",
+  "name": "横扫全屏",
+  "type": "攻击",
+  "party": false,
+  "move": "左收右展",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "kiai_time",
+  "name": "Kiai Time",
+  "type": "攻击",
+  "party": false,
+  "move": "强拍高举",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "slider_tick",
+  "name": "滑条点",
+  "type": "攻击",
+  "party": false,
+  "move": "点完拖走",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "pen_lift",
+  "name": "抬笔",
+  "type": "技能",
+  "party": false,
+  "move": "笔尖提离板面",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "grip_tape",
+  "name": "防滑贴",
+  "type": "技能",
+  "party": false,
+  "move": "绕好防滑贴",
+  "light": "握紧后把连击护住",
+  "hit": false
+ },
+ {
+  "id": "count_in",
+  "name": "预备拍",
+  "type": "技能",
+  "party": false,
+  "move": "三二一落拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "tempo_brake",
+  "name": "降速",
+  "type": "技能",
+  "party": false,
+  "move": "踩下减速踏板",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "hit_window",
+  "name": "判定窗口",
+  "type": "技能",
+  "party": false,
+  "move": "两指拉开窗口",
+  "light": "拉开窗口留下一张",
+  "hit": false
+ },
+ {
+  "id": "guide_ring",
+  "name": "跟随圈",
+  "type": "技能",
+  "party": false,
+  "move": "绕圈回防",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "new_combo",
+  "name": "New Combo",
+  "type": "技能",
+  "party": false,
+  "move": "重新起数",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "reupload",
+  "name": "重传谱面",
+  "type": "攻击",
+  "party": false,
+  "move": "回收再扬起",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "chord_snap",
+  "name": "多押",
+  "type": "攻击",
+  "party": false,
+  "move": "双指同落",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "slider_tail",
+  "name": "滑条尾",
+  "type": "攻击",
+  "party": false,
+  "move": "尾端回钩",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "sight_read",
+  "name": "读谱",
+  "type": "技能",
+  "party": false,
+  "move": "从左读到右",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "practice_loop",
+  "name": "循环练习",
+  "type": "技能",
+  "party": false,
+  "move": "两轮同一段练习",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "offset_shift",
+  "name": "偏移量校准",
+  "type": "技能",
+  "party": false,
+  "move": "来回微调偏移",
+  "light": "踩拍后校正偏移",
+  "hit": false
+ },
+ {
+  "id": "score_push",
+  "name": "冲榜",
+  "type": "技能",
+  "party": false,
+  "move": "把分数推上去",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "map_editor",
+  "name": "谱面编辑器",
+  "type": "技能",
+  "party": false,
+  "move": "改点后保存",
+  "light": "捡起一页重新修改",
+  "hit": false
+ },
+ {
+  "id": "hit_sound",
+  "name": "打击音效",
+  "type": "能力",
+  "party": false,
+  "move": "听音确认两次落点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "muscle_memory",
+  "name": "肌肉记忆",
+  "type": "能力",
+  "party": false,
+  "move": "熟练地复打一遍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "new_beginnings",
+  "name": "new beginnings",
+  "type": "技能",
+  "party": false,
+  "move": "迎接第一束光",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "circles",
+  "name": "circles!",
+  "type": "攻击",
+  "party": false,
+  "move": "画圆收尾",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "kyu_kurarin",
+  "name": "Kyu-kurarin",
+  "type": "技能",
+  "party": false,
+  "move": "晕了一下扶额",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "quaver",
+  "name": "quaver",
+  "type": "技能",
+  "party": false,
+  "move": "八分音符轻点",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "padoru",
+  "name": "PADORU / PADORU",
+  "type": "技能",
+  "party": false,
+  "move": "三份礼物跳着送",
+  "light": "捧着一份礼物递出",
+  "hit": false
+ },
+ {
+  "id": "tear_rain",
+  "name": "Tear Rain",
+  "type": "技能",
+  "party": false,
+  "move": "伸手接雨举笔挡住",
+  "light": "挡住雨再放走一张",
+  "hit": false
+ },
+ {
+  "id": "tower_of_heaven",
+  "name": "Tower Of Heaven",
+  "type": "技能",
+  "party": false,
+  "move": "逐层筑起高塔",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ange_du_blanc_pur",
+  "name": "Ange du Blanc Pur",
+  "type": "技能",
+  "party": false,
+  "move": "张开双臂再合拢",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "down",
+  "name": "down",
+  "type": "攻击",
+  "party": false,
+  "move": "两次下压",
+  "light": "踩重拍再下压",
+  "hit": false
+ },
+ {
+  "id": "a_fool_moon_night",
+  "name": "A FOOL MOON NIGHT",
+  "type": "攻击",
+  "party": false,
+  "move": "引笔绕月",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "cant_defeat_airman",
+  "name": "Can't Defeat Airman",
+  "type": "攻击",
+  "party": false,
+  "move": "迎风再推",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "lionheart",
+  "name": "Lionheart",
+  "type": "攻击",
+  "party": false,
+  "move": "抵住后踏前",
+  "light": "踏前后回身护住",
+  "hit": false
+ },
+ {
+  "id": "first_storm",
+  "name": "First Storm",
+  "type": "攻击",
+  "party": false,
+  "move": "风起急转",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "kyouran_hey_kids",
+  "name": "Kyouran Hey Kids!!",
+  "type": "攻击",
+  "party": false,
+  "move": "踢步切拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "no_title",
+  "name": "No title",
+  "type": "技能",
+  "party": false,
+  "move": "翻开空白卡",
+  "light": "翻开最上面的一张",
+  "hit": false
+ },
+ {
+  "id": "mou_ii_kai",
+  "name": "Mou Ii kai?",
+  "type": "技能",
+  "party": false,
+  "move": "侧耳等待回答",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "heat_abnormal",
+  "name": "Heat abnormal",
+  "type": "技能",
+  "party": false,
+  "move": "摸额头再扇风",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "everything_will_freeze",
+  "name": "Everything will freeze",
+  "type": "技能",
+  "party": false,
+  "move": "摊开手停住半拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "true_dj_mag",
+  "name": "true DJ MAG",
+  "type": "技能",
+  "party": false,
+  "move": "扶耳切碟",
+  "light": "扶耳挑出一张唱片",
+  "hit": false
+ },
+ {
+  "id": "genryuu_kaiko",
+  "name": "Genryuu Kaiko",
+  "type": "技能",
+  "party": false,
+  "move": "从最底下捡回",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "rule_cut",
+  "name": "RuLe (Cut Ver.)",
+  "type": "技能",
+  "party": false,
+  "move": "划线剪下",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "uta",
+  "name": "Uta",
+  "type": "攻击",
+  "party": false,
+  "move": "抚胸延音",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "ascension_to_heaven",
+  "name": "Ascension to Heaven",
+  "type": "攻击",
+  "party": false,
+  "move": "踮脚升空",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "bassdrop_freaks",
+  "name": "Bassdrop Freaks",
+  "type": "攻击",
+  "party": false,
+  "move": "跃起砸落",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "gumbarlzo",
+  "name": "Gumbarlzo!",
+  "type": "攻击",
+  "party": false,
+  "move": "蹦跳点按",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "mmmmmmm",
+  "name": "Mmmmmmm",
+  "type": "攻击",
+  "party": false,
+  "move": "两指碎拍",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "image_material",
+  "name": "IMAGE -MATERIAL-",
+  "type": "攻击",
+  "party": false,
+  "move": "走四个角",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "sound_chimera",
+  "name": "Sound Chimera",
+  "type": "能力",
+  "party": false,
+  "move": "横着写出八字",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "capriccio_in_blue",
+  "name": "A Capriccio in Blue",
+  "type": "技能",
+  "party": false,
+  "move": "轻盈的双声部",
+  "light": "先作防守再踏前",
+  "hit": false
+ },
+ {
+  "id": "through_the_fire_and_flames",
+  "name": "Through the Fire and Flames",
+  "type": "攻击",
+  "party": false,
+  "move": "火线起落",
+  "light": "",
+  "hit": false
+ },
+ {
+  "id": "operation_zenithfall",
+  "name": "Operation: Zenithfall",
+  "type": "攻击",
+  "party": false,
+  "move": "从顶点追落",
+  "light": "",
+  "hit": true
+ },
+ {
+  "id": "yuuaku_no_inori",
+  "name": "Yuuaku no Inori",
+  "type": "能力",
+  "party": false,
+  "move": "屈膝祈愿",
+  "light": "从低处拾回一页",
+  "hit": false
+ }
+]

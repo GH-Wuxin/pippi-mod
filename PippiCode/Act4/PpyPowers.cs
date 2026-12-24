@@ -124,7 +124,7 @@ public sealed class PpyLifePower : PpyPhasePower
     {
         private static void Postfix(Creature target, decimal amount, ref decimal __result)
         {
-            if (target.Monster is Ppy { Whitecar: true }) __result = amount;
+            if (target.Monster is Ppy { Whitecar: true } or Ppy { LightBoss: true, Phase: 3 }) __result = amount;
         }
     }
 
@@ -302,10 +302,96 @@ public sealed class PpyBanPower : PpyPhasePower
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
 }
 
+public sealed class PpyReadingPower : PpyPhasePower
+{
+    protected override string IconFile => "timing";
+    private HashSet<Player> _played = [];
+
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        _played = [];
+        return Task.CompletedTask;
+    }
+
+    private static void Refresh(Player player)
+    {
+        if (player.PlayerCombatState is { } state)
+            foreach (var card in state.Hand.Cards.ToArray()) card.InvokeEnergyCostChanged();
+    }
+
+    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+        IReadOnlyList<Creature> participants, ICombatState combatState)
+    {
+        if (side == CombatSide.Player)
+            foreach (var target in participants)
+                if (target.Player is { } player && _played.Remove(player)) Refresh(player);
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        if (CombatState.CurrentSide == CombatSide.Player && _played.Add(play.Player))
+        {
+            Flash();
+            Refresh(play.Player);
+        }
+        return Task.CompletedTask;
+    }
+
+    public override bool TryModifyEnergyCostInCombatLate(CardModel card, decimal originalCost, out decimal modifiedCost)
+    {
+        modifiedCost = card.IsMutable && _played.Contains(card.Owner) && originalCost >= 0 && !card.EnergyCost.CostsX
+            ? originalCost + 1 : originalCost;
+        return modifiedCost != originalCost;
+    }
+
+    public override Task AfterRemoved(Creature oldOwner)
+    {
+        var players = _played;
+        _played = [];
+        foreach (var player in players) Refresh(player);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class PpyDeveloperPower : PpyPhasePower
+{
+    protected override string IconFile => "rank";
+    private Dictionary<Player, int> _turns = [];
+
+    public override Task AfterApplied(Creature? applier, CardModel? cardSource)
+    {
+        _turns = [];
+        return Task.CompletedTask;
+    }
+
+    private bool Locked(Player player) => _turns.TryGetValue(player, out int n) && n % 2 == 0;
+    protected override string SmartDescriptionLocKey =>
+        IsMutable && Owner.CombatState is { } combat && LocalContext.GetMe(combat.RunState) is { } me && Locked(me)
+            ? Id.Entry + ".locked" : base.SmartDescriptionLocKey;
+
+    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+        IReadOnlyList<Creature> participants, ICombatState combatState)
+    {
+        if (side != CombatSide.Player) return Task.CompletedTask;
+        foreach (var target in participants)
+        {
+            if (target.Player is not { } player) continue;
+            _turns[player] = _turns.GetValueOrDefault(player) + 1;
+            if (Locked(player)) PpyPresentation.Send((Ppy)Owner.Monster!, target, "weaken");
+        }
+        InvokeDisplayAmountChanged();
+        return Task.CompletedTask;
+    }
+
+    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) =>
+        card.Type != CardType.Attack || !card.IsMutable || !Locked(card.Owner);
+}
+
 public sealed class PpySpinnerPower : PpyPhasePower
 {
     protected override string IconFile => "spin";
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0), new DynamicVar("Laps", 0), new DynamicVar("PerLap", 20), new DynamicVar("Heal", 0)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Left", 0)];
     private Ppy? Boss => IsMutable ? Owner?.Monster as Ppy : null;
     public override int DisplayAmount => Boss?.SpinLeft ?? 0;
     protected override string SmartDescriptionLocKey
@@ -313,17 +399,12 @@ public sealed class PpySpinnerPower : PpyPhasePower
         get
         {
             if (Boss is not { IsSpinning:true } boss) return Id.Entry + ".description";
+            if (boss.LightBoss) return Id.Entry + ".smartDescription.light";
             DynamicVars["Left"].BaseValue = boss.SpinLeft;
-            if (boss.LightBoss)
-            {
-                DynamicVars["Laps"].BaseValue = boss.SpinCircles;
-                DynamicVars["PerLap"].BaseValue = boss.HealPerLap;
-                DynamicVars["Heal"].BaseValue = boss.SpinHeal;
-                return Id.Entry + ".smartDescription.light";
-            }
             return boss.SpinCircles >= 3 ? Id.Entry + ".attack" : base.SmartDescriptionLocKey;
         }
     }
+    internal void CompleteLap() => Flash();
     internal void Refresh() => InvokeDisplayAmountChanged();
 }
 

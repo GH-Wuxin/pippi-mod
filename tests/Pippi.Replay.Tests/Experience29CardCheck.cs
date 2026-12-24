@@ -46,11 +46,11 @@ public static partial class ReplayCheck
                     await ManualBalance(await Add<Circles>());
                     var love = await Add<MyLove>();
                     var finish = await Add<OperationZenithfall>(upgrade:true);
-                    await Face29(love, Which("6 Block", "6点格挡"), "02 My Love anticipates switch three");
+                    await Face29(love, Which("9 Block", "9点格挡"), "02 My Love anticipates switch three");
                     await Face29(finish, Which("9 damage 5 times", "9点伤害5次"), "02 Zenithfall+ anticipates switch three");
                     int block = Owner.Block;
                     await ManualBalance(love);
-                    Check("02 My Love after three changes plus song Block", Owner.Block - block, 3 + 3 + 1);
+                    Check("02 My Love after three changes plus song Block", Owner.Block - block, 3 + 6 + 1);
                     await Face29(finish, Which("9 damage 6 times", "9点伤害6次"), "02 held Zenithfall+ refreshes");
                     hp = Enemy.CurrentHp;
                     await ManualBalance(finish);
@@ -122,7 +122,7 @@ public static partial class ReplayCheck
                         _ = copy.ShouldGlowGold;
                         seen++;
                     }
-                    Check("04 all Light cards evaluated for hand glow", seen, 157);
+                    Check("04 all Light cards evaluated for hand glow", seen, 159);
                     break;
                 }
                 case "legal":

@@ -115,7 +115,7 @@
   "PIPPI-BIG_NOTE.flavor": "Hit it with both hands at once for extra points.",
   "PIPPI-DRUM_ROLL.title": "Drumroll",
   "PIPPI-DRUM_ROLL.description": "For every 3 Attacks or Skills you play, gain 4 Energy and draw 4 cards.",
-  "PIPPI-DRUM_ROLL.description.light": "Instead of gaining 10 Combo per Attack, gain 10 Combo per hit.",
+  "PIPPI-DRUM_ROLL.description.light": "Instead of gaining 15 Combo per Attack, gain 15 Combo per hit.",
   "PIPPI-DRUM_ROLL.flavor": "The yellow bar's still going. Keep drumming.",
   "PIPPI-KIAI.title": "Kiai",
   "PIPPI-KIAI.description": "Upon pickup, lose 8 Max HP. At the start of turn 2 each combat, gain 2 Energy. Attacks you play that turn deal 50% more damage.",

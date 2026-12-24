@@ -6,7 +6,6 @@ const Style = Profiles.Style
 const Cue = Profiles.Cue
 const STAND := [&"bend_knees", 0.0, -4.0, 5.0, -1.0]
 const RISE := [&"lower_hands", 0.0, -2.0, 2.0, 0.0]
-const AUTO_EXIT := [[&"offer", 0, -48, 2, -6], [&"gather", 0, -29, 2, -4], [&"brace_open", 0, -11, 1, -1]]
 const REST_FRAMES := {&"cast": 78.0, &"block": 66.0, &"guard": 66.0, &"tap": 58.0, &"arc": 58.0,
 	&"hop": 58.0, &"hurt": 52.0, &"power": 94.0}
 
@@ -23,21 +22,19 @@ var _holding := false
 var _duration := 0.0
 var _time := 0.0
 var _finish_at := -1.0
-var _auto_exit := false
 var _pulses: Array[float] = []
 
-func start(style: int, incoming: Array[Array], position: Vector2, angle: float, auto_return := false) -> void:
+func start(style: int, incoming: Array[Array], position: Vector2, angle: float) -> void:
 	kind = style
 	var profile: Array = Profiles.PROFILES[style]
 	_keys = [[&"idle", 0.0, position.x, position.y, angle]]
-	_keys.append_array(Profiles.AUTO_RETURN if auto_return else profile[3])
+	_keys.append_array(profile[3])
 	_incoming = incoming.duplicate(true)
 	_keep_pen = not bool(profile[1])
-	_holding = bool(profile[2]) and not auto_return
-	_duration = 0.42 if auto_return else Profiles.skill_duration(style)
+	_holding = bool(profile[2])
+	_duration = Profiles.skill_duration(style)
 	_time = 0.0
-	_finish_at = _duration if auto_return else -1.0
-	_auto_exit = false
+	_finish_at = -1.0
 	_pulses.clear()
 	advance(0.0)
 
@@ -52,14 +49,10 @@ func finish() -> void:
 	if _finish_at < 0.0:
 		_finish_at = maxf(_time, _duration)
 
-func return_from_auto() -> void:
-	_auto_exit = true
-	finish()
-
 func advance(delta: float) -> bool:
 	_time += delta
 	var settle := 0.36
-	if _auto_exit or _keys[-1][0] == &"seat":
+	if _keys[-1][0] == &"seat":
 		settle = 0.47
 	elif _keys[-1][0] == &"power" and float(_keys[-1][1]) > 33.0:
 		settle = 0.45
@@ -68,9 +61,7 @@ func advance(delta: float) -> bool:
 		return false
 	if back > 0.0:
 		var recovery := [_keys[-1]]
-		if _auto_exit:
-			recovery.append_array(AUTO_EXIT)
-		elif _keys[-1][0] == &"seat":
+		if _keys[-1][0] == &"seat":
 			recovery.append(STAND)
 			recovery.append(RISE)
 		else:

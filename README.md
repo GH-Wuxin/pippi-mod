@@ -6,10 +6,12 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[在创意工坊订阅 1.3.2.1](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.4.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
 > 两种模式的角色强度均较高。**Pippi Light（默认）强度参考蕾忍。普通模式无对标，极度超模，不保证游戏平衡性及正常的游戏体验。** 在模组设置中关闭 Pippi Light 即可切换到普通模式，联机时以房主设置为准。
+
+**1.4.0**　重做了 pippi 的战斗动作，新增「马拉松」和「跑道」。Light 模式提高了 Combo 收益，调整了部分卡牌，重做了 ppy 的第二至第四阶段。查看[详细更新日志](docs/CHANGELOG-1.4.0.md)。
 
 **1.3.2.1**　修复ppy和Chirou的多人适配bug
 
@@ -25,7 +27,7 @@
 
 ## 安装
 
-模组 **1.3.2.1 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.4.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
 - **手动安装**　[GitHub Releases](https://github.com/GH-Wuxin/pippi-mod/releases) 中如有对应版本的 `Pippi-版本号.zip`，将其中的 `Pippi` 文件夹解压到游戏的 `mods` 目录。也可以按[构建说明](docs/BUILD.md)自行编译。
@@ -34,7 +36,7 @@
 
 ## 这一局怎么打
 
-pippi 有 **157 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **49 张谱面牌**中的任意一张就会播放对应曲目。连续打出不同谱面会切歌；同一首会接着播放。沿途还有 **51 件遗物**和 **16 个新事件**。
+pippi 有 **159 张角色卡牌**，其中 **7 张仅在联机时出现**。打出 **49 张谱面牌**中的任意一张就会播放对应曲目。连续打出不同谱面会切歌；同一首会接着播放。沿途还有 **51 件遗物**和 **16 个新事件**。
 
 - **BPM** 在 Light 中用于支付谱面和技能效果。在普通模式，打出技能牌获得 10 BPM。能量不足时，超过 150 的部分每 50 BPM 可抵 1 点能量。
 - **Combo** 随攻击累积。普通模式每次命中获得 20 Combo，每累计获得 100 Combo 抽一张牌。部分牌可以花 Combo。首次达到 **1000 Combo** 解锁 **FC**。

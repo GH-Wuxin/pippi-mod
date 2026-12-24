@@ -4,7 +4,6 @@ const BrushLayer := preload("res://Pippi/scenes/vfx/pippi_deck_particles.gd")
 const Accents := preload("res://Pippi/scenes/vfx/pippi_skill_accents.gd")
 const DeckArt := preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
 const Poses = preload("res://Pippi/scenes/creature_visuals/pippi_skill_poses.gd")
-const Machine = preload("res://Pippi/scenes/vfx/pippi_auto_machine.gd")
 const Pigment = preload("res://Pippi/scenes/vfx/pippi_pigment.gd")
 const Painting = preload("res://Pippi/scenes/vfx/pippi_skill_painting.gd")
 const Instruments = preload("res://Pippi/scenes/vfx/pippi_tempo_instruments.gd")
@@ -46,7 +45,6 @@ var _body: Node2D
 var _beats: Array[Array] = []
 var _cue_times := PackedFloat32Array()
 var _first_cues := PackedFloat32Array()
-var _machine: Machine
 var _last_visual := 0.0
 var _windowed := false
 var _windup := 0.55
@@ -101,12 +99,6 @@ func begin(kind: int, body: Node2D, actor_at: Vector2, bpm := 120) -> void:
 		var keys: PackedVector2Array = body.hand_speed_pads()
 		if keys.size() == 2:
 			_instrument = to_local(keys[0])
-	if style == Style.AUTO:
-		_machine = Machine.new()
-		_machine.name = &"AutoDealer"
-		var sole := to_local(_body.pedal_anchor())
-		_machine.position = sole - Vector2(Machine.PEDAL_X, Machine.REST_SURFACE + Machine.PEDAL_TRAVEL)
-		add_child(_machine)
 	queue_redraw()
 
 func accent(kind: int, cue: int, at: Vector2) -> void:
@@ -131,9 +123,6 @@ func pulse(cue: int, point: Vector2, has_point: bool, variant: int) -> void:
 		return
 	last_cue = cue
 	cue_counts[cue] += 1
-	if cue == Cue.QUEUE and is_instance_valid(_machine):
-		_machine.dispense()
-		return
 	var origin := to_local(point) if has_point else _caster
 	# A burst keeps its order even when the game settles several effects on the same frame.
 	var spacing := 0.031 if style == Style.MY_LOVE and cue == Cue.GUARD else float(PULSE_SPACING[cue])
@@ -151,8 +140,6 @@ func finish() -> void:
 	if finished_at >= 0.0:
 		return
 	finished_at = age
-	if is_instance_valid(_machine):
-		_machine.stop()
 
 func _process(delta: float) -> void:
 	if finished_at < 0.0:
@@ -163,9 +150,6 @@ func _process(delta: float) -> void:
 	if not is_accent and not is_instance_valid(_body):
 		queue_free()
 		return
-	if is_instance_valid(_machine):
-		var sole: Vector2 = _body.pedal_sole()
-		_machine.advance(age, _machine.to_local(sole) if sole.is_finite() else Vector2.INF)
 	if not is_accent:
 		if style in [Style.DEFEND, Style.PEN_DEFENSE]:
 			var tip: Vector2 = _body.guard_tip(style)
@@ -194,8 +178,6 @@ func _process(delta: float) -> void:
 		var end := maxf(_windup + 0.46, maxf(finished_at + 0.38, _last_visual + 0.06))
 		if is_accent:
 			end = _last_visual + 0.10
-		if is_instance_valid(_machine):
-			end = maxf(end, float(_machine.get("stopped_at")) + 0.86)
 		var painting := _front_paint.is_processing() or (is_instance_valid(_back_paint) and _back_paint.is_processing())
 		if age >= end and not painting:
 			queue_free()

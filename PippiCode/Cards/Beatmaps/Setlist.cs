@@ -6,7 +6,10 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models.Powers;
 using Pippi.PippiCode.Character;
+using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Cards;
 
@@ -26,18 +29,20 @@ public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, Ta
         if (this is RuleCut) AddKeyword(CardKeyword.Retain);
     }
     public override TargetType TargetType =>
-        !Light && this is (AscensionToHeaven or ThroughTheFireAndFlames)
-            ? TargetType.AllEnemies : base.TargetType;
+        this is ThroughTheFireAndFlames ? (Light ? TargetType.RandomEnemy : TargetType.AllEnemies) :
+        !Light && this is AscensionToHeaven ? TargetType.AllEnemies : base.TargetType;
     public override bool GainsBlock =>
         this is TearRain or TowerOfHeaven or AngeDuBlancPur or Lionheart ||
         (Light && this is (Quaver or EverythingWillFreeze));
     protected override bool IsPlayable => CombatState is null || this switch
     {
         Quaver => ChartRules.CanPay(Owner, Light ? 20 : DynamicVars["Bpm"].IntValue),
-        Down when Light => ChartRules.CanPay(Owner, 30),
-        BassdropFreaks when Light => ChartRules.CanPay(Owner, 40),
+        TearRain when Light => ChartRules.CanPay(Owner, 30),
+        Down when Light => CurrentCombo >= 45,
+        BassdropFreaks when Light => CurrentCombo >= 50,
         Lionheart => !Light || CurrentCombo >= 30,
-        MouIiKai => CurrentCombo >= (Light ? 80 : 50),
+        CapriccioInBlue blue when Light => ChartRules.CanPay(Owner, blue.TotalBpmCost),
+        MouIiKai => Light ? ChartRules.CanPay(Owner, 35) : CurrentCombo >= 50,
         _ => true
     };
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) => card != this || IsPlayable;
@@ -170,6 +175,11 @@ public sealed class SoundChimera() : SetlistCard(2, CardType.Power, CardRarity.U
 
 public sealed class CapriccioInBlue() : SetlistCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
+    internal int TotalBpmCost => DynamicVars["Payments"].IntValue * DynamicVars["Bpm"].IntValue;
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => Light
+        ? [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<DexterityPower>()]
+        : base.ExtraHoverTips;
+
     internal CardModel? Encore { get; set; }
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int count) =>
         Encore == card ? count + 1 : count;

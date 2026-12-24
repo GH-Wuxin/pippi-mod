@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
@@ -18,6 +18,7 @@ using Pippi.PippiCode.Act4;
 using Pippi.PippiCode.Ancients;
 using Pippi.PippiCode.Cards;
 using Pippi.PippiCode.Monsters;
+using Pippi.PippiCode.Powers;
 
 public static partial class ReplayCheck
 {
@@ -136,38 +137,50 @@ public static partial class ReplayCheck
             await Turn("WARMUP");await Turn("CALIBRATE");
             Check("calibrate block",boss.Block,Guard(30));
             await Hurt(dealer,100000);
-            await Turn("RISE");await Turn("TIMING_OPEN");await Turn("TIMING_STREAM");
-            await Turn("REPLAY");await Turn("TIMING_HEAVY");await Turn("TIMING_STATUS");
-            Check("status block",boss.Block,Guard(28));
+            await Turn("RISE");
+            Check("Reading present",boss.HasPower<PpyReadingPower>()?1:0,1);
+            var firstCard=combat.CreateCard<DefendPippi>(run.Players[0]);
+            var lastCard=combat.CreateCard<DefendPippi>(run.Players.Last());
+            await CardPileCmd.AddGeneratedCardToCombat(firstCard,PileType.Hand,run.Players[0]);
+            await CardPileCmd.AddGeneratedCardToCombat(lastCard,PileType.Hand,run.Players.Last());
+            await barrier("reading");
+            if(me==run.Players[0])
+                manager.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(firstCard,null));
+            await WaitFor(()=>firstCard.Pile?.Type==PileType.Discard,"first seat plays");
+            Check("Reading raises first seat's cost",firstCard.EnergyCost.GetWithModifiers(CostModifiers.All),2);
+            Check("Reading leaves last seat alone",lastCard.EnergyCost.GetWithModifiers(CostModifiers.All),1);
+            await Turn("TIMING_STREAM");await Turn("TIMING_HEAVY");await Turn("ENERGY_DOWN");
+            Check("slow beat block",boss.Block,Guard(40));
             await Hurt(dealer,100000);
             await Turn("RISE");
             Check("spinner max HP",boss.MaxHp,Hp(500));
-            await Turn("SPIN_OPEN");
-            int lap=Hp(50);
-            await Hurt(dealer,lap-1);
-            Check("partial lap",boss.GetPower<PpySpinnerPower>()!.DisplayAmount,1);
-            await Hurt(run.Players.Last().Creature,1);
-            Check("last seat completes first lap",boss.GetPower<PpySpinnerPower>()!.DisplayAmount,lap);
+            Check("no numeric hint",boss.GetPower<PpySpinnerPower>()!.DisplayAmount,0);
             await Turn("SPIN_ACCELERATE");
-            int remaining=4*lap;
-            foreach(var p in run.Players)
+            for(int i=0;i<9;i++)await Hurt(run.Players[i%seats].Creature,1);
+            string[] Effects(Player p)=>p.Creature.Powers.Select(power=>power.Id.Entry+"="+power.DisplayAmount).ToArray();
+            var counts=run.Players.Select(Effects).ToArray();
+            await Hurt(run.Players.Last().Creature,1);
+            for(int i=0;i<seats;i++)
             {
-                int part=p==run.Players.Last()?remaining:4*lap/seats;
-                await Hurt(p.Creature,part);
-                remaining-=part;
+                var after=Effects(run.Players[i]);
+                ReportLine($"SPIN {i} [{string.Join(",",counts[i])}] -> [{string.Join(",",after)}]");
+                var changed=counts[i].Except(after).ToArray();
+                Check("shared lap removes or resets one effect per player "+i,changed.Length,1);
+                if(changed.Any(s=>s.StartsWith("PIPPI-BPM_POWER=")))
+                    Check("BPM meter survives",run.Players[i].Creature.GetPowerAmount<BpmPower>(),120);
+                if(changed.Any(s=>s.StartsWith("PIPPI-COMBO_POWER=")))
+                    Check("Combo meter survives",run.Players[i].Creature.GetPower<ComboPower>()?.DisplayAmount??-1,0);
             }
-            var spinner=boss.GetPower<PpySpinnerPower>()!;
-            var text=spinner.HoverTips.OfType<HoverTip>().First().Description;
-            ReportLine("SPINNER "+text);
-            Check("live heal preview",text.Contains(Hp(100).ToString()) && text.Contains(Hp(20).ToString())?1:0,1);
-            int before=boss.CurrentHp;
-            Check("shared five laps",boss.MaxHp-before,5*lap);
-            await Turn("SPIN_FINISH");
-            Check("one shared five-lap heal",boss.CurrentHp-before,Hp(100));
+            await Turn("SPIN_WILD");await Turn("SPIN_HEAVY");
             await Hurt(dealer,100000);
-            await Turn("RISE");await Turn("RANK_OPEN");await Turn("RANK_STREAM");
-            await Turn("RANK_HEAVY");await Turn("RANK_SHIELD");
-            Check("rank shield",boss.Block,Guard(38));
+            await Turn("RISE");await Turn("DEV_STREAM");
+            await Hurt(dealer,Hp(200));
+            int before=boss.CurrentHp;
+            await Turn("DEV_RECOVER");
+            Check("single shared heal",boss.CurrentHp-before,(int)Math.Ceiling(boss.MaxHp*.15m));
+            Check("Artifact scales once",boss.GetPowerAmount<ArtifactPower>(),6*seats);
+            Check("Ritual stays at one",boss.GetPowerAmount<RitualPower>(),1);
+            await Turn("DEV_HEAVY");
         }
         await barrier("passed");
     }

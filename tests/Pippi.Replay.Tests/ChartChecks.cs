@@ -18,7 +18,7 @@ public static partial class ReplayCheck
         {
             await WaitFor(() => State.Phase == PlayerTurnPhase.Play, "setlist turn");
             var all=ModelDb.All.OfType<PippiCard>().OrderBy(c=>c.Id.Entry).ToArray();
-            Check("registered cards",all.Length,157);
+            Check("registered cards",all.Length,159);
             Check("beatmaps",all.OfType<BeatmapCard>().Count(),49);
             Check("new songs",all.OfType<SetlistCard>().Count(),32);
             Check("starting deck",player.Deck.Cards.OfType<PippiCard>().Count(),12);
@@ -36,15 +36,15 @@ public static partial class ReplayCheck
             }
             if (light)
             {
-                foreach(var (rank,count,music) in new[]{(CardRarity.Common,43,15),(CardRarity.Uncommon,63,17),(CardRarity.Rare,43,15)})
+                foreach(var (rank,count,music) in new[]{(CardRarity.Common,43,15),(CardRarity.Uncommon,65,17),(CardRarity.Rare,43,15)})
                 {
                     Check("Count "+rank,all.Count(c=>c.Rarity==rank),count);
                     Check("Songs "+rank,all.OfType<BeatmapCard>().Count(c=>c.Rarity==rank),music);
                 }
-                Check("single reward cards", all.Count(c=>c is not PartyCard && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare),142);
-                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),53);
-                Check("skills",all.Count(c=>c.Type==CardType.Skill),70);
-                Check("powers",all.Count(c=>c.Type==CardType.Power),34);
+                Check("single reward cards", all.Count(c=>c is not PartyCard && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare),144);
+                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),52);
+                Check("skills",all.Count(c=>c.Type==CardType.Skill),72);
+                Check("powers",all.Count(c=>c.Type==CardType.Power),35);
             }
             if (suite.EndsWith("forms"))
             {
@@ -72,8 +72,8 @@ public static partial class ReplayCheck
                         var text=mutable.GetDescriptionForPile(PileType.Deck,Enemy);
                         Check("text "+source.Id+" "+i,string.IsNullOrWhiteSpace(text) || text.Contains('{') || text.Contains(".lightDescription") || text.Contains("攻技攻") || text.Contains("MISSING") ? 0:1,1);
                         string cost = mutable.EnergyCost.CostsX ? "X" : mutable.EnergyCost.GetWithModifiers(CostModifiers.Local).ToString();
-                        Check("X cost only for normal Stream Attack " + source.Id + " " + i, mutable.EnergyCost.CostsX ? 1 : 0,
-                            !light && source is StreamAttack ? 1 : 0);
+                        Check("X cost for " + source.Id + " " + i, mutable.EnergyCost.CostsX ? 1 : 0,
+                            source is Marathon or LongStreamPractice || !light && source is StreamAttack ? 1 : 0);
                         ReportLine($"CARD {source.GetType().Name} {i} {cost} {mutable.Type} {mutable.Rarity} {mutable.Title} {text.Replace('\n',' ')}");
                     }
                     if (source is BeatmapCard)
@@ -97,6 +97,16 @@ public static partial class ReplayCheck
             await PowerCmd.Remove<DexterityPower>(Owner);
             await PowerCmd.Remove<FrailPower>(Owner);
             await PowerCmd.Remove<WeakPower>(Owner);
+            if (suite.Contains("-charts-140-"))
+            {
+                await Verify140(suite, light);
+                return;
+            }
+            if (suite.Contains("-charts-performer-"))
+            {
+                await VerifyPerformer(suite, light, all);
+                return;
+            }
             if (suite.Contains("-charts-motion-"))
             {
                 await VerifyCardMotion(suite, light);
@@ -367,7 +377,7 @@ public static partial class ReplayCheck
                 Check("two attack plays",Plays(strike),2);
                 Check("attack damage",hp-Combat.HittableEnemies.Sum(x=>x.CurrentHp),12);
                 Check("returns to top",PileType.Draw.GetPile(player).Cards[0]==strike?1:0,1);
-                Check("once per physical return",Owner.Block-shield,5);
+                Check("Memory redirect grants no Block",Owner.Block-shield,0);
                 var marked=await Add<NewBeginnings>(PileType.Exhaust);
                 foreach(var x in PileType.Exhaust.GetPile(player).Cards.Where(x=>x!=marked).ToArray())
                     await CardPileCmd.Add(x,PileType.Discard);

@@ -74,7 +74,12 @@ public static partial class ReplayCheck
         if(timing.DisplayAmount==0)await timing.AfterPlayerTurnStartLate(ctx,player);
         Check("number chosen",timing.DisplayAmount>0?1:0,1);
         Read(timing,timing.DisplayAmount==1&&!white?"现在打出":"第"+timing.DisplayAmount+"张牌","20%");
-        if(light && !white)Read(await Ensure<PpySpinnerPower>(boss),"10%","回复20点");
+        if(light && !white)
+        {
+            Read(await Ensure<PpySpinnerPower>(boss),"受到伤害","随机一个效果");
+            Read(await Ensure<PpyReadingPower>(boss),"第一张牌","增加1点");
+            Read(await Ensure<PpyDeveloperPower>(boss),"每两个回合","无法打出攻击牌");
+        }
         else Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");
         Read(await Ensure<PpySpinBonusPower>(boss),"50%");
         Read(await Ensure<PpyRankingPower>(boss),"累计伤害最高","增加1点");

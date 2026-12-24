@@ -33,6 +33,7 @@ internal static class PippiCardMotion
     {
         Circles or Uta or KyouranHeyKids => SignatureAttack.Strike,
         Lionheart or CantDefeatAirman or Gumbarlzo => SignatureAttack.Jump,
+        ThroughTheFireAndFlames when card.Light => SignatureAttack.None,
         Down or ImageMaterial or AscensionToHeaven or ThroughTheFireAndFlames => SignatureAttack.Rapid,
         BassdropFreaks or FirstStorm => SignatureAttack.FullScreenJump,
         OperationZenithfall or Mmmmmmm or AFoolMoonNight => SignatureAttack.FingerSwitch,
@@ -60,7 +61,7 @@ internal static class PippiCardMotion
         Opener => SignatureAttack.Opener,
         EndingSpike => SignatureAttack.EndingSpike,
         FarmPp => SignatureAttack.FarmPp,
-        ComboX2 => SignatureAttack.ComboX2,
+        ComboX2 when !card.Light => SignatureAttack.ComboX2,
         FingerSwitch => SignatureAttack.FingerSwitch,
         Fingerlock => SignatureAttack.Fingerlock,
         AimLock => SignatureAttack.AimLock,
