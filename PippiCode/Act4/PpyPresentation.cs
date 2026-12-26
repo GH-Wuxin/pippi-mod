@@ -3,6 +3,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
@@ -45,7 +46,7 @@ internal static class PpyPresentation
         var stage = scene.Instantiate<Node2D>();
         BindScoreAudio(stage);
         actor.AddChild(stage);
-        stage.Call("setup", sprite, ppy.Phase, Low(ppy));
+        stage.Call("setup", sprite, ppy.Phase, Low(ppy), ppy.LightBoss);
         FollowPileScreens(actor);
         return stage;
     }
@@ -118,6 +119,45 @@ internal static class PpyPresentation
     {
         if (target.GetCreatureNode() is { } node && Stage(ppy) is { } stage)
             stage.Call("send", effect, stage.ToLocal(node.VfxSpawnPosition), index);
+    }
+
+    internal static void Read(Ppy ppy, Player player)
+    {
+        if (Stage(ppy) is not { } stage || !LocalContext.IsMe(player) || player.PlayerCombatState == null) return;
+        stage.Call("cue", "read", 0);
+        int i = 0;
+        foreach (var card in player.PlayerCombatState.Hand.Cards)
+        {
+            if (card.EnergyCost.CostsX || card.EnergyCost.GetWithModifiers(CostModifiers.All) < 1 ||
+                NCard.FindOnTable(card, PileType.Hand)?.GetNodeOrNull<Control>("%EnergyLabel") is not { } cost)
+                continue;
+            var mark = new Sprite2D { Texture = GD.Load<Texture2D>(PippiFourthAct.Images + "reading.svg"),
+                Position = cost.Size * .5f + new Vector2(34, -10), ZIndex = 4, Scale = Vector2.One * .22f,
+                Modulate = Colors.Transparent };
+            cost.AddChild(mark);
+            var tween = mark.CreateTween();
+            tween.TweenInterval(.025 * i++);
+            tween.TweenProperty(mark, "modulate", Colors.White, .075);
+            tween.Parallel().TweenProperty(mark, "scale", Vector2.One * .64f, .12).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            tween.TweenProperty(mark, "position:y", mark.Position.Y - 42f, .36).SetTrans(Tween.TransitionType.Sine);
+            tween.Parallel().TweenProperty(mark, "modulate:a", 0f, .25).SetDelay(.11);
+            tween.TweenCallback(Callable.From(mark.QueueFree));
+        }
+    }
+
+    internal static void Lift(Ppy ppy, PowerModel power, bool spin)
+    {
+        if (Stage(ppy) is not { } stage || power.Owner.GetCreatureNode() is not { } target) return;
+        var origin = PippiPowerDisplay.Icon(power) is { } icon
+            ? stage.GetGlobalTransformWithCanvas().AffineInverse() * (icon.GetGlobalTransformWithCanvas() * (icon.Size * .5f))
+            : stage.ToLocal(target.VfxSpawnPosition);
+        if (power.Icon is { } texture) stage.Call("lift_effect", texture, origin, spin);
+    }
+
+    internal static void Lock(Ppy ppy, Creature target)
+    {
+        if (target.GetCreatureNode() is { } node && Stage(ppy) is { } stage)
+            stage.Call("lock_attack", stage.ToLocal(node.VfxSpawnPosition));
     }
 
     internal static void ComboDrain(Ppy ppy, Creature player) => Send(ppy, player, "drain");

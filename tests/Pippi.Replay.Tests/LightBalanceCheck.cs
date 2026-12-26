@@ -98,7 +98,8 @@ public static partial class ReplayCheck
             }
             Check("Mode-specific starting BPM",Bpm,light?140:150);
             var tsukinami = ModelDb.Card<Tsukinami>();
-            Check("Tsukinami uses Delete in Light", tsukinami.Keywords.Contains(PippiCard.Delete) ? 1 : 0, light ? 1 : 0);
+            Check("Tsukinami has no Delete", tsukinami.Keywords.Contains(PippiCard.Delete) ? 1 : 0, 0);
+            Check("Tsukinami type", (int)tsukinami.Type, (int)(light ? CardType.Power : CardType.Skill));
             Check("Tsukinami uses Exhaust in normal mode", tsukinami.Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0, light ? 0 : 1);
             await VerifyApproach(light);
             await EmptyHand();

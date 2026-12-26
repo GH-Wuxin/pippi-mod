@@ -77,7 +77,9 @@ func begin(card:StringName,mode:bool,upgraded:bool,at:Vector2,anchor:CanvasItem=
 	first_key=0
 	clock_at_start=0
 	hold=false
-	windup_started=false
+	# Light's fire chart removes HP directly. There is no AttackCommand
+	# to unlock the score. Keep the attack gaze and the pen trail.
+	windup_started=mode and card==&"through_the_fire_and_flames"
 	combo_before=0
 	participants=1
 	cards_in_hand=0

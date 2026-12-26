@@ -193,7 +193,8 @@ internal sealed class PippiSkillDisplay
             return null;
         // Auto draws its tablet in the performer's coordinate space. A queued skill
         // can still update its powers and wear indicators without opening a second stage.
-        if (style == SkillStyle.Auto || AutoActive(body) || PippiCardFolio.HasCardProps(body, play.Card))
+        if (style == SkillStyle.Auto || play.Card is Tsukinami { Light: true } ||
+            AutoActive(body) || PippiCardFolio.HasCardProps(body, play.Card))
             return new PippiSkillDisplay(play, style, body, null);
         return MakeStage(actor.GetVfxContainer(), "begin") is { } stage
             ? new PippiSkillDisplay(play, style, body, stage) : null;
@@ -337,6 +338,21 @@ internal sealed class PippiSkillDisplay
 
     internal static void SetWear(Creature actor, SkillStyle style, int amount, bool reacted = false) =>
         Figure(actor, "set_skill_wear")?.Call("set_skill_wear", (int)style, amount, reacted);
+
+    internal static void SetWrath(Creature actor, bool active)
+    {
+        if (Figure(actor, "set_wrath") is not { } rig) return;
+        rig.Call("set_wrath", active);
+        if (!active) return;
+
+        var cue = GD.Load<AudioStream>(MainFile.ResPath + "/audio/vfx/wrath_enter.wav");
+        if (cue == null) return;
+        var sound = new AudioStreamPlayer { Name = "PippiWrathEntry", Stream = cue,
+            Bus = BeatmapSfxBus.GetOrCreate(), VolumeDb = -3f };
+        rig.AddChild(sound);
+        sound.Finished += sound.QueueFree;
+        sound.Play();
+    }
 
     internal static void SetNoFailNet(Creature actor, bool enabled) =>
         Figure(actor, "set_no_fail_net")?.Call("set_no_fail_net", enabled);

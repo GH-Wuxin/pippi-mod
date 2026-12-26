@@ -63,6 +63,15 @@ public sealed class BlueZenith() : BeatmapCard(0, CardType.Power, CardRarity.Rar
         }
     }
 
+    internal void WithdrawPendingContract()
+    {
+        var original = PippiBalance.OriginalCard(this);
+        if (!ContractClaimed[original]) return;
+        ContractClaimed[original] = false;
+        PpWallet.WithdrawNewZenith(Owner);
+        PippiEconomyClaims.CancelPending(this, "BlueZenithContract");
+    }
+
     protected override Task PlayBeatmap(PlayerChoiceContext context, CardPlay play)
     {
         if (!PippiBalance.FirstResolution(play))

@@ -70,12 +70,14 @@ public static partial class ReplayCheck
             {
                 await ManualBalance(await Add<BurningHeart>());
                 var old = await Add<YomiYori>(PileType.Exhaust);
-                for(int i=0;i<5;i++) await Add<StrikePippi>();
                 int block=Owner.Block, before=Hits(), foes=Combat.HittableEnemies.Count;
-                choices.Count=5;
+                // Normal counts prior exhaust events this turn. Placing an old
+                // card in the pile above did not generate an exhaust event.
+                for(int i=0;i<5;i++) await CardCmd.Exhaust(_context, await Add<StrikePippi>());
+                int requests=choices.Requests;
                 await ManualBalance(await Add<ThroughTheFireAndFlames>());
-                choices.Count=null;
-                Check("Fire counts only the five chosen cards",Hits()-before,6*foes);
+                Check("Fire has no card picker",choices.Requests,requests);
+                Check("Fire counts the five exhaust events",Hits()-before,6*foes);
                 Check("Per-enemy combo",ComboAmount,30+120*foes);
                 Check("Block from five exhausts",Owner.Block-block,25);
                 Check("BPM from five exhausts",Bpm,250);
@@ -83,7 +85,7 @@ public static partial class ReplayCheck
                 await ManualBalance(await Add<Replay>());
                 Check("Replay chooses an exhausted attack",old.Pile==State.Hand?1:0,1);
                 Check("Replay does not play the attack",Plays(old),0);
-                Check("Replay grants block",Owner.Block-block,35);
+                Check("Retrieval is not another exhaust",Owner.Block-block,25);
                 Check("Replay gives only Skill BPM",Bpm,260);
                 await ManualBalance(old);
                 Check("Recovered attack paid from reserve",Bpm,160);

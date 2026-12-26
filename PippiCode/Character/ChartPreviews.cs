@@ -296,7 +296,6 @@ internal sealed partial class ChartRules
         SidetrackedDay => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => c is BeatmapCard),
         SaveMe => WillChangeSong(card) && Hand.Any(c => c != card && !c.ShouldRetainThisTurn),
         KyouranHeyKids => WillChangeSong(card) && CardsToDraw(),
-        Tsukinami => WillChangeSong(card),
         MyLove => _turnChanges > 0 || WillChangeSong(card),
         OperationZenithfall => _turnChanges > 0 || WillChangeSong(card),
         Flow => _previous == CardType.Attack && CardsToDraw(),

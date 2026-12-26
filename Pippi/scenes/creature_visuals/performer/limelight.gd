@@ -193,13 +193,15 @@ func gift_heart(layer:int):
 func burning_pages(layer:int):
 	if layer!=0:return
 	var take:Vector2=a.d.nib
+	var intake:=1.0-smoothstep(-21,-6,dt) if light else 1.0
 	# Pages curl edge-on on arrival. Emitters are capped independent of deck size.
 	for j in 5:
-		var q:=fposmod(.2*j+.61*age+.071*progress,1.0)
+		var q:=fposmod(.2*j+(1.48 if light else .61)*age+.071*progress,1.0)
 		var pos:=v(-75+32*j,-48)
 		var elbow:=v(-55+39*j,-145-18*(j%2))
 		var where:=curve3(pos,elbow,take,q)
-		var visibility:=s*band(q,.0,.15,.76,1)
+		var visibility:=intake*s*band(q,.0,.15,.76,1)
+		if visibility<.01:continue
 		ticket(where,HONEY,-1.01+2.2*q,.81*visibility,1,cos(q*1.28))
 		cord(pos,elbow,take,fade(HONEY,.63*visibility),1.72,maxf(.0,q-.24),q)
 		for m in 3:
@@ -210,9 +212,21 @@ func burning_pages(layer:int):
 			var end:=point+v(dx,-len0)
 			cord(point,point+v(-dx,-len0*.48),end,fade(RED,visibility),5.2)
 			cord(point,point+v(-dx,-len0*.48),end,fade(SUN,visibility),2.42,0,.72)
-	var x:=stroke_time(.33)
 	var dir:Vector2=a.rig.pen_axis
 	var normal:=dir.orthogonal()
+	if light:
+		# The flame tapers as it breaks up. Its root never leaves the nib.
+		var heat:=s*(.65+.35*hit)
+		for j in 7:
+			var q:=fposmod(age*2.9+.371*j,1.0)
+			var drift:=normal*(sin(5.0*j+18.0*age)*15.0*q)
+			var tail:=take+dir*(q*(36.0+29.0*hit))+drift+v(0,-22*q*q)
+			var top:=tail+dir*(15+11*hit)+v(0,-5*q)
+			Silk.streak(a,tail,top,(1.0-q)*7.7,HONEY,heat*(1.0-q))
+			Silk.streak(a,tail,top,(1.0-q)*3.1,SUN,heat*(1.0-q))
+		Silk.wash(a,Silk.SOFT,take,43,36,0,HONEY,s*.81)
+		Silk.glimmer(a,take,IVORY,1.0+hit,s)
+		return
 	for j in 4:
 		var from:=take+normal*(j-1.5)*7
 		var end:=take+dir*(42+21*sin(age*16+2*j))+normal*(j-1.5)*11
@@ -220,7 +234,7 @@ func burning_pages(layer:int):
 		cord(from,bend,end,fade(RED,s*(.66+.26*hit)),7.5)
 		cord(from,bend,end,fade(SUN,s),3.7,.0,.83)
 	bloom(take,43,HONEY,s*.9)
-	radiate(imprint,x,81,16,HONEY,0,-39)
+	radiate(imprint,stroke_time(.33),81,16,HONEY,0,-39)
 
 func limelight(layer:int):
 	match id:

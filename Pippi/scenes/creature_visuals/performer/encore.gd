@@ -83,6 +83,11 @@ func double_chain(layer:int):
 	text_at(mid,"×2",20,SUN,phase*s)
 
 func draw(node,layer:int):
+	if id==&"through_the_fire_and_flames" and light:
+		anchor(node)
+		burning_pages(layer)
+		xf()
+		return
 	if id==&"marathon" or id==&"long_stream_practice" or (id==&"combo_x2" and light):
 		anchor(node)
 		if id==&"marathon":finish_line(layer)

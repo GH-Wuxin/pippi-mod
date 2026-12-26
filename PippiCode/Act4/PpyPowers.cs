@@ -21,8 +21,9 @@ public abstract class PpyPhasePower : PippiPower
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Single;
-    public override string CustomPackedIconPath => PippiFourthAct.Images + IconFile + ".png";
-    public override string CustomBigIconPath => PippiFourthAct.Images + "big/" + IconFile + ".png";
+    private string Extension => IconFile is "reading" or "rewind" ? ".svg" : ".png";
+    public override string CustomPackedIconPath => PippiFourthAct.Images + IconFile + Extension;
+    public override string CustomBigIconPath => PippiFourthAct.Images + "big/" + IconFile + Extension;
     protected abstract string IconFile { get; }
     protected bool Whitecar => IsMutable && Owner?.Monster is Ppy { Whitecar: true };
 }
@@ -62,13 +63,23 @@ public sealed class PpyLifePower : PpyPhasePower
     public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
         Boss.Banter.Played(cardPlay.Card);
-        Boss.CapturePlay(cardPlay);
+        if (Boss.LightBoss) Boss.StartRecording(cardPlay);
+        else Boss.CapturePlay(cardPlay);
         return Task.CompletedTask;
     }
 
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay cardPlay)
     {
+        if (Boss.LightBoss) return Boss.FinishRecording(context, cardPlay);
         Boss.RecordPlay(cardPlay);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
+        decimal amount, Creature? applier, CardModel? cardSource)
+    {
+        if (Boss.LightBoss && amount > 0 && cardSource is { Type: CardType.Power })
+            Boss.RecordEffect(cardSource, power, (int)amount);
         return Task.CompletedTask;
     }
 
@@ -304,7 +315,7 @@ public sealed class PpyBanPower : PpyPhasePower
 
 public sealed class PpyReadingPower : PpyPhasePower
 {
-    protected override string IconFile => "timing";
+    protected override string IconFile => "reading";
     private HashSet<Player> _played = [];
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
@@ -334,6 +345,7 @@ public sealed class PpyReadingPower : PpyPhasePower
         {
             Flash();
             Refresh(play.Player);
+            PpyPresentation.Read((Ppy)Owner.Monster!, play.Player);
         }
         return Task.CompletedTask;
     }
@@ -354,14 +366,24 @@ public sealed class PpyReadingPower : PpyPhasePower
     }
 }
 
+public sealed class PpyRewindPower : PpyPhasePower
+{
+    protected override string IconFile => "rewind";
+    public override int DisplayAmount => IsMutable && Owner?.Monster is Ppy boss &&
+        Owner.CombatState is { } combat && LocalContext.GetMe(combat) is { } me ? boss.Progress(me) : 0;
+    internal void Step() => InvokeDisplayAmountChanged();
+}
+
 public sealed class PpyDeveloperPower : PpyPhasePower
 {
     protected override string IconFile => "rank";
     private Dictionary<Player, int> _turns = [];
+    private int _cycle;
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
         _turns = [];
+        _cycle = 0;
         return Task.CompletedTask;
     }
 
@@ -378,10 +400,10 @@ public sealed class PpyDeveloperPower : PpyPhasePower
         {
             if (target.Player is not { } player) continue;
             _turns[player] = _turns.GetValueOrDefault(player) + 1;
-            if (Locked(player)) PpyPresentation.Send((Ppy)Owner.Monster!, target, "weaken");
+            if (Locked(player)) PpyPresentation.Lock((Ppy)Owner.Monster!, target);
         }
         InvokeDisplayAmountChanged();
-        return Task.CompletedTask;
+        return ((Ppy)Owner.Monster!).RotateDeveloper(++_cycle);
     }
 
     public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) =>

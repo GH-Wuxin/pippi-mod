@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization;
+using BaseLib.Utils;
+using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -20,20 +22,47 @@ namespace Pippi.PippiCode.Act4;
 
 public sealed partial class BanchoStats
 {
-    // Called by the actual Rise move, not by combat setup, a damage threshold
-    // or a scripted re-entry into the same phase.
-    internal static async Task PhaseChanged(ICombatState combat)
+    // These records belong to the run, long before the player can choose this gift.
+    private static readonly SavedSpireField<Player, int> BestBpm = new(() => 0, "PippiFirstActBpm");
+    private static readonly SavedSpireField<Player, int> BestCombo = new(() => 0, "PippiFirstActCombo");
+    internal static void InitializeRecords()
     {
-        foreach (var player in combat.Players)
+        _ = BestBpm.Name;
+        _ = BestCombo.Name;
+    }
+
+    internal static void Record(Player player, int bpm = 0, int combo = 0)
+    {
+        if (player.RunState.CurrentActIndex != 0 || !LightHandLimit.Enabled(player)) return;
+        if (bpm > BestBpm[player]) BestBpm[player] = bpm;
+        if (combo > BestCombo[player]) BestCombo[player] = combo;
+    }
+
+    public override async Task BeforeCombatStartLate()
+    {
+        if (!Reworked || IsMelted || !Owner.Creature.IsAlive) return;
+        var context = new ThrowingPlayerChoiceContext();
+        var self = Owner.Creature;
+        // An older save that predates the counters keeps its normal opening values.
+        if (BestBpm[Owner] > 0)
         {
-            if (player.GetRelic<BanchoStats>() is not { Reworked: true, IsMelted: false } gift ||
-                !player.Creature.IsAlive) continue;
-            gift.Flash();
-            var context = new ThrowingPlayerChoiceContext();
-            await gift.GainBpm(context, 100);
-            if (player.Creature.GetPower<ComboPower>() is { } combo)
-                await combo.GainCombo(context, 200);
+            int delta = BestBpm[Owner] - self.GetPowerAmount<BpmPower>();
+            if (delta != 0) await PowerCmd.Apply<BpmPower>(context, self, delta, self, null);
         }
+        if (BestCombo[Owner] > 0)
+        {
+            var combo = self.GetPower<ComboPower>() ?? await PowerCmd.Apply<ComboPower>(context, self, 1, self, null);
+            if (combo == null) return;
+            int delta = BestCombo[Owner] - combo.DisplayAmount;
+            if (delta > 0) await combo.GainCombo(context, delta);
+            else if (delta < 0 && PippiFight.For(self) is { } fight)
+            {
+                fight.Combo = BestCombo[Owner];
+                combo.NotifyComboChanged(delta);
+                PippiFight.RefreshHandCosts(Owner);
+            }
+        }
+        Flash();
     }
 }
 
@@ -137,7 +166,41 @@ public sealed partial class BanchoStart
 
 public sealed partial class BanchoDt
 {
+    private bool _next;
+
+    public override Task BeforeCombatStart()
+    {
+        _next = false;
+        return Task.CompletedTask;
+    }
+
+    internal static void ChangedPhase(ICombatState combat)
+    {
+        foreach (var player in combat.Players)
+            if (player.GetRelic<BanchoDt>() is { Reworked: true, IsMelted: false } dt && player.Creature.IsAlive)
+            {
+                dt._next = true;
+                dt.Flash();
+            }
+    }
+
+    public override int ModifyCardPlayCount(CardModel card, Creature? target, int count) =>
+        _next && Reworked && !IsMelted && card.Owner == Owner ? count + 1 : count;
+
+    public override Task AfterModifyingCardPlayCount(CardModel card)
+    {
+        _next = false;
+        Flash();
+        return Task.CompletedTask;
+    }
+}
+
+public sealed partial class BanchoMap : ILightActiveRelic
+{
     private int _usedTurn;
+
+    internal override bool CanOffer(Player player) =>
+        !LightHandLimit.Enabled(player) || player.Deck.Cards.Any(card => card is BeatmapCard && card.Type != CardType.Power);
 
     public override Task BeforeCombatStart()
     {
@@ -145,53 +208,22 @@ public sealed partial class BanchoDt
         return Task.CompletedTask;
     }
 
-    public override int ModifyCardPlayCount(CardModel card, Creature? target, int count) =>
-        card.Owner == Owner && Reworked && Turn > 0 && _usedTurn != Turn &&
-        Owner.Creature.CombatState?.CurrentSide == CombatSide.Player ? count + 1 : count;
+    public bool CanActivate => Reworked && !IsMelted && Turn > 0 && Turn != _usedTurn &&
+        PileType.Hand.GetPile(Owner).Cards.Count < LightHandLimit.For(Owner) &&
+        PileType.Discard.GetPile(Owner).Cards.Any(c => c is BeatmapCard);
 
-    // Only the engine's actual series creation commits the charge. Tooltip
-    // queries don't, and nested cards see an already consumed turn.
-    public override Task AfterModifyingCardPlayCount(CardModel card)
+    public async Task Activate(PlayerChoiceContext context)
     {
+        if (!CanActivate) return;
+        var discard = PileType.Discard.GetPile(Owner);
+        var prompt = new CardSelectorPrefs(new LocString("relics", Id.Entry + ".lightPrompt"), 0, 1)
+            { Cancelable = true, RequireManualConfirmation = true };
+        var card = (await CardSelectCmd.FromCombatPile(context, discard, Owner,
+            prompt, c => c is BeatmapCard)).SingleOrDefault();
+        if (card is not BeatmapCard || card.Pile != discard || !CanActivate) return;
         _usedTurn = Turn;
         Flash();
-        return Task.CompletedTask;
-    }
-
-}
-
-public sealed partial class BanchoMap
-{
-    private CardModel? _song;
-    private static bool CanCopy(CardModel card) =>
-        card is BeatmapCard { Type: CardType.Attack or CardType.Skill };
-
-    internal override bool CanOffer(Player player) =>
-        !LightHandLimit.Enabled(player) || player.Deck.Cards.Any(CanCopy);
-
-    public override Task BeforeCombatStart()
-    {
-        _song = null;
-        return Task.CompletedTask;
-    }
-
-    private async Task CopySong(PlayerChoiceContext context)
-    {
-        if (_song == null)
-        {
-            var pool = Owner.Deck.Cards.Where(CanCopy).ToArray();
-            if (pool.Length == 0) return;
-            _song = pool.Length == 1 ? pool[0] :
-                (await CardSelectCmd.FromSimpleGrid(context, pool, Owner,
-                    new CardSelectorPrefs(new LocString("relics", Id.Entry + ".lightPrompt"), 1) { RequireManualConfirmation = true })).SingleOrDefault();
-            if (_song == null) return;
-        }
-        // Clone the permanent template, never yesterday's combat copy. A purge
-        // on the generated card must not remove the deck card it came from.
-        var copy = Owner.Creature.CombatState!.CloneCard(_song);
-        copy.DeckVersion = null;
-        Flash();
-        await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, Owner);
+        await CardPileCmd.Add(card, PileType.Hand);
     }
 }
 

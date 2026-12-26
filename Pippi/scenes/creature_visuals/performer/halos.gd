@@ -198,6 +198,7 @@ func halos(layer:int):
 		&"perfect_mod":impeccable(layer)
 		&"no_fail_mod",&"sudden_death_mod",&"the_unforgiving":life_thread(layer)
 		&"blue_zenith":zenith_map(layer)
-		&"tsukinami":night_tide(layer)
+		&"tsukinami":
+			if not light:night_tide(layer)
 		&"ange_du_blanc_pur":seraph(layer)
 		&"composure":steady_breath(layer)

@@ -147,6 +147,17 @@ func perform(k:PackedFloat32Array, tick:float):
 		data.wristF=Vector2(data.wristF).lerp(socket,smoothstep(.15,.91,release))
 	digits()
 
+# Position an unoccupied arm from its shoulder, keeping a continuous
+# elbow, wrist and palm even when the hand swings past the torso.
+func free_arm(side:String,upper:float,fore:float,bend_hand:float,reach:float,weight:float):
+	var shoulder:Vector2=data["shoulder"+side]
+	var elbow:=shoulder+Vector2.from_angle(deg_to_rad(upper))*32.0
+	var wrist:=elbow+Vector2.from_angle(deg_to_rad(fore))*reach
+	var hand:=wrist+Vector2.from_angle(deg_to_rad(fore+bend_hand))*8.6
+	data["elbow"+side]=Vector2(data["elbow"+side]).lerp(elbow,weight)
+	data["wrist"+side]=Vector2(data["wrist"+side]).lerp(wrist,weight)
+	data["hand"+side]=Vector2(data["hand"+side]).lerp(hand,weight)
+
 func set_axis(angle:float,inclination:float):
 	pen_angle=angle
 	tilt=inclination

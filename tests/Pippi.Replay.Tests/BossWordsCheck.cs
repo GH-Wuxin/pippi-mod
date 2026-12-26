@@ -78,6 +78,7 @@ public static partial class ReplayCheck
         {
             Read(await Ensure<PpySpinnerPower>(boss),"受到伤害","随机一个效果");
             Read(await Ensure<PpyReadingPower>(boss),"第一张牌","增加1点");
+            Read(await Ensure<PpyRewindPower>(boss),"5","能力牌","放回手牌");
             Read(await Ensure<PpyDeveloperPower>(boss),"每两个回合","无法打出攻击牌");
         }
         else Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");

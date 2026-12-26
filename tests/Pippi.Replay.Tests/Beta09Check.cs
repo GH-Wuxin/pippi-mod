@@ -180,7 +180,7 @@ public static partial class ReplayCheck
         await PowerCmd.Apply<HalfTimeModPower>(context, self, 12, self, null);
     }
 
-    private static async Task VerifyFinalExtras(Ppy ppy, Player player, PlayerChoiceContext context)
+    private static async Task VerifyFinalExtras(Ppy ppy, Player player, PlayerChoiceContext context, bool activeKick)
     {
         var self = player.Creature;
         var boss = ppy.Creature;
@@ -213,8 +213,8 @@ public static partial class ReplayCheck
         await PowerCmd.Remove<IntangiblePower>(self);
         int artifact = boss.GetPowerAmount<ArtifactPower>(), strength = boss.GetPowerAmount<StrengthPower>();
         await Extra(0,"BOOST");
-        Check("Bonus Artifact with Kick",boss.GetPowerAmount<ArtifactPower>()-artifact,5);
-        Check("Bonus Strength with Kick",boss.GetPowerAmount<StrengthPower>()-strength,5);
+        Check("Bonus Artifact with Kick",boss.GetPowerAmount<ArtifactPower>()-artifact,activeKick ? 10 : 5);
+        Check("Bonus Strength with Kick",boss.GetPowerAmount<StrengthPower>()-strength,activeKick ? 10 : 5);
         await Extra(1,"STREAM");
         int chains = self.GetPowerAmount<ChainsOfBindingPower>();
         await Extra(2,"CHAINS");

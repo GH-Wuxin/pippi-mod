@@ -24,7 +24,7 @@ using Pippi.PippiCode.Powers;
 
 namespace Pippi.PippiCode.Act4;
 
-public sealed class Ppy : CustomMonsterModel
+public sealed partial class Ppy : CustomMonsterModel
 {
     private static readonly Action<MoveState, IReadOnlyList<AbstractIntent>> SetIntents =
         AccessTools.PropertySetter(typeof(MoveState), nameof(MoveState.Intents))
@@ -54,9 +54,18 @@ public sealed class Ppy : CustomMonsterModel
     internal bool IsSpinning => _spinWindow != 0;
     internal bool ForcedTurn => _forcedTurn;
     internal bool LightBoss => Light && !Whitecar;
-    private const int HitsPerLap = 10;
-    private int _spinHits;
-    internal int SpinCircles => LightBoss ? _spinHits / HitsPerLap : Math.Min(4, (int)(_spinDamage / SpinUnit));
+    private decimal _spinDegrees;
+    // Keep fractional degrees across hits. Correct repeating fractions (e.g. five players)
+    // only when reading the dial so the animation and the lap share the same boundary.
+    private int SpinDegrees => (int)decimal.Round(_spinDegrees, 12);
+    private static int HitsPerLap(int alive) => alive switch
+    {
+        <= 1 => 8,
+        2 => 18,
+        3 => 30,
+        _ => 50 + 20 * (alive - 4)
+    };
+    internal int SpinCircles => LightBoss ? SpinDegrees / 360 : Math.Min(4, (int)(_spinDamage / SpinUnit));
     internal int SpinLeft => LightBoss ? 0 : (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
     internal bool Light => LightMode.Current;
     internal int SpinPercent => Whitecar ? 12 : 15;
@@ -100,6 +109,7 @@ public sealed class Ppy : CustomMonsterModel
         base.DeepCloneFields();
         _banter = null;
         _scores = [];
+        _tapes = [];
         _replayHits = [];
         _thisTurn = [];
     }
@@ -119,6 +129,7 @@ public sealed class Ppy : CustomMonsterModel
         if (CombatState.Encounter is PpyEncounter) Banter.Start();
         await Grant<PpyLifePower>(1);
         if (Whitecar) await StartBan();
+        else if (LightBoss) await Grant<PpyReadingPower>(1);
         else await Grant<PpyTimingPower>(1);
         await Act4Settings.ApplyOpeningStats(CombatState);
         PpyPresentation.Initialize(this);
@@ -330,7 +341,7 @@ public sealed class Ppy : CustomMonsterModel
             }
             return;
         }
-        if (LightBoss && Phase == 2)
+        if (LightBoss && IsSpinning)
         {
             _spinWindow = 0;
             PpyPresentation.Cue(this, "spin_end");
@@ -366,7 +377,7 @@ public sealed class Ppy : CustomMonsterModel
         if (Whitecar && Creature.GetPower<RitualPower>() is { } ritual)
             await ritual.AfterApplied(Creature, null);
         Rising = false;
-        await BanchoStats.PhaseChanged(CombatState);
+        if (LightBoss) BanchoDt.ChangedPhase(CombatState);
         await PpyPresentation.Move(this, "rise");
         if (LightBoss) await StartLightPhase();
     }
@@ -550,11 +561,12 @@ public sealed class Ppy : CustomMonsterModel
         switch (Phase)
         {
             case 1:
-                await Grant<PpyReadingPower>(1);
+                await Grant<PpyRewindPower>(1);
+                PpyPresentation.Cue(this, "deck_rewind");
                 break;
             case 2:
                 _spinWindow = 1;
-                _spinHits = 0;
+                _spinDegrees = 0;
                 await Grant<PpySpinnerPower>(1);
                 PpyPresentation.Cue(this, "spin_light");
                 await PpyPresentation.Move(this, "spin");
@@ -565,7 +577,39 @@ public sealed class Ppy : CustomMonsterModel
                 }
                 break;
             case 3:
+                _spinDegrees = 0;
+                foreach (var tape in _tapes.Values) tape.Plays = 0;
                 await Grant<PpyDeveloperPower>(1);
+                break;
+        }
+    }
+
+    internal async Task RotateDeveloper(int turn)
+    {
+        if (turn <= 1 || Rising || !Creature.IsAlive) return;
+        if (Creature.GetPower<PpyReadingPower>() is { } read) await PowerCmd.Remove(read);
+        if (Creature.GetPower<PpyRewindPower>() is { } rewind) await PowerCmd.Remove(rewind);
+        if (Creature.GetPower<PpySpinnerPower>() is { } spin)
+        {
+            _spinWindow = 0;
+            PpyPresentation.Cue(this, "spin_end");
+            await PowerCmd.Remove(spin);
+        }
+        switch ((turn - 2) % 3)
+        {
+            case 0:
+                await Grant<PpyReadingPower>(1);
+                PpyPresentation.Cue(this, "deck_read");
+                break;
+            case 1:
+                await Grant<PpyRewindPower>(1);
+                var me = MegaCrit.Sts2.Core.Context.LocalContext.GetMe(CombatState);
+                PpyPresentation.Cue(this, "deck_rewind", me == null ? 0 : Progress(me));
+                break;
+            case 2:
+                _spinWindow = 1;
+                await Grant<PpySpinnerPower>(1);
+                PpyPresentation.Cue(this, "spin_resume", SpinDegrees);
                 break;
         }
     }
@@ -577,10 +621,16 @@ public sealed class Ppy : CustomMonsterModel
     // stable ordering must select the same effect on every client.
     private async Task StepLightSpinner()
     {
-        _spinHits++;
-        PpyPresentation.Cue(this, "spin_step", _spinHits * 360 / HitsPerLap);
-        if (_spinHits % HitsPerLap != 0) return;
-        PpyPresentation.Cue(this, "spin_tick", SpinCircles);
+        // Both the third bar and Developer count the living party on each hit.
+        // Deaths and revivals only affect the next step, never past progress.
+        int players = CombatState.Players.Count(p => p.Creature.IsAlive);
+        int before = SpinDegrees / 360;
+        _spinDegrees += 360m / HitsPerLap(players);
+        int degrees = SpinDegrees;
+        PpyPresentation.Cue(this, "spin_step", degrees);
+        int laps = degrees / 360;
+        if (laps == before) return;
+        PpyPresentation.Cue(this, "spin_tick", laps);
         Creature.GetPower<PpySpinnerPower>()?.CompleteLap();
         foreach (var player in CombatState.Players)
         {
@@ -595,7 +645,7 @@ public sealed class Ppy : CustomMonsterModel
             }).OrderBy(p => p.Id.Entry, StringComparer.Ordinal).ToArray();
             if (choices.Length == 0) continue;
             var power = choices[RunRng.MonsterAi.NextInt(choices.Length)];
-            PpyPresentation.Send(this, target, "weaken");
+            PpyPresentation.Lift(this, power, true);
             switch (power)
             {
                 case ComboPower combo when fight != null:
@@ -790,7 +840,7 @@ public sealed class Ppy : CustomMonsterModel
         if (lost == 0) return;
         if (LightBoss)
         {
-            if (Phase == 2 && IsSpinning && !Rising && Creature.IsAlive && Creature.HasPower<PpySpinnerPower>())
+            if (IsSpinning && !Rising && Creature.IsAlive && Creature.HasPower<PpySpinnerPower>())
                 await StepLightSpinner();
             return;
         }

@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.TestSupport;
 using Pippi.PippiCode.Cards;
@@ -145,6 +146,13 @@ internal static class PippiCardFolio
 
         // Never roll for a cosmetic target. A random attack starts facing
         // the formation and follows the actual receiver once resolved.
+        body.Call("begin_card_motion", key, card.Light, card.IsUpgraded,
+            FormationCenter(actor), FollowsReceiver(card));
+        VisualContext();
+    }
+
+    private static Vector2 FormationCenter(Creature actor)
+    {
         Vector2 center = Vector2.Zero;
         int seen = 0;
         foreach (var enemy in actor.CombatState?.HittableEnemies ?? [])
@@ -153,9 +161,7 @@ internal static class PippiCardFolio
             center += node.VfxSpawnPosition;
             seen++;
         }
-        body.Call("begin_card_motion", key, card.Light, card.IsUpgraded,
-            seen > 0 ? center / seen : Vector2.Inf, FollowsReceiver(card));
-        VisualContext();
+        return seen > 0 ? center / seen : Vector2.Inf;
     }
 
     // Some commands open their next signature after target selection or
@@ -177,7 +183,7 @@ internal static class PippiCardFolio
         var actor = play.Player.Creature;
         if (!actor.IsAlive || actor.GetCreatureNode() is not { } node) return;
         // Auto owns the drawing surface for the entire queue. Keep enemy impacts.
-        if (card is AutoMod || (card.Type != CardType.Attack &&
+        if (card is AutoMod or Tsukinami { Light: true } || (card.Type != CardType.Attack &&
                 (PippiSkillDisplay.AutoActive(node.Body) || HasCardProps(node.Body, card)))) return;
         // These guards already draw on the equipped pen. Keep the separate counterattack echo.
         if (card is DefendPippi or PenDefense && PippiSkillDisplay.Supports(play)) return;
@@ -213,7 +219,7 @@ internal static class PippiCardFolio
         {
             string effect = card switch
             {
-                StreamAttack or ThroughTheFireAndFlames { Light: true } => "vfx/pippi_stream_hit",
+                StreamAttack => "vfx/pippi_stream_hit",
                 TheBigBlack => "vfx/pippi_black_hit",
                 YomiYori => "vfx/vfx_big_slash_impact",
                 FlashlightMod => "vfx/pippi_flash_hit",
@@ -236,6 +242,36 @@ internal static class PippiCardFolio
         Draw(stage, key, from, at, play.PlayIndex, flags);
     }
 
+    // Start after song-change triggers and their nested plays. The fire track
+    // has no native attack command and only one stage for the whole deck.
+    internal static Node2D? BeginFire(CardPlay play)
+    {
+        try
+        {
+            if (TestMode.IsOn || play.Player.Creature.GetCreatureNode() is not { } node ||
+                PippiSkillDisplay.AutoActive(node.Body)) return null;
+            BeginPose(play);
+            if (Stage() is not { } stage || !stage.HasMethod("begin_fire")) return null;
+            FastPresentation.Pace(stage);
+            var center = FormationCenter(play.Player.Creature);
+            if (!center.IsFinite()) return null;
+            return stage.Call("begin_fire", node.VfxSpawnPosition, center, node.Body,
+                BeatmapSfxBus.GetOrCreate()).AsGodotObject() as Node2D;
+        }
+        catch (Exception ex) { Warn(ex); return null; }
+    }
+
+    // The native queue reparents the card on the first frame after OnPlay.
+    internal static void BindFireCard(Node2D stage, CardModel card)
+    {
+        try
+        {
+            if (NCard.FindOnTable(card, PileType.Play) is { } face)
+                stage.Call("bind_card", face);
+        }
+        catch (Exception ex) { Warn(ex); }
+    }
+
     // Patch each concrete implementation exactly once. BeatmapCard owns one sealed OnPlay for all maps.
     [HarmonyPatch]
     private static class Enter
@@ -251,6 +287,7 @@ internal static class PippiCardFolio
         {
             __state = Current.Value;
             Current.Value = null;
+            if (__1.Card is ThroughTheFireAndFlames { Light: true }) return;
             try { BeginPose(__1); }
             catch (Exception ex) { Warn(ex); }
             try { Begin(__1); }

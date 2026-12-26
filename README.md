@@ -6,10 +6,14 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[在创意工坊订阅 1.4.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.4.1](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
 > 两种模式的角色强度均较高。**Pippi Light（默认）强度参考蕾忍。普通模式无对标，极度超模，不保证游戏平衡性及正常的游戏体验。** 在模组设置中关闭 Pippi Light 即可切换到普通模式，联机时以房主设置为准。
+
+**1.4.1**　更新了 65 张卡面。Light 模式重做了 Tsukinami，新增愤怒姿态和喷火龙的专属演出，调整了第四幕事件、BanchoBot 的遗物和 ppy 的战斗机制。[查看详细改动](docs/CHANGELOG-1.4.1.md)
+
+**ppy 在多人模式下可能强度过高。** 使用过 1.4.1 早期测试包的玩家，请全队更新到同一份正式版再联机。
 
 **1.4.0**　重做了 pippi 的战斗动作，新增「马拉松」和「跑道」。Light 模式提高了 Combo 收益，调整了部分卡牌，重做了 ppy 的第二至第四阶段。查看[详细更新日志](docs/CHANGELOG-1.4.0.md)。
 
@@ -27,7 +31,7 @@
 
 ## 安装
 
-模组 **1.4.0 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.4.1 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
 - **手动安装**　[GitHub Releases](https://github.com/GH-Wuxin/pippi-mod/releases) 中如有对应版本的 `Pippi-版本号.zip`，将其中的 `Pippi` 文件夹解压到游戏的 `mods` 目录。也可以按[构建说明](docs/BUILD.md)自行编译。

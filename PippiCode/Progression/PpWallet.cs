@@ -46,6 +46,13 @@ internal static class PpWallet
     public static int Balance(Player player) => SavedBalance[player];
     internal static int BlueZenithCount(Player player) => Character.LightMode.For(player) ? Math.Min(1, ZenithContracts[player]) : ZenithContracts[player];
 
+    internal static void WithdrawNewZenith(Player player)
+    {
+        if (ZenithContracts[player] != 1 || !Character.LightMode.For(player)) return;
+        ZenithContracts[player] = 0;
+        Changed?.Invoke(player);
+    }
+
     internal static void ActivateBlueZenith(Player player)
     {
         if (Character.LightMode.For(player) && ZenithContracts[player] > 0) return;

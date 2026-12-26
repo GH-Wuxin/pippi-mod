@@ -191,25 +191,96 @@ public static partial class ReplayCheck
                 return;
             }
 
+            if (suite == "light-rewind-r3-bancho")
+            {
+                await Fight();
+                await CreatureCmd.SetMaxHp(Owner, 2000);
+                await CreatureCmd.Heal(Owner, 2000);
+                await EmptyHand();
+                var echo = await Play<MegaCrit.Sts2.Core.Models.Cards.EchoForm>();
+                Check("Echo applied on first bar", Owner.GetPowerAmount<EchoFormPower>(), 1);
+                await AdvanceBalance();
+                await CreatureCmd.Damage(_context, new[] { Enemy }, 5000, ValueProp.Unblockable | ValueProp.Unpowered, Owner, null, null);
+                await AdvanceBalance();
+                await EmptyHand();
+                int Progress() => Enemy.GetPower<PpyRewindPower>()!.DisplayAmount;
+                async Task Reach(int n)
+                {
+                    for (int i = 0; Progress() != n && i < 5; i++) await Play<DefendPippi>();
+                    Check("Reached tape position " + n, Progress(), n);
+                }
+                var recipient = await Add<DefendPippi>(PileType.Discard);
+                recipient.BaseReplayCount = 2;
+                var clover = await Play<HarumachiClover>(true);
+                Check("First Clover replayed by Echo", Plays(clover), 2);
+                Check("Clover adds both replays", recipient.BaseReplayCount, 4);
+                await Reach(0);
+                Check("Both death timers removed", Owner.Powers.Count(p => p is HarumachiCloverPower), 0);
+                Check("Only Clover replays removed", recipient.BaseReplayCount, 2);
+                Yes("Return upgraded original Clover", clover.IsUpgraded && clover.Pile?.Type == PileType.Hand);
+                Check("Keep older Echo", Owner.GetPowerAmount<EchoFormPower>(), 1);
+                await Reach(4);
+                await Play<DefendPippi>();
+                Yes("Previous bar Power returned", echo.Pile?.Type == PileType.Hand);
+                Check("Previous bar Echo removed", Owner.GetPowerAmount<EchoFormPower>(), 0);
+                await EmptyHand();
+                await PowerCmd.Apply<StrengthPower>(_context, Owner, 7, Owner, null);
+                int baseline = Owner.GetPowerAmount<StrengthPower>();
+                await Reach(4);
+                var inflame = await Play<MegaCrit.Sts2.Core.Models.Cards.Inflame>(true, 1);
+                Check("Fifth and sixth plays both resolve", Plays(inflame), 2);
+                Check("Sixth counts toward next cycle", Progress(), 1);
+                Yes("Fifth play returned exactly once", State.Hand.Cards.Count(c => c == inflame) == 1);
+                Check("Independent Strength survives", Owner.GetPowerAmount<StrengthPower>(), baseline);
+                await Reach(0);
+                Check("Empty history creates no copies", State.Hand.Cards.Count(c => c == inflame), 1);
+                await EmptyHand();
+                var fightType = typeof(Ppy).Assembly.GetType("Pippi.PippiCode.Character.PippiFight")!;
+                var fight = AccessTools.Method(fightType, "For").Invoke(null, [Owner]);
+                int Pending() => ((List<CardModel>)AccessTools.Field(fightType, "_perfectRewards").GetValue(fight)!).Count;
+                var perfect = await Play<PerfectMod>(true);
+                Check("One pending Perfect reward", Pending(), 1);
+                await Reach(0);
+                Check("Pending reward rewound", Pending(), 0);
+                await Play(perfect);
+                Check("Returned Perfect may be played again", Pending(), 1);
+                await Reach(0);
+                SetReviewedCombo(800);
+                var wallet = typeof(Ppy).Assembly.GetType("Pippi.PippiCode.Progression.PpWallet")!;
+                int Contracts() => (int)AccessTools.Method(wallet, "BlueZenithCount").Invoke(null, [player])!;
+                var zenith = await Play<BlueZenith>();
+                Check("New contract", Contracts(), 1);
+                await Reach(0);
+                Check("No pending contract after Rewind", Contracts(), 0);
+                await Play(zenith);
+                Check("Original contract may be played again", Contracts(), 1);
+                await Play<BlueZenith>();
+                await Reach(0);
+                Check("Older contract survives duplicate card", Contracts(), 1);
+                return;
+            }
+
             if (suite == "light-stats-r3-bancho")
             {
                 int cards = player.Deck.Cards.Count;
                 await RelicCmd.Obtain<BanchoStats>(player);
                 Check("Stats preserves deck", player.Deck.Cards.Count, cards);
+                void Record(int bpm, int combo) => AccessTools.Method(typeof(BanchoStats), "Record")
+                    .Invoke(null, [player, bpm, combo]);
+                Check("First act sampling", run.CurrentActIndex, 0);
+                Record(438, 320);
+                Record(254, 640);
                 await Fight();
-                Check("No BPM on spawn", Bpm, 140);
-                Check("No Combo on spawn", ComboAmount, 20);
-                await PowerCmd.ModifyAmount(_context, Owner.GetPower<BpmPower>()!, 220, Owner, null);
-                SetReviewedCombo(800);
+                Check("Opening BPM highest", Bpm, 438);
+                Check("Opening Combo highest", ComboAmount, 640);
+                await PowerCmd.ModifyAmount(_context, Owner.GetPower<BpmPower>()!, -100, Owner, null);
+                SetReviewedCombo(275);
                 for (int i = 1; i <= 3; i++)
                 {
                     await Boss("Rise", (object)new[] { Owner });
-                    Check("Phase BPM " + i, Bpm, Math.Min(600, 360 + i * 100));
-                    Check("Phase Combo " + i, ComboAmount, 800 + i * 200);
-                    Check("FC once " + i, Owner.GetPowerAmount<FullComboPower>(), 1);
-                    Check("Dexterity milestone once " + i, Owner.GetPowerAmount<DexterityPower>(), 1);
+                    Check("No extra phase BPM " + i, Bpm, 338);
+                    Check("No extra phase Combo " + i, ComboAmount, 275);
                 }
-                Check("Hand Speed at cap", Owner.GetPowerAmount<HandSpeedPower>(), 1);
                 return;
             }
 
@@ -224,9 +295,9 @@ public static partial class ReplayCheck
                 Yes("A Skill with Delete qualifies", Offer<BanchoMap>());
                 await RelicCmd.Obtain<BanchoMap>(player);
                 var text = player.GetRelic<BanchoMap>()!.DynamicDescription.GetFormattedText();
-                Yes("English Map restriction",text.Contains("non-Power"));
+                Yes("English Map discard",text.Contains("discard pile"));
                 await Fight();
-                Yes("Only available Skill is copied",State.Hand.Cards.OfType<FuriosoMelodia>().Any(c=>c.DeckVersion==null));
+                Yes("No free copy",!State.Hand.Cards.OfType<FuriosoMelodia>().Any(c=>c.DeckVersion==null));
                 Yes("Power not copied",!State.Hand.Cards.OfType<SoundChimera>().Any(c=>c.DeckVersion==null));
                 return;
             }
@@ -239,29 +310,28 @@ public static partial class ReplayCheck
                 var template = run.CreateCard<YomiYori>(player);
                 CardCmd.Upgrade(template);
                 await CardPileCmd.Add(template, PileType.Deck);
-                int allowed = player.Deck.Cards.OfType<BeatmapCard>().Count(c=>c.Type is CardType.Attack or CardType.Skill);
-                choices.Ordered.Enqueue(galaxy);
-                choices.Preferred = template;
                 await RelicCmd.Obtain<BanchoStart>(player);
                 await RelicCmd.Obtain<BanchoMap>(player);
-                var mapText = player.GetRelic<BanchoMap>()!.DynamicDescription.GetFormattedText();
-                Yes("Chinese Map description",mapText.Replace("[gold]","").Replace("[/gold]","") ==
-                    "从牌组中选择一张非能力谱面牌，每回合抽牌后，将它的复制牌加入手牌");
+                var map = player.GetRelic<BanchoMap>()!;
+                Yes("Chinese Map description", map.DynamicDescription.GetFormattedText().Contains("弃牌堆"));
                 await Fight();
-                Check("Only Attack and Skill charts in grid",choices.LastPool,allowed);
-                Yes("Upgraded Power skipped, Attack selected",choices.Ordered.Count==1 && choices.Preferred==null);
-                Check("Start 3 + draw 5 + map 1", State.Hand.Cards.Count, 9);
-                Check("No legacy energy", State.Energy, 3);
-                var copy = State.Hand.Cards.OfType<YomiYori>().Single(c => c.DeckVersion == null);
-                Yes("Copy preserves upgrade", copy.IsUpgraded);
-                Check("Normal payment", copy.EnergyCost.GetWithModifiers(CostModifiers.All), 2);
-                int requests = choices.Requests;
-                await EmptyHand();
+                Check("Start 3 + draw 5 only", State.Hand.Cards.Count, 8);
+                Yes("No target", !map.CanActivate);
+                var first = await Add<YomiYori>(PileType.Discard, true);
+                var other = await Add<FuriosoMelodia>(PileType.Discard);
+                await Add<DefendPippi>(PileType.Discard);
+                Yes("Map usable", map.CanActivate);
+                choices.CancelNext = true;
+                await Use(map);
+                Yes("Cancel keeps charge", map.CanActivate && first.Pile?.Type == PileType.Discard);
+                choices.Preferred = first;
+                await Use(map);
+                Check("Only two Beatmaps", choices.LastPool, 2);
+                Yes("Return same upgraded chart", first.IsUpgraded && first.Pile?.Type == PileType.Hand);
+                Yes("Second activation blocked", !map.CanActivate && other.Pile?.Type == PileType.Discard);
                 await AdvanceBalance();
-                Check("No second selection", choices.Requests, requests);
-                Check("Start did not repeat", State.Hand.Cards.Count, 6);
-                Yes("Fresh upgraded copy next turn",
-                    State.Hand.Cards.OfType<YomiYori>().Any(c => c != copy && c.IsUpgraded && c.DeckVersion == null));
+                await Add<YomiYori>(PileType.Discard);
+                Yes("Map refreshes next turn", map.CanActivate);
                 Yes("Original still in deck", player.Deck.Cards.Contains(template));
                 return;
             }
@@ -270,18 +340,29 @@ public static partial class ReplayCheck
             await RelicCmd.Obtain<BanchoKick>(player);
             await RelicCmd.Obtain<BanchoRoll>(player);
             await Fight();
+            await CreatureCmd.SetMaxHp(Owner, 2000);
+            await CreatureCmd.Heal(Owner, 2000);
             Check("DT no bonus energy", State.Energy, 3);
             await EmptyHand();
+            var intro = await Play<DefendPippi>();
+            Check("No replay at the opening", Plays(intro), 1);
+            // Resolve the real defeat to expire Reading before entering the next bar.
+            await AdvanceBalance();
+            await CreatureCmd.Damage(_context, new[] { Enemy }, 5000, ValueProp.Unblockable | ValueProp.Unpowered, Owner, null, null);
+            await AdvanceBalance();
+            Yes("Fresh phase without Reading", Enemy.HasPower<PpyRewindPower>() && !Enemy.HasPower<PpyReadingPower>());
+            await EmptyHand();
+            await PlayerCmd.SetEnergy(3, player);
             SetReviewedCombo(100);
-            // Dread's opening Weak is external to the 24 x 4 payment example.
+            // Keep the payment check independent of the initial Weak.
             await PowerCmd.Remove<WeakPower>(Owner);
             var yomi = await Add<YomiYori>();
             int before = Enemy.CurrentHp;
             await ManualBalance(yomi);
             Check("First card 2 resolutions", Plays(yomi), 2);
-            Check("Four hits of 24", before - Enemy.CurrentHp, 96);
+            Check("Four hits of 28", before - Enemy.CurrentHp, 112);
             Check("Energy paid once", State.Energy, 1);
-            Check("Combo paid once including two +10s", ComboAmount, 20);
+            Check("Combo paid once", ComboAmount, 30);
             Yes("Exhaust after both plays", yomi.Pile?.Type == PileType.Exhaust);
             var kick = player.GetRelic<BanchoKick>()!;
             await PlayerCmd.SetEnergy(0, player);
@@ -298,7 +379,7 @@ public static partial class ReplayCheck
             try { await Use(kick); } finally { scene.NodeAdded-=WatchDelete; }
             Check("Kick animates its explicit delete once",deleted,1);
             Check("Kick is a new series; Bancho DT already used this turn", Plays(yomi) - earlierPlays, 1);
-            Check("Recovered Kick play pays a fresh 100 Combo", ComboAmount, 10);
+            Check("Recovered Kick play pays a fresh 100 Combo", ComboAmount, 15);
             Yes("Kick deletes", yomi.Pile == null);
             var spare = await Add<DefendPippi>(PileType.Exhaust);
             Yes("Kick used", !kick.CanActivate);
@@ -319,12 +400,16 @@ public static partial class ReplayCheck
             choices.Preferred = spare;
             spare.BaseReplayCount = 1;
             await Use(kick);
-            Check("Kick first with DT and existing replay", Plays(spare), 3);
-            Yes("Delete after all three", spare.Pile == null);
+            Check("No DT renewal on turn start", Plays(spare), 2);
+            Yes("Delete after both", spare.Pile == null);
             await AdvanceBalance();
             await EmptyHand();
-            var power = await Play<Vibro>();
-            Check("First Power replayed", Plays(power), 2);
+            await CreatureCmd.Damage(_context, new[] { Enemy }, 5000, ValueProp.Unblockable | ValueProp.Unpowered, Owner, null, null);
+            await AdvanceBalance();
+            Yes("Real third phase", Enemy.HasPower<PpySpinnerPower>() && !Enemy.HasPower<PpyRewindPower>());
+            await EmptyHand();
+            var power = await Play<DefendPippi>();
+            Check("First card after next rise replayed", Plays(power), 2);
             var later = await Play<DefendPippi>();
             Check("Later card not replayed", Plays(later), 1);
         }

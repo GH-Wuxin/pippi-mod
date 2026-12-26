@@ -47,6 +47,7 @@ public sealed class BpmPower : PippiPower
     {
         if (Owner.Player is not { } player) return;
         PippiBalance.NoteBpmPeak(player, Amount);
+        Act4.BanchoStats.Record(player, bpm: Amount);
         PippiFight.RefreshHandCosts(player);
         if (Owner.CombatState == null) return;
         if (LightMode.For(player))

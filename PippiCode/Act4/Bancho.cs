@@ -337,11 +337,7 @@ public sealed partial class BanchoMap : BanchoGift
     {
         if (player != Owner || !BossFight || !player.Creature.IsAlive)
             return;
-        if (Reworked)
-        {
-            await CopySong(context);
-            return;
-        }
+        if (Reworked) return;
         var pool = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<BeatmapCard>();
         var candidates = CardFactory.GetDistinctForCombat(player, pool, Light ? 3 : 5,
             player.RunState.Rng.CombatCardGeneration).ToList();

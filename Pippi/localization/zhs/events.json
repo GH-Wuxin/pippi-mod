@@ -27,7 +27,7 @@
   "PIPPI_ROOM_SETTINGS.PROMPT.LIGHT": "选择任意张牌加入牌组。",
   "PIPPI_ROOM_SETTINGS.OPTION.MAP_LARGE.LIGHT": "获得400金币和{Gift}。",
   "PIPPI_ROOM_SETTINGS.OPTION.MAP_SMALL.LIGHT": "移除2张牌。随后可复制整个牌组。",
-  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "从25张全角色牌中选择任意张加入牌组。",
+  "PIPPI_ROOM_SETTINGS.OPTION.DIM_100.LIGHT": "从全角色的25张随机攻击牌和技能牌中，选择任意张加入牌组。",
   "PIPPI_ROOM_SETTINGS.OPTION.DIM_0.LIGHT": "随机获得2件稀有遗物和2件随机遗物。",
   "PIPPI_PPY.INTENT.CURSES": "向你的手牌、抽牌堆和弃牌堆各加入1张随机诅咒。",
   "PIPPI_PPY.INTENT.ACCELERATE": "向你的抽牌堆洗入3张随机状态牌。",

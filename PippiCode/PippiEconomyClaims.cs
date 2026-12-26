@@ -35,6 +35,15 @@ public static class PippiEconomyClaims
         return false;
     }
 
+    // Only a pending reward explicitly canceled by Rewind can be claimed again.
+    internal static void CancelPending(CardModel card, string rewardKey)
+    {
+        if (HasPersistentDeckSource(card))
+            PippiBalance.For(card.Owner)?.OriginalClaims.Remove((PippiBalance.OriginalCard(card), rewardKey));
+        else if (card.Owner.PlayerCombatState is { } combat)
+            GeneratedClaims[combat]!.Remove((card.GetType(), rewardKey));
+    }
+
     public static bool TryClaim(CardModel card, string rewardKey)
     {
         if (card.IsCanonical || card.IsDupe || card.Owner?.PlayerCombatState is not { } combat)

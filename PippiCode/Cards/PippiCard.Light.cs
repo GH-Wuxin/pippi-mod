@@ -55,7 +55,7 @@ public abstract partial class PippiCard
         KyuKurarin or Padoru or Down => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         DaidaiGenome or NoTitle or HeatAbnormal or DiscoPrince => [BeatmapCard.Beatmap, Delete],
         TrueDjMag or GenryuuKaiko or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
-        Tsukinami or CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         SaveMe or AngeDuBlancPur => [BeatmapCard.Beatmap, CardKeyword.Retain],
         Warmup or Miss or PenLift or NewCombo => [CardKeyword.Exhaust],
         BonusPp or DeleteBeatmap or Opener or EndingSpike => [CardKeyword.Exhaust],

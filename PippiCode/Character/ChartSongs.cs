@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Godot;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -9,6 +10,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -27,25 +29,61 @@ internal sealed partial class ChartRules
 
     // Snapshot only this player's available piles. Exhaust triggers can draw, return
     // or create cards, so never restart enumeration or count failed moves.
-    private async Task BurnLibrary(PlayerChoiceContext ctx, BeatmapCard source, int loss)
+    private async Task BurnLibrary(PlayerChoiceContext ctx, CardPlay play, int loss)
     {
         var cards = CardPile.GetCards(player, PileType.Hand, PileType.Draw, PileType.Discard)
-            .Where(c => c != source).ToArray();
+            .Where(c => c != play.Card).ToArray();
+        if (cards.Length == 0) return;
+        var fire = PippiCardFolio.BeginFire(play);
+        bool Active() => GodotObject.IsInstanceValid(fire) && fire.IsInsideTree() && !fire.IsQueuedForDeletion();
+        // Absolute cues absorb the time already spent on exhaust hooks and
+        // pile animations. Cmd.Wait honors Instant, combat end and test mode.
+        Task At(float frame) => Active()
+            ? Cmd.Wait(fire!.Call("delay_until", frame).AsSingle())
+            : Task.CompletedTask;
         int count = 0;
-        foreach (var c in cards)
+        int batch = Math.Max(1, (cards.Length + 9) / 10);
+        await At(8);
+        if (Active()) PippiCardFolio.BindFireCard(fire!, play.Card);
+        for (int i = 0; i < cards.Length; ++i)
         {
+            if (i > 0 && i % batch == 0) await At(8 + 36f * i / cards.Length);
             if (!Live) return;
+            var c = cards[i];
             if (c.Pile?.Type is not (PileType.Hand or PileType.Draw or PileType.Discard)) continue;
             bool inHand = c.Pile.Type == PileType.Hand;
-            if ((await CardCmd.Exhaust(ctx, c, skipVisuals: !inHand))?.success == true) count++;
+            bool exhausted = inHand && Active()
+                ? await PippiHandExhaustVisuals.BurnHandCard(ctx, c, fire!)
+                : (await CardCmd.Exhaust(ctx, c, skipVisuals: !inHand))?.success == true;
+            if (exhausted) count++;
         }
+        // Only visual pulses share a clock. Resolve targets, deaths and HP
+        // hooks one at a time, even if a pulse contains dozens of cards.
+        int waves = Math.Min(count, 11);
+        int previous = -1;
+        var painted = new HashSet<Creature>();
         for (int i = 0; i < count && Live && Combat.HittableEnemies.Count > 0; i++)
         {
+            int wave = i * waves / count;
+            if (wave != previous)
+            {
+                previous = wave;
+                painted.Clear();
+                await At(66 + wave * Math.Min(10f, 50f / Math.Max(1, waves - 1)));
+                if (!Live || Combat.HittableEnemies.Count == 0) break;
+            }
             var victim = player.RunState.Rng.CombatTargets.NextItem(Combat.HittableEnemies);
             if (victim == null) break;
-            VfxCmd.PlayOnCreatureCenter(victim, "vfx/pippi_stream_hit");
+            if (painted.Add(victim))
+            {
+                if (Active() && victim.GetCreatureNode() is { } node)
+                    fire!.Call("land", node.VfxSpawnPosition, wave, wave == waves - 1);
+                else if (!PippiCardFolio.Echo(victim, "through_the_fire_and_flames", Self, wave))
+                    VfxCmd.PlayOnCreatureCenter(victim, "vfx/pippi_stream_hit");
+            }
             await CreatureCmd.SetCurrentHp(victim, Math.Max(0, victim.CurrentHp - loss));
         }
+        if (count > 0 && Live && Combat.HittableEnemies.Count > 0) await At(128);
     }
 
     private async Task ResolveSong(PlayerChoiceContext ctx, CardPlay play, BeatmapCard card)
@@ -202,8 +240,7 @@ internal sealed partial class ChartRules
                 await CreatureCmd.Heal(Self,V("Heal"));
                 break;
             case Tsukinami:
-                await PowerCmd.Apply<StrengthPower>(ctx,Self,1,Self,card);
-                if (changed) await PowerCmd.Apply<RitualPower>(ctx,Self,1,Self,card);
+                ChangeStance(PippiStance.Wrath);
                 break;
             case CapriccioInBlue blue:
             {
@@ -224,7 +261,7 @@ internal sealed partial class ChartRules
                     await Hit(ctx,play,Damage(),2);
                 break;
             case ThroughTheFireAndFlames:
-                await BurnLibrary(ctx,card,V("HpLoss"));
+                await BurnLibrary(ctx,play,V("HpLoss"));
                 break;
             case OperationZenithfall zenithfall:
                 await Hit(ctx,play,Damage(),Light ? ResolvedZenithfallHits(zenithfall) : 3 + Changes);

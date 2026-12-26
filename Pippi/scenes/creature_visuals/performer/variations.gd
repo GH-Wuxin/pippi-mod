@@ -3,6 +3,16 @@ extends RefCounted
 # Light only. Different timing or gestures where the effect has a different
 # sequence of actions. Live hit counts are always supplied by the game.
 const MOVES = {
+	# Gather the pages low, hoist the pen, drive it through the downbeat.
+	# The dragon's sustained breath is one continuous gesture.
+	"through_the_fire_and_flames": [156, 66, "target", "flame", [
+		[8,"inhale","close"], [17,"back","wind"], [26,"sink","scoop"],
+		[34,"low","half"], [42,"stretch","lift"], [51,"arch","above"],
+		[56,"arch","peak"], [60,"peak","high"], [66,"drive","straight"],
+		[71,"follow","push"], [77,"stop","level"], [86,"coil","set"],
+		[96,"wide","high"], [104,"peak","lift"], [111,"forward","push"],
+		[116,"crash","slash"], [123,"bent","fall"], [132,"sink","low"],
+		[142,"exhale","draw"], [150,"still","close"]]],
 	"combo_x2": [71, 27, "hand", "echo", [
 		[6,"listen","rest"], [13,"study","close","take"], [20,"nod","sketch","pick"],
 		[27,"show","bar","wide"], [35,"proud","bar","wide"], [43,"sway","sketch","two"],

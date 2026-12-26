@@ -40,7 +40,8 @@ public static partial class ReplayCheck
 {
     private static async Task VerifyFourthAct(NGame game, bool light)
     {
-        bool wc = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.Contains("-whitecar-") == true;
+        string job = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE") ?? "";
+        bool wc = job.Contains("-whitecar-");
         bool revised = light && !wc;
         var player = Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
         MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("rest_site_ftue");
@@ -52,6 +53,14 @@ public static partial class ReplayCheck
         var manager = RunManager.Instance;
         var run = player.RunState;
         if (wc) SetChallenges((RunState)run, 64);
+        bool checkRecords = revised && job.Contains("-alternate-");
+        void RecordPeaks(int bpm, int combo) => HarmonyLib.AccessTools.Method(typeof(BanchoStats), "Record")
+            .Invoke(null, [player, bpm, combo]);
+        if (checkRecords)
+        {
+            RecordPeaks(495, 105);
+            RecordPeaks(211, 816);
+        }
         bool hadDoubleBoss = run.Acts[2].HasSecondBoss;
         Check("Native third act keeps Double Boss before the transition", hadDoubleBoss ? 1 : 0, 1);
         bool warm = DisplayServer.GetName() != "headless" &&
@@ -110,7 +119,7 @@ public static partial class ReplayCheck
         var gifts = ModelDb.All.OfType<BanchoGift>().ToArray();
         var statuses = ModelDb.All.OfType<PpyPhasePower>().ToArray();
         Check("Nine distinct Bancho gift sprites", gifts.Select(r => r.PackedIconPath).Distinct().Count(), 9);
-        Check("Nine distinct ppy status sprites", statuses.Select(p => p.CustomPackedIconPath).Distinct().Count(), 9);
+        Check("Eleven distinct ppy status sprites", statuses.Select(p => p.CustomPackedIconPath).Distinct().Count(), 11);
         foreach (var gift in gifts)
         {
             Check(gift.Id.Entry + " small art", gift.Icon.GetWidth(), 94);
@@ -138,7 +147,6 @@ public static partial class ReplayCheck
 
         // Enter the actual map nodes before exercising both reward paths.
         await manager.EnterMapCoord(points[1].coord);
-        string job = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE") ?? "";
         bool hasMember = job.Contains("-member-"), hasCourier = hasMember || job.Contains("-courier-");
         if (hasCourier) await RelicCmd.Obtain<TheCourier>(player);
         if (hasMember) await RelicCmd.Obtain<MembershipCard>(player);
@@ -150,7 +158,7 @@ public static partial class ReplayCheck
         int oldCards = player.Deck.Cards.Count;
         Check("Large mapping description matches mode",settings.CurrentOptions[0].Description.GetFormattedText().Contains(light?"400":"1000")?1:0,1);
         Check("Small mapping description matches mode",settings.CurrentOptions[1].Description.GetFormattedText().Contains(light?"2":"4")?1:0,1);
-        bool alternate = Environment.GetEnvironmentVariable("PIPPI_REPLAY_SUITE")?.Contains("-alternate-") == true;
+        bool alternate = job.Contains("-alternate-");
         bool large = light != alternate;
         if (large)
         {
@@ -197,6 +205,9 @@ public static partial class ReplayCheck
         {
             Check("Dim 100 offer count", choices.LastPool, light ? 25 : 30);
             Check("Dim 100 selection limit", choices.LastLimit, light ? 25 : 5);
+            if (light)
+                Check("Dim 100 excludes starter, ancient and power cards", player.Deck.Cards.Skip(previousCards)
+                    .Count(c => c.Type is CardType.Attack or CardType.Skill && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare), 25);
             Check("Dim 100 grants all chosen cards", player.Deck.Cards.Count, previousCards + (light ? 25 : 5));
         }
         var wallet = typeof(Ppy).Assembly.GetType("Pippi.PippiCode.Progression.PpWallet")!;
@@ -207,6 +218,7 @@ public static partial class ReplayCheck
         await ChooseFourth(skip ? 2 : 0);
         Check("Chart pp after choice", (int)wallet.GetMethod("Balance")!.Invoke(null, [player])!, skip ? balance : 0);
         Check("Settings is finished after its four groups", settings.IsFinished ? 1 : 0, 1);
+        if (checkRecords) RecordPeaks(600, 1500);
         await SaveManager.Instance.SaveRun(run.CurrentRoom);
         var diskSave = SaveManager.Instance.LoadRunSave();
         Check("The native loader reads the fourth-act save from disk", diskSave.Success ? 1 : 0, 1);
@@ -218,6 +230,16 @@ public static partial class ReplayCheck
         Check("The finished personal settings page survives native serialization",
             (int)savedPage.GetType().GetProperty("Item")!.GetValue(savedPage, [loaded.Players[0]])!, 5);
 
+        if (checkRecords)
+        {
+            int Peak(string key)
+            {
+                var field = HarmonyLib.AccessTools.Field(typeof(BanchoStats), key).GetValue(null)!;
+                return (int)field.GetType().GetProperty("Item")!.GetValue(field, [loaded.Players[0]])!;
+            }
+            Check("Act 1 BPM frozen and saved", Peak("BestBpm"), 495);
+            Check("Act 1 Combo frozen and saved", Peak("BestCombo"), 816);
+        }
         if (alternate || job.Contains("-settings-")) return;
         var encounter = ModelDb.Encounter<PpyEncounter>();
         var architect = ModelDb.Encounter<TheArchitectEventEncounter>();
@@ -278,7 +300,27 @@ public static partial class ReplayCheck
                 targetMarker.GetNode<Control>("Approach").Size.X > 0 && targetMarker.GetNode<Control>("Approach").Size.Y > 0 ? 1 : 0, 1);
             Check("Only one card has the pink rim", hand.FindChildren("Pippi300Rim", "TextureRect", true, false).Count, 1);
         }
-        if (!wc) await CheckMark();
+        using var reel = new FourthActCapture();
+        if (revised)
+        {
+            await reel.Cue("reading", .9);
+            Check("Reading replaces 300", boss.HasPower<PpyReadingPower>() && !boss.HasPower<PpyTimingPower>() ? 1 : 0, 1);
+            int Price(CardModel card) => card.EnergyCost.GetWithModifiers(CostModifiers.All);
+            var preview = combat.CreateCard<StrikeIronclad>(player);
+            await CardPileCmd.AddGeneratedCardToCombat(preview, PileType.Hand, player);
+            var x = combat.CreateCard<Pippi.PippiCode.Cards.Marathon>(player);
+            await CardPileCmd.AddGeneratedCardToCombat(x, PileType.Hand, player);
+            await reel.Cue("costs", .85);
+            Check("First card is unchanged", Price(preview), 1);
+            await PlayStrike(4);
+            await reel.Cue("raised", 1.15);
+            Check("Surcharge after first play", Price(preview), 2);
+            await PlayStrike(4);
+            Check("Surcharge never compounds", Price(preview), 2);
+            Check("X cost remains X", x.EnergyCost.CostsX ? 1 : 0, 1);
+            Check("No legacy hand target", hand.FindChild("Pippi300Target", true, false) == null ? 1 : 0, 1);
+        }
+        else if (!wc) await CheckMark();
         Check("Opening !ban scope", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         if (revised) Check("Light opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 24);
         if (wc) Check("Whitecar opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 108);
@@ -290,6 +332,8 @@ public static partial class ReplayCheck
         var punchFrame = CaptureFourthFrame("06-ppy-strike", "jab4");
         await MoveTo("CALIBRATE");
         await punchFrame;
+        if (revised)
+            Check("New turn resets reading", combat.CreateCard<StrikeIronclad>(player).EnergyCost.GetWithModifiers(CostModifiers.All), 1);
         Check("Opening strike lands once", performance.Get("_contacts").AsInt32(), 1);
         Check("The opening move grants the mode-specific Artifact", boss.GetPowerAmount<ArtifactPower>(), wc ? 128 : light ? 6 : 24);
         if (wc)
@@ -369,25 +413,34 @@ public static partial class ReplayCheck
         Check("Strength clears at the phase change", boss.GetPowerAmount<StrengthPower>(), 0);
         if (revised)
         {
-            using var reel = new FourthActCapture();
-            await reel.Cue("reading", .9);
-            Check("Reading replaces the replay", boss.HasPower<PpyReadingPower>() && !boss.HasPower<PpyTimingPower>() ? 1 : 0, 1);
-            int Price(CardModel card) => card.EnergyCost.GetWithModifiers(CostModifiers.All);
-            var preview = combat.CreateCard<StrikeIronclad>(player);
-            await CardPileCmd.AddGeneratedCardToCombat(preview, PileType.Hand, player);
-            var x = combat.CreateCard<Pippi.PippiCode.Cards.Marathon>(player);
-            await CardPileCmd.AddGeneratedCardToCombat(x, PileType.Hand, player);
-            await reel.Cue("costs", .85);
-            Check("First card is unchanged", Price(preview), 1);
+            await reel.Cue("rewind", .85);
+            Check("Rewind replaces Reading", boss.HasPower<PpyRewindPower>() && !boss.HasPower<PpyReadingPower>() ? 1 : 0, 1);
             Check("Long stream hits", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 10);
+            var galaxy = combat.CreateCard<Pippi.PippiCode.Cards.GalaxyCollapse>(player);
+            CardCmd.Upgrade(galaxy);
+            galaxy.BaseReplayCount = 1;
+            await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.AddGeneratedCardToCombat(galaxy, PileType.Hand, player);
+            var playPower = new PlayCardAction(galaxy, null);
+            manager.ActionQueueSynchronizer.RequestEnqueue(playPower);
+            await WaitFor(() => playPower.CompletionTask.IsCompleted, "replayed Galaxy");
+            await manager.ActionExecutor.FinishedExecutingActions();
+            Check("Both resolutions counted", boss.GetPower<PpyRewindPower>()!.DisplayAmount, 2);
+            Check("Replayed power leaves hand", galaxy.Pile == null ? 1 : 0, 1);
+            Check("Galaxy applied", player.Creature.HasPower<GalaxyCollapsePower>() ? 1 : 0, 1);
             await PlayStrike(4);
-            await reel.Cue("raised", 1.15);
-            Check("Surcharge after first play", Price(preview), 2);
-            await PlayStrike(4);
-            Check("Surcharge never compounds", Price(preview), 2);
-            Check("X cost remains X", x.EnergyCost.CostsX ? 1 : 0, 1);
             await MoveTo("TIMING_HEAVY");
-            Check("New turn resets reading", Price(preview), 1);
+            Check("Partial tape across turns", boss.GetPower<PpyRewindPower>()!.DisplayAmount, 3);
+            await PlayStrike(4);
+            await reel.Cue("four", .5);
+            await PlayStrike(4);
+            await reel.Cue("return", 1.05);
+            Check("One upgraded original returned", player.PlayerCombatState!.Hand.Cards.Count(c => c == galaxy && c.IsUpgraded), 1);
+            Check("Replayed effect removed", player.Creature.HasPower<GalaxyCollapsePower>() ? 1 : 0, 0);
+            Check("Tape reset", boss.GetPower<PpyRewindPower>()!.DisplayAmount, 0);
+            var preview = combat.CreateCard<StrikeIronclad>(player);
+            var x = combat.CreateCard<Pippi.PippiCode.Cards.Marathon>(player);
+            int Price(CardModel card) => card.EnergyCost.GetWithModifiers(CostModifiers.All);
             Check("Heavy damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 42);
             await MoveTo("ENERGY_DOWN");
             Check("Slow beat has three intents", ppy.NextMove.Intents.Count, 3);
@@ -402,25 +455,29 @@ public static partial class ReplayCheck
             Check("Reading leaves no cost", Price(preview), 1);
             Check("No public lap countdown", boss.GetPower<PpySpinnerPower>()!.DisplayAmount, 0);
             Check("Third bar", boss.MaxHp, 500);
+            int Laps() => (int)HarmonyLib.AccessTools.Property(typeof(Ppy), "SpinCircles").GetValue(ppy)!;
             await Hurt(100);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 3; i++)
             {
                 await reel.Cue("spin"+i, .26);
                 await Hurt(1);
             }
             await reel.Cue("accelerate", .48);
             await MoveTo("SPIN_WILD");
-            await Hurt(1);
+            for (int i = 0; i < 3; i++) await Hurt(1);
+            Check("Seven hits are short of a lap", Laps(), 0);
             await reel.Cue("lap", .52);
-            int before = player.Creature.Powers.Count;
+            string[] Effects() => player.Creature.Powers.Select(p => p.Id.Entry + "=" + p.DisplayAmount).ToArray();
+            var effects = Effects();
             await Hurt(1);
+            Check("Eighth hit completes a lap", Laps(), 1);
             await reel.Cue("purge", .88);
-            Check("One effect cleared across turns", before - player.Creature.Powers.Count, 1);
+            Check("One effect cleared across turns", effects.Except(Effects()).Count(), 1);
             Check("Six hits while out of control", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 6);
             await MoveTo("SPIN_HEAVY");
             Check("Third phase finisher", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 58);
             await MoveTo("SPIN_ACCELERATE");
-            Check("No spinner healing", boss.CurrentHp, 391);
+            Check("No spinner healing", boss.CurrentHp, 393);
             await Hurt(100000);
             await MoveTo("DEV_STREAM");
             await reel.Cue("developer", .93);
@@ -428,11 +485,15 @@ public static partial class ReplayCheck
             Check("Developer replaces ranking", boss.HasPower<PpyDeveloperPower>() && !boss.HasPower<PpyRankingPower>() ? 1 : 0, 1);
             Check("Twelve hits", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 12);
             bool CanUse(CardModel card, AutoPlayType type = AutoPlayType.None) => Hook.ShouldPlay(combat, card, out _, type);
+            int Mode() => (boss.HasPower<PpyReadingPower>() ? 1 : 0) + (boss.HasPower<PpyRewindPower>() ? 2 : 0) +
+                (boss.HasPower<PpySpinnerPower>() ? 4 : 0);
+            Check("No borrowed mechanic on first turn", Mode(), 0);
             Check("First turn open", CanUse(preview) ? 1 : 0, 1);
             await PlayStrike(5);
             await reel.Cue("stream", .6);
             await MoveTo("DEV_RECOVER");
             await reel.Cue("locked", .9);
+            Check("Reading alone on second turn", Mode(), 1);
             Check("Second turn forbids attacks", CanUse(preview) || CanUse(preview, AutoPlayType.Default) ? 1 : 0, 0);
             Check("Skills remain playable", CanUse(x) ? 1 : 0, 1);
             await Hurt(150);
@@ -445,14 +506,28 @@ public static partial class ReplayCheck
             Check("Cleanse Weak", boss.HasPower<WeakPower>() ? 1 : 0, 0);
             Check("Recovery Artifact", boss.GetPowerAmount<ArtifactPower>(), 6);
             Check("Recovery Ritual", boss.GetPowerAmount<RitualPower>(), 1);
+            Check("Rewind alone on third turn", Mode(), 2);
+            await PlayStrike(1);
             Check("Third turn open", CanUse(preview) ? 1 : 0, 1);
             Check("Heavy hit base", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 100);
             await MoveTo("DEV_STREAM");
             await reel.Cue("heavyDone", 1.1);
+            Check("Spinner alone on fourth turn", Mode(), 4);
+            await Hurt(1);
+            await reel.Cue("wheelReturn", .85);
             reel.Dispose();
             Check("Fourth turn locked", CanUse(preview) ? 1 : 0, 0);
             await MoveTo("DEV_RECOVER");
             Check("Fifth turn open", CanUse(preview) ? 1 : 0, 1);
+            Check("Back to Reading", Mode(), 1);
+            await MoveTo("DEV_HEAVY");
+            Check("Resume partial tape", boss.GetPower<PpyRewindPower>()!.DisplayAmount, 1);
+            await MoveTo("DEV_STREAM");
+            Check("Spinner again", Mode(), 4);
+            for (int i = 0; i < 6; i++) await Hurt(1);
+            Check("Developer still short on seventh hit", Laps(), 0);
+            await Hurt(1);
+            Check("Resume partial disc on eighth hit", Laps(), 1);
         }
         else
         {
@@ -582,8 +657,8 @@ public static partial class ReplayCheck
                 Check("Final shield grants Intangible", boss.HasPower<IntangiblePower>() ? 1 : 0, 1);
                 await MoveTo("RANK_STREAM");
                 Check("Intangible expires after protecting one player turn", boss.HasPower<IntangiblePower>() ? 1 : 0, 0);
-                Check("Repeated Ritual with Kick", boss.GetPowerAmount<RitualPower>(), inherited + 27);
-                await VerifyFinalExtras(ppy, player, context);
+                Check("Two Ritual grants after spinner", boss.GetPowerAmount<RitualPower>(), inherited + 25 + (light ? 4 : 2));
+                await VerifyFinalExtras(ppy, player, context, activeKick: light);
             }
         }
         await CreatureCmd.LoseBlock(context, boss, boss.Block, null);

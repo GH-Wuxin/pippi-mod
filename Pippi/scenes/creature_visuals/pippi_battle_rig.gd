@@ -32,6 +32,7 @@ const ComboClasp = preload("res://Pippi/scenes/creature_visuals/pippi_combo_clas
 const DoubletapCuff = preload("res://Pippi/scenes/creature_visuals/pippi_doubletap_cuff.gd")
 const ArtifactSeal = preload("res://Pippi/scenes/creature_visuals/pippi_artifact_seal.gd")
 const PowerWear = preload("res://Pippi/scenes/creature_visuals/pippi_power_wear.gd")
+const WrathThreads = preload("res://Pippi/scenes/creature_visuals/pippi_wrath_threads.gd")
 const CollectionFolder = preload("res://Pippi/scenes/creature_visuals/pippi_collection_folder.gd")
 const DeckArt = preload("res://Pippi/scenes/vfx/pippi_deck_textures.gd")
 const BODY_INK := preload("res://Pippi/scenes/creature_visuals/pippi_body_ink.gdshader")
@@ -131,6 +132,7 @@ var _combo_clasp := ComboClasp.new()
 var _doubletap := DoubletapCuff.new()
 var _artifact_seal := ArtifactSeal.new()
 var _power_wear := PowerWear.new()
+var _wrath: WrathThreads
 var _collection_folder := CollectionFolder.new()
 var _touch_tablet: TouchTablet
 var _footwork := Footwork.new()
@@ -755,6 +757,15 @@ func update_power_wear(kind: int, count: int, state: int, reaction: float, delta
 func set_skill_wear(kind: int, amount: int, reacted: bool) -> void:
 	_power_wear.set_skill_piece(kind, amount, reacted)
 
+
+func set_wrath(enabled: bool) -> void:
+	if _wrath == null:
+		if not enabled:
+			return
+		_wrath = WrathThreads.new()
+		_wrath.attach(self)
+	_wrath.set_active(enabled)
+
 func clear_power_wear() -> void:
 	_power_wear._parts.clear()
 	_power_wear.show_mod_choices(0)
@@ -1198,6 +1209,13 @@ func _process(delta: float) -> void:
 	_update_doubletap_cuff(delta)
 	_update_artifact_seal(delta)
 	_locate_power_wear(delta)
+	if _wrath != null and not _wrath.resting():
+		var waist := _skill_seat.position + Vector2(-32, -117)
+		var face := _skill_seat.position + Vector2(-13, -196)
+		if _stylus.visible:
+			waist = to_local(_stylus.to_global(_stylus.waist_position()))
+			face = to_local(_stylus.to_global(_stylus.head_center))
+		_wrath.follow(waist, face, delta, not _painted_pose.visible and active_motion != &"die")
 	_update_seat_support()
 	var folder_anchor := Vector2(36, -97) + _footwork.offset
 	if _stylus.visible:

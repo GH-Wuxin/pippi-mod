@@ -212,7 +212,7 @@
   "PIPPI-FREEDOM_DIVE.lightDescription": "Your BPM cannot fall below [blue]222[/blue].",
   "PIPPI-BLUE_ZENITH.lightDescription": "Requires at least 727 BPM and Combo combined. For the rest of this run, gain 7, 27, or 72 extra pp at random after each victory. Does not stack.",
   "PIPPI-HARUMACHI_CLOVER.lightDescription": "Give all your cards [gold]Replay[/gold] {Plays:diff()}.\nDie in {Turns:diff()} turns.",
-  "PIPPI-TSUKINAMI.lightDescription": "Gain 1 Strength. On a song change, also gain 1 Ritual.",
+  "PIPPI-TSUKINAMI.lightDescription": "Enter [gold]Wrath[/gold].",
   "PIPPI-THE_UNFORGIVING.lightDescription": "Gain 1 Hardened Shell until your next turn. End your turn.",
   "PIPPI-YOMI_YORI.lightDescription": "Spend 100 Combo.\n{ShowHits:Deal {Damage:diff()} damage {AttackHits} times.|Deal {Damage:diff()} damage twice.}",
   "PIPPI-GALAXY_COLLAPSE.lightDescription": "Increase your hand size by 2 this combat. Start each turn with 1 extra Energy and draw 1 extra card.",

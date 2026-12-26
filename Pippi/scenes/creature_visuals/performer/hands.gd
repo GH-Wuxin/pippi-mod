@@ -232,11 +232,14 @@ func open_palm(side:String,skin:Color,pad:float):
 	var wrist:Vector2=d["wrist"+side]
 	var amount:=maxf(rig.palms,rig.open_near if near else 0.0)
 	var width:=(1.0 if near else -.96)*(.76+.24*amount)
-	# Face the palm to the viewer. Its thumb points inwards, on opposite
-	# sides of the silhouette for Pippi's left and right hands.
-	draw_set_transform(hand,(hand-wrist).angle()+PI2,Vector2(width,1.0))
+	# Mirror across the wrist axis so both thumbs face inward.
+	var axis:=(hand-wrist).normalized()
+	draw_set_transform_matrix(Transform2D(axis.rotated(PI2)*width,-axis,hand))
 	var u:=maxf(rig.opened,amount)
 	var s:=smoothstep(.0,.86,amount)
+	# The curling fingers still cover the palm as the fist opens.
+	var unfurling:=rig.stowed>.998 and rig.palms>.05
+	if unfurling:u=.48+.52*u
 	tube([v(0,3.4),v(-.4,-.2),v(-.5,-3.1)],[4.2,6.4,6.3],skin,pad,.06)
 	for i in 4:
 		var start:=v(-5.1+3.19*i,-2.8)
@@ -245,15 +248,19 @@ func open_palm(side:String,skin:Color,pad:float):
 	tube([v(2.9,1.7),v(6.1,-.4),v(6.3+4.9*u,-.2-4.8*u)],[2.94,2.38,1.91],skin,pad,.04)
 	if pad==0:
 		shape([v(-4.2,1.2),v(-2.1,-1.2),v(.8,-1.65),v(3.8,-1.2),v(2.8,2.1),v(.8,2.8)],Color("ffb0b6",.62*s),Color.TRANSPARENT,0)
+		var curl:=1.0-s if unfurling else 0.0
 		for i in 3:
 			var base:=v(-3.5+3.19*i,-5.4)
-			ink([base+v(.18,-.3),base+v(.23,-1.1),base+v((-1.25+1.10*i)*s,-[3.7,6.8,6.8][i]*s)],Color(CREASE,.68*s),.59)
+			var end:=base+v((-1.25+1.10*i)*s,-[3.7,6.8,6.8][i]*s-2.8*curl)
+			ink([base+v(.18,-.3+2*curl),base+v(.23,-1.1),end],Color(CREASE,.68*s+.72*curl),.59)
+		if unfurling and s<1.0:
+			ink([v(-4.7,-4.6),v(-2.8,-3.6),v(.8,-3.1),v(4.7,-3.8)],Color(CREASE,.7*(1.0-s)),.68)
 	draw_set_transform(Vector2.ZERO)
 
 func base_of_hand(side:String):
 	var near:=side=="N"
 	var free:=not near and rig.is_open
-	var raised:=(rig.palms>.05 and rig.afloat) or (near and rig.open_near>.07)
+	var raised:=(rig.palms>.05 and (rig.afloat or rig.stowed>.998)) or (near and rig.open_near>.07)
 	var color:=HELD if near else FAR
 	var e:Vector2=d["elbow"+side]
 	var s:Vector2=d["shoulder"+side]

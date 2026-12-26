@@ -3,6 +3,8 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
@@ -30,6 +32,17 @@ internal static class PippiHandExhaustVisuals
 
     private static readonly ConditionalWeakTable<NCard, Lifetime> Lifetimes = new();
     private static readonly ConditionalWeakTable<Control, Lease> Effects = new();
+    private static readonly ConditionalWeakTable<CardModel, Node2D> Burning = new();
+
+    // The pile tween runs outside the card's async context. Associate one
+    // native hand departure with its stage and clear it even if cancelled.
+    internal static async Task<bool> BurnHandCard(PlayerChoiceContext context, CardModel card, Node2D fire)
+    {
+        Burning.AddOrUpdate(card, fire);
+        try { return (await CardCmd.Exhaust(context, card))?.success == true; }
+        finally { Burning.Remove(card); }
+    }
+
     private static readonly MethodInfo NativeReturn =
         AccessTools.Method(typeof(GodotTreeExtensions), nameof(GodotTreeExtensions.QueueFreeSafely));
     private static readonly MethodInfo OwnedReturn =
@@ -57,8 +70,18 @@ internal static class PippiHandExhaustVisuals
             yield return AccessTools.Method(typeof(NCardExhaustVfx), nameof(NCardExhaustVfx.Create));
         }
 
-        private static void Prefix(NCard cardNode, out Vector2? __state) =>
-            __state=cardNode?.IsInsideTree()==true ? cardNode.GlobalPosition : null;
+        private static bool Prefix(NCard cardNode, out Vector2? __state)
+        {
+            __state = cardNode?.IsInsideTree() == true ? cardNode.GlobalPosition : null;
+            if (__state is not { } position || cardNode?.Model is not { } model ||
+                !Burning.TryGetValue(model, out var fire) || !GodotObject.IsInstanceValid(fire) ||
+                !fire.IsInsideTree() || fire.IsQueuedForDeletion() || !fire.HasMethod("consume")) return true;
+            Burning.Remove(model);
+            // The native null-effect branch returns the view to the pool.
+            // Borrow only the portrait already on screen, never the NCard.
+            var texture = cardNode.GetNodeOrNull<TextureRect>("%Portrait")?.Texture;
+            return !fire.Call("consume", position, texture is null ? default(Variant) : texture).AsBool();
+        }
 
         private static void Postfix(NCard cardNode, Control? __result, Vector2? __state)
         {

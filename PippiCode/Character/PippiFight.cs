@@ -56,6 +56,14 @@ internal sealed class PippiFight
         _perfectRewards.Add(source);
         if (LightMode.For(card.Owner) && card.IsUpgraded) _upgradedPerfect.Add(source);
     }
+    internal void WithdrawPerfectReward(CardModel card)
+    {
+        var source = PippiBalance.OriginalCard(card);
+        if (_scored || !_perfectRewards.Remove(source)) return;
+        _upgradedPerfect.Remove(source);
+        PippiEconomyClaims.CancelPending(card, "Perfect");
+    }
+
     internal bool Scored => _scored;
     private const decimal SilverPpMultiplier = 1.05m;
     private decimal SilverBonus(string grade) => grade is "SSH" or "SH" ? SilverPpMultiplier : 1m;

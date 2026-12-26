@@ -158,7 +158,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         [typeof(TheBigBlack)] = new(3, 3, ("Damage", 3, 3), ("Hits", 7, 9)),
         [typeof(FreedomDive)] = new(3, 2),
         [typeof(HarumachiClover)] = new(3, 3, ("Plays", 1, 1), ("Turns", 3, 4)),
-        [typeof(Tsukinami)] = new(1, 1),
+        [typeof(Tsukinami)] = new(1, 0),
         [typeof(TheUnforgiving)] = new(2, 1),
         [typeof(YomiYori)] = new(2, 2, ("Damage", 28, 36)),
         [typeof(GalaxyCollapse)] = new(3, 2),
@@ -195,7 +195,7 @@ internal sealed class LightCardValues(int cost, int upgradedCost, params (string
         if (changeCost && upgradedCost != cost) card.EnergyCost.UpgradeBy(upgradedCost - cost);
         foreach (var (name, amount, upgraded) in values)
             if (upgraded != amount) card.DynamicVars[name].UpgradeValueBy(upgraded - amount);
-        if (card is Tsukinami or Vibro) card.AddKeyword(CardKeyword.Innate);
+        if (card is Vibro) card.AddKeyword(CardKeyword.Innate);
         if (card is WaitForApproach approach && approach.HeldDamage != heldDamage)
             card.DynamicVars.Damage.UpgradeValueBy(approach.HeldDamage - heldDamage);
         if (card.Light && card is (NoTitle or SalvageCombo))

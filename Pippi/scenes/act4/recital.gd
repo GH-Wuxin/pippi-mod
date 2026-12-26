@@ -109,7 +109,7 @@ func _follow(dt: float) -> void:
 		wave_age = 0.0
 		from_right = false
 	var fx: Node = actor.get("_fx")
-	var spinning := phase == 2 and is_instance_valid(fx) and bool(fx.get("_spin"))
+	var spinning := phase >= 2 and is_instance_valid(fx) and bool(fx.get("_spin"))
 	if spinning and float(fx.get("_tick")) != _last_tick:
 		_last_tick = float(fx.get("_tick"))
 		blow = maxf(blow, 0.49)

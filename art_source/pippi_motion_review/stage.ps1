@@ -20,7 +20,7 @@ function Copy-ReviewInputs([string]$Source,[string]$To) {
     if($LASTEXITCODE -gt 7){throw "Cannot prepare $Source"}
 }
 if ($Mode -eq 'setup') {
-    foreach($part in 'images\creature_visuals','images\vfx','images\ui','images\powers','images\card_portraits','audio\monsters\main_menu','localization'){
+    foreach($part in 'images\creature_visuals','images\vfx','images\ui','images\powers','images\card_portraits','audio\monsters\main_menu','audio\vfx','localization'){
         if(Test-Path -LiteralPath "$project\Pippi\$part"){Copy-ReviewInputs "$project\Pippi\$part" "$stage\Pippi\$part"}
     }
 }

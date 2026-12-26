@@ -148,7 +148,7 @@ internal sealed class PippiPowerDisplay
     private static Control? Wallet(Player player) =>
         WalletRows.TryGetValue(player, out var row) && GodotObject.IsInstanceValid(row) ? row : null;
 
-    private static NPower? Icon(PowerModel? power) => power is not null && Icons.TryGetValue(power, out var icon) &&
+    internal static NPower? Icon(PowerModel? power) => power is not null && Icons.TryGetValue(power, out var icon) &&
         GodotObject.IsInstanceValid(icon) && icon.IsInsideTree() ? icon : null;
 
     private static Vector2 CanvasPoint(CanvasItem item, Vector2 point) => item.GetGlobalTransformWithCanvas() * point;

@@ -70,6 +70,7 @@ public sealed partial class ComboPower : PippiPower
         fight.Combo = (int)Math.Min(MaximumCombo, (long)before + amount);
         int gained = fight.Combo - before;
         if (gained <= 0) return;
+        Act4.BanchoStats.Record(Owner.Player!, combo: fight.Combo);
         bool light = LightMode.For(Owner.Player);
         // Commit counters before a draw or power can recursively grant more Combo.
         int draws = light || refund ? 0 : PippiBalanceRules.ComboDraws(gained, ref _towardDraw);

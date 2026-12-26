@@ -43,8 +43,8 @@ public static partial class ReplayCheck
                 }
                 Check("single reward cards", all.Count(c=>c is not PartyCard && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare),144);
                 Check("cards by type",all.Count(c=>c.Type==CardType.Attack),52);
-                Check("skills",all.Count(c=>c.Type==CardType.Skill),72);
-                Check("powers",all.Count(c=>c.Type==CardType.Power),35);
+                Check("skills",all.Count(c=>c.Type==CardType.Skill),71);
+                Check("powers",all.Count(c=>c.Type==CardType.Power),36);
             }
             if (suite.EndsWith("forms"))
             {
@@ -97,6 +97,11 @@ public static partial class ReplayCheck
             await PowerCmd.Remove<DexterityPower>(Owner);
             await PowerCmd.Remove<FrailPower>(Owner);
             await PowerCmd.Remove<WeakPower>(Owner);
+            if (suite.EndsWith("-tsukinami"))
+            {
+                await VerifyTsukinami(light);
+                return;
+            }
             if (suite.Contains("-charts-140-"))
             {
                 await Verify140(suite, light);

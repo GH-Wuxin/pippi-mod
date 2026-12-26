@@ -261,6 +261,13 @@ public static partial class ReplayCheck
                     Yes("Auto X has no effect",!Owner.HasPower<MarathonPower>() && !Owner.HasPower<MarathonBlockPower>());
                     return;
                 }
+                case "fire" or "firefast" or "firelarge" or "fireinstant":
+                    await VerifyFirePlayback(suite, light);
+                    return;
+                case "firewarm":
+                    await VerifyFirePlayback(suite, light);
+                    await VerifyFirePlayback(suite, light);
+                    return;
                 case "burn":
                 {
                     foreach (bool up in new[]{false,true})

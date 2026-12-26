@@ -6,6 +6,7 @@ const Party := preload("res://Pippi/scenes/vfx/folio/party.gd")
 const Powers := preload("res://Pippi/scenes/vfx/folio/powers.gd")
 const Expansion := preload("res://Pippi/scenes/vfx/folio/expansion.gd")
 const Charts := preload("res://Pippi/scenes/vfx/folio/charts.gd")
+const Dragon := preload("res://Pippi/scenes/vfx/folio/ember_dragon.gd")
 const Flights := preload("res://Pippi/scenes/creature_visuals/performer/flights.gd")
 const CAP := 12
 
@@ -69,6 +70,13 @@ func duration(key: String) -> float:
 	if key in QUICK:
 		return 0.51
 	return [0.63, 0.71, 0.78, 0.79, 0.66, 0.69][_set.get(key, 0)]
+
+func begin_fire(start: Vector2, center: Vector2, body: Node, audio_bus: StringName) -> Node2D:
+	var flight := Dragon.new()
+	flight.audio_bus = audio_bus
+	add_child(flight)
+	flight.start(to_local(start), to_local(center), body, float(get_meta(&"pippi_motion_rate", 1.0)))
+	return flight
 
 func inscribe(key: String, start: Vector2, at: Vector2, index: int, flags: int) -> void:
 	if not _set.has(key):

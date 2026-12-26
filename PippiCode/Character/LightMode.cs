@@ -1,12 +1,17 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Ancients;
 using Pippi.PippiCode.Settings;
 using Pippi.PippiCode.Monsters;
@@ -16,8 +21,24 @@ namespace Pippi.PippiCode.Character;
 // A native run modifier travels in the host's start packet, saves, reconnects and replays.
 public sealed class PippiLightRules : ModifierModel
 {
-    public override bool ShouldReceiveCombatHooks => false;
+    public override bool ShouldReceiveCombatHooks => true;
     protected override string IconPath => MainFile.ResPath + "/images/ui/pippi_light.png";
+
+    public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
+        Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
+    {
+        if (!props.IsPoweredAttack() || dealer == null || target?.Side == dealer.Side) return 1m;
+        // A card preview may have a dealer but no selected target.
+        var player = dealer.Side == CombatSide.Player ? dealer : target;
+        return ChartRules.DoublesAttacks(player) ? 2m : 1m;
+    }
+
+    public override Task AfterCombatEnd(CombatRoom room)
+    {
+        foreach (var player in room.CombatState.Players)
+            ChartRules.LeaveStance(player.Creature);
+        return Task.CompletedTask;
+    }
 }
 
 internal static class LightMode

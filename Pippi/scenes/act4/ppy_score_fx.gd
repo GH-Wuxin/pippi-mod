@@ -55,6 +55,19 @@ var _stop := -10.0
 var _marks: Array[Mark] = []
 var _wheel := 0.0
 var _spinning := false
+var _rewinding := false
+var _rewind_at := -30.0
+var _track_at := -30.0
+var _step_at := -30.0
+var _step_from := 0.0
+var _fifth_from := 0.0
+var _lit_paths: Array[PackedVector2Array] = []
+var _track := Curve2D.new()
+var _rail := PackedVector2Array()
+var _read_at := -30.0
+var _read_from := Vector2.ZERO
+var _progress := 0
+var _stolen: Array[Dictionary] = []
 var _wheel_time := 0.0
 var _angle := 0.0
 var _circles := 0
@@ -124,6 +137,9 @@ func start(move: String, phase: int, lead: float) -> void:
 		_wheel_time = 0.0
 	if move == "fall" or move == "rise" or move == "escape":
 		_forget_gate()
+		_rewinding = false
+		_stolen.clear()
+		_read_at = -30.0
 		_guard_cast = -30.0
 		_guard_hit = -30.0
 		_spinning = false
@@ -148,6 +164,9 @@ func update(delta: float, hand: Vector2) -> void:
 		var m := _marks[i]
 		if _clock >= m.start+m.span:
 			_marks.remove_at(i)
+	for i in range(_stolen.size()-1,-1,-1):
+		if _clock >= float(_stolen[i].time)+(.70 if _stolen[i].spin else RETURN_END + .16):
+			_stolen.remove_at(i)
 	_wheel = move_toward(_wheel,1.0 if _spinning else 0.0,delta * (3.4 if _spinning else 2.55))
 	if _spinning:
 		_wheel_time += delta
@@ -518,6 +537,38 @@ func send(effect: String,target: Vector2,index: int,source: Vector2) -> void:
 
 func cue(which: String,count: int) -> void:
 	match which:
+		"deck_read","read":
+			_rewinding = false
+			_read_at = _clock
+			_read_from = _hand
+		"deck_rewind":
+			if _rail.is_empty(): _make_track()
+			_rewinding = true
+			_track_at = _clock
+			_rewind_at = -30.0
+			_step_at = -30.0
+			_step_from = count
+			_progress = count
+		"rewind_step":
+			_step_from = _step_value()
+			_step_at = _clock
+			_progress = count
+		"rewind":
+			# The next run can have already begun during nested plays.
+			_fifth_from = _step_value()/BEATS
+			_rewind_at = _clock
+			_step_at = -30.0
+			_step_from = count
+			_progress = count
+		"spin_resume":
+			_rewinding = false
+			_light_spin = true
+			_spinning = true
+			_angle = -PI/2.0+deg_to_rad(float(count))
+			_turn_target = _angle
+			_circles = floori(count/360.0)
+			_bank = -1
+			_wheel_time = 0.0
 		"spin_light":
 			_light_spin = true
 		"spin_step":
@@ -525,7 +576,7 @@ func cue(which: String,count: int) -> void:
 		"spin_tick":
 			_circles = maxi(count,0)
 			_tick = _clock
-			_mark("pop",.34,AXIS+Vector2(0,-1),AXIS,GOLD,0,1)
+			_mark("pop",.34,_spindle()+Vector2(0,-1),_spindle(),GOLD,0,1)
 		"spin_bank":
 			_bank = count
 			_tick = _clock
@@ -900,8 +951,11 @@ func _single(t: float,a: float) -> void:
 	if t>.81:
 		_ring(v,size*.75,c,2.0,a*(t-.81)*2.8)
 
+func _spindle() -> Vector2:
+	return AXIS-Vector2(42,0) if _light_spin else AXIS
+
 func _wheel_field(a: float) -> void:
-	var p := AXIS
+	var p := _spindle()
 	var shine := _pulse(_tick,.41)
 	var size := maxf(.42,_ease(_wheel))*(.86+.14*smoothstep(0.0,.44,_wheel_time))+.035*shine
 	var r := 119.0*size
@@ -1392,6 +1446,244 @@ func _gold_guard() -> void:
 		_ring(centre,43+42*(1-pulse),IVORY,2.3,pulse)
 		_burst(centre,1-pulse,HONEY,8,83.0,pulse)
 
+const DECK := Vector2(-225,-230)
+# Right rim touches throw5's fingertip at the bottom of the stroke.
+const REVERSE := Vector2(-178,-224)
+const PRESS := .51
+const RETURN_END := .91
+const BEATS := 5
+const ICE := Color("#a4f6ff")
+const AZURE := Color("#4f98fc")
+
+func lift_effect(icon: Texture2D, origin: Vector2, spin: bool) -> void:
+	if not spin and _rail.is_empty(): _make_track()
+	_stolen.append({"time":_clock, "icon":icon, "p":origin, "spin":spin})
+
+func lock_attack(target: Vector2) -> void:
+	_mark("lock_attack",.84,target,target,RED)
+
+func _lock_seal(p: Vector2,t: float,a: float) -> void:
+	var entry := _ease(t*4.4)
+	p += Vector2(0, -68.0-50.0*t)
+	var r := (44.0+46.0*(1.0-entry))
+	_halo(p,r*2,RED,a*.47)
+	_disc(p,r,INK,a*.85)
+	_ring(p,r,RED,4.0,a)
+	for side in [-1,1]:
+		var dir := Vector2(side,-1).normalized()
+		var off := dir.orthogonal()
+		_bar(p-29*dir,p+24*dir,6.0,PAPER,a*entry)
+		_bar(p-14*dir-9*off,p-14*dir+9*off,5.0,GOLD,a*entry)
+		_bar(p+19*dir-5*off,p+30*dir,3.0,PAPER,a*entry)
+		_bar(p+19*dir+5*off,p+30*dir,3.0,PAPER,a*entry)
+	var stop := _ease((t-.18)*6.0)
+	if stop>0:
+		var tip := p+Vector2(-31,-31).lerp(Vector2(31,31),stop)
+		_bar(p-Vector2(31,31),tip,15,INK,a)
+		_bar(p-Vector2(31,31),tip,8,RED,a)
+		_shine(tip,14.0*stop,RED,a)
+
+# Bake once. Each card advances an equal distance along the two bends.
+func _make_track() -> void:
+	_track.bake_interval = 4.0
+	_track.add_point(Vector2(-338,-78),Vector2.ZERO,Vector2(68,31))
+	_track.add_point(Vector2(-247,-158),Vector2(31,50),Vector2(-31,-50))
+	_track.add_point(REVERSE,Vector2(-79,-32))
+	_rail = _track.get_baked_points()
+	for i in BEATS+1:
+		_lit_paths.append(_sweep(0.0,float(i)/BEATS))
+
+func _on_track(u: float) -> Vector2:
+	return _track.sample_baked(_track.get_baked_length()*clampf(u,0,1))
+
+func _step_value() -> float:
+	return lerpf(_step_from,float(_progress),smoothstep(.0,.124,_clock-_step_at))
+
+func _sweep(u: float,v: float) -> PackedVector2Array:
+	var path := PackedVector2Array()
+	var n := maxi(2,ceili(absf(u-v)*42))
+	for i in n+1:
+		path.append(_on_track(lerpf(u,v,float(i)/n)))
+	return path
+
+func _lit_track(start: float,u: float,a: float) -> void:
+	if u<start+.008: return
+	var index := roundi(u*BEATS)
+	var settled := start==0.0 and is_equal_approx(u*BEATS,index)
+	var path := _lit_paths[index] if settled else _sweep(start,u)
+	var tint := Color("#36e1ff")
+	draw_polyline(path,_ink(tint,.28*a),26.0,true)
+	draw_polyline(path,_ink(tint,.52*a),12.5,true)
+	draw_polyline(path,_ink(ICE,.83*a),6.2,true)
+	draw_polyline(path,_ink(PAPER,.87*a),2.5,true)
+	var origin := path[0]
+	_disc(origin,13.0,tint,.25*a)
+	_disc(origin,9.0,Color("#194177"),a)
+	_ring(origin,8.0,ICE,2.4,a)
+	_disc(origin,4.0,PAPER,a)
+
+func _reverse_key(a: float,charge: float,press: float) -> void:
+	var r := 29.5+2.0*charge-2.8*press
+	_halo(REVERSE,66+24*charge,SKY,(.34+.44*charge)*a)
+	_disc(REVERSE,r+2.3,INK,a)
+	_disc(REVERSE,r,Color("#172044"),a)
+	_halo(REVERSE+Vector2(0,-10),r,AZURE,a)
+	_ring(REVERSE,r-1.4,ICE.lerp(GOLD,charge),3.3,a)
+	_arc(REVERSE,r-5.5,3.92,5.38,PAPER,1.9,.64*a)
+	_arc(REVERSE,r-5.5,.87,2.33,AZURE,2.1,.88*a)
+	# Solid rewind mark shares its silhouette with the power icon.
+	var shift := Vector2(-1.0-2.3*press,0)
+	for i in 2:
+		var tip := REVERSE+shift+Vector2(-16.0+14.0*i,0)
+		var shape := PackedVector2Array([tip,tip+Vector2(16,-11),tip+Vector2(16,11)])
+		var color := _ink(PAPER.lerp(SUN,charge),a)
+		draw_colored_polygon(shape,color)
+		shape.append(tip)
+		draw_polyline(shape,color,1.6,true)
+
+func _reverse_slider() -> void:
+	var elapsed := _clock-_rewind_at
+	var entry := _ease((_clock-_track_at)/.34)
+	var tap := _pulse(_step_at,.32)
+	var impact := exp(-pow((elapsed-PRESS)/.075,2))
+	var back := smoothstep(PRESS,RETURN_END,elapsed)
+	var travel := sin(PI*back)
+	var landing := _pulse(_rewind_at+RETURN_END,.19) if back>=1.0 else 0.0
+	var u := _step_value()/BEATS
+	# Never overwrite the real counter with an animation timer. An immediate
+	# sixth play takes over the lights, even while the old trail is fading.
+	if elapsed<RETURN_END and _step_at<_rewind_at:
+		var fifth := lerpf(_fifth_from,1.0,smoothstep(0,.12,elapsed))
+		u = maxf(u,fifth*(1.0-back))
+	var a := .84+.16*maxf(tap,_pulse(_rewind_at,1.05))
+	if _live: a *= .12
+	if entry<.999:
+		var line := _sweep(1.0,1.0-entry)
+		_ribbon(line,21,AZURE,a)
+		_shine(line[-1],11.0*sin(PI*entry),ICE,a)
+	else:
+		_ribbon(_rail,21,AZURE,a)
+	var start := 1.0-entry
+	_lit_track(start,u,a)
+	for i in range(1,BEATS):
+		var slot := float(i)/BEATS
+		if slot<start: continue
+		var pos := _on_track(slot)
+		var filled := smoothstep(slot-.037,slot,u)
+		var wave := exp(-pow((slot-u)*18,2))*maxf(tap,travel)
+		_disc(pos,8+3*wave,INK,.91*a)
+		_disc(pos,6+3*wave,PAPER,a)
+		_disc(pos,3.7+3*wave,Color("#325b9a").lerp(GOLD,filled),a)
+		if wave>.03:
+			_halo(pos,41,ICE,.74*a*wave)
+			_ring(pos,9+11*(1.0-wave),PAPER,1.6,a*wave)
+	var ready := _progress==BEATS-1 and elapsed>RETURN_END
+	var shrink := fposmod(_clock-maxf(_track_at,_step_at),1.09)
+	var charge := smoothstep(.8,1.0,u)
+	if ready:
+		var hint := smoothstep(.02,.18,shrink)*(1.0-smoothstep(.82,1.04,shrink))
+		_ring(REVERSE,51.0-20.0*shrink,ICE,2.1,a*hint)
+		charge = .38+.3*shrink
+	_reverse_key(a*minf(1.0,entry*3),charge,impact)
+	if entry<.99: return
+	if impact>.01:
+		var touch := REVERSE+Vector2(16,-26)
+		if _hand.distance_to(touch)<28: touch = _hand
+		_shine(touch,23*impact,SKY,a)
+		_ring(REVERSE,32+19.0*smoothstep(.47,.61,elapsed),PAPER,2.2,impact*a)
+	if travel>.01:
+		var head := 1.0-back
+		_tail(_sweep(minf(1.0,head+.32*travel),head),SKY,a*travel,1.14)
+	if landing>.01:
+		_ring(_rail[0],18.0+29.0*(1.0-landing),ICE,2.2,landing*a)
+		_shine(_rail[0],15.0*landing,SKY,a)
+	var cursor := _on_track(u)
+	var visibility := 1.0-smoothstep(.87,.99,u)
+	if visibility>.01:
+		_ring(cursor,16.6+tap*2.0,PAPER,2.7,a*visibility)
+		_cursor(cursor,a*visibility,1.04+.14*tap)
+
+# Only draw the texture supplied by the actual status removal. It reaches
+# the hit object on contact, then rides back on the very same curve.
+func _rewind_effect(item: Dictionary) -> void:
+	var age := _clock-float(item.time)
+	var lift := smoothstep(0.0,PRESS-.022,age)
+	var back := smoothstep(PRESS,RETURN_END,age)
+	var a := 1.0-smoothstep(RETURN_END-.035,RETURN_END+.155,age)
+	var src: Vector2 = item.p
+	var pos := _on_track(1.0-back)
+	if lift<1:
+		# Pass below the enlarged card in the centre of the play area.
+		var low := src.lerp(REVERSE,.46)+Vector2(0,108)
+		var high := REVERSE+Vector2(69,235)
+		var trail := PackedVector2Array()
+		for i in 13:
+			var u := maxf(0.0,lift-.014*(12-i))
+			trail.append(src.bezier_interpolate(low,high,REVERSE,u))
+		pos = trail[-1]
+		_tail(trail,SKY,sin(PI*lift),.93)
+	var r := (17.0+10.0*smoothstep(0.0,.19,age)+3.5*sin(PI*back))*a
+	if r<.15: return
+	_halo(pos,r*2.3,SKY,a*.8)
+	_disc(pos,r+3.4,INK,a)
+	var icon: Texture2D = item.icon
+	var rect := Rect2(0,0,1,1)
+	if icon is AtlasTexture and icon.atlas:
+		var size: Vector2 = icon.atlas.get_size()
+		rect = Rect2(icon.region.position/size,icon.region.size/size)
+		icon = icon.atlas
+	var pts := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for i in 28:
+		var unit := Vector2.from_angle(TAU*i/28.0)
+		pts.append(pos+unit*r)
+		uv.append(rect.get_center()+unit*.495*rect.size)
+	draw_polygon(pts,PackedColorArray([_ink(PAPER,a)]),uv,icon)
+	_ring(pos,r,PAPER,2.8,a)
+	_arc(pos,r+2.6,3.5,5.58,SKY,2.2,a)
+
+func _transport() -> void:
+	var age := _clock - _read_at
+	if age < .61:
+		var f := clampf(age/.61,0,1)
+		var fade := 1.0-smoothstep(.53,1,f)
+		var start := _read_from.lerp(DECK,_ease(3.2*f))
+		var end := start+Vector2(-182,24)
+		var cursor := start.lerp(end,smoothstep(.05,.82,f))
+		_bar(start,end,28,INK,fade*.71)
+		_bar(start,end,2.5,GOLD,fade*.82)
+		for i in 5:
+			var p := start.lerp(end,i*.25)
+			var pulse := exp(-pow(p.distance_to(cursor)/25.0,2.0))
+			_disc(p,6+5*pulse,PAPER,fade)
+			_ring(p,13+5*pulse,GOLD,2,fade)
+		_halo(cursor,58,GOLD,.64*fade)
+		_ring(cursor,20,PAPER,4,fade)
+		_txt("+1",cursor+Vector2(0,-38),32,GOLD,fade,true,6)
+	if _rewinding:
+		_reverse_slider()
+	for item in _stolen:
+		if not item.spin:
+			_rewind_effect(item)
+			continue
+		var f := clampf((_clock-float(item.time))/.70,0,1)
+		var fade := 1.0-smoothstep(.79,1.0,f)
+		var to := _spindle()
+		var color := GOLD
+		var src: Vector2 = item.p
+		var pos := src
+		for j in range(6,-1,-1):
+			var u := smoothstep(0.0,.94,f-j*.026)
+			pos = src.lerp(to,u)+Vector2(0,-160*sin(PI*u))
+			pos += Vector2.from_angle(TAU*u)*sin(PI*u)*65
+			_disc(pos,(7-j)*1.6,color,fade*(7-j)*.1)
+		var r := (23.0+12*sin(PI*f))*fade
+		_halo(pos,r*2.6,color,fade*.71)
+		_disc(pos,r,INK,fade*.88)
+		_ring(pos,r,color,2.0,fade)
+		draw_texture_rect(item.icon,Rect2(pos-Vector2.ONE*r,Vector2.ONE*2.0*r),false,Color(PAPER,fade))
+		_shine(to,27.0*sin(PI*smoothstep(.63,1.0,f)),color,.96)
+
 func _draw() -> void:
 	if _glow == null:
 		return
@@ -1399,6 +1691,7 @@ func _draw() -> void:
 	var a := (1.0 if _live else _pulse(_stop,.16))*smoothstep(.0,.068,_age)
 	if _wheel>.035:
 		_wheel_field(_wheel)
+	_transport()
 	_draw_gate()
 	_gold_guard()
 	if a>.01:
@@ -1425,6 +1718,8 @@ func _draw() -> void:
 			continue
 		var alpha := 1.0-smoothstep(.32,1.0,f)
 		match m.tag:
+			"lock_attack":
+				_lock_seal(m.a,f,alpha)
 			"hit","pop","cut","spark","star","land","miss","judge":
 				_impact(m,f,alpha)
 			"route","card","pull","restore","tag","links":

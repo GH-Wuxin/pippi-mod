@@ -134,10 +134,6 @@ public static partial class ReplayCheck
         else
         {
             var dealer=run.Players[0].Creature;
-            await Turn("WARMUP");await Turn("CALIBRATE");
-            Check("calibrate block",boss.Block,Guard(30));
-            await Hurt(dealer,100000);
-            await Turn("RISE");
             Check("Reading present",boss.HasPower<PpyReadingPower>()?1:0,1);
             var firstCard=combat.CreateCard<DefendPippi>(run.Players[0]);
             var lastCard=combat.CreateCard<DefendPippi>(run.Players.Last());
@@ -149,6 +145,45 @@ public static partial class ReplayCheck
             await WaitFor(()=>firstCard.Pile?.Type==PileType.Discard,"first seat plays");
             Check("Reading raises first seat's cost",firstCard.EnergyCost.GetWithModifiers(CostModifiers.All),2);
             Check("Reading leaves last seat alone",lastCard.EnergyCost.GetWithModifiers(CostModifiers.All),1);
+            await Turn("WARMUP");await Turn("CALIBRATE");
+            Check("calibrate block",boss.Block,Guard(30));
+            await Hurt(dealer,100000);
+            await Turn("RISE");
+            Check("Rewind present",boss.HasPower<PpyRewindPower>()?1:0,1);
+            Check("Surcharge removed",firstCard.EnergyCost.GetWithModifiers(CostModifiers.All),1);
+            var secondCard=combat.CreateCard<DefendPippi>(run.Players[0]);
+            await CardPileCmd.AddGeneratedCardToCombat(secondCard,PileType.Hand,run.Players[0]);
+            // Create all fixtures before the first synchronized action. A pile
+            // transition can precede the engine's final snapshot for the action.
+            var host = run.Players[0];
+            var guest = run.Players.Last();
+            var hostBuff = combat.CreateCard<Inflame>(host);
+            var guestBuff = combat.CreateCard<Inflame>(guest);
+            var trigger = combat.CreateCard<DefendPippi>(host);
+            trigger.BaseReplayCount = 2;
+            int hostStrength = host.Creature.GetPowerAmount<StrengthPower>();
+            int guestStrength = guest.Creature.GetPowerAmount<StrengthPower>();
+            foreach (var card in new CardModel[] { hostBuff, guestBuff, trigger })
+                await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, card.Owner);
+            await barrier("rewind");
+            if(me==run.Players[0])
+                manager.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(secondCard,null));
+            await WaitFor(()=>secondCard.Pile?.Type==PileType.Discard,"first seat records");
+            Check("Rewind per seat",boss.GetPower<PpyRewindPower>()!.DisplayAmount,me==run.Players[0]?1:0);
+            await barrier("powers");
+            if (me == host) manager.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(hostBuff, null));
+            await WaitFor(() => hostBuff.Pile == null, "host power leaves play");
+            await barrier("hostRecorded");
+            if (me == guest) manager.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(guestBuff, null));
+            await WaitFor(() => guestBuff.Pile == null, "guest power leaves play");
+            await barrier("guestRecorded");
+            if (me == host) manager.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(trigger, null));
+            await WaitFor(() => trigger.Pile?.Type == PileType.Discard, "host reaches five");
+            Check("Host's own card is returned", hostBuff.Pile?.Type == PileType.Hand ? 1 : 0, 1);
+            Check("Host's Strength removed", host.Creature.GetPowerAmount<StrengthPower>(), hostStrength);
+            Check("Guest's Strength kept", guest.Creature.GetPowerAmount<StrengthPower>(), guestStrength + 2);
+            Check("Guest's card stays played", guestBuff.Pile == null ? 1 : 0, 1);
+            Check("Only host's counter resets",boss.GetPower<PpyRewindPower>()!.DisplayAmount,me==guest?1:0);
             await Turn("TIMING_STREAM");await Turn("TIMING_HEAVY");await Turn("ENERGY_DOWN");
             Check("slow beat block",boss.Block,Guard(40));
             await Hurt(dealer,100000);
@@ -156,10 +191,19 @@ public static partial class ReplayCheck
             Check("spinner max HP",boss.MaxHp,Hp(500));
             Check("no numeric hint",boss.GetPower<PpySpinnerPower>()!.DisplayAmount,0);
             await Turn("SPIN_ACCELERATE");
-            for(int i=0;i<9;i++)await Hurt(run.Players[i%seats].Creature,1);
+            int threshold = seats switch { 2 => 18, 3 => 30, 4 => 50, 5 => 70, 6 => 90, 7 => 110, 8 => 130,
+                _ => throw new ArgumentOutOfRangeException(nameof(seats)) };
+            int Laps() => (int)AccessTools.Property(typeof(Ppy), "SpinCircles").GetValue(boss.Monster)!;
+            int Degrees() => (int)AccessTools.Property(typeof(Ppy), "SpinDegrees").GetValue(boss.Monster)!;
             string[] Effects(Player p)=>p.Creature.Powers.Select(power=>power.Id.Entry+"="+power.DisplayAmount).ToArray();
             var counts=run.Players.Select(Effects).ToArray();
+            for(int i=0;i<threshold-1;i++)await Hurt(run.Players[i%seats].Creature,1);
+            Check("Party spinner waits for hit "+threshold,Laps(),0);
+            for(int i=0;i<seats;i++)
+                Check("No early removal for seat "+i,counts[i].Except(Effects(run.Players[i])).Count(),0);
             await Hurt(run.Players.Last().Creature,1);
+            Check("Shared lap on hit "+threshold,Laps(),1);
+            Check("First full rotation",Degrees(),360);
             for(int i=0;i<seats;i++)
             {
                 var after=Effects(run.Players[i]);
@@ -171,6 +215,26 @@ public static partial class ReplayCheck
                 if(changed.Any(s=>s.StartsWith("PIPPI-COMBO_POWER=")))
                     Check("Combo meter survives",run.Players[i].Creature.GetPower<ComboPower>()?.DisplayAmount??-1,0);
             }
+            // Temporarily change liveness without eliminating a network peer mid-test.
+            // Half a lap at full strength must still be half a lap after losing allies.
+            for(int i=0;i<threshold/2;i++)await Hurt(dealer,1);
+            Check("Halfway through the second lap",Degrees(),540);
+            var allies=run.Players.Skip(1).Select(p=>(p.Creature,p.Creature.CurrentHp)).ToArray();
+            try
+            {
+                foreach(var ally in allies)ally.Creature.SetCurrentHpInternal(0);
+                Check("One survivor",run.Players.Count(p=>p.Creature.IsAlive),1);
+                for(int i=0;i<3;i++)await Hurt(dealer,1);
+                Check("Earlier progress preserved",Degrees(),675);
+                await Hurt(dealer,1);
+                Check("Survivor finishes half a lap in four",Laps(),2);
+            }
+            finally
+            {
+                foreach(var ally in allies)ally.Creature.SetCurrentHpInternal(ally.CurrentHp);
+            }
+            await Hurt(dealer,1);
+            Check("Revived players slow the next hit",Degrees(),720+360/threshold);
             await Turn("SPIN_WILD");await Turn("SPIN_HEAVY");
             await Hurt(dealer,100000);
             await Turn("RISE");await Turn("DEV_STREAM");
@@ -181,6 +245,12 @@ public static partial class ReplayCheck
             Check("Artifact scales once",boss.GetPowerAmount<ArtifactPower>(),6*seats);
             Check("Ritual stays at one",boss.GetPowerAmount<RitualPower>(),1);
             await Turn("DEV_HEAVY");
+            Check("Developer clears third bar progress",Degrees(),0);
+            Check("Developer spinner active",boss.HasPower<PpySpinnerPower>()?1:0,1);
+            for(int i=0;i<threshold-1;i++)await Hurt(dealer,1);
+            Check("Developer waits for hit "+threshold,Laps(),0);
+            await Hurt(dealer,1);
+            Check("Developer lap on hit "+threshold,Laps(),1);
         }
         await barrier("passed");
     }

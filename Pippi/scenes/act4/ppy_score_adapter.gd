@@ -69,6 +69,10 @@ func send(effect: String, target: Vector2, index: int, source: Vector2) -> void:
 func cue(which: String, count: int) -> void:
 	# The existing stage polls these as well. The score layer alone draws the disc.
 	match which:
+		"spin_resume":
+			_spin = true
+			_bank = -1
+			_tick = _clock
 		"spin_tick":
 			_turns = count
 			_tick = _clock

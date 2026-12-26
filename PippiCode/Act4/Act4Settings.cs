@@ -33,6 +33,7 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
         _ = SavedPage.Name;
         _ = OpeningStat.Name;
         PurifiedGifts.Initialize();
+        BanchoStats.InitializeRecords();
     }
 
     private Page CurrentPage => (Page)SavedPage[Player];
@@ -169,7 +170,10 @@ public sealed class Act4Settings() : RoomEvent("SETTINGS", 4)
     private async Task DimCards()
     {
         var pool = ModelDb.AllCharacters.SelectMany(character => character.CardPool.AllCards)
-            .Where(card => (Light || card.Rarity == CardRarity.Rare) && card.IsAllowedInRun(Player.RunState)).DistinctBy(card => card.Id)
+            .Where(card => (Light
+                ? card.Type is CardType.Attack or CardType.Skill &&
+                  card.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
+                : card.Rarity == CardRarity.Rare) && card.IsAllowedInRun(Player.RunState)).DistinctBy(card => card.Id)
             .OrderBy(card => card.Id.Category, StringComparer.Ordinal)
             .ThenBy(card => card.Id.Entry, StringComparer.Ordinal).ToList();
         var rng = PageRng("dim_cards");

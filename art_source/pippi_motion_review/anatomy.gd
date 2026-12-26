@@ -159,6 +159,11 @@ static func check(root:Node,cards:PackedStringArray,options:PackedStringArray,ou
 				record(r,"fore",fore.length(),frame)
 				record(r,"arm_zero",maxf(0.0,11-arm.length()),frame)
 				record(r,"fore_zero",maxf(0.0,11-fore.length()),frame)
+				if id=="tsukinami" and s.light and p.stowed>.998:
+					var lower:Vector2=d["wrist"+side]-d["elbow"+side]
+					var palm:Vector2=d["hand"+side]-d["wrist"+side]
+					record(r,"wrath_forearm_shortfall",maxf(0.0,16.0-lower.length()),frame)
+					record(r,"wrath_wrist_angle",absf(rad_to_deg(lower.angle_to(palm))),frame)
 				var length:float=d["hip"+side].distance_to(d["knee"+side])
 				var shin:float=d["knee"+side].distance_to(d["ankle"+side])
 				record(r,"leg",maxf(length,shin),frame)
@@ -196,6 +201,8 @@ static func check(root:Node,cards:PackedStringArray,options:PackedStringArray,ou
 		if r.lip_height[0]>60 or r.chin[0]>358:errors.append(id+" mouth outside jaw area")
 		if r.has("shuffle_gaze") and (r.shuffle_gaze[0]>.01 or r.shuffle_eyes[0]>.25):
 			errors.append(id+" lost the moving cost marker")
+		if r.has("wrath_wrist_angle") and (r.wrath_forearm_shortfall[0]>.01 or r.wrath_wrist_angle[0]>25):
+			errors.append(id+" collapsed forearm or bent wrist during Wrath")
 		if id=="slash_alt":
 			r.steps=steps
 			if steps.size()<3 or r.pedal_drift[0]>.025 or r.pedal_sink[0]>.025 or r.pedal_lift[0]>10.01 or r.pedal_lift[0]<9.5 or absf(r.pedal_height[0]-24)>.5:

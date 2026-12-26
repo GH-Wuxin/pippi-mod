@@ -424,6 +424,13 @@ func pose(k:PackedFloat32Array):
 			facing(10*cross-7*action,7*cross-6*action)
 			mix_to(Track.WIND,-14*action)
 			look_at=Vector2(118,-174)
+		&"tsukinami" when light:
+			# Keep both hands near the grip while the pen is being put away.
+			near(-12,-4,-31)
+			far("closed",38,-34,-72)
+			facing(8-13*reach,15-29*reach+7*give)
+			mix_to(Track.WIND,9*sin(reach*PI))
+			look_at=Vector2(82,-166-106*reach+36*give)
 		&"blue_zenith",&"tsukinami",&"ange_du_blanc_pur":
 			var rise:=smoothstep(-26,1,beat)
 			var wings:=id==&"ange_du_blanc_pur"
@@ -523,7 +530,9 @@ func apply(rig):
 	rig.open_near=palm
 	if weight<=0:return
 	var d:Dictionary=rig.data
-	if free and weight>0:
+	if id==&"tsukinami" and light:
+		wrath_arms(rig)
+	elif free and weight>0:
 		var shoulder:Vector2=d.shoulderN
 		var hand:Vector2=d.handN
 		var bend:=clampf((hand.y-shoulder.y)*.62+13,14,32)
@@ -559,6 +568,22 @@ func apply(rig):
 			if d[pt] is Vector2:d[pt]+=shift
 		rig.set_barrel(d.handN)
 		rig.digits()
+
+# The elbows lead the sweep. The wrists follow the forearms instead of
+# aiming the fingers straight up while the forearms point sideways.
+func wrath_arms(rig):
+	var lift:=smoothstep(12,32,t)*(1.0-smoothstep(55,73,t))
+	var sweep:=smoothstep(14,35,t)*(1.0-smoothstep(53,73,t))
+	var release:=smoothstep(17,33,t)*(1.0-smoothstep(54,69,t))
+	var settle:=smoothstep(35,54,t)*sweep
+	# Let the pen sockets own both hands until the grip actually opens.
+	var blend:=smoothstep(.18,.70,rig.release)*smoothstep(.45,.94,stow)
+	rig.free_arm("N",119+29*lift,10+171*sweep-10*settle,8*sweep,20+9*sweep,blend)
+	rig.free_arm("F",60-67*lift+7*settle,-76+37*sweep+4*settle,-10*sweep,22+7*sweep,blend)
+	rig.palms=release
+	rig.open_near=release
+	rig.set_barrel(rig.data.handN)
+	rig.digits()
 
 # Let the legs trail behind the lift. Preserve each segment length and
 # hinge the shoes from their own ankle instead of turning the far shoe over.

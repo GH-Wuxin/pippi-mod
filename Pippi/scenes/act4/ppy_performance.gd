@@ -96,6 +96,9 @@ var _stance := Stance.new()
 var _step_length := 0.0
 var _fx := Effects.new()
 var _phase := 0
+var _light := false
+var _mechanic := ""
+var _rig_stream := false
 var _low := false
 var _generation := 0
 var _move := ""
@@ -121,8 +124,9 @@ var _run_time := 0.0
 var _run_distance := 0.0
 
 
-func setup(body: Sprite2D, phase: int, low: bool) -> void:
+func setup(body: Sprite2D, phase: int, low: bool, light := false) -> void:
 	_body = body
+	_light = light
 	_stance.setup(body)
 	_phase = phase
 	_low = low
@@ -182,6 +186,16 @@ func _layer_fingers(name: String) -> void:
 		hand.uv = hand.polygon
 
 
+# Remap the portion in front of the key bed from the same finger bones.
+func _pin_fingers() -> void:
+	if not _stance.visible: return
+	for finger in _fingers:
+		if not finger.visible: continue
+		var skin := finger.uv
+		for j in skin.size():
+			skin[j] = _stance.joint_point(skin[j]+finger.position)-finger.position
+		finger.polygon = skin
+
 func _hand() -> Vector2:
 	var point := _stance.hand() if _stance.visible else Cels.hand(_pose)
 	return to_local(_body.to_global(point))
@@ -191,6 +205,11 @@ func _idle() -> void:
 	if _grounded:
 		return
 	var name := Moves.rest(_phase, _low)
+	if _light and not _low:
+		match _mechanic:
+			"disc": name = "conduct2"
+			"tape": name = "throw1"
+			"read": name = "aim5" if _phase == 3 else "shift1"
 	if name == "shift1" and fposmod(_clock + 0.67, 4.63) < .082:
 		name = "shift2"
 	_pick(name, 0.0, 0.0, true)
@@ -224,7 +243,15 @@ func begin_move(move: String, phase: int, low: bool, segments: int = 0) -> int:
 	_attack = move in Moves.ATTACKS
 	_settle_pending = false
 	_impulse = 0
+	if move in ["fall","rise","escape"]:
+		_mechanic = ""
+		_stance.cue("spin_end",0)
+	_rig_stream = _light and move == "stream"
 	var steps := Moves.prepare(move, phase)
+	if _rig_stream:
+		# Hold the reach while beats drive the skeleton. Only anticipation
+		# and the end of the phrase change the arm's silhouette.
+		steps[-1][0] = ["keys1","aim5","keys1","cross5"][phase]
 	var duration := 0.0
 	for step in steps:
 		duration += float(step[1])
@@ -299,10 +326,14 @@ func beat(index: int, total: int) -> void:
 	beat_no=index+1
 	beat_count=total
 	_beats += 1
-	var strokes:=Moves.hit(_move, _phase, index, index == total - 1)
-	if index+1<total:
-		for frame in strokes:frame[1]*=.34
-	_play(strokes)
+	_stance.beat(index,index+1==total)
+	if _rig_stream and index+1<total:
+		_stance.advance(0.0,_clock)
+	else:
+		var strokes:=Moves.hit(_move, _phase, index, index == total - 1)
+		if index+1<total:
+			for frame in strokes:frame[1]*=.34
+		_play(strokes)
 	_fx.beat(_move, index, total, _hand())
 	# One cue per native Beat, never per target. Replays are driven by the
 	# recorded hit count rather than independent loops or invented echoes.
@@ -407,13 +438,42 @@ func armor(remaining: float) -> void:
 		sound.emit("shell_slide")
 
 
+func lift_effect(icon: Texture2D, origin: Vector2, spin: bool) -> void:
+	if not _grounded:
+		_fx.score.lift_effect(icon,origin,spin)
+
+func lock_attack(target: Vector2) -> void:
+	if not _grounded:
+		_fx.score.lock_attack(target)
+		if _clock - _last_detail > .09:
+			_last_detail = _clock
+			sound.emit("rank_stamp")
+
 func cue(which: String, count: int) -> void:
 	if which == "ban" and not _lead and not _attack and not _grounded:
 		_move = "ban"
 		_settle_pending = false
 		_play([["ward4", .047], ["ward5", .079], ["ward6", .083], ["ward3", .054], ["ward2", .054]])
+	_stance.cue(which,count)
+	if _light:
+		match which:
+			"spin_light","spin_resume": _mechanic = "disc"
+			"deck_rewind": _mechanic = "tape"
+			"deck_read": _mechanic = "read"
+			"rewind":
+				if not _grounded and not _lead and not _attack:
+					_move = "rewind"
+					_settle_pending = false
+					_play([["throw2",.054],["throw3",.068],["throw4",.045],["throw5",.457],["throw6",.078],["throw2",.059]])
 	_fx.cue(which, count)
 	match which:
+		"read": sound.emit("edit_snap")
+		"rewind": sound.emit("tape_rewind")
+		"deck_rewind": sound.emit("tape_load")
+		"deck_read": sound.emit("edit_drag")
+		"spin_resume":
+			sound.emit("wheel_clutch")
+			_ribbon(false)
 		"spin_tick":
 			if count >= 1:
 				sound.emit("wheel_point_%d" % (1+(count-1)%4))
@@ -439,6 +499,11 @@ func react(blocked: bool, low: bool) -> void:
 	if _phase == 3 and _heard_shell >= 0.0:
 		sound.emit("rank_brace" if blocked else "shell_impact")
 	_fx.recoil(blocked)
+	_stance.recoil(blocked)
+	if _move == "rewind" and not _sequence.is_empty(): return
+	if _light and _stance.visible and not _lead and not _attack and not _grounded:
+		if _sequence.is_empty(): _idle()
+		return
 	_impulse = minf(_impulse + (2.5 if blocked else 6.5), 9.0)
 	if _lead or _attack:
 		return
@@ -494,4 +559,5 @@ func _process(delta: float) -> void:
 	_body.rotation = _lean + _carry
 	if _hand_layer.visible:
 		_hand_layer.global_transform = _body.global_transform
+		_pin_fingers()
 	_fx.update(delta, _hand())

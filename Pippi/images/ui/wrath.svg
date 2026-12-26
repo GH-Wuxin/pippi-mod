@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="blaze" x2="0" y2="1">
+      <stop stop-color="#fff39c"/><stop offset=".26" stop-color="#ff9d3c"/>
+      <stop offset=".58" stop-color="#fa3531"/><stop offset="1" stop-color="#a80c46"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#f3353f"/><stop offset="1" stop-color="#4d0d34"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#310e25" stroke-width="5" stroke-linejoin="round">
+    <path fill="url(#blaze)" d="M18 58 Q11 39 23 24 Q23 39 39 42 Q39 20 68 5 Q61 25 79 35 Q92 32 98 19 Q111 31 108 55 L122 45 Q123 86 99 107 Q68 132 35 111 Q7 93 6 47Z"/>
+    <path fill="url(#shade)" d="M64 59 Q80 47 100 43 L103 70 Q101 107 64 114 Q27 107 25 70 L28 43 Q47 47 64 59Z"/>
+  </g>
+  <path fill="#ff6941" d="M28 75 Q64 112 100 75 Q96 105 64 111 Q32 105 28 75Z"/>
+  <path fill="#ffcc60" d="M36 89 Q64 110 92 89 Q82 104 64 107 Q46 104 36 89Z"/>
+  <path fill="#fff6c4" d="M31 54 L59 69 L57 80 Q34 80 31 54Z M97 54 L69 69 L71 80 Q94 80 97 54Z"/>
+  <path fill="#fffde7" d="M63 19 L51 39 L61 38 L62 50 L74 31 L64 32 Z"/>
+</svg>
