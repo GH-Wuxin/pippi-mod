@@ -56,7 +56,7 @@ public sealed class DonKat : MochaRelic
     }
 }
 
-public sealed class BigNote : MochaRelic
+public sealed partial class BigNote : MochaRelic
 {
     private int _turn;
     private CardType? _previous;
@@ -144,24 +144,24 @@ public sealed class DrumRoll : MochaRelic
 public sealed class Kiai : MochaRelic
 {
     public override bool HasUponPickupEffect => !Revised;
-    private int _count;
-    public override bool ShowCounter => Revised && CombatManager.Instance.IsInProgress;
-    public override int DisplayAmount => _count;
-
+    private int _kiaiTurn = -1, _trigger, _changes;
     public override Task BeforeCombatStart()
     {
-        _count = 0;
-        InvokeDisplayAmountChanged();
+        _kiaiTurn = -1;
         return Task.CompletedTask;
     }
 
     internal Task Changed()
     {
-        _count = (_count + 1) % 5;
-        InvokeDisplayAmountChanged();
-        if (_count != 0) return Task.CompletedTask;
+        if (_kiaiTurn != Turn)
+        {
+            _kiaiTurn = Turn;
+            _changes = 0;
+            _trigger = 1 + Owner.RunState.Rng.CombatCardGeneration.NextInt(3);
+        }
+        if (++_changes != _trigger) return Task.CompletedTask;
         Flash();
-        return PlayerCmd.GainEnergy(1,Owner);
+        return PlayerCmd.GainEnergy(2, Owner);
     }
 
     internal override bool CanOffer(Player player) => LightHandLimit.Enabled(player) || player.Creature.MaxHp > (LightMode.For(player) ? 5 : 8);

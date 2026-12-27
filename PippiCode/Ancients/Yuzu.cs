@@ -61,6 +61,12 @@ public sealed class Yuzu : CustomAncientModel
     {
         var owner = Owner ?? throw new InvalidOperationException("Yuzu needs a player before rolling gifts.");
         var pools = Gifts();
+        if (LightHandLimit.Enabled(owner))
+        {
+            var rolled = RankedGifts.ThreeWithGuest<YuzuRelic>(pools.SelectMany(x => x),
+                ModelDb.Relic<FruitBasket>(), Rng, true);
+            return rolled.Select(r => Gift(owner, r.ToMutable())).ToList();
+        }
         return GetOptionsFromThreePools(Options(owner, pools[0]), Options(owner, pools[1]), Options(owner, pools[2]));
     }
 

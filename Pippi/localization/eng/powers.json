@@ -486,5 +486,9 @@
   "PIPPI-GAP_CHORD_POWER.description.light": "Whenever you change songs, deal {Amount} damage to a random enemy.",
   "PIPPI-GAP_CHORD_POWER.smartDescription.light": "Whenever you change songs, deal {Amount} damage to a random enemy.",
   "PIPPI-MOD_FORM_POWER.upgradedDescription.light": "At the start of each turn, add a random upgraded Mod to your Hand. It gains Ethereal and Delete.",
-  "PIPPI-HIT_GUARD_POWER.upgradedDescription": "Whenever an Attack hits an enemy, gain 1 Block."
+  "PIPPI-HIT_GUARD_POWER.upgradedDescription": "Whenever an Attack hits an enemy, gain 1 Block.",
+  "PIPPI-CUT_TIMER_POWER.title": "Cut Ver.",
+  "PIPPI-CUT_TIMER_POWER.description": "All enemies escape when the countdown ends.",
+  "PIPPI-CUT_TIMER_POWER.smartDescription": "All enemies escape in [blue]{Amount}[/blue] turns.",
+  "PIPPI-CUT_TIMER_POWER.last": "All enemies escape at the end of this enemy turn."
 }

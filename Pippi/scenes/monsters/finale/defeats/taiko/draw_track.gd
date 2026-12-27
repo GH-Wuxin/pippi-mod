@@ -3,15 +3,22 @@ extends "res://Pippi/scenes/monsters/finale/live_rebuild/taiko/rig.gd"
 ## Only the exposed machinery and loose fragments use the old prop art.
 const PATH := "res://Pippi/scenes/monsters/finale/defeats/taiko/"
 const CAMERA := Transform2D(Vector2(.52,0), Vector2(0,.52), Vector2(-357.24,-325))
-const PROPS := ["service_bay","flywheel","hatch_torn_lining","hinge_lug",
-		"sheared_union","frayed_leads","failed_ram"]
+const MOTION = preload(PATH+"motion.json")
+const PROPS := {
+	"service_bay": preload(PATH+"textures/service_bay.png"),
+	"flywheel": preload(PATH+"textures/flywheel.png"),
+	"hatch_torn_lining": preload(PATH+"textures/hatch_torn_lining.png"),
+	"hinge_lug": preload(PATH+"textures/hinge_lug.png"),
+	"sheared_union": preload(PATH+"textures/sheared_union.png"),
+	"frayed_leads": preload(PATH+"textures/frayed_leads.png"),
+	"failed_ram": preload(PATH+"textures/failed_ram.png"),
+}
 const FISTS := ["base_fist_0","base_fist_1"]
 const PIVOTS := [Vector2(191,152),Vector2(199,150)]
 const FACES := ["base_face","face_01_warning","face_02_brownout","face_03_powerless"]
 
 var _frames: Array
 var _names: Array
-var _props := {}
 var _pose := {}
 var _rest := {}
 var _fps: float
@@ -24,12 +31,10 @@ var _start_gear := 0
 var _elapsed := 0.0
 
 func _ready() -> void:
-	var track: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH+"motion.json"))
+	var track: Dictionary = MOTION.data
 	_frames = track.frames
 	_fps = track.fps
 	_names = track.textures
-	for key in PROPS:
-		_props[key] = load(PATH+"textures/"+key+".png")
 	_rest = _read_keys(0)
 
 func take_pose(source: Node2D) -> void:
@@ -96,7 +101,7 @@ func sample(age: float) -> void:
 
 func _prop(key: String, frame: Transform2D, alpha := 1.0) -> void:
 	draw_set_transform_matrix(frame)
-	draw_texture(_props[key],Vector2.ZERO,Color(_tint,alpha))
+	draw_texture(PROPS[key],Vector2.ZERO,Color(_tint,alpha))
 
 func _draw_plate() -> void:
 	var closed: Transform2D = _shell * _rest.service_bay

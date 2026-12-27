@@ -24,6 +24,8 @@
   "PIPPI-BEATMAP_LISTENING.OwnOnly": "仅自己",
   "PIPPI-BEATMAP_LISTENING.PreferOwn": "优先自己（默认）",
   "PIPPI-BEATMAP_LISTENING.Everyone": "所有人",
-  "PIPPI-LIGHT_MODE.title": "Pippi Light",
-  "PIPPI-LIGHT_MODE.hover.desc": "更平衡的pippi"
+  "PIPPI-PLAY_MODE.title": "Pippi 模式",
+  "PIPPI-PLAY_MODE.Ranked": "Ranked",
+  "PIPPI-PLAY_MODE.Loved": "Loved",
+  "PIPPI-PLAY_MODE.hover.desc": "默认使用 Ranked。Loved 模式下可用 BPM 抵费，累计获得 Combo 可抽牌，角色强度极高。新局生效，联机由房主选择。"
 }

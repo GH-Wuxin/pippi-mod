@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using BaseLib.Utils;
+using Pippi.PippiCode.Character;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
@@ -137,6 +138,9 @@ internal static class EventCardMarks
 
 internal sealed class RoomEventSave
 {
+    public PersonalBest? Best { get; set; }
+    public string BanId { get; set; } = "";
+    public int PracticeSection { get; set; }
     public int RetryBattles { get; set; }
     public bool RetryPermanent { get; set; }
     public int Tempo { get; set; }
@@ -188,6 +192,7 @@ internal static class RoomEventProgress
     {
         _ = Save.Name;
         EventCardMarks.Initialize();
+        PersonalBest.Initialize();
         ModHelper.SubscribeForRunStateHooks("PippiRoomEvents", run =>
             [RunHooks.GetValue(run, RoomRunHooks.Bind)]);
         ModHelper.SubscribeForCombatStateHooks("PippiRoomEvents", combat => [ForCombat(combat)]);
@@ -225,6 +230,7 @@ internal static class RoomEventProgress
 internal sealed class BattleEventState(Player player)
 {
     private readonly RoomEventSave _save = RoomEventProgress.Get(player);
+    internal readonly HashSet<CardModel> Played = new(ReferenceEqualityComparer.Instance);
     internal int StartHp { get; } = player.Creature.CurrentHp;
     internal bool LostHp { get; set; }
     internal bool Retry => _save.RetryPermanent || _save.RetryBattles > 0;
@@ -247,6 +253,10 @@ internal sealed class RoomCombatHooks : AbstractModel
     private Dictionary<Player, BattleEventState> _players = [];
     private HashSet<CardModel> _autoEnergy = [];
     private int _enemyEnds;
+    private int _cutLimit;
+    private int _rate;
+    private bool _started;
+    private HashSet<Creature> _adjusted = new(ReferenceEqualityComparer.Instance);
     internal bool CutTimedOut { get; private set; }
     internal static RoomCombatHooks Bind(CombatState state)
     {
@@ -255,6 +265,7 @@ internal sealed class RoomCombatHooks : AbstractModel
         hook.combat = state;
         hook._players = [];
         hook._autoEnergy = [];
+        hook._adjusted = new(ReferenceEqualityComparer.Instance);
         return hook;
     }
     internal BattleEventState State(Player player) =>
@@ -264,6 +275,11 @@ internal sealed class RoomCombatHooks : AbstractModel
     {
         if (combat.RunState.CurrentRoom is not CombatRoom room)
             return;
+        if (room.Encounter is SectionEncounter)
+        {
+            await PracticeSections.Prepare(combat);
+            return;
+        }
         foreach (var player in combat.Players)
         {
             bool eligible = room.RoomType is RoomType.Monster or RoomType.Elite;
@@ -272,6 +288,14 @@ internal sealed class RoomCombatHooks : AbstractModel
             State(player).Submit = eligible && save.SubmitBattles > 0;
         }
         var ctx = new ThrowingPlayerChoiceContext();
+        if (RoomEventBattle.Get<CutVersion>(combat.RunState) is { Short: true, IsLight: true } shortCut)
+            _cutLimit = shortCut.TurnLimit;
+        if (room.RoomType != RoomType.Boss)
+            _rate = combat.Players.Select(p => State(p).Tempo).FirstOrDefault(x => Math.Abs(x) == 3);
+        _started = true;
+        if (_rate != 0 || _cutLimit > 0)
+            foreach (var enemy in combat.Enemies.Where(c => c.IsAlive).ToArray())
+                await AdjustEnemy(enemy);
         if (RoomEventBattle.Get<CutVersion>(combat.RunState) is { Short: true, IsLight: false })
             foreach (var enemy in combat.Enemies.Where(e => !e.IsDead))
                 await CreatureCmd.SetCurrentHp(enemy, (enemy.CurrentHp + 1) / 2);
@@ -296,6 +320,31 @@ internal sealed class RoomCombatHooks : AbstractModel
                 await PowerCmd.Apply<DexterityPower>(ctx, player.Creature, save.BossBuff, player.Creature, null);
             }
         }
+    }
+
+    public override Task AfterCreatureAddedToCombat(Creature creature) =>
+        _started && creature.Side == CombatSide.Enemy && (_cutLimit > 0 || _rate != 0)
+            ? AdjustEnemy(creature) : Task.CompletedTask;
+
+    private async Task AdjustEnemy(Creature enemy)
+    {
+        if (!enemy.IsAlive) return;
+        var ctx = new ThrowingPlayerChoiceContext();
+        if (_rate != 0 && _adjusted.Add(enemy))
+        {
+            bool fast = _rate > 0;
+            int hp = fast ? (enemy.CurrentHp + 1) / 2 : enemy.CurrentHp * 2;
+            await CreatureCmd.SetMaxHp(enemy, fast ? (enemy.MaxHp + 1) / 2 : enemy.MaxHp * 2);
+            await CreatureCmd.SetCurrentHp(enemy, hp);
+            await PowerCmd.Apply<StrengthPower>(ctx, enemy, fast ? 2 : -5, null, null);
+            if (fast) await PowerCmd.Apply<RitualPower>(ctx, enemy, 1, null, null);
+            else await PowerCmd.Apply<WeakPower>(ctx, enemy, 99, null, null);
+        }
+        int remaining = _cutLimit - _enemyEnds;
+        if (remaining <= 0) return;
+        if (enemy.GetPower<CutTimerPower>() == null)
+            await PowerCmd.Apply<CutTimerPower>(ctx, enemy, remaining, null, null);
+        enemy.GetPower<CutTimerPower>()?.SetRemaining(remaining);
     }
 
     public override async Task AfterEnergyReset(Player player)
@@ -331,14 +380,14 @@ internal sealed class RoomCombatHooks : AbstractModel
         var queued = player.PlayerCombatState.AllPiles
             .Where(pile => pile.Type != PileType.Exhaust)
             .SelectMany(pile => pile.Cards)
-            .Where(card => card.DeckVersion is { } deck && EventCardMarks.AutoOrder(deck) > 0)
+            .Where(card => card.DeckVersion is { } deck && (EventCardMarks.AutoOrder(deck) > 0 || deck.Enchantment is AutoStart))
             .DistinctBy(card => card.DeckVersion, ReferenceEqualityComparer.Instance)
             .OrderBy(card => EventCardMarks.AutoOrder(card.DeckVersion!)).ToArray();
         foreach (var card in queued)
         {
             if (card.Pile == null || card.Pile.Type is PileType.Exhaust || !CombatManager.Instance.IsInProgress)
                 continue;
-            if (!EventCardMarks.AutoCostsEnergy(card.DeckVersion!))
+            if (card.DeckVersion!.Enchantment is not AutoStart && !EventCardMarks.AutoCostsEnergy(card.DeckVersion!))
                 _autoEnergy.Add(card);
             try
             {
@@ -351,8 +400,12 @@ internal sealed class RoomCombatHooks : AbstractModel
         }
     }
 
-    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay cardPlay) =>
-        _autoEnergy.Remove(cardPlay.Card) ? PlayerCmd.GainEnergy(1, cardPlay.Card.Owner) : Task.CompletedTask;
+    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay cardPlay)
+    {
+        if (LightMode.For(cardPlay.Player) && cardPlay.Card.DeckVersion is { } original)
+            State(cardPlay.Player).Played.Add(original);
+        return _autoEnergy.Remove(cardPlay.Card) ? PlayerCmd.GainEnergy(1, cardPlay.Card.Owner) : Task.CompletedTask;
+    }
 
     public override async Task AfterPlayerTurnStartEarly(PlayerChoiceContext context, Player player)
     {
@@ -395,6 +448,9 @@ internal sealed class RoomCombatHooks : AbstractModel
 
     public override async Task AfterSideTurnStart(CombatSide side, IReadOnlyList<Creature> participants, ICombatState state)
     {
+        if (_cutLimit > 0 && side == CombatSide.Player)
+            foreach (var enemy in combat.Enemies.Where(c => c.IsAlive && c.GetPower<CutTimerPower>() == null).ToArray())
+                await AdjustEnemy(enemy);
         if (side != CombatSide.Enemy || !combat.Players.Any(p => State(p).Tempo == 1))
             return;
         var context = new ThrowingPlayerChoiceContext();
@@ -404,9 +460,20 @@ internal sealed class RoomCombatHooks : AbstractModel
 
     public override async Task AfterSideTurnEndLate(PlayerChoiceContext context, CombatSide side, IEnumerable<Creature> participants)
     {
-        if (side != CombatSide.Enemy || RoomEventBattle.Get<CutVersion>(combat.RunState) is not { Short: true } cut ||
-            ++_enemyEnds != cut.TurnLimit)
+        if (side == CombatSide.Enemy && combat.Encounter is SectionEncounter)
+        {
+            await PracticeSections.End(combat);
             return;
+        }
+        if (side != CombatSide.Enemy || RoomEventBattle.Get<CutVersion>(combat.RunState) is not { Short: true } cut) return;
+        ++_enemyEnds;
+        if (_enemyEnds < cut.TurnLimit)
+        {
+            if (cut.IsLight)
+                foreach (var enemy in combat.Enemies.Where(c => c.IsAlive).ToArray()) await AdjustEnemy(enemy);
+            return;
+        }
+        if (_enemyEnds > cut.TurnLimit || !combat.Players.Any(p => p.Creature.IsAlive)) return;
         var living = combat.Enemies.Where(e => !e.IsDead).ToArray();
         if (living.Length == 0)
             return;
@@ -479,8 +546,28 @@ internal sealed class RoomRunHooks : AbstractModel
             save.LastTrialOnlyGold = effects.Trial && effects.TrialLight;
             save.LastCutTimedOut = runtime.CutTimedOut;
             save.BattleEventResult = null;
+            if (room.Encounter is SectionEncounter)
+            {
+                save.BattleEventResult = "PRACTICE_DONE";
+                RoomEventProgress.Store(player);
+                continue;
+            }
+            if (room.RoomType == RoomType.Boss && player.GetRelic<PracticeClip>() is { } clip)
+                await RelicCmd.Remove(clip);
             if (save.RetryBattles > 0) --save.RetryBattles;
-            if (save.TempoBattles > 0) --save.TempoBattles;
+            if (save.TempoBattles > 0 && (Math.Abs(save.Tempo) != 3 || room.RoomType != RoomType.Boss))
+            {
+                --save.TempoBattles;
+                if (Math.Abs(save.Tempo) == 3)
+                {
+                    RoomCounter? counter = save.Tempo > 0 ? player.GetRelic<FastPractice>() : player.GetRelic<SlowPractice>();
+                    if (counter != null)
+                    {
+                        if (save.TempoBattles == 0) await RelicCmd.Remove(counter);
+                        else counter.Refresh();
+                    }
+                }
+            }
             if (effects.Trial)
             {
                 --save.TrialBattles;
@@ -490,7 +577,7 @@ internal sealed class RoomRunHooks : AbstractModel
             if (effects.Submit)
             {
                 --save.SubmitBattles;
-                room.AddExtraReward(player, save.SubmitLight
+                if (!runtime.CutTimedOut || !save.SubmitLight) room.AddExtraReward(player, save.SubmitLight
                     ? new RelicReward(player)
                     : new RelicReward(MegaCrit.Sts2.Core.Entities.Relics.RelicRarity.Rare, player));
             }
@@ -502,7 +589,12 @@ internal sealed class RoomRunHooks : AbstractModel
                     save.FullPracticeWins = Math.Min(5, save.FullPracticeWins + 1);
             }
             RecycleCards.AfterBattle(player, room);
-            await Qualified.AfterBattle(player);
+            if (player.GetRelic<StorageBox>() is { } box)
+            {
+                if (save.StorageBattles <= 0) await RelicCmd.Remove(box);
+                else box.Refresh();
+            }
+            await Qualified.AfterBattle(player, !runtime.CutTimedOut && room.CombatState.RoundNumber <= 5 && !effects.LostHp);
             await RoomEventBattle.AfterBattle(player, room, runtime);
             RoomEventProgress.Store(player);
         }

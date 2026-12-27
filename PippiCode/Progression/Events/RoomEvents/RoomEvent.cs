@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Entities.Gold;
 using BaseLib.Abstracts;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
@@ -21,7 +22,9 @@ public abstract class RoomEvent(string key, int act) : CustomEventModel
     protected Player Player => Owner ?? throw new InvalidOperationException("The event has no player.");
     protected bool Light => LightMode.For(Owner);
     protected string Mode => Light ? "LIGHT" : "NORMAL";
-    public override LocString InitialDescription => Text("INTRO");
+    protected virtual bool HasRankedIntro => false;
+    protected string IntroKey => HasRankedIntro && Light ? "INTRO.RANKED" : "INTRO";
+    public override LocString InitialDescription => Text(IntroKey);
     public override string CustomInitialPortraitPath => $"{MainFile.ResPath}/images/events/pippi_{Key.ToLowerInvariant()}.png";
 
     public override ActModel[] Acts => act switch
@@ -78,6 +81,25 @@ public abstract class RoomEvent(string key, int act) : CustomEventModel
         return Task.CompletedTask;
     }, RoomEventProgress.Text("COMMON", "LEAVE"), RoomEventProgress.Text("COMMON", "EMPTY"),
         $"PIPPI_ROOM_{Key}.LEAVE", []);
+
+    // Local to this event, so shared votes cannot change another user's shop settings.
+    private int _payment;
+    private protected PpMerchant.Checkout PriceFor(Player payer, int gold) =>
+        PpMerchant.Quote(payer, gold, _payment != 2 && payer.Character is Character.Pippi, _payment == 1);
+    protected EventOption CyclePayment(Action redraw) =>
+        Choice("CYCLE", () =>
+        {
+            _payment = (_payment + 1) % 3;
+            redraw();
+            return Task.CompletedTask;
+        }, RoomEventProgress.Text("COMMON", $"PAYMENT_{_payment}"));
+
+    private protected static async Task<bool> PayPrice(Player payer, PpMerchant.Checkout cost)
+    {
+        if (!PpMerchant.CanPay(payer, cost) || cost.Pp > 0 && !PpWallet.TrySpend(payer, cost.Pp)) return false;
+        if (cost.Gold > 0) await PlayerCmd.LoseGold(cost.Gold, payer, GoldLossType.Spent);
+        return true;
+    }
 
     protected async Task LoseHp(int amount) =>
         await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), Player.Creature, amount,

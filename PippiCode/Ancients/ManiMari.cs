@@ -107,6 +107,9 @@ public sealed class ManiMari : CustomAncientModel
     {
         var owner = Owner ?? throw new InvalidOperationException("The twins need a player before rolling gifts.");
         var pools = GiftPools();
+        if (LightHandLimit.Enabled(owner))
+            return RankedGifts.Draw(pools.SelectMany(pool => pool).Where(r => r.IsAllowedAtNeow(owner)), Rng, 3)
+                .Select(r => GiftOption(owner, r.ToMutable())).ToList();
         return GetOptionsFromThreePools(Options(owner, pools[0]), Options(owner, pools[1]), Options(owner, pools[2]));
     }
 

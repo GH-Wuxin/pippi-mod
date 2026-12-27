@@ -29,19 +29,7 @@ internal sealed partial class ChartRules
         if (!Light && (old is PileType.Exhaust or PileType.Hand or PileType.Discard || card.Pile?.Type is PileType.Exhaust or PileType.Hand or PileType.Discard))
             RefreshNormalPreviews();
         if (old == PileType.Hand && _ange.Remove(card)) card.InvokeEnergyCostChanged();
-        if (old == PileType.Play)
-        {
-            _auto.Remove(card);
-            if (ReferenceEquals(_magnetReturning, card))
-            {
-                _magnetReturning = null;
-                if (!_magnetUsed && card.Pile?.Type == PileType.Hand)
-                {
-                    _magnetUsed = true;
-                    player.GetRelic<MagneticSwitch>()?.Flash();
-                }
-            }
-        }
+        if (old == PileType.Play) _auto.Remove(card);
     }
 
     internal async Task Exhausted(PlayerChoiceContext ctx, CardModel card)
@@ -91,7 +79,7 @@ internal sealed partial class ChartRules
         if (relic is not { IsMelted: false }) return;
         // Do not shuffle merely to search. A full hand, blocked draw or no valid
         // target leaves this turn's opportunity for the next independent chart.
-        var card = Pile(PileType.Draw).Cards.FirstOrDefault(c => c is BeatmapCard && c.GetType() != played.GetType());
+        var card = Pile(PileType.Draw).Cards.FirstOrDefault(c => RankedGifts.Chart(c) && c.GetType() != played.GetType());
         if (card == null || Hand.Count >= LightHandLimit.For(player)) return;
         _drawingOtherChart = true;
         try
@@ -127,21 +115,12 @@ internal sealed partial class ChartRules
         if (autoPlay) _auto.Add(card); else _auto.Remove(card);
         if (card.Type != CardType.Attack || location.pileType != PileType.Discard ||
             location.player != player) return location;
-        if (!autoPlay || !Self.HasPower<MuscleTopPower>())
-        {
-            // Commit only when the selected return actually reaches hand. An
-            // exhausted/deleted card isn't a discard candidate and cannot spend this.
-            if (!Magnet(card) || Hand.Count >= LightHandLimit.For(player)) return location;
-            if (_magnetReturning is { } pending && pending != card && pending.Pile?.Type == PileType.Play)
-                return location;
-            _magnetReturning = card;
-            return new CardLocation(player, PileType.Hand, CardPilePosition.Bottom);
-        }
+        if (!autoPlay || !Self.HasPower<MuscleTopPower>()) return location;
         _redirected.Add(card);
         return new CardLocation(player,PileType.Draw,CardPilePosition.Top);
     }
     internal int Replays(CardModel card) => card.Type == CardType.Attack
-        ? _doubleTime + (BigBeat(card) ? 1 : 0) + (_auto.Contains(card) ? Amount<AutoEchoPower>() : 0) : 0;
+        ? _doubleTime + (_auto.Contains(card) ? Amount<AutoEchoPower>() : 0) : 0;
     internal void Attacking(AttackCommand attack)
     {
         if (attack.CardPlay is { } play && play.Player == player)

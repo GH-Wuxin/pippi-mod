@@ -19,19 +19,8 @@ public sealed class StrikePippi() : PippiCard(1, CardType.Attack, CardRarity.Bas
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(6, 2)];
 
-    internal bool RiceActive => IsMutable && Light && LightHandLimit.Enabled(Owner) && Owner.GetRelic<Rice>() is { IsMelted: false };
-    internal decimal RiceHit => DynamicVars.Damage.BaseValue - (IsUpgraded ? 3 : 2);
-
-    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
-    {
-        if (RiceActive && cardPlay.Target is { } target)
-        {
-            await DamageCmd.Attack(RiceHit).FromCard(this,cardPlay).WithPippiHitEffect()
-                .Targeting(target).WithHitCount(2).ExecutePresented(choiceContext, this, target: target);
-            return;
-        }
-        await PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 2);
-    }
+    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) =>
+        PippiCardAttacks.AttackTarget(choiceContext, this, cardPlay, 2);
 
     protected override void UpgradeStandard() => DynamicVars.Damage.UpgradeValueBy(3);
 }

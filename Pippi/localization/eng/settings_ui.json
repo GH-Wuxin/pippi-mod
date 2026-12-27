@@ -24,6 +24,8 @@
   "PIPPI-BEATMAP_LISTENING.OwnOnly": "Only Me",
   "PIPPI-BEATMAP_LISTENING.PreferOwn": "Prefer Mine (Default)",
   "PIPPI-BEATMAP_LISTENING.Everyone": "Everyone",
-  "PIPPI-LIGHT_MODE.title": "Pippi Light",
-  "PIPPI-LIGHT_MODE.hover.desc": "A more balanced pippi"
+  "PIPPI-PLAY_MODE.title": "Pippi Mode",
+  "PIPPI-PLAY_MODE.Ranked": "Ranked",
+  "PIPPI-PLAY_MODE.Loved": "Loved",
+  "PIPPI-PLAY_MODE.hover.desc": "Ranked is the default. Loved makes Pippi exceptionally powerful. Gaining Combo draws cards and BPM can cover Energy costs. Applies to new runs. The host chooses in multiplayer."
 }

@@ -3,11 +3,40 @@ extends "res://Pippi/scenes/monsters/series_actor.gd"
 # Local animation never selects an action. select_row receives the live action
 # and a temporary aim flag. A cancelled aim never consumes the yellow cursor.
 const Paint=preload("res://Pippi/scenes/monsters/main_menu/menu_paint.gd")
+const Plate=preload("res://Pippi/scenes/monsters/stage_plate.gd")
+const DISC_AREA:=Rect2(-180,-180,360,360)
+var enamel:Plate
+var stamp:=Paint.new()
+var slabs:Plate
+var tab_paint:=Paint.new()
+var stamped_count:=-1
+
+func draw_enamel(canvas:Node2D):
+    stamp.n=canvas
+    stamp.enamel(stamped_count)
+    stamp.n=null
+
 const TIMES={"hit1":Vector2(.53,.19),"hit2":Vector2(.32,.22),"hit3":Vector2(.28,.24),
     "exit_hit":Vector2(.72,.54),"edit":Vector2(.68,.44),"options":Vector2(.62,.48),"click":Vector2(.25,.28)}
-const KEYS=["welcome","seeya","slide","hover","select","close","tick","clap","finish","on","off","tap","play","edit"]
+# Let the encounter's threaded scene request resolve the audio before _ready.
+const AUDIO := "res://Pippi/audio/monsters/main_menu/"
+const SOUNDS := {
+    "welcome":preload(AUDIO+"welcome.wav"),
+    "seeya":preload(AUDIO+"seeya.wav"),
+    "slide":preload(AUDIO+"slide.wav"),
+    "hover":preload(AUDIO+"hover.wav"),
+    "select":preload(AUDIO+"select.wav"),
+    "close":preload(AUDIO+"close.wav"),
+    "tick":preload(AUDIO+"tick.wav"),
+    "clap":preload(AUDIO+"clap.wav"),
+    "finish":preload(AUDIO+"finish.wav"),
+    "on":preload(AUDIO+"on.wav"),
+    "off":preload(AUDIO+"off.wav"),
+    "tap":preload(AUDIO+"tap.wav"),
+    "play":preload(AUDIO+"play.wav"),
+    "edit":preload(AUDIO+"edit.wav"),
+}
 var art=Paint.new()
-var sounds={}
 var bus:=""
 var clock:=0.0
 var beat:=0.0
@@ -47,10 +76,13 @@ var ordered:=false
 var voice_started:=false
 var cue_index:=-1
 var cue_age:=9.0
+var idle_paint_age:=0.0
 
 func _ready():
     texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-    for k in KEYS:sounds[k]=load("res://Pippi/audio/monsters/main_menu/"+k+".wav")
+    enamel=Plate.new(DISC_AREA,draw_enamel)
+    enamel.hide()
+    add_child(enamel)
 
 func setup(audio_bus:String):
     bus=audio_bus
@@ -58,7 +90,7 @@ func setup(audio_bus:String):
 func sound(k:String,db:float,pitch:=1.0):
     if bus.is_empty() or not is_inside_tree():return
     var v:=AudioStreamPlayer.new()
-    v.stream=sounds[k]
+    v.stream=SOUNDS[k]
     v.volume_db=db
     v.pitch_scale=pitch
     v.bus=bus
@@ -214,6 +246,31 @@ func _process(dt:float):
     var want:=((available and row>=0 and motion=="idle") or (dead and death_age<.58))
     pointer=move_toward(pointer,1.0 if want else 0.0,dt*9)
     if choice>=0:pointer_y=lerpf(pointer_y,float(choice),1-exp(-dt*22))
+    # Bake the enamel at either end of the shutter travel. Its transform,
+    # beat, click and hurt response are evaluated on the foreground canvas.
+    if not dead and art.shutter in [0.,1.] and (stamp.shutter!=art.shutter or stamped_count!=filled):
+        stamp.shutter=art.shutter
+        stamped_count=filled
+        enamel.refresh()
+    # Use the opening delay to paint both stable switch states once.
+    # The marked row, cursor, press and opening/closing animation stay live.
+    if not dead and not waiting and art.shutter in [0.,1.] and (not opening or intro>=.15):
+        if slabs==null:
+            tab_paint.shutter=art.shutter
+            slabs=Plate.new(Rect2(Vector2.ZERO,Paint.CELL*Vector2(2,4)),tab_paint.slab_sheet)
+            slabs.hide()
+            add_child(slabs)
+        elif tab_paint.shutter!=art.shutter:
+            tab_paint.shutter=art.shutter
+            slabs.refresh()
+    # Beat timing, hover, intent and contacts are evaluated at engine rate.
+    # A settled disc only floats by three pixels. Retain its previous canvas
+    # between samples, but repaint every transition and the start of a beat.
+    idle_paint_age+=dt
+    if motion=="idle" and not dead and intro>1.35 and click_age>.26 and hurt_age>.32 and echo_age>.65 and beat>.13 and pulse_age>.13:
+        if absf(pointer-float(want))<.001 and absf(pointer_y-choice)<.01 and idle_paint_age<1./30.:
+            return
+    idle_paint_age=fmod(idle_paint_age,1./30.)
     queue_redraw()
 
 func _exit_tree():

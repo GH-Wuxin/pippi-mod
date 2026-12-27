@@ -201,7 +201,7 @@ internal static class PippiCardFolio
         {
             var info = ChartRules.For(play.Player).Info(play);
             if (info.Sequence) flags |= 2048;
-            if (card is BeatmapCard && ChartRules.For(play.Player).IsChanging(card)) flags |= 1 << 18;
+            if (Ancients.RankedGifts.Chart(card) && ChartRules.For(play.Player).IsChanging(card)) flags |= 1 << 18;
             if (card is Reupload) flags |= Math.Min(63, PileType.Exhaust.GetPile(play.Player).Cards.Count + 1) << 12;
             if (card is SnapStop) flags |= Math.Min(63, actor.Block) << 12;
         }

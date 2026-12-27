@@ -122,7 +122,7 @@ public static partial class ReplayCheck
                         _ = copy.ShouldGlowGold;
                         seen++;
                     }
-                    Check("04 all Light cards evaluated for hand glow", seen, 159);
+                    Check("04 all Light cards evaluated for hand glow", seen, 160);
                     break;
                 }
                 case "legal":

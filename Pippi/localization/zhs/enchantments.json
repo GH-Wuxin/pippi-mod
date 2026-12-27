@@ -2,5 +2,7 @@
   "PIPPI-CHORD_LINK.title": "双押配对",
   "PIPPI-CHORD_LINK.description": "双押配对的两张牌之一。",
   "PIPPI-CHORD_LINK.title.light": "配对",
-  "PIPPI-CHORD_LINK.description.light": "当其中一张在手牌时，将另一张加入手牌。"
+  "PIPPI-CHORD_LINK.description.light": "当其中一张在手牌时，将另一张加入手牌。",
+  "PIPPI-AUTO_START.title": "自动",
+  "PIPPI-AUTO_START.description": "每场战斗开始时，免费打出这张牌。"
 }

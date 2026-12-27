@@ -29,6 +29,18 @@ internal static class EventColumnFit
         Columns.Add(__instance, new Column(__instance, column, buttons));
     }
 
+    // Native combat events keep the event scene above the live hand. The game
+    // hides OptionsContainer, but cannot know about its extra scroll parent.
+    [HarmonyPatch(typeof(NCombatEventLayout), nameof(NCombatEventLayout.HideEventVisuals))]
+    private static class CombatStarted
+    {
+        private static void Postfix(NCombatEventLayout __instance)
+        {
+            if (Columns.TryGetValue(__instance, out var column))
+                column.HideChoices();
+        }
+    }
+
     private sealed class Column
     {
         private readonly NEventLayout _layout;
@@ -66,6 +78,12 @@ internal static class EventColumnFit
             Schedule();
         }
 
+        internal void HideChoices()
+        {
+            _scroll.MouseFilter = Control.MouseFilterEnum.Ignore;
+            _scroll.Hide();
+        }
+
         internal void Schedule()
         {
             if (_queued) return;
@@ -77,6 +95,7 @@ internal static class EventColumnFit
         {
             _queued = false;
             if (!GodotObject.IsInstanceValid(_column) || !_column.IsInsideTree()) return;
+            if (_layout is NCombatEventLayout { HasCombatStarted: true }) return;
             // Measure in the layout's coordinates, including its vertical offset.
             var inverse = _layout.GetGlobalTransformWithCanvas().AffineInverse();
             var view = _layout.GetViewportRect();
@@ -93,6 +112,9 @@ internal static class EventColumnFit
             float header = _column.GetCombinedMinimumSize().Y - _scroll.GetCombinedMinimumSize().Y;
             float limit = Math.Max(180, available / readable - header);
             _scroll.ClipContents = listHeight > limit;
+            // When everything fits, the native buttons are the only hit targets.
+            _scroll.MouseFilter = _scroll.ClipContents
+                ? Control.MouseFilterEnum.Pass : Control.MouseFilterEnum.Ignore;
             listHeight = Math.Min(listHeight, limit);
             _scroll.CustomMinimumSize = new Vector2(0, listHeight);
             float height = Math.Max(1, header + listHeight);

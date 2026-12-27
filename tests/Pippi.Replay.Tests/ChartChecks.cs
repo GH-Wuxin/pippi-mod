@@ -18,7 +18,7 @@ public static partial class ReplayCheck
         {
             await WaitFor(() => State.Phase == PlayerTurnPhase.Play, "setlist turn");
             var all=ModelDb.All.OfType<PippiCard>().OrderBy(c=>c.Id.Entry).ToArray();
-            Check("registered cards",all.Length,159);
+            Check("registered cards",all.Length,160);
             Check("beatmaps",all.OfType<BeatmapCard>().Count(),49);
             Check("new songs",all.OfType<SetlistCard>().Count(),32);
             Check("starting deck",player.Deck.Cards.OfType<PippiCard>().Count(),12);

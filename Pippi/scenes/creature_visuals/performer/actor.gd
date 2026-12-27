@@ -43,6 +43,7 @@ var still:=PackedVector2Array()
 var iris_mark:=Vector2.ZERO
 var mouth_mark:=Vector3.ZERO
 var eyelid_mark:=0.0
+var squint_mark:=0.0
 var previous_worn:=false
 
 const VEIL=preload("res://Pippi/scenes/creature_visuals/performer/veil.gdshader")
@@ -85,7 +86,7 @@ func finish_pose(refresh:=true):
 func begin(key:StringName,light:bool,plus:bool,at:Vector2,anchor:CanvasItem=null):
 	brush.reset()
 	if Catalog.score(key,light)==null:return
-	start_transition(.185 if rig.afloat else (.158 if play.active() and rig.is_open else (.135 if play.active() else .088)))
+	start_transition(.122 if worn and last_state==&"idle" else .185 if rig.afloat else (.158 if play.active() and rig.is_open else (.135 if play.active() else .088)))
 	play.begin(key,light,plus,at,anchor)
 	if key==&"collab":relay.start(play.track)
 	trail_color=Ink.pigment(key)
@@ -99,6 +100,7 @@ func start_transition(seconds:float):
 	if d.is_empty():return
 	transition=rig.snapshot()
 	transition["eyes"]=look.offset
+	transition["braced"]=worn and last_state==&"idle" and Vector2(d.nib).distance_squared_to(Vitals.REST_TIP)<.01
 	transition_age=0.0
 	transition_time=seconds
 
@@ -172,12 +174,14 @@ func step(delta:float,rate:float,state:StringName,frame:float,variant:int,toss=n
 			_was_playing=false
 			trail_color=Ink.ROSE
 			idle_time=0
-			start_transition(.105)
+			start_transition(.15 if worn and state==&"idle" else .105)
 			tip_history.clear()
 			last_state=state
 		if state!=last_state:
-			if last_state!=&"interrupted":start_transition(.09 if not rig.afloat else .19)
-			if state==&"idle":idle_time=0
+			var settled:=state==&"idle" and last_state==&"hurt" and worn and Vector2(d.nib).distance_squared_to(Vitals.REST_TIP)<.01
+			if last_state!=&"interrupted" and not vitals.braced_hit:
+				start_transition(.15 if worn and state==&"idle" else .09 if not rig.afloat else .19)
+			if state==&"idle" and not settled:idle_time=0
 			last_state=state
 		common_body(state,frame,variant,delta)
 	var join:=1.0
@@ -212,14 +216,14 @@ func retain_breath(state:StringName,delta:float)->bool:
 	if due:rest_phase=fmod(rest_phase,REST_INTERVAL)
 	if (relay.running or play.active() or state!=&"idle" or not transition.is_empty() or hurt>0.0
 			or show_trail or rig.is_open or rig.afloat or show_bones
-			or not is_inside_tree() or get_tree().get_node_count_in_group(PERFORMERS)<2):
+			or not is_inside_tree()):
 		if not still.is_empty():still.clear()
 		return false
 	var view:=get_global_transform_with_canvas()
 	var scale_factor:=maxf(view.x.length(),view.y.length())
 	var mouth:=Vector3(mood.jaw,mood.smile,mood.width)
 	if (not due and still.size()==REST_MARKS.size() and previous_worn==worn
-			and absf(look.lids-eyelid_mark)<.011
+			and absf(look.lids-eyelid_mark)<.011 and absf(squint-squint_mark)<.011
 			and look.offset.distance_squared_to(iris_mark)<.36
 			and mouth.distance_squared_to(mouth_mark)<.01):
 		var limit:=.35/maxf(.5,scale_factor)
@@ -233,6 +237,7 @@ func retain_breath(state:StringName,delta:float)->bool:
 	for i in REST_MARKS.size():still[i]=d[REST_MARKS[i]]
 	iris_mark=look.offset
 	eyelid_mark=look.lids
+	squint_mark=squint
 	mouth_mark=mouth
 	previous_worn=worn
 	return false
@@ -251,13 +256,17 @@ func common_body(state:StringName,frame:float,variant:int,dt:float):
 			k[Track.DROP]+=1.3*sin(face_frame*.085)
 			k[Track.HEAD]+=.94*cos(face_frame*.085)
 			rig.perform(k,frame)
-		&"hurt":vitals.recoil(self,frame)
+		&"hurt":
+			if vitals.braced_hit:vitals.resting(self)
+			else:vitals.recoil(self,frame)
 		&"die",&"revive":vitals.fall(self)
 		_:
-			idle_time=fmod(idle_time+dt*60.0,336.0)
 			if worn!=vitals.rested:
-				if transition.is_empty():start_transition(.32)
+				if transition.is_empty():start_transition(.24)
+				idle_time=0
 				vitals.rested=worn
+			# A long idle must not replay the initial slump every 336 frames.
+			idle_time=minf(30.,idle_time+dt*60.0) if worn else fmod(idle_time+dt*60.0,336.0)
 			if worn:vitals.resting(self)
 			else:rig.classic(0,idle_time)
 
@@ -307,7 +316,7 @@ func weary():
 
 func refine_face():
 	laughing=0.0
-	if worn:
+	if worn and vitals.state not in [&"idle",&"hurt"]:
 		mood.smile-=.61
 		mood.jaw+=.16
 		if not rig.afloat:look.lids*=.87
@@ -348,7 +357,7 @@ func refine_face():
 				mood.jaw+=.15*glad
 				mood.width+=.09*glad
 				look.highlight+=.25*glad
-	if hurt>0:
+	if hurt>0 and not (worn and vitals.state==&"hurt"):
 		var wince:=smoothstep(.08,.28,hurt)
 		mood.smile-=wince*1.42
 		mood.jaw+=wince*.35

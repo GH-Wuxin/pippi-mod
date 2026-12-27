@@ -23,10 +23,9 @@ var _hull := PackedVector2Array([Vector2(63,6), Vector2(982,6), Vector2(982,408)
 	Vector2(885,408), Vector2(885,637), Vector2(63,637)])
 enum Eyes { OPEN, BLINK, SQUEEZE, DAZED, OUT }
 
-# The defeat controller is shared by all finale monsters. Resolve the art
-# only for Taikonator, sharing the imported resources between both poses.
-var _sheet: Texture2D = load("res://Pippi/images/monsters/finale/taiko.png")
-var _shadow_texture: Texture2D = load("res://Pippi/scenes/monsters/finale/defeats/taiko/textures/contact_shadow.png")
+# Both rigs reference the same imported textures on the Taikonator scene.
+var _sheet: Texture2D = preload("res://Pippi/images/monsters/finale/taiko.png")
+var _shadow_texture: Texture2D = preload("res://Pippi/scenes/monsters/finale/defeats/taiko/textures/contact_shadow.png")
 var _shell := Transform2D.IDENTITY
 var _hull_uv := PackedVector2Array()
 var _texel := Vector2.ONE

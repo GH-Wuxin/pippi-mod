@@ -3,6 +3,8 @@
   "PIPPI_ANCIENT_RULES.description": "第一幕遇见双子，第二幕遇见 mocha，第三幕遇见 Yuzu。",
   "PIPPI_BOSS_RULES.title": "必定遇到 Pippi Mod Boss",
   "PIPPI_BOSS_RULES.description": "前三幕固定遇到主菜单、Chirou 和 Taikonator 3000。双首领时太鼓压轴。",
-  "PIPPI_LIGHT_RULES.title": "Pippi Light",
-  "PIPPI_LIGHT_RULES.description": "更平衡的pippi"
+  "PIPPI_LIGHT_RULES.title": "Ranked 模式",
+  "PIPPI_LIGHT_RULES.description": "切歌获得 1 点格挡，每失去 1 点生命失去 5 Combo",
+  "PIPPI_LOVED_RULES.title": "Loved 模式",
+  "PIPPI_LOVED_RULES.description": "更强大的pippi"
 }

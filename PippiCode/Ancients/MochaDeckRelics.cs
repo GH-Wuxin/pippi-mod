@@ -34,8 +34,7 @@ public sealed class ScoreSwap : MochaRelic
     {
         if (LightHandLimit.Enabled(player))
         {
-            var charts = Charts(player);
-            return player.Deck.Cards.Any(c => c.IsTransformable && charts.Any(other => Match(c,other)));
+            return player.Deck.Cards.Any(CanChart);
         }
         var pool = AvailableCards(player);
         return player.Deck.Cards.Any(card => CanSwap(card, pool, LightMode.For(player)));
@@ -45,18 +44,14 @@ public sealed class ScoreSwap : MochaRelic
     {
         if (Revised)
         {
-            var charts = Charts(Owner);
-            var selected = (await CardSelectCmd.FromDeckGeneric(Owner,
-                new(new LocString("relics",Id.Entry + ".chartPrompt"),0,3)
-                    { Cancelable = true, RequireManualConfirmation = true },
-                c => c.IsTransformable && charts.Any(other => Match(c,other)))).ToArray();
-            var random = new Rng(Owner, Id);
-            foreach (var card in selected)
+            var targets = (await CardSelectCmd.FromDeckGeneric(Owner,
+                new(new LocString("relics", Id.Entry + ".chartPrompt"), 0, 3)
+                    { Cancelable = true, RequireManualConfirmation = true }, CanChart)).ToArray();
+            foreach (var card in targets)
             {
-                var options = charts.Where(other => Match(card,other)).ToArray();
-                var chart = Owner.RunState.CreateCard(options[random.NextInt(options.Length)], Owner);
-                if (card.IsUpgraded && chart.IsUpgradable) CardCmd.Upgrade(chart, CardPreviewStyle.None);
-                await CardCmd.Transform(card, chart, CardPreviewStyle.EventLayout);
+                if (card.IsUpgradable) CardCmd.Upgrade(card, CardPreviewStyle.None);
+                TwinDeckMarks.MakeChart(card);
+                CardCmd.Preview(card);
             }
             return;
         }
@@ -97,17 +92,7 @@ public sealed class ScoreSwap : MochaRelic
         }
     }
 
-    // Basic deck cards use the common reward tier, not the two starter tracks.
-    private static bool Match(CardModel card, CardModel other) =>
-        card.Type is not (CardType.Status or CardType.Curse) &&
-        other.Rarity == (card.Rarity == CardRarity.Basic ? CardRarity.Common : card.Rarity) &&
-        other.Id != card.Id;
-
-    private static CardModel[] Charts(Player player) =>
-        player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)
-            .OfType<Cards.BeatmapCard>()
-            .Where(card => card.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
-            .DistinctBy(card => card.Id).OrderBy(card => card.Id.Entry, StringComparer.Ordinal).Cast<CardModel>().ToArray();
+    private static bool CanChart(CardModel c) => IsBeat(c.Type) && !RankedGifts.Chart(c);
 
     private static CardModel[] AvailableCards(Player player) =>
         player.Character.CardPool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint)
@@ -156,28 +141,11 @@ public sealed class Tuning : MochaRelic
 
 public sealed class FirstPick : MochaRelic
 {
-    public override bool HasUponPickupEffect => true;
+    public override bool HasUponPickupEffect => !Revised;
 
     public override async Task AfterObtained()
     {
-        if (Revised)
-        {
-            var opening = (await CardSelectCmd.FromDeckGeneric(Owner,
-                new(new LocString("relics", Id.Entry + ".innatePrompt"),0,2)
-                    { Cancelable = true, RequireManualConfirmation = true },
-                c => c.IsUpgradable || !c.Keywords.Contains(CardKeyword.Innate))).ToArray();
-            if (opening.Length == 0) return;
-            foreach (var card in opening) TwinDeckMarks.MakeInnate(card);
-            if (opening.Any(c => c.IsUpgradable))
-            {
-                var upgrade = await CardSelectCmd.FromDeckGeneric(Owner,
-                    new(new LocString("relics",Id.Entry + ".upgradePrompt"),1),
-                    c => c.IsUpgradable && opening.Contains(c));
-                foreach (var card in upgrade) CardCmd.Upgrade(card,CardPreviewStyle.None);
-            }
-            CardCmd.Preview(opening);
-            return;
-        }
+        if (Revised) return;
         var selected = await CardSelectCmd.FromDeckGeneric(Owner, Choose(0, Light ? 2 : 3),
             card => card.IsUpgradable || !card.Keywords.Contains(CardKeyword.Innate));
         foreach (var card in selected)

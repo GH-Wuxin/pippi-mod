@@ -21,26 +21,28 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
 {
     private readonly record struct PointChoice(int Row, int Column, MapPoint Point);
     private List<PointChoice> _candidates = [];
-    private readonly List<RevealedRoom> _heard = [];
+    protected override bool HasRankedIntro => true;
     public override bool IsShared => true;
 
     public override bool IsAllowed(IRunState runState) =>
-        base.IsAllowed(runState) && Available(runState, all: !Character.LightMode.Active(runState)).Any();
+        base.IsAllowed(runState) && Available(runState).Any();
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
-        _candidates = Available(Player.RunState, all: !Light)
+        _candidates = Available(Player.RunState)
             .Select(p => new PointChoice(p.coord.row, p.coord.col, p)).ToList();
         if (_candidates.Count == 0)
             return [Leave()];
         if (!Light)
             return [Choice("SPREAD", Spread, tips: WithRules()), Choice("MONEY", Money)];
-        var near = Nearest();
-        var free = Choice("NEAR", () => ListenFree(near),
-            Text("NEAR_RULE", ("Row", near.Row + 1), ("Column", near.Column + 1)));
-        if (_candidates.Count == 1) return [free, Leave()];
-        return Player.RunState.Players.All(p => p.Gold >= 20)
-            ? [free, .. Selections(), Leave()] : [free, Choice("PAY", null), Leave()];
+        return [Choice("ALL", RevealAll), Leave()];
+    }
+
+    private Task RevealAll()
+    {
+        foreach (var point in _candidates) RoomEventMap.Reveal(Player.RunState, point.Point);
+        SelectPoint(null, 0);
+        return Task.CompletedTask;
     }
 
     private PointChoice Nearest()
@@ -54,14 +56,6 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
                 foreach (var child in point.Children) queue.Enqueue(child);
         return _candidates.OrderByDescending(c => reachable.Contains(c.Point)).ThenBy(c => c.Row)
             .ThenBy(c => Math.Abs(c.Column - (current?.coord.col ?? 0))).ThenBy(c => c.Column).First();
-    }
-
-    private Task ListenFree(PointChoice choice)
-    {
-        var heard = RoomEventMap.Reveal(Player.RunState, choice.Point);
-        SetEventFinished(Text("END.NEAR", ("Row", choice.Row + 1), ("Column", choice.Column + 1),
-            ("Room", RoomEventMap.TypeName(heard.Type).GetFormattedText())));
-        return Task.CompletedTask;
     }
 
     private Task Money()
@@ -84,63 +78,79 @@ public sealed class PreviewTrack() : RoomEvent("PREVIEW", 1)
         return Task.CompletedTask;
     }
 
-    internal static IEnumerable<MapPoint> Available(IRunState run, bool all)
+    internal static IEnumerable<MapPoint> Available(IRunState run)
     {
-        int row = run.CurrentMapCoord?.row ?? 0;
-        // Light: follow actual outgoing edges. Adjacent columns can belong to
-        // a completely separate route, including routes which merge much later.
-        HashSet<MapPoint>? accessible = null;
-        if (!all)
-        {
-            if (run.CurrentMapPoint is not { } current) yield break;
-            accessible = [];
-            var queue = new Queue<MapPoint>(current.Children);
-            while (queue.TryDequeue(out var next))
-            {
-                if (next.coord.row > row + 2 || !accessible.Add(next)) continue;
-                foreach (var child in next.Children) queue.Enqueue(child);
-            }
-        }
-        for (int i = row + 1; i < run.Map.GetRowCount() && (all || i <= row + 2); ++i)
-            foreach (var point in run.Map.GetPointsInRow(i).Where(p => p.PointType == MapPointType.Unknown && (accessible == null || accessible.Contains(p)) &&
-                             RoomEventMap.Find(run, p.coord) == null)
-                         .OrderBy(p => p.coord.col))
+        for (int row = (run.CurrentMapCoord?.row ?? 0) + 1; row < run.Map.GetRowCount(); ++row)
+            foreach (var point in run.Map.GetPointsInRow(row).Where(p => p.PointType == MapPointType.Unknown &&
+                         RoomEventMap.Find(run, p.coord) == null).OrderBy(p => p.coord.col))
                 yield return point;
     }
 
-    private IReadOnlyList<EventOption> Selections()
+    private string Label(PointChoice point)
     {
-        string pointLabel = _heard.Count == 0 ? "POINT_FIRST" : "POINT";
-        var options = _candidates.Select(c => Choice("LISTEN", () => SelectNode(c),
-            Text(pointLabel, ("Row", c.Row + 1), ("Column", c.Column + 1)), choiceId: $"{c.Row}_{c.Column}")).ToList();
-        if (_heard.Count > 0)
-            options.Add(Choice("DONE", Done));
-        return options;
-    }
-
-    private async Task SelectNode(PointChoice choice)
-    {
-        if (_heard.Count == 0)
-            await PlayerCmd.LoseGold(20, Player, GoldLossType.Spent);
-        _heard.Add(RoomEventMap.Reveal(Player.RunState, choice.Point));
-        _candidates.Remove(choice);
-        if (_heard.Count >= 2 || _candidates.Count == 0)
-            SetEventFinished(HeardDescription());
-        else
-            SetEventState(HeardDescription(), Selections());
+        var data = RoomEventMap.Find(Player.RunState, point.Point.coord)!;
+        return Text("POSITION", ("Row", point.Row + 1), ("Column", point.Column + 1),
+            ("Room", RoomEventMap.TypeName(data.Type).GetFormattedText())).GetFormattedText();
     }
 
     private Task Done()
     {
-        SetEventFinished(HeardDescription());
+        Finish("KEPT");
         return Task.CompletedTask;
     }
 
-    private LocString HeardDescription()
+    private void SelectPoint(PointChoice? first, int page)
     {
-        var results = _heard.Select(room => Text("HEARD_POINT", ("Row", room.Row + 1), ("Column", room.Column + 1),
-            ("Room", RoomEventMap.TypeName(room.Type).GetFormattedText())).GetFormattedText());
-        return Text("HEARD", ("Story", Text("END.LIGHT").GetFormattedText()), ("Results", string.Join("\n", results)));
+        var choices = _candidates.Where(c => first == null ||
+            RoomEventMap.Find(Player.RunState, c.Point.coord)?.Type != RoomEventMap.Find(Player.RunState, first.Value.Point.coord)?.Type)
+            .ToArray();
+        if (choices.Length == 0) { Finish("KEPT"); return; }
+        const int size = 3;
+        List<EventOption> options = [];
+        foreach (var point in choices.Skip(page * size).Take(size))
+        {
+            options.Add(Choice("POINT", () =>
+            {
+                if (first == null) SelectPoint(point, 0);
+                else Confirm(first.Value, point);
+                return Task.CompletedTask;
+            }, Text("SELECT", ("Point", Label(point))), choiceId: $"{point.Row}_{point.Column}"));
+        }
+        if (choices.Length > size)
+            options.Add(Choice("NEXT", () =>
+            {
+                SelectPoint(first, (page + 1) * size < choices.Length ? page + 1 : 0);
+                return Task.CompletedTask;
+            }));
+        if (first != null) options.Add(Choice("AGAIN", Reset));
+        options.Add(Choice("DONE", Done));
+        SetEventState(first == null ? Text("REVEALED") : Text("SECOND", ("First", Label(first.Value))), options);
+    }
+
+    private Task Reset()
+    {
+        SelectPoint(null, 0);
+        return Task.CompletedTask;
+    }
+
+    private void Confirm(PointChoice a, PointChoice b)
+    {
+        var run = Player.RunState;
+        var quotes = run.Players.Select(p => PriceFor(p, 40)).ToArray();
+        var own = PriceFor(Player, 40);
+        SetEventState(Text("EXCHANGE", ("First", Label(a)), ("Second", Label(b))),
+            [Choice("BUY", quotes.All(q => q.Affordable) ? async () =>
+            {
+                // Shared event callbacks run once per seat. The first seat handles the single map mutation.
+                if (Player == run.Players[0])
+                {
+                    if (run.Players.Where((p,i) => !PpMerchant.CanPay(p,quotes[i])).Any()) { await Done(); return; }
+                    for (int i = 0; i < quotes.Length; ++i) await PayPrice(run.Players[i], quotes[i]);
+                    RoomEventMap.Exchange(run, a.Point.coord, b.Point.coord);
+                }
+                Finish("SWAPPED");
+            } : null, Text("BUY", ("Gold", own.Gold), ("Pp", own.Pp))),
+            CyclePayment(() => Confirm(a,b)), Choice("AGAIN", Reset), Choice("DONE", Done)]);
     }
 
     private Task Spread()
@@ -165,39 +175,46 @@ public sealed class RateChange() : RoomEvent("RATE_CHANGE", 2)
 {
     public override bool IsShared => true;
 
-    protected override IReadOnlyList<EventOption> GenerateInitialOptions() =>
-        [Choice("FAST", () => Set(1), Text($"FAST.{Mode}"), WithRules()),
+    protected override bool HasRankedIntro => true;
+    protected override IReadOnlyList<EventOption> GenerateInitialOptions()
+    {
+        if (Light) return [Choice("DT", () => Set(1), tips: ModelDb.Relic<FastPractice>().HoverTips),
+            Choice("NM", () => Set(0)), Choice("HT", () => Set(-1), tips: ModelDb.Relic<SlowPractice>().HoverTips)];
+        return [Choice("FAST", () => Set(1), Text($"FAST.{Mode}"), WithRules()),
             Choice("SLOW", () => Set(-1), Text($"SLOW.{Mode}"), WithRules()),
             Choice("NEUTRAL", () => Set(0), Text("NEUTRAL_RULE"))];
+    }
 
-    private Task Set(int direction)
+    private async Task Set(int direction)
     {
         if (direction != 0)
         {
             var save = RoomEventProgress.Get(Player);
-            save.Tempo = direction * (Light ? 1 : 2);
-            save.TempoBattles = 2;
+            save.Tempo = direction * (Light ? 3 : 2);
+            save.TempoBattles = Light ? 3 : 2;
             save.TempoAct = Light ? -1 : Player.RunState.CurrentActIndex;
             RoomEventProgress.Store(Player);
+            if (Light)
+            {
+                RelicModel item = direction > 0 ? ModelDb.Relic<FastPractice>() : ModelDb.Relic<SlowPractice>();
+                await RelicCmd.Obtain(item.ToMutable(), Player);
+            }
         }
-        Finish(direction == 0 ? "NEUTRAL" : $"{Mode}_{(direction > 0 ? "FAST" : "SLOW")}");
-        return Task.CompletedTask;
+        Finish(direction == 0 ? Light ? "NM" : "NEUTRAL" : $"{Mode}_{(direction > 0 ? "FAST" : "SLOW")}");
     }
 }
 
-public sealed class PracticeTail() : RoomEvent("PRACTICE_TAIL", 3)
+public sealed partial class PracticeTail() : RoomEvent("PRACTICE_TAIL", 3)
 {
     public override bool IsShared => true;
 
-    private static IEnumerable<RelicModel> Tradeable(Player player) =>
-        player.Relics.Where(r => r.Rarity is RelicRarity.Common or RelicRarity.Uncommon or RelicRarity.Rare);
-
     public override bool IsAllowed(IRunState runState) =>
-        base.IsAllowed(runState) && RoomEventMap.BossCamp(runState) != null;
+        base.IsAllowed(runState) && (Character.LightMode.Active(runState)
+            ? PracticeSections.For(runState.Act.BossEncounter).Length > 0
+            : RoomEventMap.BossCamp(runState) != null);
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() => Light
-        ? [Choice("TRADE", Player.RunState.Players.All(p => Tradeable(p).Any()) ? Offer : null, tips: WithRules()),
-            Choice("FULL", Full), Leave()]
+        ? PracticeOptions()
         : [Choice("GO", Go, tips: WithRules()), Choice("FULL", Full)];
 
     private Task Full()
@@ -209,18 +226,6 @@ public sealed class PracticeTail() : RoomEvent("PRACTICE_TAIL", 3)
         RoomEventProgress.Store(Player);
         Finish("FULL");
         return Task.CompletedTask;
-    }
-
-    private async Task Offer()
-    {
-        var picked = await RelicSelectCmd.FromChooseARelicScreen(Player, Tradeable(Player).ToArray());
-        if (picked == null)
-        {
-            Show("INTRO", GenerateInitialOptions());
-            return;
-        }
-        await RelicCmd.Remove(picked);
-        await Go();
     }
 
     private async Task Go()
@@ -315,6 +320,22 @@ internal static class RoomEventMap
             PreviewMapDisplay.RefreshLegend(map, run);
         }
         return revealed;
+    }
+
+    internal static void Exchange(IRunState run, MapCoord a, MapCoord b)
+    {
+        var data = RoomEventProgress.Get(run.Players[0]).RevealedRooms;
+        var first = Find(run, a);
+        var second = Find(run, b);
+        if (first == null || second == null || first.Type == second.Type) return;
+        data[data.IndexOf(first)] = first with { Type = second.Type };
+        data[data.IndexOf(second)] = second with { Type = first.Type };
+        RoomEventProgress.Store(run.Players[0]);
+        if (NMapScreen.Instance is not { } map) return;
+        foreach (var coord in new[] { a, b })
+            if (MapPoints(map).TryGetValue(coord, out var node) && node is NNormalMapPoint normal)
+                UpdateMapIcon(normal);
+        PreviewMapDisplay.RefreshLegend(map, run);
     }
 
     internal static LocString TypeName(RoomType type) =>

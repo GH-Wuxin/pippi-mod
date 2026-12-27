@@ -19,6 +19,7 @@ var _shutdown := 0.0
 var _air := 0.0
 var _charge := 0.0
 var _shine := GradientTexture2D.new()
+var _paint_age := 0.0
 var _last := Vector2(REST,REST)
 var _drop_from := Vector2.ZERO
 
@@ -48,7 +49,10 @@ func advance(dt: float,wind: Vector2,gear: float,charge: float,air: float,shutdo
 	_charge = charge
 	_air = air
 	_shutdown = shutdown
-	queue_redraw()
+	_paint_age += dt
+	if _age.x < .55 or _age.y < .55 or not wind.is_zero_approx() or shutdown > 0.0 or _paint_age >= 1.0/24.0:
+		_paint_age = fmod(_paint_age, 1.0/24.0)
+		queue_redraw()
 
 func _glow(at: Vector2,radii: Vector2,tint: Color) -> void:
 	draw_texture_rect(_shine,Rect2(at-radii,radii*2),false,tint)
@@ -107,5 +111,6 @@ func _draw() -> void:
 		var t := fposmod(_clock*(.07+.014*sin(i))+i*.617,1.0)
 		var p := Vector2(841+sin(i*34.23)*344+18*sin(i+4*t),519-353*t)
 		var a := sin(t*PI)*(.24+.17*cos(_clock*2.3+i))*(1.0-off)
+		# Both sizes use the same radial texture, keeping all dust in one batch.
 		_glow(p,Vector2.ONE*9,Color("ffac51",a*.55))
-		draw_circle(p,1.2+.65*sin(i*7.),Color("ffcf77",a),true,-1,true)
+		_glow(p,Vector2.ONE*(2.3+1.2*sin(i*7.)),Color("ffcf77",a))

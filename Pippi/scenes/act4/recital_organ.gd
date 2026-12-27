@@ -12,7 +12,10 @@ const BLUE := Color("2c2943")
 const COAL := Color("382839")
 const TEETH := 30
 var music
-var arch := Node2D.new()
+const Plate = preload("res://Pippi/scenes/monsters/stage_plate.gd")
+var wheel: Plate
+var tooth_key := GILT
+var paint_age := 0.0
 var extra := PackedFloat32Array()
 var pipe_y := PackedFloat32Array()
 var elapsed := 0.0
@@ -27,10 +30,14 @@ var level := Vector4(1,0,0,0)
 
 func _ready() -> void:
 	music = get_parent()
-	arch.name = "Proscenium"
-	arch.show_behind_parent = true
-	arch.draw.connect(_arch)
-	add_child(arch)
+	var fixed := Plate.new(Rect2(472,-6,728,530), _arch)
+	fixed.name = "Proscenium"
+	fixed.show_behind_parent = true
+	add_child(fixed)
+	wheel = Plate.new(Rect2(-94,-94,188,188), _teeth)
+	wheel.position = SUN
+	wheel.show_behind_parent = true
+	add_child(wheel)
 	for i in 16:
 		pipe_y.append(17.0)
 		extra.append(0.0)
@@ -62,7 +69,15 @@ func tick(dt: float) -> void:
 		var target := 14.0 + (length_max-14.0)*energy
 		pipe_y[i] = lerpf(pipe_y[i],target,1.0-exp(-dt*(15.2 if target>pipe_y[i] else 7.2)))
 		extra[i] *= exp(-dt*4.6)
-	queue_redraw()
+	# The wheel rotates every frame. Its brasswork only changes with phase.
+	wheel.rotation = spin*.24
+	if absf(key.r-tooth_key.r)+absf(key.g-tooth_key.g)+absf(key.b-tooth_key.b) > .08:
+		tooth_key = key
+		wheel.refresh()
+	paint_age += dt
+	if light > .04 or hint > .03 or music.rose > .0 or paint_age >= 1.0/30.0:
+		paint_age = fmod(paint_age, 1.0/30.0)
+		queue_redraw()
 
 func _facet(canvas: Node2D, points: Array, fill: Color) -> void:
 	canvas.draw_colored_polygon(PackedVector2Array(points),fill)
@@ -73,7 +88,7 @@ func _diamond(canvas: Node2D, pos: Vector2, w: float, h: float, fill: Color) -> 
 func _arch_pos(u: float) -> Vector2:
 	return Vector2(836+312.0*sin(u),476.0-201.0*cos(u))
 
-func _arch() -> void:
+func _arch(arch: Node2D) -> void:
 	# Fasten the crown and the two brass rails to the original voussoirs.
 	var a := PackedVector2Array()
 	var b := PackedVector2Array()
@@ -203,15 +218,14 @@ func _rank() -> void:
 				draw_rect(Rect2(x+6.7,y,4.2,3.5),INK)
 	draw_set_transform(Vector2.ZERO)
 
-func _wheel() -> void:
-	# A train of counter-rotating brass teeth around the window.
+func _teeth(canvas: Node2D) -> void:
 	for j in TEETH:
-		var angle := j*TAU/TEETH + spin*.24
-		draw_set_transform(SUN,angle)
-		_facet(self,[Vector2(73,-4.6),Vector2(85,-3),Vector2(86,3),Vector2(73,4.6)],INK)
-		_facet(self,[Vector2(74,-4),Vector2(83,-2),Vector2(84,2),Vector2(74,3)],EDGE.lerp(key,.33))
-		draw_line(Vector2(74,-3),Vector2(83,-2),BRASS,1.3,true)
-	draw_set_transform(Vector2.ZERO)
+		canvas.draw_set_transform(Vector2.ZERO,j*TAU/TEETH)
+		_facet(canvas,[Vector2(73,-4.6),Vector2(85,-3),Vector2(86,3),Vector2(73,4.6)],INK)
+		_facet(canvas,[Vector2(74,-4),Vector2(83,-2),Vector2(84,2),Vector2(74,3)],EDGE.lerp(tooth_key,.33))
+		canvas.draw_line(Vector2(74,-3),Vector2(83,-2),BRASS,1.3,true)
+
+func _wheel() -> void:
 	draw_arc(SUN,74,0,TAU,120,INK,5,true)
 	draw_arc(SUN,73,0,TAU,120,BRASS,2.5,true)
 	draw_arc(SUN,70,0,TAU,120,key,1.35,true)
@@ -290,8 +304,8 @@ func _gems() -> void:
 			if v < 0 or v>1.33: continue
 			var a := active*(1.0-k*.1)*smoothstep(0.0,.13,v)*(1.0-smoothstep(1.05,1.33,v))
 			var at := _arch_pos(s*v)
-			draw_circle(at,2.8,Color(key,a*.84),true,-1,true)
-			draw_circle(at,6.0,Color(key,a*.15),true,-1,true)
+			Plate.speck(self,at,2.8,Color(key,a*.84))
+			Plate.speck(self,at,6.0,Color(key,a*.15))
 
 func _dust() -> void:
 	# Fixed low-discrepancy paths leave gameplay entropy untouched.
@@ -303,9 +317,9 @@ func _dust() -> void:
 		var p := Vector2(x+sin(1.25*elapsed+i)*12.0,513.0-f*236.0)
 		if j%6==0:
 			_diamond(self,p,1.7,3.9,Color(key,a))
-			draw_circle(p,5.3,Color(tint,a*.11))
+			Plate.speck(self,p,5.3,Color(tint,a*.11))
 		else:
-			draw_circle(p,1.2,Color(key,a),true,-1,true)
+			Plate.speck(self,p,1.2,Color(key,a))
 
 func _draw() -> void:
 	if pipe_y.size()!=16: return

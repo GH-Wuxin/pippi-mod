@@ -56,5 +56,9 @@
   "PIPPI-CHIROU_FIGHT.title": "Chirou",
   "PIPPI-CHIROU_FIGHT.loss": "{character} lost the combo against [gold]{encounter}[/gold].",
   "PIPPI-TAIKO_FINAL_FIGHT.title": "Taikonator 3000",
-  "PIPPI-TAIKO_FINAL_FIGHT.loss": "{character} lost the combo against [gold]{encounter}[/gold]."
+  "PIPPI-TAIKO_FINAL_FIGHT.loss": "{character} lost the combo against [gold]{encounter}[/gold].",
+  "PIPPI-SECTION_ENCOUNTER.title": "Practice Cut",
+  "PIPPI-SECTION_ENCOUNTER.loss": "{character} fell during [gold]{encounter}[/gold].",
+  "PIPPI-WAGER_ENCOUNTER.title": "FC Wager",
+  "PIPPI-WAGER_ENCOUNTER.loss": "{character} fell during [gold]{encounter}[/gold]."
 }

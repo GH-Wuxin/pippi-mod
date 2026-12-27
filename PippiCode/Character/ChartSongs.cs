@@ -104,7 +104,7 @@ internal sealed partial class ChartRules
                 break;
             case Circles:
                 await Hit(ctx,play,Damage());
-                if (Live) await Recover(c => c is BeatmapCard);
+                if (Live) await Recover(c => Ancients.RankedGifts.Chart(c));
                 break;
             case KyuKurarin:
                 await CreatureCmd.Damage(ctx,Self,2,ValueProp.Unpowered | ValueProp.Unblockable,card,play);
@@ -117,7 +117,7 @@ internal sealed partial class ChartRules
                 break;
             case SidetrackedDay:
                 await Block();
-                if (changed) await Top(ctx,card,PileType.Discard,c => c is BeatmapCard);
+                if (changed) await Top(ctx,card,PileType.Discard,c => Ancients.RankedGifts.Chart(c));
                 break;
             case CycleHit:
                 if (target?.IsHittable != true) return;
@@ -193,7 +193,7 @@ internal sealed partial class ChartRules
                 foreach (var c in Hand.ToArray()) c.GiveSingleTurnRetain();
                 break;
             case TrueDjMag:
-                var guest = discard.Cards.OfType<BeatmapCard>().LastOrDefault();
+                var guest = discard.Cards.LastOrDefault(Ancients.RankedGifts.Chart);
                 if (guest == null) break;
                 bool added = Light && _djGuests.Add(guest);
                 try { await Auto(ctx,play,guest); }

@@ -89,7 +89,7 @@ public static partial class ReplayCheck
             try {AccessTools.Method(typeof(StartRunLobby),"BeginRunForAllPlayers").Invoke(host,["PIPPILIGHTNET",new List<ModifierModel>()]);}
             catch(TargetInvocationException e) when(e.InnerException is PacketCaptured){}
             var wire=sent ?? throw new InvalidOperationException("Host did not send a begin-run packet");
-            Check("Host advertises Light for "+first.Id.Entry,wire.modifiers.Count(m=>m.Id==ModelDb.Modifier<PippiLightRules>().Id),hostChoice && possible ? 1 : 0);
+            Check("Host advertises Ranked for "+first.Id.Entry,wire.modifiers.Count(m=>m.Id==ModelDb.Modifier<PippiLightRules>().Id),hostChoice && possible ? 1 : 0);
             Check("Host advertises its ancient setting", wire.modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
             Check("Host sends boss choice",wire.modifiers.Count(m=>m.Id==bossMarker.Id),onlyBosses?1:0);
             var writer=new PacketWriter();wire.Serialize(writer);
@@ -116,7 +116,12 @@ public static partial class ReplayCheck
             Check("Peer applies host choice to final party",peer.Modifiers.OfType<PippiLightRules>().Count(),hostChoice && pippis.Length>0?1:0);
             Check("Peer keeps the host's ancient setting", peer.Modifiers.Count(m => m.Id == ancientMarker.Id), onlyAncients ? 1 : 0);
             Check("Client honors host boss choice",peer.Modifiers.Count(m=>m.Id==bossMarker.Id),onlyBosses?1:0);
-            foreach(var p in pippis) Check("Synchronized starter "+p.NetId, p.Deck.Cards.OfType<Combo>().First().DynamicVars["Combo"].IntValue,hostChoice?50:60);
+            foreach(var p in pippis)
+            {
+                var combo=p.Deck.Cards.OfType<Combo>().First();
+                if(hostChoice) Check("Synchronized Ranked starter "+p.NetId,combo.DynamicVars["Combo"].IntValue,50);
+                else Check("Synchronized Loved starter "+p.NetId,combo.DynamicVars.Damage.IntValue,3);
+            }
         }
         pref.SetValue(null,true);
         ancientPref.SetValue(null, false);

@@ -19,6 +19,10 @@ const TIMES={
     "crush":Vector2(.79,.55),"vent":Vector2(.35,.48),"bass":Vector2(.61,.46),"jab":Vector2(.33,.27)}
 const AUX=["hold","tune","faster","bow","rally","freeze","spin","cut","perfect","balloon","vent"]
 @export var species:="short"
+# A scene can opt into threaded loading of its own rigs without putting
+# those assets on every monster that shares this script.
+@export var live_script:GDScript
+@export var defeat_script:GDScript
 var art=Painter.new()
 var sheet:Texture2D
 var bus:=""
@@ -53,7 +57,8 @@ var live_shadow:Node2D
 func _connect_live_body():
     var group:= "fourkeys" if species.begins_with("guard") else "notes" if species in ["short","long"] else species
     if group not in ["fourkeys","notes","mage","ryuta","taiko","agent"]:return
-    var script:=load(PATH+"scenes/monsters/finale/live_rebuild/"+group+"/adapter.gd") as GDScript
+    var script:=live_script
+    if script==null:script=load(PATH+"scenes/monsters/finale/live_rebuild/"+group+"/adapter.gd") as GDScript
     if script==null or not script.can_instantiate():
         push_error("Pippi battle rig unavailable: "+species)
         return
@@ -88,7 +93,7 @@ func _ready():
     var key:="notes" if species in ["short","long","mage"] else "guard" if species.begins_with("guard") else species
     sheet=load(PATH+"images/monsters/finale/"+key+".png")
     y_phase=fmod(absf(global_position.x)*.013,TAU)
-    authored_defeat=AuthoredDefeat.for_species(species)
+    authored_defeat=AuthoredDefeat.for_species(species,defeat_script)
     if authored_defeat!=null:
         add_child(authored_defeat)
     _connect_live_body()
@@ -175,6 +180,7 @@ func fall():
         z_index=0
         authored_defeat.begin(clock+y_phase)
         queue_redraw()
+var idle_age:=0.0
 func _process(dt:float):
     if dead and authored_defeat!=null:
         death_age+=dt
@@ -204,6 +210,12 @@ func _process(dt:float):
             beat_count=1
             z_index=0
             pace=1
+    if species=="taiko":
+        # The finale timeline keeps advancing even when the pose is at rest.
+        idle_age+=dt
+        if not dead and motion=="idle" and hurt_age>.55 and since>.65 and echoes.is_empty() and cue_age>.5 and idle_age<1./30.:
+            return
+        idle_age=fmod(idle_age,1./30.)
     _sample_live_body()
     queue_redraw()
 func _draw():

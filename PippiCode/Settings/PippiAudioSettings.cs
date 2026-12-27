@@ -8,11 +8,20 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 namespace Pippi.PippiCode.Settings;
 
 internal enum BeatmapListeningMode { OwnOnly, PreferOwn, Everyone }
+internal enum PippiMode { Ranked, Loved }
 
 internal sealed class PippiAudioSettings : SimpleModConfig
 {
-    [ConfigHoverTip(true)]
+    // Keep a single persisted key so existing settings and older builds agree.
+    [ConfigHideInUI]
     public static bool LightMode { get; set; } = true;
+
+    [ConfigIgnore]
+    public static PippiMode PlayMode
+    {
+        get => LightMode ? PippiMode.Ranked : PippiMode.Loved;
+        set => LightMode = value != PippiMode.Loved;
+    }
 
     // Keep the existing config keys. Neither switch can displace a checked one.
     private enum EncounterChoice { Default, Always, Never }
@@ -69,6 +78,10 @@ internal sealed class PippiAudioSettings : SimpleModConfig
 
     public override void SetupConfigUI(Control optionContainer)
     {
+        // Add the view of LightMode before BaseLib connects keyboard/controller focus.
+        var mode = CreateDropdownOption(typeof(PippiAudioSettings).GetProperty(nameof(PlayMode))!, addHoverTip: true);
+        optionContainer.AddChild(mode);
+        optionContainer.AddChild(CreateDividerControl());
         base.SetupConfigUI(optionContainer);
         var rows = optionContainer.FindChildren("*", "", true, false).OfType<NConfigOptionRow>()
             .ToDictionary(row => row.Name.ToString());
@@ -108,7 +121,7 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     private static BeatmapListeningMode _beatmapListening = BeatmapListeningMode.PreferOwn;
     internal static event Action? BeatmapListeningChanged;
 
-    // Only used by the local Light player's audio presenter, never by battle rules.
+    // Local playback only. This preference does not affect battle rules.
     [ConfigHoverTip(true)]
     public static BeatmapListeningMode BeatmapListening
     {

@@ -71,11 +71,14 @@ internal static class PpMerchant
         && entry.Player.Character is PippiCharacter
         && PaymentBindings.TryGetValue(entry.GetType(), out bool bound) && bound;
 
-    public static Checkout Quote(Player player, int price)
+    public static Checkout Quote(Player player, int price) =>
+        Quote(player, price, UsesPp(player), PrefersGold(player));
+
+    internal static Checkout Quote(Player player, int price, bool usePp, bool preferGold)
     {
         int rate = Rate(player);
-        int ppCapacity = UsesPp(player) ? PpWallet.Balance(player) / rate : 0;
-        int eligibleForPp = PrefersGold(player) ? Math.Max(0, price - player.Gold) : price;
+        int ppCapacity = usePp ? PpWallet.Balance(player) / rate : 0;
+        int eligibleForPp = preferGold ? Math.Max(0, price - player.Gold) : price;
         int ppCovered = Math.Min(eligibleForPp, ppCapacity);
         int gold = price - ppCovered;
         return new Checkout(gold, ppCovered * rate, Math.Max(0, gold - player.Gold));

@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://Pippi/scenes/monsters/finale/actor.gd" id="1"]
+
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/finale/live_rebuild/taiko/adapter.gd" id="2"]
+[ext_resource type="Script" path="res://Pippi/scenes/monsters/finale/defeats/taiko/draw_track.gd" id="3"]
 
 [node name="FinaleActor" type="Node2D"]
 
@@ -8,6 +11,8 @@
 unique_name_in_owner = true
 script = ExtResource("1")
 species = "taiko"
+live_script = ExtResource("2")
+defeat_script = ExtResource("3")
 
 [node name="Bounds" type="Control" parent="."]
 unique_name_in_owner = true

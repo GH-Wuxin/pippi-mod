@@ -23,6 +23,7 @@ namespace Pippi.PippiCode.Progression.Events;
 
 public sealed class BanOne() : RoomEvent("BAN_ONE", 2)
 {
+    protected override bool HasRankedIntro => true;
     private sealed record Lineup(EncounterModel Encounter, RelicModel[] Relics);
     private Lineup[] _offers = [];
     private int _fight;
@@ -31,8 +32,9 @@ public sealed class BanOne() : RoomEvent("BAN_ONE", 2)
 
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) &&
         runState.Act.AllRegularEncounters.Any() && runState.Act.AllEliteEncounters.DistinctBy(e => e.Id).Count() >= 2 &&
+        (LightMode.Active(runState) ? runState.Act.AllRegularEncounters.DistinctBy(e => e.Id).Count() >= 2 :
         runState.Players.All(p => RoomRelics.Available(p, RelicRarity.Common).Count >= 2 &&
-            RoomRelics.Available(p, RelicRarity.Rare).Count >= 4);
+            RoomRelics.Available(p, RelicRarity.Rare).Count >= 4));
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
@@ -46,6 +48,19 @@ public sealed class BanOne() : RoomEvent("BAN_ONE", 2)
         var elite = elites[select.NextInt(elites.Count)];
         elites.Remove(elite);
         var second = elites[select.NextInt(elites.Count)];
+        if (Light)
+        {
+            var choices = new[] { elite, second, regular }.Select((encounter, i) =>
+                Choice("BAN", () =>
+                {
+                    BannedEncounter.Remove(Player, encounter);
+                    Finish("BANNED");
+                    return Task.CompletedTask;
+                }, Text("PICK", ("Enemy", RoomEventBattle.EncounterName(Player, encounter)),
+                    ("Kind", Text(i < 2 ? "ELITE" : "REGULAR_RANKED").GetFormattedText())), choiceId: i.ToString())).ToList();
+            choices.Add(Choice("PASS", () => { Finish("PASS"); return Task.CompletedTask; }));
+            return choices;
+        }
         var rare = RoomRelics.Roll(Player, Rng, RelicRarity.Rare, 4);
         _offers =
         [
@@ -159,7 +174,8 @@ public sealed class CutVersion() : RoomEvent("CUT_VER", 2)
     private EncounterModel? _encounter;
     internal bool Short { get; private set; }
     internal bool IsLight => Light;
-    internal int TurnLimit => Light ? 6 : 4;
+    protected override bool HasRankedIntro => true;
+    internal int TurnLimit => Light ? 3 : 4;
     protected override LocString Rules => Text($"RULES.{Mode}", ("Turns", TurnLimit));
     public override bool IsShared => true;
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) && runState.Act.AllEliteEncounters.Any();
@@ -167,10 +183,14 @@ public sealed class CutVersion() : RoomEvent("CUT_VER", 2)
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
         _encounter = RoomEventBattle.SharedRng(Player, Key)
-            .NextItem(Player.RunState.Act.AllEliteEncounters.OrderBy(e => e.Id.Entry, StringComparer.Ordinal));
+            .NextItem(Player.RunState.Act.AllEliteEncounters.Where(e => !Light || !BannedEncounter.Matches(Player, e, 1)).OrderBy(e => e.Id.Entry, StringComparer.Ordinal));
         if (_encounter == null)
             return [Leave()];
         string enemy = RoomEventBattle.EncounterName(Player, _encounter);
+        if (Light) return [
+            Choice("FULL", () => Start(false), Text("FULL.LIGHT", ("Enemy", enemy)), WithRules()),
+            Choice("SHORT", () => Start(true), Text("SHORT.LIGHT", ("Enemy", enemy), ("Turns", TurnLimit)), WithRules()),
+            Leave()];
         return [Choice("FULL", () => Start(false), Text($"FULL.{Mode}", ("Enemy", enemy)), WithRules()),
             Choice("SHORT", () => Start(true), Text($"SHORT.{Mode}", ("Enemy", enemy), ("Turns", TurnLimit)), WithRules())];
     }
@@ -194,18 +214,40 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
     private EncounterModel? _encounter;
     public override bool IsShared => true;
     private int Stake => Light ? 12 : 6;
+    protected override bool HasRankedIntro => true;
+
+    private IReadOnlyList<EventOption> RankedOptions()
+    {
+        EventOption StakeOption(bool timed)
+        {
+            var pair = WagerEncounter.Pair(Player, timed);
+            var tip = Text("ENEMIES", ("Group", string.Join(" + ", pair.Select(e => RoomEventBattle.EncounterName(Player, e)))));
+            return Choice(timed ? "S" : "BET", () => Bet(timed),
+                Text(timed ? "TIMED" : "CLEAN"), [new HoverTip(Title, tip)]).ThatDecreasesMaxHp(timed ? 6 : 12);
+        }
+        return [StakeOption(false), StakeOption(true), Choice("PASS", async () =>
+        {
+            await LoseHp(8);
+            if (!Player.Creature.IsDead) Finish("PASS");
+        }).ThatDoesDamage(8)];
+    }
 
     internal static RelicModel[] Eligible(Player p, IEnumerable<SerializableRelic> offers) => offers
         .Select(RelicModel.FromSerializable)
         .Where(r => r.IsAllowed(p.RunState) && (r.IsStackable || p.Relics.All(old => old.Id != r.Id))).ToArray();
 
     public override bool IsAllowed(IRunState runState) =>
-        base.IsAllowed(runState) && runState.Act.AllRegularEncounters.Any() &&
-        runState.Players.All(p => p.Creature.MaxHp > (LightMode.Active(runState) ? 12 : 6) &&
-            Eligible(p, RoomEventProgress.Get(p).PassedGifts).Length != 0);
+        base.IsAllowed(runState) && (LightMode.Active(runState)
+            ? runState.Players.All(p => p.Creature.MaxHp > 12 && WagerGifts.Available(p, true).Count >= 3 &&
+                WagerGifts.Available(p, false).Count >= 3) &&
+              WagerEncounter.Pair(runState.Players[0], false).Length == 2 &&
+              WagerEncounter.Pair(runState.Players[0], true).Length == 2
+            : runState.Act.AllRegularEncounters.Any() && runState.Players.All(p => p.Creature.MaxHp > 6 &&
+                Eligible(p, RoomEventProgress.Get(p).PassedGifts).Length != 0));
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
+        if (Light) return RankedOptions();
         _encounter = RoomEventBattle.SharedRng(Player, Key)
             .NextItem(Player.RunState.Act.AllRegularEncounters.OrderBy(e => e.Id.Entry, StringComparer.Ordinal));
         var gifts = Eligible(Player, RoomEventProgress.Get(Player).PassedGifts);
@@ -223,13 +265,19 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
         RoomEventProgress.Get(Player).TimedWager = timed;
         RoomEventProgress.Store(Player);
         await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Player.Creature, timed ? 6 : Stake, null);
-        EnterCombatWithoutExitingEvent(_encounter!, [], shouldResumeAfterCombat: true);
+        EnterCombatWithoutExitingEvent(Light ? ModelDb.Encounter<WagerEncounter>() : _encounter!, [], shouldResumeAfterCombat: true);
     }
 
     public override Task Resume(AbstractRoom exitedRoom)
     {
         var save = RoomEventProgress.Get(Player);
         string ending = save.BattleEventResult ?? $"{Mode}_HURT";
+        if (Light && exitedRoom is CombatRoom { Encounter: WagerEncounter })
+        {
+            if (save.BattleChoices.Count == 0) Finish("LOST_BET");
+            else OfferReward(ending == "S_LIGHT");
+            return Task.CompletedTask;
+        }
         var gifts = Eligible(Player, save.BattleChoices);
         if (ending == "S_LIGHT" && gifts.Length > 0)
             return GrantRandom(gifts, save);
@@ -242,6 +290,27 @@ public sealed class FcWager() : RoomEvent("FC_WAGER", 3)
                 Text("GIFT_RULE", ("Count", count)), gifts.SelectMany(r => r.HoverTips))]);
         }
         return Task.CompletedTask;
+    }
+
+    private void OfferReward(bool clean)
+    {
+        var gifts = RoomEventProgress.Get(Player).BattleChoices.Select(RelicModel.FromSerializable)
+            .Select(r => clean ? Act4.PurifiedGifts.Preview(r.CanonicalInstance) : r).ToArray();
+        Show("WON_BET", [Choice("GIFT", async () =>
+        {
+            var chosen = await RelicSelectCmd.FromChooseARelicScreen(Player, gifts);
+            if (chosen == null) { OfferReward(clean); return; }
+            if (clean) Act4.PurifiedGifts.Mark(Player, chosen);
+            await RelicCmd.Obtain(chosen, Player);
+            Done();
+        }, Text("CHOOSE"), gifts.SelectMany(r => r.HoverTips)),
+        Choice("SKIP", () => { Done(); return Task.CompletedTask; })]);
+        void Done()
+        {
+            RoomEventProgress.Get(Player).BattleChoices.Clear();
+            RoomEventProgress.Store(Player);
+            Finish("COLLECTED");
+        }
     }
 
     private async Task GrantRandom(RelicModel[] gifts, RoomEventSave save)
@@ -336,7 +405,7 @@ internal static class RoomEventBattle
             if (cut.Short)
             {
                 save.BattleEventResult = runtime.CutTimedOut
-                    ? light ? "LIGHT_TIMEOUT" : "NORMAL_LATE_WIN" : "SHORT_WIN";
+                    ? light ? "LIGHT_TIMEOUT" : "NORMAL_LATE_WIN" : light ? "RANKED_WIN" : "SHORT_WIN";
                 extras = runtime.CutTimedOut ? 0 : 1;
             }
             else
@@ -349,6 +418,19 @@ internal static class RoomEventBattle
         }
         else if (Get<FcWager>(player.RunState, player) != null)
         {
+            if (light && room.Encounter is WagerEncounter)
+            {
+                bool timed = save.TimedWager;
+                save.TimedWager = false;
+                bool cleared = timed ? room.CombatState.RoundNumber <= 3 : !runtime.State(player).LostHp;
+                save.BattleEventResult = cleared ? timed ? "S_LIGHT" : "FC_LIGHT" : "LOST_BET";
+                if (cleared)
+                {
+                    await CreatureCmd.GainMaxHp(player.Creature, timed ? 6 : 12);
+                    save.BattleChoices.AddRange(WagerGifts.Roll(player, timed).Select(r => r.ToSerializable()));
+                }
+                return;
+            }
             if (save.TimedWager)
             {
                 save.TimedWager = false;
@@ -382,7 +464,7 @@ internal static class RoomEventBattle
 
     internal static bool ModifyRewards(Player player, CombatRoom room, List<Reward> rewards, RoomEventSave save)
     {
-        if (save.BattleEventResult == "LIGHT_TIMEOUT" ||
+        if (room.Encounter is SectionEncounter || save.BattleEventResult == "LIGHT_TIMEOUT" ||
             save.BattleEventResult == "CLEAN" && LightMode.For(player) && !save.LastTrialOnlyGold)
         {
             bool hadRewards = rewards.Count > 0;

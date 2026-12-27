@@ -46,18 +46,19 @@ internal static class RoomRelics
 
 public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
 {
+    protected override bool HasRankedIntro => true;
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) &&
         runState.Players.Any(p => p.Deck.Cards.Any(c => c.IsRemovable) && RoomEventProgress.Get(p).StoredCards.Count == 0);
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions() =>
         Player.Deck.Cards.Any(c => c.IsRemovable) && RoomEventProgress.Get(Player).StoredCards.Count == 0
             ? [Choice("STORE", StoreCards, tips: WithRules()),
-                Choice($"TRASH_{Mode}", Light && Player.Gold < 55 ? null : Trash, Text($"TRASH_RULE.{Mode}")), Leave()]
+                Choice($"TRASH_{Mode}", Trash, Text($"TRASH_RULE.{Mode}")), Leave()]
             : [Leave()];
 
     private async Task StoreCards()
     {
-        var cards = (await CardSelectCmd.FromDeckForRemoval(Player, Select(Text("BUTTON.STORE"), 0, Light ? 2 : 4)))
+        var cards = (await CardSelectCmd.FromDeckForRemoval(Player, Select(Text("BUTTON.STORE"), 0, 4)))
             .ToArray();
         if (cards.Length == 0)
         {
@@ -67,7 +68,7 @@ public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
         var save = RoomEventProgress.Get(Player);
         foreach (var card in cards)
         {
-            EventCardMarks.ClearAuto(card);
+            if (!Light) EventCardMarks.ClearAuto(card);
             save.StoredCards.Add(card.ToSerializable());
             Player.Deck.RemoveInternal(card);
             Player.RunState.RemoveCard(card);
@@ -75,6 +76,7 @@ public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
         save.StorageBattles = Light ? 2 : 0;
         save.StorageAct = Light ? -1 : Player.RunState.CurrentActIndex;
         RoomEventProgress.Store(Player);
+        if (Light) await RelicCmd.Obtain(ModelDb.Relic<StorageBox>().ToMutable(), Player);
         Finish($"{Mode}_STORE");
     }
 
@@ -82,15 +84,13 @@ public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
     {
         var cards = (await CardSelectCmd.FromDeckForRemoval(Player,
             Select(CardSelectorPrefs.RemoveSelectionPrompt, 0, Light ? 1 : 3))).ToArray();
-        if (cards.Length == 0 || Light && Player.Gold < 55)
+        if (cards.Length == 0)
         {
             Show("INTRO", GenerateInitialOptions());
             return;
         }
-        if (Light)
-            await PlayerCmd.LoseGold(55, Player, GoldLossType.Spent);
         await CardPileCmd.RemoveFromDeck(cards);
-        Finish("TRASH");
+        Finish(Light ? "SHRED" : "TRASH");
     }
 
     internal static void BeforeRoom(Player player)
@@ -147,10 +147,10 @@ public sealed class RecycleCards() : RoomEvent("RECYCLE", 0)
     }
 }
 
-public sealed class MapForMap() : RoomEvent("M4M", 0)
+public sealed partial class MapForMap() : RoomEvent("M4M", 0)
 {
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) &&
-        runState.Players.Any(p => Available(p) != (false, false));
+        runState.Players.Any(p => Character.LightMode.For(p) ? Effects(p).Length > 0 : Available(p) != (false, false));
 
     private static (bool Swap, bool Move) Available(Player player)
     {
@@ -165,6 +165,7 @@ public sealed class MapForMap() : RoomEvent("M4M", 0)
 
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
+        if (Light) return TradeOptions();
         var (swap, move) = Available(Player);
         if (!swap && !move)
             return [Leave()];

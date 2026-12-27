@@ -206,9 +206,15 @@ func build_portrait():
 			face_uvs.append(p/OPEN.get_size())
 			var edge:=maxf(1.0-smoothstep(340,485,x),smoothstep(625,709,x))
 			var tuft:=(1.0-smoothstep(14,76,y))*smoothstep(430,474,x)*(1.0-smoothstep(541,574,x))
-			var eye_weight:=smoothstep(218,272,y)*(1.0-smoothstep(289,318,y))*smoothstep(450,485,x)*(1.0-smoothstep(630,656,x))
-			face_weights.append(Vector3(edge*pow(y/391,2.2),tuft,eye_weight))
-			if edge!=0 or tuft!=0:moving_hair.append(j*(cols+1)+i)
+			# Lift the inside ends of the painted brows, following the
+			# wounded cels. Fade the shift out before the moving eyelids.
+			var brow:=smoothstep(156,193,y)*(1.0-smoothstep(218,253,y))
+			if x<559:
+				brow*=smoothstep(442,472,x)*(1.-smoothstep(522,551,x))*(12.5-21.*smoothstep(475,534,x))
+			else:
+				brow*=smoothstep(579,599,x)*(1.-smoothstep(632,658,x))*(-9.+21.*smoothstep(594,634,x))
+			face_weights.append(Vector3(edge*pow(y/391,2.2),tuft,brow*.209))
+			if edge!=0 or tuft!=0 or brow!=0:moving_hair.append(j*(cols+1)+i)
 	face_indices=triangles(rows+1,cols+1)
 	face_vertices=face_points.duplicate()
 
@@ -263,11 +269,14 @@ func leg(side:String):
 		draw_texture_rect_region(SHOE,Rect2(-12,-4.6,38.5,24.6),Rect2(99,445,67,48))
 	draw_set_transform(Vector2.ZERO)
 
+func belt_angle()->float:
+	return rig.bend*.26
+
 func skirt():
 	var hip:Vector2=d.hips
 	var left:Vector2=d.skirtL
 	var right:Vector2=d.skirtR
-	var c:=rig.crouch
+	var waist:=Transform2D(belt_angle(),hip)
 	var drift:=rig.wind*.045
 	var seams:=[-1.0,-.72,-.31,.146,.56,.868,1.0]
 	var top:=PackedVector2Array()
@@ -276,9 +285,9 @@ func skirt():
 		var x:float=seams[i]
 		var item:Vector2=left.lerp(right,(x+1)*.5)
 		var arc:=(5.7+absf(rig.wind)*.147)*(1-x*x)
-		top.append(hip+v(16*x,1+x*x*2))
+		top.append(waist*v(16.*x,.45+.55*x*x))
 		hem.append(item+v(0,arc+sin(i*2.76+drift)*(.78+absf(rig.wind)*.024)))
-	shape([hem[0]+v(1,-2),hem[1]+v(0,1.8),hem[2]+v(0,1.7),hem[3]+v(0,2),hem[4]+v(0,2),hem[5]+v(0,.4),hem[6]+v(-.2,-2),hip+v(14,3),hip+v(-14,3)],Color("1f233a"),NAVY,.86,false)
+	shape([hem[0]+v(1,-2),hem[1]+v(0,1.8),hem[2]+v(0,1.7),hem[3]+v(0,2),hem[4]+v(0,2),hem[5]+v(0,.4),hem[6]+v(-.2,-2),waist*v(14,1),waist*v(-14,1)],Color("1f233a"),NAVY,.86,false)
 	for i in range(seams.size()-1):
 		var p:Vector2=top[i]
 		var q:Vector2=top[i+1]
@@ -294,7 +303,7 @@ func skirt():
 		ink([a,e,b],NAVY,.88)
 		if i>0: flat([p+v(.18,0),l,a,a+v(1.9,-.5),l+v(.58,0)],Color("1316305f"))
 		if i==5: ink([q,r,b],NAVY,.98)
-	draw_set_transform(hip,rig.bend*.26)
+	draw_set_transform(hip,belt_angle())
 	stamp(&"belt",belt)
 	draw_set_transform(Vector2.ZERO)
 
@@ -302,8 +311,10 @@ func shirt():
 	var waist:Vector2=d.hips
 	var neck:Vector2=d.neck
 	var stretch:=neck.distance_to(waist)/48.0
-	draw_set_transform(waist,rig.bend,v(1.08-rig.narrow*.45,stretch))
-	stamp(&"blouse",blouse)
+	var chest:=Transform2D(rig.bend,v(1.08-rig.narrow*.45,stretch),0.,waist)
+	draw_set_transform_matrix(chest)
+	blouse(chest.affine_inverse()*Transform2D(belt_angle(),waist))
+	stamp(&"neckline",neckline)
 	var tie:Vector2=(d.tie-neck).rotated(-rig.bend)+v(0,-48)
 	var pin:=v(4,-37)
 	for side in [-1,1]:
@@ -324,13 +335,25 @@ func belt():
 	shape([v(-16.4,3),v(-16.3,-1.3),v(-14.9,-3.1),v(-1,-4.1),v(14.5,-3.3),v(16.4,-.8),v(16.4,3.5),v(2,2)],Color("242b49"),NAVY,.84)
 	ink([v(-14.2,-1.4),v(-6.1,-2),v(10,-2)],Color("41486b"),.6)
 
-func blouse():
-	shape([v(-16,-1),v(-18,-4),v(-16.8,-9),v(-20,-24),v(-20.4,-38),v(-17.1,-43),v(-7,-46.5),v(2,-47.5),v(15,-44),v(18,-40),v(20,-23),v(17.8,-8.2),v(18.5,-3.4),v(15,-1.1),v(1,-1.7)],Color("fcf6fa"),INK,.96)
-	flat([v(-19.2,-34),v(-14,-21),v(-12,-26),v(-14.2,-15),v(-10,-17),v(-14.8,-8),v(-17,-5),v(-16.2,-10)],FOLD)
-	flat([v(-17,-3),v(-9,-6),v(-1,-4),v(13,-3.5),v(17.5,-7),v(16,-2.3),v(-2,-2),v(-15,-1.5)],FOLD)
-	flat([v(19,-30),v(17,-8),v(15,-9),v(16,-27),v(14,-30)],Color("e6dfeb"))
-	ink([v(-15,-5.3),v(-10,-9.4),v(-7.8,-14.1)],Color("d6cddf"),.64)
-	ink([v(12,-5.4),v(15,-12),v(14.2,-18)],Color("dfd7e6"),.54)
+# Vertices at the hem share the belt's transform. Fade the influence
+# over the lower ribs so both the outline and the folds stretch together.
+func tuck(panel:PackedVector2Array,seam:Transform2D)->PackedVector2Array:
+	for i in panel.size():
+		var pt:=panel[i]
+		if pt.y> -32.:
+			var weight:=clampf((pt.y+32.)/28.,0.,1.)
+			panel[i]=pt.lerp(seam*pt,weight)
+	return panel
+
+func blouse(seam:Transform2D):
+	shape(tuck([v(-15.7,.8),v(-18,-4),v(-16.8,-9),v(-20,-24),v(-20.4,-38),v(-17.1,-43),v(-7,-46.5),v(2,-47.5),v(15,-44),v(18,-40),v(20,-23),v(17.8,-8.2),v(18.5,-3.4),v(15.7,.8),v(1,.25)],seam),Color("fcf6fa"),INK,.96)
+	flat(tuck([v(-19.2,-34),v(-14,-21),v(-12,-26),v(-14.2,-15),v(-10,-17),v(-14.8,-8),v(-17,-5),v(-16.2,-10)],seam),FOLD)
+	flat(tuck([v(-17,-3),v(-9,-6),v(-1,-4),v(13,-3.5),v(17.5,-7),v(16,-2.3),v(-2,-2),v(-15,-1.5)],seam),FOLD)
+	flat(tuck([v(19,-30),v(17,-8),v(15,-9),v(16,-27),v(14,-30)],seam),Color("e6dfeb"))
+	ink(tuck([v(-15,-5.3),v(-10,-9.4),v(-7.8,-14.1)],seam),Color("d6cddf"),.64)
+	ink(tuck([v(12,-5.4),v(15,-12),v(14.2,-18)],seam),Color("dfd7e6"),.54)
+
+func neckline():
 	# Neck and the shadow of the jaw.
 	shape([v(-5.1,-62),v(5.6,-61),v(5.3,-51),v(7.9,-45),v(5.6,-38),v(-6,-45),v(-4.9,-50)],FLESH,INK,.9)
 	flat([v(-4.7,-58),v(5.2,-57),v(5,-49),v(6.6,-46),v(1,-45),v(-5.1,-49)],SHADE)

@@ -40,13 +40,12 @@ public abstract class YuzuRelic : PippiRelic
         new(SelectionScreenPrompt, 0, count) { Cancelable = true, RequireManualConfirmation = true };
 }
 
-public sealed class CatcherPlatter : YuzuRelic
+public sealed partial class CatcherPlatter : YuzuRelic
 {
-    private int _waitingTurn;
 
     public override Task BeforeCombatStart()
     {
-        _waitingTurn = 0;
+        _assigned = false;
         return Task.CompletedTask;
     }
 
@@ -54,12 +53,7 @@ public sealed class CatcherPlatter : YuzuRelic
     {
         if (player != Owner || !DuringOwnerTurn)
             return;
-        if (Reworked)
-        {
-            _waitingTurn = Turn <= 2 ? Turn : 0;
-            await TakeOne(context);
-            return;
-        }
+        if (Reworked) return;
         if (Turn != 1)
             return;
         var draw = PileType.Draw.GetPile(player);
@@ -83,61 +77,19 @@ public sealed class CatcherPlatter : YuzuRelic
         }
     }
 
-    private async Task TakeOne(PlayerChoiceContext context)
-    {
-        if (_waitingTurn == 0 || Turn != _waitingTurn || !DuringOwnerTurn)
-            return;
-        var hand = PileType.Hand.GetPile(Owner);
-        if (hand.Cards.Count >= LightHandLimit.For(Owner))
-            return;
-
-        // Top means the *actual* draw order. Don't move or shuffle the other cards.
-        var draw = PileType.Draw.GetPile(Owner);
-        var options = draw.Cards.Take(3).ToArray();
-        _waitingTurn = 0;
-        if (options.Length == 0)
-            return;
-        Flash();
-        var chosen = (await CardSelectCmd.FromSimpleGrid(context, options, Owner,
-            new CardSelectorPrefs(SelectionScreenPrompt, 1, 1) { Cancelable = false })).FirstOrDefault();
-        if (chosen?.Pile == draw && options.Contains(chosen) && DuringOwnerTurn && hand.Cards.Count < LightHandLimit.For(Owner))
-            await CardPileCmd.Add(chosen, hand);
-    }
-
-    // The game checks the hand at the end of each card/potion. Reuse that synchronized choice context:
-    // a hand-full opening must not prompt mid-draw, mid-effect or at the end-of-turn flush.
-    [HarmonyPatch(typeof(CombatManager), nameof(CombatManager.CheckForEmptyHand),
-        typeof(CombatId?), typeof(PlayerChoiceContext), typeof(Player))]
-    private static class DeferredPick
-    {
-        private static void Postfix(CombatId? combatId, PlayerChoiceContext choiceContext, Player player, ref Task __result)
-        {
-            if (player.GetRelic<CatcherPlatter>() is { IsMelted: false, _waitingTurn: > 0 } catcher)
-                __result = Resume(__result, combatId, choiceContext, player, catcher);
-        }
-
-        private static async Task Resume(Task prior, CombatId? id, PlayerChoiceContext context, Player player, CatcherPlatter catcher)
-        {
-            await prior;
-            var manager = CombatManager.Instance;
-            if (!manager.IsCurrentLiveCombat(id) || manager.IsExecutingCardOrPotionEffect(player)
-                || player.PlayerCombatState?.Phase != PlayerTurnPhase.Play)
-                return;
-            context.PushModel(catcher);
-            try { await catcher.TakeOne(context); }
-            finally { context.PopModel(catcher); }
-        }
-    }
 }
 
-public sealed class FreshBox : YuzuRelic
+public sealed partial class FreshBox : YuzuRelic
 {
-    public override bool HasUponPickupEffect => !Reworked;
+    public override bool HasUponPickupEffect => true;
 
     public override async Task AfterObtained()
     {
         if (Reworked)
+        {
+            await PickType();
             return;
+        }
         var chosen = await CardSelectCmd.FromDeckGeneric(Owner, ChooseAtMost(Light ? 2 : 3),
             card => !TwinDeckMarks.HasFreshBox(card));
         foreach (var card in chosen)
@@ -147,22 +99,14 @@ public sealed class FreshBox : YuzuRelic
         }
     }
 
-    public override async Task BeforeFlush(PlayerChoiceContext context, Player player)
+    public override Task BeforeFlush(PlayerChoiceContext context, Player player)
     {
-        if (player != Owner || !Reworked || !player.Creature.IsAlive ||
-            !PileType.Hand.GetPile(player).Cards.Any(card => !card.ShouldRetainThisTurn))
-            return;
-
-        var chosen = await CardSelectCmd.FromHand(context, player, ChooseAtMost(4),
-            card => !card.ShouldRetainThisTurn, this);
-        foreach (var card in chosen)
+        if (player == Owner && Reworked && player.Creature.IsAlive)
         {
-            if (card.Pile?.Type != PileType.Hand || card.Owner != player)
-                continue;
-            card.GiveSingleTurnRetain();
+            foreach (var card in PileType.Hand.GetPile(player).Cards)
+                if (card.Type == KeptType && !card.ShouldRetainThisTurn) card.GiveSingleTurnRetain();
         }
-        if (chosen.Any())
-            Flash();
+        return Task.CompletedTask;
     }
 
     public override Task AfterFlush(PlayerChoiceContext context, Player player,
@@ -189,55 +133,21 @@ public sealed class FreshBox : YuzuRelic
 
 public sealed class Pitting : YuzuRelic
 {
-    private int _offeredTurn;
-    public override bool HasUponPickupEffect => !Reworked;
+    public override bool HasUponPickupEffect => true;
 
     public override async Task AfterObtained()
     {
         if (Reworked)
-            return;
-        var selected = (await CardSelectCmd.FromDeckForRemoval(Owner, ChooseAtMost(Light ? 3 : 4))).ToArray();
-        if (selected.Length > 0)
-            await CardPileCmd.RemoveFromDeck(selected);
-        await CreatureCmd.GainMaxHp(Owner.Creature, Light ? 6 : 12);
-    }
-
-    public override Task BeforeCombatStart()
-    {
-        _offeredTurn = 0;
-        if (Reworked) Status = RelicStatus.Normal;
-        return Task.CompletedTask;
-    }
-
-    public override async Task AfterPlayerTurnStart(PlayerChoiceContext context, Player player)
-    {
-        // Use the owner-scoped, synchronized post-draw hook (as Toasty Mittens does).
-        if (player != Owner || !Reworked || IsMelted || !DuringOwnerTurn) return;
-        int turn = Turn;
-        if (_offeredTurn == turn) return;
-        _offeredTurn = turn;
-        var hand = PileType.Hand.GetPile(player);
-        var manager = CombatManager.Instance;
-        var id = manager.CurrentCombatId;
-        Flash();
-        if (!hand.IsEmpty)
         {
-            var prompt = new LocString("relics", Id.Entry + ".startPrompt");
-            var prefs = new CardSelectorPrefs(prompt, 0, 1) { Cancelable = true, RequireManualConfirmation = true };
-            var chosen = (await CardSelectCmd.FromHand(context, player, prefs, null, this)).FirstOrDefault();
-            if (turn != Turn || !manager.IsCurrentLiveCombat(id)) return;
-            if (chosen?.Pile == hand && chosen.Owner == player)
-            {
-                SongDeletion.Track(chosen, PileType.Hand);
-                await CardPileCmd.RemoveFromCombat(chosen);
-            }
+            var pick = (await CardSelectCmd.FromDeckForRemoval(Owner, new CardSelectorPrefs(SelectionScreenPrompt, 1)))
+                .FirstOrDefault();
+            if (pick != null)
+                await CardPileCmd.RemoveFromDeck(Owner.Deck.Cards.Where(c => c.Id == pick.Id && c.IsRemovable).ToArray());
+            return;
         }
-
-        // The optional deletion and the draw are independent.
-        if (turn != Turn || !manager.IsCurrentLiveCombat(id)) return;
-        await CardPileCmd.Draw(context, player);
-        if (player.PlayerCombatState?.Phase == PlayerTurnPhase.Play)
-            await manager.CheckForEmptyHand(id, context, player);
+        var selected = (await CardSelectCmd.FromDeckForRemoval(Owner, ChooseAtMost(Light ? 3 : 4))).ToArray();
+        if (selected.Length > 0) await CardPileCmd.RemoveFromDeck(selected);
+        await CreatureCmd.GainMaxHp(Owner.Creature, Light ? 6 : 12);
     }
 }
 
@@ -245,8 +155,7 @@ public sealed class Hyperdash : YuzuRelic
 {
     private int _turn;
     private int _draws;
-    private HashSet<CardModel>? _discounted;
-    private HashSet<CardModel> Discounted => _discounted ??= new(ReferenceEqualityComparer.Instance);
+    private bool _recovered;
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips => (IsMutable ? Reworked : Light)
         ? [new HoverTip(new LocString("card_keywords", "PIPPI-RECOVER.title"),
@@ -259,7 +168,7 @@ public sealed class Hyperdash : YuzuRelic
     public override Task BeforeCombatStart()
     {
         _turn = -1;
-        Discounted.Clear();
+        _recovered = false;
         _draws = 0;
         InvokeDisplayAmountChanged();
         return Task.CompletedTask;
@@ -271,17 +180,22 @@ public sealed class Hyperdash : YuzuRelic
         return Task.CompletedTask;
     }
 
-    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
+    public override async Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
     {
-        if (Reworked && oldPileType == PileType.Exhaust && card.Owner == Owner && card.Pile?.Type == PileType.Hand)
+        if (!Reworked || card.Owner != Owner || oldPileType != PileType.Play ||
+            card.Pile?.Type != PileType.Exhaust || !card.Keywords.Contains(CardKeyword.Exhaust) ||
+            !DuringOwnerTurn || IsMelted) return;
+        BeginTurn();
+        if (_recovered || PileType.Hand.GetPile(Owner).Cards.Count >= LightHandLimit.For(Owner)) return;
+        _recovered = true;
+        Flash();
+        await CardPileCmd.Add(card, PileType.Hand);
+        if (card.Pile?.Type == PileType.Hand)
         {
-            // Only waive energy. Combo, BPM and any other resource costs still apply.
-            BeginTurn();
-            if (!Discounted.Add(card)) return Task.CompletedTask;
-            card.EnergyCost.SetThisTurnOrUntilPlayed(0);
-            Flash();
+            // The original play still has to clear its "until played" modifiers.
+            card.EnergyCost.SetThisTurn(0);
+            card.SetStarCostThisTurn(0);
         }
-        return Task.CompletedTask;
     }
 
     public override async Task AfterCardDrawnEarly(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
@@ -308,7 +222,7 @@ public sealed class Hyperdash : YuzuRelic
         if (_turn == Turn)
             return;
         _turn = Turn;
-        Discounted.Clear();
+        _recovered = false;
         _draws = 0;
         InvokeDisplayAmountChanged();
     }
@@ -399,26 +313,21 @@ public sealed class EmptyPlatter : YuzuRelic
 
 public sealed class BananaShower : YuzuRelic
 {
-    private int _progress;
-    public override bool ShowCounter => Reworked && CombatManager.Instance.IsInProgress;
-    public override int DisplayAmount => _progress;
-
-    public override Task BeforeCombatStart()
+    public override async Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
     {
-        _progress = 0;
-        InvokeDisplayAmountChanged();
-        return Task.CompletedTask;
+        if (!Reworked || shuffler != Owner || Owner.Creature.CombatState is not { } battle ||
+            IsMelted || CombatManager.Instance.IsOverOrEnding) return;
+        Flash();
+        var bananas = Enumerable.Range(0, 3).Select(_ => battle.CreateCard(ModelDb.Card<Cards.Banana>(), Owner)).ToArray();
+        await CardPileCmd.AddGeneratedCardsToCombat(bananas, PileType.Draw, Owner, CardPilePosition.Random);
     }
 
-    // Count successful draws (including this reward), not calls to Draw.
     public override async Task AfterCardDrawnEarly(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
     {
-        if (!Reworked || card.Owner != Owner || IsMelted || CombatManager.Instance.IsOverOrEnding) return;
-        _progress = (_progress + 1) % 5;
-        InvokeDisplayAmountChanged();
-        if (_progress != 0 || PileType.Hand.GetPile(Owner).Cards.Count >= LightHandLimit.For(Owner)) return;
-        Flash();
-        await CardPileCmd.Draw(context, 1, Owner, fromHandDraw);
+        if (!Reworked || card.Owner != Owner || card is not Cards.Banana || card.Pile?.Type != PileType.Hand) return;
+        SongDeletion.Track(card, PileType.Hand);
+        await CardPileCmd.RemoveFromCombat(card);
+        await PlayerCmd.GainEnergy(2, Owner);
     }
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
@@ -434,23 +343,9 @@ public sealed class BananaShower : YuzuRelic
         !Reworked && player == Owner && Turn == 3 ? count + (Light ? 2 : 3) : count;
 }
 
-public sealed class Harvest : YuzuRelic
+public sealed partial class Harvest : YuzuRelic
 {
-    private int _sacrifices;
-    public override bool ShowCounter => IsMutable && Reworked;
-    public override int DisplayAmount => _sacrifices;
-
-    [SavedProperty]
-    public int PippiHarvestSacrifices
-    {
-        get => _sacrifices;
-        set
-        {
-            AssertMutable();
-            _sacrifices = value;
-            InvokeDisplayAmountChanged();
-        }
-    }
+    [SavedProperty] public int PippiHarvestSacrifices { get; set; }
 
     public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
     {
@@ -465,74 +360,6 @@ public sealed class Harvest : YuzuRelic
         return true;
     }
 
-    private async Task Sacrifice()
-    {
-        Flash();
-        if (PippiHarvestSacrifices == 0)
-        {
-            PippiHarvestSacrifices = 1;
-            return;
-        }
-
-        var rarity = Owner.PlayerRng.Rewards.NextInt(2) == 0 ? RelicRarity.Uncommon : RelicRarity.Rare;
-        static bool Eligible(RelicModel relic) => relic.Rarity is RelicRarity.Uncommon or RelicRarity.Rare;
-        // Use the owner's seeded bag, not the shared shop RNG. The game's bag falls up, but never down.
-        var reward = RelicFactory.PullNextRelicFromFront(Owner, rarity, Eligible);
-        if (!Eligible(reward) && rarity == RelicRarity.Rare)
-            reward = RelicFactory.PullNextRelicFromFront(Owner, RelicRarity.Uncommon, Eligible);
-        if (!Eligible(reward))
-            return; // Both pools depleted; keep the existing credit rather than award a common relic.
-        PippiHarvestSacrifices = 0;
-        await RelicCmd.Obtain(reward.ToMutable(), Owner);
-    }
-
-    private sealed class Offer
-    {
-        internal int InitialCount;
-        internal bool Claimed;
-    }
-
-    // Wait until the native alternatives are built: Pael's Wing and Harvest must share ONE button
-    // regardless of relic order. Keep the exact option index through a reroll (the game caches it).
-    [HarmonyPatch(typeof(CardRewardAlternative), nameof(CardRewardAlternative.Generate))]
-    private static class HarvestOption
-    {
-        private static readonly ConditionalWeakTable<CardReward, Offer> Offers = new();
-
-        private static void Postfix(CardReward cardReward, ref IReadOnlyList<CardRewardAlternative> __result)
-        {
-            if (cardReward.Player.GetRelic<Harvest>() is not { IsMelted: false, Reworked: true } harvest)
-                return;
-            var offer = Offers.GetOrCreateValue(cardReward);
-            offer.InitialCount = cardReward.Cards.Count();
-            if (offer.Claimed || offer.InitialCount == 0)
-                return;
-            var buttons = __result.ToList();
-            int index = buttons.FindIndex(b => b.OptionId.Equals("SACRIFICE", StringComparison.OrdinalIgnoreCase));
-            var other = index >= 0 ? buttons[index] : null;
-            var button = new CardRewardAlternative("SACRIFICE", async () =>
-            {
-                if (offer.Claimed)
-                    return;
-                offer.Claimed = true;
-                bool whole = cardReward.Cards.Count() == offer.InitialCount;
-                if (other != null)
-                    await other.OnSelect();
-                if (whole && !harvest.IsMelted)
-                    await harvest.Sacrifice();
-            }, PostAlternateCardRewardAction.EndSelectionAndCompleteReward);
-            if (index >= 0)
-                buttons[index] = button;
-            else
-            {
-                int reroll = buttons.FindIndex(b => b.OptionId.Equals("REROLL", StringComparison.OrdinalIgnoreCase));
-                if (buttons.Any(b => b.Hotkeys.Contains(button.Hotkeys[0])))
-                    button.Hotkeys[0] = MegaInput.viewDeckAndTabLeft;
-                buttons.Insert(reroll >= 0 ? reroll : buttons.Count, button);
-            }
-            __result = buttons;
-        }
-    }
 }
 
 public sealed class FinishLine : YuzuRelic

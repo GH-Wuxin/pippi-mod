@@ -69,6 +69,16 @@ public sealed class Mocha : CustomAncientModel
     {
         var owner = Owner ?? throw new InvalidOperationException("mocha needs a player before rolling gifts.");
         var gifts = Gifts();
+        if (LightHandLimit.Enabled(owner))
+        {
+            var pool = gifts.SelectMany(x => x).Where(r => r.CanOffer(owner)).ToList();
+            var special = ModelDb.Relic<UraChart>();
+            var rolled = RankedGifts.ThreeWithGuest<MochaRelic>(pool, special, Rng, special.CanOffer(owner));
+            static bool Builder(MochaRelic r) => r is ScoreSwap or BigNote or FirstPick or Rehearsal or UraChart;
+            if (!rolled.Any(Builder) && pool.Any(Builder))
+                rolled[Rng.NextInt(rolled.Count)] = RankedGifts.Draw(pool.Where(Builder), Rng, 1)[0];
+            return rolled.Select(r => Gift(owner, r.ToMutable())).ToList();
+        }
         return GetOptionsFromThreePools(Options(owner, gifts[0]), Options(owner, gifts[1]), Options(owner, gifts[2]));
     }
 

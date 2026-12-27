@@ -1,4 +1,5 @@
 using Pippi.PippiCode.Character;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -20,9 +21,18 @@ public sealed class DrawingTablet : PippiRelic
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<BpmPower>(), HoverTipFactory.FromPower<ComboPower>()];
 
+    public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
+    {
+        if (play.Player != Owner || !LightMode.For(Owner) || Owner.Creature.IsDead) return;
+        Flash();
+        if (Owner.Creature.GetPower<ComboPower>() is { } combo)
+            await combo.GainCombo(context, 5, play.Card);
+        await PowerCmd.Apply<BpmPower>(context, Owner.Creature, 5, Owner.Creature, play.Card);
+    }
+
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState)
     {
-        if (player != Owner || player.Creature.IsDead)
+        if (player != Owner || player.Creature.IsDead || LightMode.For(Owner))
             return;
 
         Flash();
@@ -30,7 +40,7 @@ public sealed class DrawingTablet : PippiRelic
         if (creature.GetPower<ComboPower>() is { } combo)
             await combo.GainCombo(choiceContext, DynamicVars["Combo"].IntValue);
 
-        int bpm = LightMode.For(Owner) ? 20 : DynamicVars["Bpm"].IntValue;
+        int bpm = DynamicVars["Bpm"].IntValue;
         if (creature.GetPower<BpmPower>() is null)
             bpm += BpmPower.StartingBpm;
         await PowerCmd.Apply<BpmPower>(choiceContext, creature, bpm, creature, null);

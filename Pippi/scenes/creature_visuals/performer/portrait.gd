@@ -13,6 +13,9 @@ var laughing:=0.0
 var focus:=0.0
 var grit:=0.0
 var flush:=0.0
+var bandage:=0.0
+var strain:=0.0
+var squint:=0.0
 static var iris_small:ImageTexture
 var iris_indices:=PackedInt32Array()
 var eye_uv:=PackedVector2Array()
@@ -21,6 +24,7 @@ var eye_colors:=PackedColorArray()
 var lashes:=PackedVector2Array()
 var strand_uv:=PackedVector2Array()
 var strand_points:=PackedVector2Array()
+var lifted_strands:=PackedVector2Array()
 var strand_indices:=PackedInt32Array()
 
 const Attention=preload("res://Pippi/scenes/creature_visuals/performer/attention.gd")
@@ -91,6 +95,7 @@ func build_portrait():
 		for j in Geometry2D.triangulate_polygon(poly):strand_indices.append(first+j)
 		for pt in poly:
 			strand_points.append(pt)
+			lifted_strands.append(pt)
 			strand_uv.append(pt/BLINK.get_size())
 
 	light_uv.resize(eye_vertices.size())
@@ -141,7 +146,7 @@ func portrait():
 	var tuft:=rig.wind*.22+rig.breath*.64
 	for i in moving_hair:
 		var w:=face_weights[i]
-		face_vertices[i]=face_points[i]+v(sway*w.x+tuft*w.y,-absf(sway)*.42*w.x+tuft*.16*w.y)
+		face_vertices[i]=face_points[i]+v(sway*w.x+tuft*w.y,-absf(sway)*.42*w.x+tuft*.16*w.y+strain*w.z)
 	if hair_mesh==null:
 		var data:=[]
 		data.resize(Mesh.ARRAY_MAX)
@@ -157,12 +162,35 @@ func portrait():
 	draw_set_transform(neck-(ORIGIN*SCALE).rotated(rig.face_angle),rig.face_angle,SCALE)
 	eye(true)
 	eye(false)
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strand_indices,strand_points,face_tint,strand_uv,PackedInt32Array(),PackedFloat32Array(),BLINK.get_rid())
+	# Keep the short foreground locks joined to the rising eyebrows.
+	for i in strand_points.size():
+		var pt:=strand_points[i]
+		lifted_strands[i]=pt+v(0.,strain*(1.-smoothstep(218,253,pt.y))*(12. if pt.x<550 else 5.))
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strand_indices,lifted_strands,face_tint,strand_uv,PackedInt32Array(),PackedFloat32Array(),BLINK.get_rid())
 	mouth()
+	if bandage>.001:cheek_patch()
 	draw_set_transform(Vector2.ZERO)
 
+# The old six-frame wounded idle had a small plaster below the near
+# cheekbone. Anchor it to the face, including through card poses.
+func cheek_patch():
+	var at:=v(526,333)
+	var axis:=v(.89,-.456)
+	var a:=at-axis*10.
+	var b:=at+axis*10.
+	for layer in [[8.6,Color("ad6f52")],[7.,Color("e6ae83")]]:
+		var r:float=layer[0]
+		var tint:=Color(layer[1],bandage)
+		draw_line(a,b,tint,r*2.,true)
+		disk(a,r,tint)
+		disk(b,r,tint)
+	draw_line(at-axis*5.4,at+axis*5.4,Color("ffe0bd",bandage),10.,true)
+	disk(a-axis*2.4,1.3,Color("c18360",bandage))
+	disk(b+axis*2.4,1.3,Color("c18360",bandage))
+
 func eye(near:bool):
-	var openness:=look.lids
+	var openness:=look.lids*(1.0-squint if not near else 1.0-.23*squint)
+	if strain>0.:openness*=lerpf(1.,smoothstep(.18,.48,openness),smoothstep(.0,.75,strain))
 	var aperture:=minf(openness,1.0)
 	var down:=1.0-aperture
 	var sign_x:=1.0 if near else -1.0
@@ -186,9 +214,11 @@ func eye(near:bool):
 		var arc:=maxf(0,4.0*u*(1.0-u))
 		var x:=outer+sign_x*u*span
 		var shut:=lid.shut[i]-laughing*(11.4+16.4*arc)
+		if not near:shut-=squint*(7.3+10.4*arc)
 		var upper:=lerpf(shut,lid.base[i]+shade_shift*arc-high*raise[i],aperture)
 		upper+=focus*aperture*((u-.38)*22.0+3.1*arc)
 		var lower:=maxf(upper,lerpf(shut,lid.bottom[i]+shade_shift*arc*.35,lower_shift))
+		lower=maxf(upper,lower-strain*aperture*arc*(8.2 if near else 5.7))
 		var middle:=minf(lower,upper+margin[i])
 		var point:=v(x,upper)
 		lashes[i]=point
@@ -232,6 +262,14 @@ func eye(near:bool):
 	var barb:=lashes[8]
 	flat([barb-v(1.9*sx,4.8),barb-v(7.6*sx,14.4),barb+v(sx*5.7,-6.1)],LASH)
 	draw_polyline(fold,Color("c4667d",.61),1.26,false)
+	if near and strain>.001:
+		# A small pool at the lower lid. Never scroll a tear down the face.
+		var q:=eye_vertices[3*13+2]+v(0,8.*(1.-smoothstep(0.,.50,aperture))-.3)
+		var light:=strain*(.78+.22*aperture)
+		shape([q+v(-12,-1),q+v(-7,-6),q+v(4,-5),q+v(17,0),q+v(8,4),q+v(-5,6)],Color("daf6ff",.82*light),Color("79a2ba",.84*light),1.35)
+		draw_line(q-v(4,2),q+v(2,-2.6),Color(1,1,1,light),3.,true)
+		disk(q+v(10,1),1.9,Color(1,1,1,.93*light))
+
 func lip_contours(top:PackedVector2Array,lower:PackedVector2Array)->float:
 	var half_width:=16.0*mood.width
 	# Hold the upper lip below the nose. The old mouth opened equally
@@ -243,7 +281,7 @@ func lip_contours(top:PackedVector2Array,lower:PackedVector2Array)->float:
 		var s:=(i-12.0)/12.0
 		var arc:=maxf(0,1.0-s*s)
 		var x:=574+s*half_width
-		var y:=baseline-.58*s+arc*curve
+		var y:=baseline-.58*s+arc*curve+strain*1.72*sin(PI*s)
 		top.append(v(x,y))
 		lower.append(v(x,y+depth*pow(arc,.73)))
 	return depth
@@ -261,7 +299,7 @@ func mouth():
 		lower.reverse()
 		var ribbon:=top.duplicate()
 		ribbon.append_array(lower)
-		flat(ribbon,Color("ae435f").lerp(Color("f58398"),laughing))
+		flat(ribbon,Color("ae435f").lerp(Color("f58398"),laughing).lerp(Color("fff8f5"),strain))
 		if grit>.05 and depth>3:
 			for i in range(2,22):
 				var lip0:Vector2=top[i]
@@ -275,8 +313,9 @@ func mouth():
 					draw_line(p,p+v(-3,7),Color("ea8b9c",.8*laughing),1.6,true)
 		draw_polyline(lower,Color(LIP,smoothstep(.12,1.5,depth)),1.5)
 	# Keep the small break in the centre of the painted smile.
-	draw_polyline(top.slice(0,14),LIP,1.92+1.81*absf(focus))
-	draw_polyline(top.slice(17),LIP,1.82+1.81*absf(focus))
+	var thickness_bias:=1.81*absf(focus)*(1.-strain)
+	draw_polyline(top.slice(0,14),LIP,1.92+thickness_bias)
+	draw_polyline(top.slice(17),LIP,1.82+thickness_bias)
 	draw_polyline(top.slice(13,18),Color(LIP,.18+.82*smoothstep(0.0,2.0,depth)),1.73)
 	disk(top[0],1.05,LIP)
 	disk(top[-1],1.02,LIP)

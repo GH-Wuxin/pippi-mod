@@ -56,5 +56,9 @@
   "PIPPI-CHIROU_FIGHT.title": "Chirou",
   "PIPPI-CHIROU_FIGHT.loss": "{character}在[gold]{encounter}[/gold]面前断了连击。",
   "PIPPI-TAIKO_FINAL_FIGHT.title": "Taikonator 3000",
-  "PIPPI-TAIKO_FINAL_FIGHT.loss": "{character}在[gold]{encounter}[/gold]面前断了连击。"
+  "PIPPI-TAIKO_FINAL_FIGHT.loss": "{character}在[gold]{encounter}[/gold]面前断了连击。",
+  "PIPPI-SECTION_ENCOUNTER.title": "Cut 练习",
+  "PIPPI-SECTION_ENCOUNTER.loss": "{character}在[gold]{encounter}[/gold]中倒下了。",
+  "PIPPI-WAGER_ENCOUNTER.title": "押个 FC",
+  "PIPPI-WAGER_ENCOUNTER.loss": "{character}在[gold]{encounter}[/gold]中倒下了。"
 }

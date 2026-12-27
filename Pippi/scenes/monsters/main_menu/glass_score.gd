@@ -1,4 +1,5 @@
 extends RefCounted
+const Plate=preload("res://Pippi/scenes/monsters/stage_plate.gd")
 
 # The three settings of the blade are art cues; nothing in this file inspects
 # the battle or handles input. One Bézier is both the slot and the actual play.
@@ -18,6 +19,7 @@ const B:=Vector2(703.,211.)
 const C:=Vector2(831.,327.)
 const D:=Vector2(1101.,291.)
 var n
+var canvas:CanvasItem
 var t:float
 var scale:float
 var off:Vector2
@@ -38,23 +40,24 @@ func col(c:Color,a:float)->Color:
     return Color(c,clampf(a,0.,1.))
 
 func dot(q:Vector2,r:float,c:Color):
-    if r>.03 and c.a>.003: n.draw_circle(q,r,c,true,-1.,true)
+    if r<=7.: Plate.speck(canvas,q,r,c)
+    elif c.a>.003: canvas.draw_circle(q,r,c,true,-1.,true)
 func edge(p:Vector2,q:Vector2,c:Color,w:float):
-    if c.a>.003 and w>.01: n.draw_line(p,q,c,w,true)
+    if c.a>.003 and w>.01: canvas.draw_line(p,q,c,w,true)
 func poly(pts:PackedVector2Array,c:Color,w:float):
-    if c.a>.003 and w>.01: n.draw_polyline(pts,c,w,true)
+    if c.a>.003 and w>.01: canvas.draw_polyline(pts,c,w,true)
 func arc(p:Vector2,r:float,a:float,b:float,c:Color,w:float):
     if c.a>.003 and w>.01 and r>.1 and b-a>.002:
-        n.draw_arc(p,r,a,b,clampi(ceili((b-a)*r*.28),9,128),c,w,true)
+        canvas.draw_arc(p,r,a,b,clampi(ceili((b-a)*r*.28),9,128),c,w,true)
 func ring(p:Vector2,r:float,c:Color,w:float):
     arc(p,r,0.,TAU,c,w)
 func rect(r:Rect2,c:Color):
-    if c.a>.003 and r.size.x>.01 and r.size.y>.01: n.draw_rect(r,c)
+    if c.a>.003 and r.size.x>.01 and r.size.y>.01: canvas.draw_rect(r,c)
 func fill(pts:PackedVector2Array,c:Color):
-    if c.a>.003:n.draw_colored_polygon(pts,c)
+    if c.a>.003:canvas.draw_colored_polygon(pts,c)
 
 func space(p:=Vector2.ZERO,sz:=Vector2.ONE,rot:=0.):
-    n.draw_set_transform(off+p*scale,rot,sz*scale)
+    canvas.draw_set_transform(off+p*scale,rot,sz*scale)
 
 func beatmap_point(v:float)->Vector2:
     var q:Vector2 = n.play_knot if n.mode==0 else n.knot
@@ -73,8 +76,12 @@ func path_pos(v:float)->Vector2:
     return path[-1]
 
 
-func paint(owner):
+# Static plates and live cues use the same drawing code. The cached
+# version uses local coordinates so resizing never stretches the path.
+enum Part { STAGE, MOUNT, CHART, PADS, CUES }
+func paint(owner, part:=Part.STAGE, target:CanvasItem=null):
     n=owner
+    canvas=target if target!=null else owner
     scale=n.fit
     off=n.off
     t=n.elapsed
@@ -83,15 +90,42 @@ func paint(owner):
     fire=beam*(.28 if n.cast_marks.size()>0 else 1.)
     stamp=n.rail
     grey=1.-.43*n.dim-.31*n.collapse
-    space()
-    sluice()
-    space(n.seat,Vector2.ONE*n.seal_span)
-    socket()
-    space(n.score_off,Vector2.ONE*n.score_scale)
-    course()
-    space()
-    if beam>.01 and n.cast_marks.size()>0:cast()
-    space()
+    if part==Part.CUES:
+        space(n.score_off,Vector2.ONE*n.score_scale)
+        sample_path()
+        lights()
+        space()
+        if beam>.01 and n.cast_marks.size()>0:cast()
+    elif target!=null:
+        scale=1.
+        off=V
+        live=1.-.78*n.baked_light.y
+        beam=0.
+        fire=0.
+        stamp=0.
+        grey=1.-.43*n.baked_light.x-.31*n.baked_light.y
+        if part==Part.MOUNT:
+            live=1.
+            socket()
+        elif part==Part.PADS:pads()
+        else:
+            course()
+            pads()
+            lights()
+    else:
+        space()
+        sluice()
+        if not n.mount.visible:
+            space(n.seat,Vector2.ONE*n.seal_span)
+            socket()
+        if n.moving_path or n.death>=0.:
+            space(n.score_off,Vector2.ONE*n.score_scale)
+            course()
+            if n.death>=0.:
+                pads()
+                lights()
+        space()
+    canvas=null
     n=null
 
 func bracket():
@@ -248,7 +282,7 @@ func trace(a:Vector2,b:Vector2,from:float):
             edge(p-uv*4.+norm*4.,p+uv*3.,col(WARM,.35*grey+boost*.48),2.)
             edge(p-uv*4.-norm*4.,p+uv*3.,col(WARM,.35*grey+boost*.48),2.)
 
-func pad(p:Vector2,index:int):
+func pad_light(p:Vector2,index:int):
     var tint:Color=[GLASS,GLASS,CORAL,WARM][index]
     var age:float=n.cmd_age
     var stroke:float=[.09,.199,.31,.51][index]
@@ -257,21 +291,13 @@ func pad(p:Vector2,index:int):
     if index>=2:hot=maxf(hot,fire*.50)
     if index==2 and n.reversed:hot=maxf(hot,fire)
     if index==3:hot=maxf(hot,fire*(1.-smoothstep(.0,.33,absf(float(n.play_u)-1.))))
-    undercut(p,index)
-    dot(p+Vector2(.0,3.),35.,col(EDGE,.54*grey))
-    dot(p,35.,col(BLACK,.91))
-    dot(p,30.,col(IRON,grey))
-    ring(p,29.,col(Color("776142"),.49*grey),3.3)
-    arc(p,31.,2.84,4.89,col(Color("b39669"),.60*grey),3.9)
-    arc(p,28.,.65,2.35,col(EDGE,.76*grey),4.9)
-    dot(p,23.8,col(BLACK,.95))
-    dot(p,19.2,col(Color("263638"),.89*grey))
+
     dot(p,17.8,col(tint,.08*live+hot*.79))
     ring(p,22.4,col(tint,.11*live+.81*hot),3.)
     arc(p,15.4,3.34,5.1,col(IVORY,.28*live+.66*hot),2.2)
     if index<3 and fire>.02 and n.cast_marks.is_empty():
-        n.draw_string_outline(ThemeDB.fallback_font,p+Vector2(-19.,9.),str(1+index),HORIZONTAL_ALIGNMENT_CENTER,38.,26,3,col(COAL,fire))
-        n.draw_string(ThemeDB.fallback_font,p+Vector2(-19.,9.),str(1+index),HORIZONTAL_ALIGNMENT_CENTER,38.,26,col(IVORY,fire))
+        canvas.draw_string_outline(ThemeDB.fallback_font,p+Vector2(-19.,9.),str(1+index),HORIZONTAL_ALIGNMENT_CENTER,38.,26,3,col(COAL,fire))
+        canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-19.,9.),str(1+index),HORIZONTAL_ALIGNMENT_CENTER,38.,26,col(IVORY,fire))
         if d<0. and d>-.223:
             ring(p,35.-162.*d,col(tint,.93*fire),3.6)
         if d>=0. and d<.2:
@@ -281,12 +307,19 @@ func pad(p:Vector2,index:int):
         var side:=dir.orthogonal()
         poly(PackedVector2Array([p+dir*7.+side*10.,p-dir*6.,p+dir*7.-side*10.]),col(IVORY,.35*grey+.61*fire+.26*stamp),5.1)
 
-func groove():
+var path_knot:=Vector2.INF
+func sample_path():
+    var q:Vector2=n.play_knot if n.mode==0 else n.knot
+    if q==path_knot:return
+    path_knot=q
     path.resize(41)
     slot=0.
     for i in path.size():
         path[i]=beatmap_point(float(i)/40.)
         if i>0:slot+=path[i-1].distance_to(path[i])
+
+func groove():
+    sample_path()
     var lip:=path.duplicate()
     for i in lip.size():lip[i]+=Vector2(.4,4.)
     poly(lip,col(EDGE,.52*grey),43.)
@@ -336,10 +369,23 @@ func course():
     trace(B,C,.161)
     groove()
     red_pin()
-    pad(A,0)
-    pad(B,1)
-    pad(C,2)
-    pad(D,3)
+
+const PADS:=[A,B,C,D]
+func pads():
+    for index in PADS.size():
+        var p:Vector2=PADS[index]
+        undercut(p,index)
+        dot(p+Vector2(.0,3.),35.,col(EDGE,.54*grey))
+        dot(p,35.,col(BLACK,.91))
+        dot(p,30.,col(IRON,grey))
+        ring(p,29.,col(Color("776142"),.49*grey),3.3)
+        arc(p,31.,2.84,4.89,col(Color("b39669"),.60*grey),3.9)
+        arc(p,28.,.65,2.35,col(EDGE,.76*grey),4.9)
+        dot(p,23.8,col(BLACK,.95))
+        dot(p,19.2,col(Color("263638"),.89*grey))
+
+func lights():
+    for i in PADS.size():pad_light(PADS[i],i)
     if not n.cast_marks.is_empty() or fire<.01 or n.cmd_age<.22:return
     var v:=clampf(1.-absf(float(n.play_u)-1.),0.,1.)
     var q:=path_pos(v)
@@ -373,10 +419,13 @@ func sweep(z:float)->Vector2:
     if z<.535:return leap(big_b,big_c,(z-.322)/.213)
     return project(path_pos(1.-absf(z-.535-1.)))
 
+# Preserve the same six triangles as the flare shrinks. Triangulating
+# the almost-coincident world points can fail on the last visible frame.
+static var star_indices:=PackedInt32Array([7,0,1, 1,2,3, 3,4,5, 5,6,7, 7,1,3, 3,5,7])
 func flourish(q:Vector2,r:float,k:Color,a:float):
-    if a<.001:return
+    if a<.003 or r<.25:return
     var t1:=PackedVector2Array([q+Vector2(0.,-r),q+Vector2(r*.18,-r*.21),q+Vector2(r*.7,0.),q+Vector2(r*.18,r*.2),q+Vector2(.0,r),q+Vector2(-r*.18,r*.2),q+Vector2(-r*.7,0.),q+Vector2(-r*.18,-r*.21)])
-    fill(t1,col(k,a))
+    RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),star_indices,t1,PackedColorArray([col(k,a)]))
 
 func studs(a:Vector2,b:Vector2,index:int):
     var d:float=n.jump_time
@@ -402,8 +451,8 @@ func approach(p:Vector2,index:int,accent:Color):
         dot(p-Vector2(3.,4.),radius*.83,col(Color("432735") if index==2 else Color("194657"),.43*a))
         ring(p,radius,col(IVORY,.97*a),5.7)
         arc(p,radius-8.,3.28,5.63,col(IVORY,.40*a),3.4)
-        n.draw_string_outline(ThemeDB.fallback_font,p+Vector2(-24.,12.),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,48.,37,5,col(COAL,a))
-        n.draw_string(ThemeDB.fallback_font,p+Vector2(-24.,12.),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,48.,37,col(Color.WHITE,a))
+        canvas.draw_string_outline(ThemeDB.fallback_font,p+Vector2(-24.,12.),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,48.,37,5,col(COAL,a))
+        canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-24.,12.),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,48.,37,col(Color.WHITE,a))
         if left>0.:
             var approach_r:=radius+4.+57.*minf(1.,left/(.14+.133*index))
             ring(p,approach_r,col(COAL,.48*a),6.5)

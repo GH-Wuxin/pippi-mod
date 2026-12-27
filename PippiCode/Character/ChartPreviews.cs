@@ -84,7 +84,7 @@ internal sealed partial class ChartRules
     private decimal RetainedBlock(CardModel card, decimal printed) => printed + 3 * RetainedOthers(card);
     private bool CompletesSequence(CardModel card) =>
         card.Type == CardType.Attack && _previous == CardType.Skill && _penultimate == CardType.Attack;
-    private bool WillChangeSong(CardModel card) => (card is BeatmapCard && IsChanging(card)) || Alternates(card);
+    private bool WillChangeSong(CardModel card) => (Ancients.RankedGifts.Chart(card) && IsChanging(card)) || Alternates(card);
     private static int AscentHits(int bpm) => bpm / 50;
     private int ReuploadHits() => 1 + Pile(PileType.Exhaust).Cards.Count;
     internal int StackBlocks() => _blockedLast ? 4 : 3;
@@ -121,7 +121,7 @@ internal sealed partial class ChartRules
     {
         PenPry { SkipsAttack: true } => 0,
         Mmmmmmm => Mmmmmmm.RandomHits,
-        StrikePippi { RiceActive: true } or Down or CantDefeatAirman => 2,
+        Down or CantDefeatAirman => 2,
         YomiYori => 2,
         Combo when !Light => Combo.Hits,
         DoubleNote => 2,
@@ -293,7 +293,7 @@ internal sealed partial class ChartRules
     internal bool Highlights(PippiCard card) => card switch
     {
         EndingSpike or FingerSwitch or Gumbarlzo => CompletesSequence(card),
-        SidetrackedDay => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => c is BeatmapCard),
+        SidetrackedDay => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => Ancients.RankedGifts.Chart(c)),
         SaveMe => WillChangeSong(card) && Hand.Any(c => c != card && !c.ShouldRetainThisTurn),
         KyouranHeyKids => WillChangeSong(card) && CardsToDraw(),
         MyLove => _turnChanges > 0 || WillChangeSong(card),
@@ -316,7 +316,7 @@ internal sealed partial class ChartRules
         SliderTick => Pile(PileType.Draw).Cards.FirstOrDefault()?.Type == CardType.Attack,
         TempoBrake => CanPay(player, 50),
         HitThreeHundred => Fight.HealthLost > 0 && Self.CurrentHp < Self.MaxHp,
-        DeleteBeatmap => Hand.Any(c => c != card && c is BeatmapCard) && CardsToDraw(),
+        DeleteBeatmap => Hand.Any(c => c != card && Ancients.RankedGifts.Chart(c)) && CardsToDraw(),
         ComboX2 => Fight.Combo > 0,
         _ => false,
     };

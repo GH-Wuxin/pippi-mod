@@ -168,7 +168,7 @@ internal sealed partial class ChartRules
                 await Buff<DoubletapPower>(1);
                 break;
             case SongSelect:
-                var preferred = Pile(PileType.Draw).Cards.OfType<BeatmapCard>().Where(c => c.GetType()!=_song).Take(2).ToList();
+                var preferred = Pile(PileType.Draw).Cards.Where(c => Ancients.RankedGifts.Chart(c) && c.GetType()!=_song).Take(2).ToList();
                 foreach (var c in preferred.AsEnumerable().Reverse()) await CardPileCmd.Add(c,PileType.Draw,CardPilePosition.Top);
                 await Draw(2);
                 break;
@@ -204,7 +204,7 @@ internal sealed partial class ChartRules
                 break;
             case MapEditor:
                 await Block();
-                if (await Recover(c => c is BeatmapCard) is { } edited)
+                if (await Recover(c => Ancients.RankedGifts.Chart(c)) is { } edited)
                 {
                     if (edited.IsUpgradable) CardCmd.Upgrade(edited);
                     if (card.IsUpgraded && !edited.Keywords.Contains(CardKeyword.Retain)) edited.AddKeyword(CardKeyword.Retain);

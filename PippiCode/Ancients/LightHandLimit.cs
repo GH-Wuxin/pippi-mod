@@ -20,10 +20,8 @@ internal static class LightHandLimit
     {
         if (player is null || !Enabled(player)) return standard;
         int limit = player.GetRelic<EmptyPlatter>() is { IsMelted: false } ? Math.Min(5, standard) : standard;
-        if (player.GetRelic<MechanicalKeyboard>() is { IsMelted: false })
-            limit += player.Deck.Cards.Count / 15;
-        if (player.GetRelic<SevenKey>() is { IsMelted: false } && player.PlayerCombatState?.TurnNumber <= 3)
-            limit = Math.Min(7, limit);
+        if (player.GetRelic<Act4.BanchoStart>() is { IsMelted: false } &&
+            player.PlayerCombatState?.TurnNumber is 0 or 1) limit += 10;
         return limit;
     }
 

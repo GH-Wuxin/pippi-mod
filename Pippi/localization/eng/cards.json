@@ -509,5 +509,9 @@
   "PIPPI-V7_TOP.selectionScreenPrompt": "You may put a card on top of your Draw Pile.",
   "PIPPI-V7_SWAP.selectionScreenPrompt": "Choose two cards to swap costs, or skip.",
   "PIPPI-V7_BURN.selectionScreenPrompt": "Exhaust a card from your Hand or Discard Pile.",
-  "PIPPI-V7_STACK.selectionScreenPrompt": "Choose a card to put on top of your Draw Pile."
+  "PIPPI-V7_STACK.selectionScreenPrompt": "Choose a card to put on top of your Draw Pile.",
+  "PIPPI-WIP.title": "WIP",
+  "PIPPI-WIP.description": "{IfUpgraded:show:Transform into a random Beatmap.|Can be upgraded.}",
+  "PIPPI-BANANA.title": "Banana",
+  "PIPPI-BANANA.description": "When drawn, [gold]Delete[/gold] this card and gain 2 Energy."
 }

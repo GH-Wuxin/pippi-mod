@@ -1,11 +1,11 @@
 extends Node2D
 const ART="res://Pippi/scenes/monsters/chirou_lab/nagado.png"
-var tex:Texture2D
+var tex:Texture2D=preload(ART)
 var amplitude := 0.0
 var last_beat := -10.0
 var played_at := 0.0
 func _ready():
-	tex=load(ART);texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 func strike(kind: String):
 	last_beat = played_at
 	amplitude = 3.7 if kind == "facet" else 2.15 if kind == "don" else 1.2

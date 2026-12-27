@@ -1,4 +1,12 @@
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.Factories;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Saves.Runs;
+using MegaCrit.Sts2.Core.Random;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
+using Pippi.PippiCode.Relics;
+using Pippi.PippiCode.Progression;
 using Pippi.PippiCode.Character;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
@@ -14,6 +22,22 @@ namespace Pippi.PippiCode.Ancients;
 
 public sealed class MagneticSwitch : TwinRelic
 {
+    public override bool HasUponPickupEffect => Revised;
+    private static IEnumerable<CardModel> Zero(Player p) => p.Character.CardPool
+        .GetUnlockedCards(p.UnlockState, p.RunState.CardMultiplayerConstraint)
+        .Where(c => c.Rarity == CardRarity.Common && !c.EnergyCost.CostsX &&
+                    c.EnergyCost.GetWithModifiers(CostModifiers.None) == 0 && c.IsUpgradable);
+    public override bool IsAllowedAtNeow(Player p) => base.IsAllowedAtNeow(p) &&
+        (!LightHandLimit.Enabled(p) || Zero(p).Take(3).Count() == 3);
+
+    public override async Task AfterObtained()
+    {
+        if (!Revised) return;
+        var cards = RollCards(new Rng(Owner, Id), Zero(Owner), 3);
+        CardCmd.Upgrade(cards, CardPreviewStyle.None);
+        await DeckPreview.Add(cards);
+    }
+
     private int _boostedTurn;
     private CardPlay? _boostedPlay;
 
@@ -74,19 +98,21 @@ public sealed class Stacking : TwinRelic
     private bool _previousAttack;
     private int _previousTurn;
     private int _triggers;
-    private readonly Dictionary<CardPlay,CardModel[]> _matched = [];
+    [SavedProperty] public bool Stacked { get; set; }
+    public override bool IsUsedUp => Revised && Stacked;
 
-    public override Task BeforeCardPlayed(CardPlay play)
+    internal async Task CopyReward(CardModel card)
     {
-        if (Revised && play.Player == Owner && play.Card.Rarity != CardRarity.Basic)
-            _matched[play] = PileType.Hand.GetPile(Owner).Cards
-                .Where(c => c != play.Card && c.Id == play.Card.Id && !c.EnergyCost.CostsX).ToArray();
-        return Task.CompletedTask;
+        if (!Revised || Stacked || IsMelted) return;
+        Stacked = true;
+        var extra = Owner.RunState.CloneCard(card);
+        if (!extra.IsUpgraded && extra.IsUpgradable) CardCmd.Upgrade(extra, CardPreviewStyle.None);
+        Flash();
+        await DeckPreview.Add(extra);
     }
 
     public override Task BeforeCombatStart()
     {
-        _matched.Clear();
         _previousAttack = false;
         _previousTurn = -1;
         _triggers = 0;
@@ -98,18 +124,7 @@ public sealed class Stacking : TwinRelic
         if (play.Player != Owner || !CombatManager.Instance.IsInProgress || Owner.Creature.IsDead)
             return;
 
-        if (Revised)
-        {
-            if (!_matched.Remove(play, out var copies)) return;
-            bool applied = false;
-            foreach (var card in copies.Where(c => c.Owner == Owner && c.Pile?.Type == PileType.Hand))
-            {
-                card.EnergyCost.SetThisTurn(0);
-                applied = true;
-            }
-            if (applied) Flash();
-            return;
-        }
+        if (Revised) return;
         bool attack = play.Card.Type == CardType.Attack;
         if (Light)
         {
@@ -138,11 +153,27 @@ public sealed class Stacking : TwinRelic
 
 public sealed class SevenKey : TwinRelic
 {
+    [SavedProperty] public int WinsForSeven { get; set; }
+    public override bool ShowCounter => Revised && WinsForSeven < 7;
+    public override int DisplayAmount => WinsForSeven;
+    public override bool IsUsedUp => Revised && WinsForSeven >= 7;
+
+    public override async Task AfterCombatVictory(CombatRoom room)
+    {
+        if (!Revised || IsUsedUp || !RankedGifts.Counts(room)) return;
+        WinsForSeven++;
+        InvokeDisplayAmountChanged();
+        if (WinsForSeven != 7) return;
+        Flash();
+        var gift = RelicFactory.PullNextRelicFromFront(Owner, RelicRarity.Rare);
+        await RelicCmd.Obtain(gift, Owner);
+    }
+
     public override bool IsAllowedAtNeow(Player player) =>
         player.Character is Character.Pippi && base.IsAllowedAtNeow(player);
 
     public override decimal ModifyHandDraw(Player player, decimal count) =>
-        player != Owner ? count : Revised ? count + 2 :
+        player != Owner || Revised ? count :
         !Light && Owner.Character is Character.Pippi ? Math.Max(7m, count) : count;
 
     public override Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
@@ -170,7 +201,8 @@ public sealed class JudgmentLine : TwinRelic
     {
         var creature = Owner.Creature;
         bool normal = !Light && Owner.Character is Character.Pippi;
-        if (Revised || normal)
+        if (Revised) return Task.CompletedTask;
+        if (normal)
         {
             if (command.Attacker is not { Side: CombatSide.Enemy, IsAlive: true } enemy || creature.IsDead)
                 return Task.CompletedTask;
@@ -215,10 +247,25 @@ public sealed class JudgmentLine : TwinRelic
 
 public sealed class MechanicalKeyboard : TwinRelic
 {
-    public override bool HasUponPickupEffect => !Revised;
+    public override bool HasUponPickupEffect => true;
+    private static RelicModel[] Choices(Player owner) => new RelicModel[]
+    {
+        ModelDb.Relic<Mouse>(), ModelDb.Relic<Headphones>(), ModelDb.Relic<TabletStylus>(), ModelDb.Relic<SayoKeypad>()
+    }.Where(r => !owner.Relics.Any(owned => owned.Id == r.Id)).ToArray();
 
-    public override Task AfterObtained() => Revised ? Task.CompletedTask : Progression.DeckPreview.Add(
-        Owner.RunState.CreateCard(ModelDb.Card<Injury>(), Owner));
+    public override bool IsAllowedAtNeow(Player player) => base.IsAllowedAtNeow(player) &&
+        (!LightHandLimit.Enabled(player) || Choices(player).Length > 0);
+
+    public override async Task AfterObtained()
+    {
+        if (!Revised)
+        {
+            await DeckPreview.Add(Owner.RunState.CreateCard(ModelDb.Card<Injury>(), Owner));
+            return;
+        }
+        var pool = Choices(Owner);
+        if (pool.Length > 0) await RelicCmd.Obtain(new Rng(Owner, Id).NextItem(pool)!.ToMutable(), Owner);
+    }
 
     private bool BonusTurn => !Revised && (Light ? Turn == 2 : Turn is 1 or 2);
 

@@ -635,7 +635,7 @@ public sealed partial class Ppy : CustomMonsterModel
         foreach (var player in CombatState.Players)
         {
             var target = player.Creature;
-            if (target.IsDead) continue;
+            if (target.IsDead || BanchoBan.Blocks(player, 3)) continue;
             var fight = PippiFight.For(target);
             var choices = target.Powers.Where(p => VisibleBuff(p) && p switch
             {

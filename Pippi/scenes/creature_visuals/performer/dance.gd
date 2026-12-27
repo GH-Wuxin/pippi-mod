@@ -45,7 +45,7 @@ func side_pass(tick:float):
 		solve_arm("F",xy(sockets.F),data.elbowF)
 		digits()
 
-func perform(k:PackedFloat32Array, tick:float):
+func perform(k:PackedFloat32Array, tick:float, rest_tip:=Vector2.INF):
 	clip=CUSTOM
 	palms=0.0
 	stowed=0.0
@@ -100,6 +100,19 @@ func perform(k:PackedFloat32Array, tick:float):
 	var free:=hip+Vector2(k[Track.FREE_X],k[Track.FREE_Y])
 	var sn:Vector2=data.shoulderN
 	var sf:Vector2=data.shoulderF
+	if rest_tip.is_finite():
+		# Both hands bear weight on one line. Solve from the floor instead
+		# of letting the normal face clearance move the contact point.
+		set_axis(pen_angle,tilt)
+		rear=rest_tip-pen_axis*((LENGTH-pivot)*projection)
+		set_barrel(rear)
+		turning=1.0
+		solve_arm("N",rear,hint_n)
+		turning=0.0
+		solve_arm("F",xy(sockets.F),hint_f)
+		grip_error=data.nib.distance_to(rest_tip)
+		digits()
+		return
 	# Slide the grip and foreshorten the pen while it passes edge-on
 	# across the shoulder, keeping the face legible as the other hand lifts.
 	var cross:=smoothstep(22,57,-k[Track.ANGLE])*(1.0-smoothstep(91,122,-k[Track.ANGLE]))
@@ -201,21 +214,27 @@ func join_from(old:Dictionary,mix:float):
 	if mix>=1.0 or old.is_empty():return
 	var before:Dictionary=old.points
 	var free_end:Vector2=data.handF
+	var body_mix:=mix
+	if old.get("braced",false) and not afloat:
+		# Let the shoulders start to lift before the hands leave the support.
+		# The last frame and the card's impact time remain unchanged.
+		mix=maxf(0.0,(mix-.13)/.87)
 	var incoming_air:=afloat
 	var incoming_open:=is_open
 	var air_end:=(Vector2(data.tail)+Vector2(data.nib))*.5
 	for joint in ["root","hips","neck","head","tuft","bob","tie","skirtL","skirtR",
 		"hipN","hipF","kneeN","kneeF","ankleN","ankleF","toeN","toeF",
 		"shoulderN","shoulderF","elbowN","elbowF","handN","wristN","wristF"]:
-		data[joint]=Vector2(before[joint]).lerp(data[joint],mix)
+		var weight:=mix if joint in ["handN","wristN","wristF","elbowN","elbowF"] else body_mix
+		data[joint]=Vector2(before[joint]).lerp(data[joint],weight)
 	for side in ["N","F"]:
 		var toe:Vector2=data["toe"+side]
 		var ankle:Vector2=data["ankle"+side]
 		var axis:=(toe-ankle).normalized()
 		data["ankle"+side]=ankle
 		data["toe"+side]=ankle+axis*Vector2(20,18).length()
-	bend=lerp_angle(old.bend,bend,mix)
-	face_angle=lerp_angle(old.face,face_angle,mix)
+	bend=lerp_angle(old.bend,bend,body_mix)
+	face_angle=lerp_angle(old.face,face_angle,body_mix)
 	wind=lerpf(old.wind,wind,mix)
 	narrow=lerpf(old.narrow,narrow,mix)
 	crouch=lerpf(old.crouch,crouch,mix)

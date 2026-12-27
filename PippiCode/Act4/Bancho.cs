@@ -66,7 +66,11 @@ public sealed class BanchoBot : CustomAncientModel
     protected override IReadOnlyList<EventOption> GenerateInitialOptions()
     {
         var owner = Owner ?? throw new InvalidOperationException("BanchoBot requires a player.");
-        var pools = Gifts().Select(pool => pool.Where(gift => gift.CanOffer(owner)).Select(gift =>
+        var gifts = Gifts();
+        if (LightHandLimit.Enabled(owner))
+            gifts = [RankedGifts.ThreeWithGuest<BanchoGift>(gifts.SelectMany(x => x).Where(r => r.CanOffer(owner)),
+                ModelDb.Relic<BanchoBan>(), Rng, true).ToArray()];
+        var pools = gifts.Select(pool => pool.Where(gift => gift.CanOffer(owner)).Select(gift =>
         {
             var relic = gift.ToMutable();
             return RelicOption(relic, async () =>
@@ -76,6 +80,7 @@ public sealed class BanchoBot : CustomAncientModel
                 Done();
             });
         }).ToList()).ToArray();
+        if (pools.Length == 1) return pools[0];
         return GetOptionsFromThreePools(pools[0], pools[1], pools[2]);
     }
 
@@ -85,8 +90,7 @@ public sealed class BanchoBot : CustomAncientModel
         var reply = scene.GetNodeOrNull<Label>("Terminal/Reply");
         if (command == null || reply == null)
             return;
-        command.Text = "!where peppy";
-        reply.Text = "return Act4.BossRoom;";
+        (command.Text, reply.Text) = AncientChats.Terminal(this);
         command.VisibleRatio = 0;
         reply.VisibleRatio = 0;
         scene.Ready += () =>
@@ -124,6 +128,7 @@ public abstract class BanchoGift : TwinRelic
         bool light = LightMode.For(owner);
         string suffix = this switch
         {
+            BanchoBan ban when Reworked && ban.Banned > 0 => ".ban" + ban.Banned,
             BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) == BanchoMod.Hr => ".lightHrGift",
             BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) != BanchoMod.None =>
                 "." + BanchoCombat.Chosen(owner!).ToString().ToLowerInvariant() + "Description",

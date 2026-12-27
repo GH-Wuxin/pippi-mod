@@ -349,9 +349,11 @@ public sealed class Taikonator : LateActor
         if(!Open && Creature.GetPower<DrumBalloonPower>() is {} power)await PowerCmd.Remove(power);
         await Changed(Open?"rubber":"pop");
     }
+    internal Task PreparePracticeBalloon() => Inflate([]);
     private Task Inflate(IReadOnlyList<Creature> _) => Gesture("balloon",[],()=>{
         Shift();
-        balloon=(T(32,56)+gear*T(6,10)+(W?10:0)+(Dread?6:0))*Math.Max(1,CombatState.PlayerCreatures.Count(c=>c.IsAlive));
+        int perPlayer=T(96,168)+gear*T(18,30)+(W?30:0)+(Dread?18:0);
+        balloon=perPlayer*Math.Max(1,CombatState.PlayerCreatures.Count(c=>c.IsAlive));
         pops=0;Sync(Stage);return Apply<DrumBalloonPower>();
     });
     internal override IReadOnlyList<AbstractIntent> DisplayIntents(MoveState move)=>move.Id switch {

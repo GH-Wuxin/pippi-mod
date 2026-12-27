@@ -28,6 +28,9 @@ internal static class SongDeletion
 
     internal static void Track(CardModel card, PileType source, CardModel? original = null)
     {
+        // Keep the native flight for powers, including generated Mod Form cards.
+        // A genuine deck purge has its own ticket and still needs its animation.
+        if (original == null && card.Type == CardType.Power) return;
         if (NCombatRoom.Instance == null || !LocalContext.IsMe(card.Owner)) return;
         try
         {
@@ -84,8 +87,7 @@ internal static class SongDeletion
         {
             var card = cardPlay.Card;
             if (card.IsDupe || cardPlay.ResultPile != PileType.None || Pending.TryGetValue(card, out _)) return;
-            if (card is PippiCard && card.Keywords.Contains(PippiCard.Delete) ||
-                cardPlay.Player.GetRelic<BanchoKick>()?.IsDeleting(card) == true)
+            if (card is PippiCard && card.Keywords.Contains(PippiCard.Delete))
                 Track(card, PileType.Play);
         }
     }
@@ -130,7 +132,7 @@ internal static class SongDeletion
             // Only the actual removal of this exact deck card warrants deck.remove().
             bool purge = ticket.Original != null;
             if (purge && card.Owner.Deck.Cards.Contains(ticket.Original!)) return;
-            bool song = !purge && card is BeatmapCard;
+            bool song = !purge && Ancients.RankedGifts.Chart(card);
             const string dir = "res://Pippi/scenes/vfx/";
             PackedScene scene;
             if (purge) scene = purgeScene ??= ResourceLoader.Load<PackedScene>(dir + "purge.tscn");

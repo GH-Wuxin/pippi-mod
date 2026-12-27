@@ -107,6 +107,8 @@ public sealed partial class ComboPower : PippiPower
     public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         if (cardPlay.Player != Owner.Player) return;
+        if (LightMode.For(cardPlay.Player) && TwinDeckMarks.IsChart(cardPlay.Card))
+            await Chart.OpenSong(choiceContext, cardPlay);
         if (LightMode.For(cardPlay.Player))
         {
             if (cardPlay.Card.Type == CardType.Attack)
@@ -115,7 +117,7 @@ public sealed partial class ComboPower : PippiPower
                 int awards = 1;
                 if (cardPlay.Player.GetRelic<DrumRoll>() is { IsMelted: false } roll)
                 {
-                    awards = Chart.Info(cardPlay).TargetHits;
+                    awards = Chart.Info(cardPlay).CompletedHits;
                     if (awards > 0) roll.Flash();
                 }
                 await GainCombo(choiceContext, 15 * awards, cardPlay.Card);

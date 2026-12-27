@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Plate=preload("res://Pippi/scenes/monsters/stage_plate.gd")
 const Strike=preload("res://Pippi/scenes/monsters/strike_motion.gd")
 
 const BASE="res://Pippi/images/monsters/main_menu/"
@@ -143,6 +144,19 @@ func disc():
     var p:=centre
     var tilt:float=-.033+sin(n.clock*.86)*.01+sin(n.hurt_age*41.)*hit*.044
     n.draw_set_transform(p,tilt,Vector2.ONE*scale)
+    if n.dead or hit>.001 or kind=="options" or n.stamp.shutter!=shutter or n.stamped_count!=n.filled:
+        enamel(n.filled)
+    else:
+        n.draw_texture_rect(n.enamel.texture,n.DISC_AREA,false)
+        if shutter>.001:
+            arc(V,136.,2.96,5.57,color(MOON,.29*shutter*tick),3.7)
+    if n.click_age<.27:
+        var z:float=n.click_age/.27
+        arc(V,150.+20.*z,2.8,5.7,color(GOLD,(1.-z)*.66),4.4)
+    if hit>.01:arc(V,117.,-.8,4.8,color(WHITE,hit*.85),6.)
+    n.draw_set_transform(V)
+
+func enamel(count:int):
     dot(Vector2(4.,10.),164.,color(COAL,1.))
     dot(Vector2(4.,8.),160.,color(Color("3d3232"),1.))
     dot(V,163.,color(COAL,1.))
@@ -190,16 +204,11 @@ func disc():
     for j in 3:
         var theta:=PI*(.5+(float(j)-1.)*.113)
         var q:=Vector2.from_angle(theta)*149.
-        var lit:bool=j<n.filled
+        var lit:bool=j<count
         dot(q,13.,color(COAL,1.))
         dot(q,9.,color(BRONZE,1.))
         dot(q,6.9,color(GOLD if lit else STEEL,1.))
         if lit:dot(q-Vector2(1.8,2.2),3.5,color(WHITE,.95))
-    if n.click_age<.27:
-        var z:float=n.click_age/.27
-        arc(V,150.+20.*z,2.8,5.7,color(GOLD,(1.-z)*.66),4.4)
-    if hit>.01:arc(V,117.,-.8,4.8,color(WHITE,hit*.85),6.)
-    n.draw_set_transform(V)
 
 func light_detent():
     # A single crown pin travels in an old brass guide. It is distinct from
@@ -252,6 +261,43 @@ func mark(index:int,p:Vector2,c:Color):
             strip(PackedVector2Array([p+Vector2(2,-7),p+Vector2(10,0),p+Vector2(2,7)]),c,3.)
             line(p+Vector2(-9,-9),p+Vector2(-9,9),c,3.)
 
+const CELL:=Vector2(344.,68.)
+const PIN:=Vector2(330.,34.)
+func slab_sheet(canvas:Node2D):
+    n=canvas
+    for i in 4:
+        for f in 2:
+            n.draw_set_transform(PIN+Vector2(CELL.x*f,CELL.y*i))
+            slab(i,-296.-27.*f,float(f),1.)
+    n.draw_set_transform(V)
+    n=null
+
+func slab(i:int,left:float,focus:float,draw_alpha:float):
+    var skin:Color=LIGHTS[i]
+    var outer:=PackedVector2Array([Vector2(left,-29),Vector2(-28,-29),Vector2(-8,-22),Vector2(4,-5),Vector2(3,12),Vector2(-14,30),Vector2(left,29)])
+    var layer:=PackedVector2Array([Vector2(left,-24),Vector2(-29,-24),Vector2(-12,-19),Vector2(-2,-5),Vector2(-4,9),Vector2(-15,22),Vector2(left,22)])
+    var inner:=PackedVector2Array([Vector2(left,-19),Vector2(-30,-19),Vector2(-16,-13),Vector2(-10,-5),Vector2(-12,7),Vector2(-20,16),Vector2(left,16)])
+    patch(outer,color(COAL,draw_alpha))
+    patch(layer,color(BRASS.lerp(VERD,.81*shutter).lerp(LIP,focus*.83),draw_alpha))
+    patch(inner,color(Color("263438").lerp(Color("445048"),focus*.6).lerp(skin,focus*.16),draw_alpha))
+    line(Vector2(left,24),Vector2(-19,24),color(Color("543735"),draw_alpha),4.)
+    line(Vector2(left,-24),Vector2(-27,-24),color(CHALK.lerp(MOON,shutter),draw_alpha*(.47+.53*focus)),3.1)
+    line(Vector2(-47,-17),Vector2(-47,16),color(COAL,.85*draw_alpha),3.2)
+    var a:=Vector2(-29,-1)
+    dot(a,14.,color(COAL,draw_alpha))
+    ring(a,13.,color(BRONZE,draw_alpha),2.)
+    mark(i,a,color(Color("b7a17f").lerp(skin,focus),draw_alpha))
+    var font:=ThemeDB.fallback_font
+    var text_pos:=Vector2(-186,8)
+    n.draw_string_outline(font,text_pos,ROWS[i],HORIZONTAL_ALIGNMENT_CENTER,139.,27,3,color(COAL,draw_alpha))
+    n.draw_string(font,text_pos,ROWS[i],HORIZONTAL_ALIGNMENT_CENTER,139.,27,color(Color("b2a582").lerp(WHITE,focus),draw_alpha))
+    var pearl:=Vector2(-186,-1)
+    dot(pearl,9.,color(COAL,draw_alpha))
+    if focus>.01:
+        dot(pearl,7.2,color(skin,draw_alpha*focus))
+        dot(pearl-Vector2(1.7,2.),3.6,color(WHITE,draw_alpha*focus))
+        line(Vector2(-184.,17.),Vector2(-51.,17.),color(skin,draw_alpha*focus*.85),2.3)
+
 func buttons():
     if n.waiting:return
     for i in 4:
@@ -275,31 +321,14 @@ func buttons():
         if draw_alpha<.001:continue
         var base:=Vector2(x,y)
         n.draw_set_transform(base,0.,Vector2.ONE)
-        var skin:Color=LIGHTS[i]
-        var left:float=centre.x+60.-x
-        var outer:=PackedVector2Array([Vector2(left,-29),Vector2(-28,-29),Vector2(-8,-22),Vector2(4,-5),Vector2(3,12),Vector2(-14,30),Vector2(left,29)])
-        var layer:=PackedVector2Array([Vector2(left,-24),Vector2(-29,-24),Vector2(-12,-19),Vector2(-2,-5),Vector2(-4,9),Vector2(-15,22),Vector2(left,22)])
-        var inner:=PackedVector2Array([Vector2(left,-19),Vector2(-30,-19),Vector2(-16,-13),Vector2(-10,-5),Vector2(-12,7),Vector2(-20,16),Vector2(left,16)])
-        patch(outer,color(COAL,draw_alpha))
-        patch(layer,color(BRASS.lerp(VERD,.81*shutter).lerp(LIP,focus*.83),draw_alpha))
-        patch(inner,color(Color("263438").lerp(Color("445048"),focus*.6).lerp(skin,focus*.16),draw_alpha))
-        line(Vector2(left,24),Vector2(-19,24),color(Color("543735"),draw_alpha),4.)
-        line(Vector2(left,-24),Vector2(-27,-24),color(CHALK.lerp(MOON,shutter),draw_alpha*(.47+.53*focus)),3.1)
-        line(Vector2(-47,-17),Vector2(-47,16),color(COAL,.85*draw_alpha),3.2)
-        var a:=Vector2(-29,-1)
-        dot(a,14.,color(COAL,draw_alpha))
-        ring(a,13.,color(BRONZE,draw_alpha),2.)
-        mark(i,a,color(Color("b7a17f").lerp(skin,focus),draw_alpha))
-        var font:=ThemeDB.fallback_font
-        var text_pos:=Vector2(-186,8)
-        n.draw_string_outline(font,text_pos,ROWS[i],HORIZONTAL_ALIGNMENT_CENTER,139.,27,3,color(COAL,draw_alpha))
-        n.draw_string(font,text_pos,ROWS[i],HORIZONTAL_ALIGNMENT_CENTER,139.,27,color(Color("b2a582").lerp(WHITE,focus),draw_alpha))
+        # A settled slab and its text translate as one piece. Keep the
+        # cursor and aim highlight live, including while the hover changes.
+        if slid==1. and contact==0. and (focus==0. or focus==1.) and draw_alpha==1. and n.slabs!=null and n.tab_paint.shutter==shutter:
+            var cell:=Vector2(CELL.x*focus,CELL.y*i)
+            n.draw_texture_rect_region(n.slabs.texture,Rect2(-PIN,CELL),Rect2(cell*Plate.DENSITY,CELL*Plate.DENSITY))
+        else:
+            slab(i,centre.x+60.-x,focus,draw_alpha)
         var pearl:=Vector2(-186,-1)
-        dot(pearl,9.,color(COAL,draw_alpha))
-        if focus>.01:
-            dot(pearl,7.2,color(skin,draw_alpha*focus))
-            dot(pearl-Vector2(1.7,2.),3.6,color(WHITE,draw_alpha*focus))
-            line(Vector2(-184.,17.),Vector2(-51.,17.),color(skin,draw_alpha*focus*.85),2.3)
         if n.aiming and focus>.05:
             strip(PackedVector2Array([Vector2(-18,-28),Vector2(8,0),Vector2(-13,26)]),color(WHITE,draw_alpha*focus),4.)
         if n.aiming and i==n.row:dot(pearl,3.5,color(WHITE,draw_alpha))

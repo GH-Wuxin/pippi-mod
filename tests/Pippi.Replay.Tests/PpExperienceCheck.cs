@@ -55,7 +55,7 @@ public static partial class ReplayCheck
                 }
                 var canonical=ModelDb.Event<PreviewTrack>();
                 var avail=AccessTools.Method(typeof(PreviewTrack),"Available");
-                MapPoint[] Candidates()=>((IEnumerable<MapPoint>)avail.Invoke(null,[run,!light])!).ToArray();
+                MapPoint[] Candidates()=>((IEnumerable<MapPoint>)avail.Invoke(null,[run])!).ToArray();
                 string[] Keys(PreviewTrack e)=>e.CurrentOptions.Select(opt=>opt.TextKey).ToArray();
                 bool key(string v,string suffix)=>v.Contains(suffix,StringComparison.Ordinal);
                 if(!light)
@@ -65,19 +65,21 @@ public static partial class ReplayCheck
                     Yes("Normal original options unchanged",normal.Length==2&&normal.Any(v=>key(v,"SPREAD"))&&normal.Any(v=>key(v,"MONEY")));
                     return;
                 }
-                Check("unreachable and layer three excluded",Candidates().Length,0); Yes("no event without candidates",!canonical.IsAllowed(run));
-                a.PointType=MapPointType.Unknown;
-                Yes("only reachable A",Candidates().SequenceEqual(new[]{a})&&canonical.IsAllowed(run));
-                var one=Keys(await Event());Yes("one = free + leave; no paid action",one.Length==2&&one.Any(v=>key(v,"NEAR"))&&one.Any(v=>key(v,"LEAVE")));
-                b.PointType=MapPointType.Unknown;
-                if(player.Gold<20) await PlayerCmd.GainGold(20,player);
-                var two=Keys(await Event());
-                Check("two paid directions",two.Count(v=>key(v,"LISTEN")),2);
-                Yes("paid and free use same filtered set",two.Any(v=>v.EndsWith($"{a.coord.row}_{a.coord.col}"))&&two.Any(v=>v.EndsWith($"{b.coord.row}_{b.coord.col}"))&&Candidates().SequenceEqual(new[]{a,b}));
-                var em=typeof(PreviewTrack).Assembly.GetType("Pippi.PippiCode.Progression.Events.RoomEventMap")!;
-                void Reveal(MapPoint p)=>AccessTools.Method(em,"Reveal").Invoke(null,[run,p,RoomType.Monster,false]);
-                Reveal(a); Yes("heard node cannot reappear",Candidates().SequenceEqual(new[]{b})&&Keys(await Event()).Length==2);
-                Reveal(b); Yes("all heard suppresses event",!canonical.IsAllowed(run)&&Candidates().Length==0);
+                a.PointType=b.PointType=MapPointType.Unknown;
+                Yes("Ranked includes other paths and future floors", Candidates().ToHashSet().SetEquals([a,b,other,far]));
+                var listen=await Event();
+                var one=Keys(listen);
+                Yes("listen or leave",one.Length==2 && one.Any(v=>key(v,"ALL")) && one.Any(v=>key(v,"LEAVE")));
+                int balance=player.Gold, points=LightPpBalance(player);
+                await listen.CurrentOptions.First(o=>o.TextKey.EndsWith(".ALL")).Chosen();
+                Yes("all question marks revealed", !canonical.IsAllowed(run) && !Candidates().Any());
+                Check("preview costs no gold", player.Gold, balance);
+                Check("preview costs no pp", LightPpBalance(player), points);
+                if(!listen.IsFinished)
+                {
+                    await listen.CurrentOptions.First(o=>o.TextKey.EndsWith(".DONE")).Chosen();
+                    Yes("leaving keeps the map", !Candidates().Any() && listen.IsFinished);
+                }
                 return;
             }
             if(suite.EndsWith("-legacy"))

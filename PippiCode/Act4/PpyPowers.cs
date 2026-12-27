@@ -341,7 +341,7 @@ public sealed class PpyReadingPower : PpyPhasePower
 
     public override Task BeforeCardPlayed(CardPlay play)
     {
-        if (CombatState.CurrentSide == CombatSide.Player && _played.Add(play.Player))
+        if (CombatState.CurrentSide == CombatSide.Player && !BanchoBan.Blocks(play.Player, 1) && _played.Add(play.Player))
         {
             Flash();
             Refresh(play.Player);
@@ -387,7 +387,7 @@ public sealed class PpyDeveloperPower : PpyPhasePower
         return Task.CompletedTask;
     }
 
-    private bool Locked(Player player) => _turns.TryGetValue(player, out int n) && n % 2 == 0;
+    private bool Locked(Player player) => !BanchoBan.Blocks(player, 4) && _turns.TryGetValue(player, out int n) && n % 2 == 0;
     protected override string SmartDescriptionLocKey =>
         IsMutable && Owner.CombatState is { } combat && LocalContext.GetMe(combat.RunState) is { } me && Locked(me)
             ? Id.Entry + ".locked" : base.SmartDescriptionLocKey;

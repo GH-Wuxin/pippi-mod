@@ -3,6 +3,8 @@
   "PIPPI_ANCIENT_RULES.description": "Meet the twins in Act 1, mocha in Act 2, and Yuzu in Act 3.",
   "PIPPI_BOSS_RULES.title": "Always Encounter Pippi Mod Bosses",
   "PIPPI_BOSS_RULES.description": "Face Main Menu, Chirou and Taikonator 3000. In a double boss act, Taikonator comes second.",
-  "PIPPI_LIGHT_RULES.title": "Pippi Light",
-  "PIPPI_LIGHT_RULES.description": "A more balanced pippi"
+  "PIPPI_LIGHT_RULES.title": "Ranked Mode",
+  "PIPPI_LIGHT_RULES.description": "Gain 1 Block when you switch songs. Lose 5 Combo for each HP lost.",
+  "PIPPI_LOVED_RULES.title": "Loved Mode",
+  "PIPPI_LOVED_RULES.description": "A stronger Pippi"
 }

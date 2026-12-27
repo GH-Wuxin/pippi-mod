@@ -66,6 +66,50 @@ var flare_age := 5.
 var seat:=Vector2(1440.,580.)
 var seal_span:=1.
 var got_anchor:=false
+const Plate=preload("res://Pippi/scenes/monsters/stage_plate.gd")
+var mount:Plate
+var chart:Plate
+var cues:=Node2D.new()
+var baked_knot:=Vector2.INF
+var baked_light:=Vector2.ZERO
+var water_age:=0.
+var moving_path:=false
+
+func draw_mount(canvas:Node2D):
+    score.paint(self,Score.Part.MOUNT,canvas)
+
+func draw_chart(canvas:Node2D):
+    score.paint(self,Score.Part.PADS if moving_path else Score.Part.CHART,canvas)
+
+func draw_cues():
+    score.paint(self,Score.Part.CUES,cues)
+
+func update_plates(dt:float):
+    # Play and Edit move the track behind the pads and the lights in front.
+    # Fold the track back into the same plate as soon as it settles.
+    var moving:=death<0. and (ball>.001 or rail>.001)
+    var changed:=moving_path!=moving
+    moving_path=moving
+    mount.visible=death<0. and collapse<=.001
+    mount.position=off+seat*fit
+    mount.scale=Vector2.ONE*seal_span*fit/Plate.DENSITY
+    cues.visible=moving
+    if moving:cues.queue_redraw()
+    chart.visible=death<0.
+    if chart.visible:
+        chart.position=off+score_off*fit
+        chart.scale=Vector2.ONE*score_scale*fit/Plate.DENSITY
+        # Sample the faint brass tint in steps. The moving shutters and
+        # iris still use the exact position on every frame.
+        var light:=Vector2(dim,collapse).snapped(Vector2(.125,.125))
+        if changed or (not moving and baked_knot!=knot) or light!=baked_light:
+            baked_knot=knot
+            baked_light=light
+            chart.refresh()
+    water_age+=dt
+    if moving or changed or not mount.visible or active or water_age>=1./24.:
+        water_age=fmod(water_age,1./24.)
+        queue_redraw()
 
 func _ready():
     mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,6 +119,14 @@ func _ready():
     sky.centered = false
     sky.z_index = -1
     add_child(sky)
+    mount=Plate.new(Rect2(-220,-188,530,380),draw_mount)
+    chart=Plate.new(Rect2(494,58,704,559),draw_chart)
+    add_child(mount)
+    add_child(chart)
+    add_child(cues)
+    cues.draw.connect(draw_cues)
+    mount.hide()
+    chart.hide()
     # After the actor advances, but before drawing. A multi-hit callback can
     # directly replace hit1 with hit2; the final contact remains authoritative.
     process_priority = 12
@@ -271,7 +323,7 @@ func _process(dt:float):
     flash = clampf(maxf(snap,maxf(exp(-tap_age*4.),click))*(1.-quiet),0.,1.)
     meter = clampf((.24+.38*pulse+.34*energy+.48*flash)*on,0.,1.)
     sky.drive(elapsed,pulse*on,clampf(energy*.6+flash*.75,0.,1.)*on,dim,collapse,quiet,focus)
-    queue_redraw()
+    update_plates(dt)
 
 func _draw():
     if not sky or not is_inside_tree():return

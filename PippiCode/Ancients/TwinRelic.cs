@@ -90,8 +90,26 @@ internal static class TwinDeckMarks
     private static readonly SavedSpireField<CardModel, bool> FreshBoxRetain = new(() => false, "YuzuFreshBoxRetain");
     internal static readonly SavedSpireField<CardModel, int> PairSlot = new(() => 0, "TwinPairSlot");
 
+    private static readonly SavedSpireField<CardModel, bool> MapTag = new(() => false, "MochaScoreSwap");
+    private static readonly SavedSpireField<CardModel, bool> Replay = new(() => false, "MochaReplay");
+
+    internal static bool IsChart(CardModel card) => card.IsMutable && MapTag[card];
+    internal static void MakeChart(CardModel card)
+    {
+        MapTag[card] = true;
+        card.AddKeyword(Cards.BeatmapCard.Beatmap);
+    }
+
+    internal static void AddReplay(CardModel card)
+    {
+        Replay[card] = true;
+        card.BaseReplayCount++;
+    }
+
     internal static void Initialize()
     {
+        MapTag.CopyOnClone();
+        Replay.CopyOnClone();
         Innate.CopyOnClone();
         Free.CopyOnClone();
         Missing.CopyOnClone();
@@ -139,6 +157,8 @@ internal static class TwinDeckMarks
 
     private static void Postfix(CardModel __result)
     {
+        if (MapTag[__result]) __result.AddKeyword(Cards.BeatmapCard.Beatmap);
+        if (Replay[__result]) __result.BaseReplayCount++;
         if (Innate[__result])
             __result.AddKeyword(CardKeyword.Innate);
         if (FreshBoxRetain[__result])

@@ -2,17 +2,17 @@ extends Node2D
 ## Native 2-D skin driver. Coordinates use the original atlas, not a flattened animation.
 const PHRASES=preload("res://Pippi/scenes/monsters/chirou_lab/phrases.gd")
 const STROKE=preload("res://Pippi/scenes/monsters/chirou_lab/stroke.gd")
-const PATH="res://Pippi/images/monsters/finale/chirou.png"
+const ART := "res://Pippi/scenes/monsters/chirou_lab/"
 const ARM=preload("res://Pippi/scenes/monsters/chirou_lab/arm_data.gd")
 const REAR_LOFT=preload("res://Pippi/scenes/monsters/chirou_lab/rear_loft.gd")
 const SCALE=.426
-var sheet:Texture2D
-var packed_limbs:Texture2D
-var upper:Texture2D
-var legs:Texture2D
-var faces:Texture2D
-var grip_tex:Texture2D
-var shaft_tex:Texture2D
+var sheet:Texture2D=preload("res://Pippi/images/monsters/finale/chirou.png")
+var packed_limbs:Texture2D=preload(ART+"limbs.png")
+var upper:Texture2D=preload(ART+"performer-upper.png")
+var legs:Texture2D=preload(ART+"performer-legs.png")
+var faces:Texture2D=preload(ART+"faces.png")
+var grip_tex:Texture2D=preload(ART+"bachi-grips.png")
+var shaft_tex:Texture2D=preload(ART+"bachi-shaft.svg")
 const HOLD := 16.7
 const NEAR_REACH := 55.747
 const FAR_REACH := 53.43
@@ -25,7 +25,6 @@ const GRIP_SOCKET := [Vector2(14.34,-6.5),Vector2(12.01,-7.33),Vector2(13.42,-4.
 const BACK_OF_BACHI := -11.85
 var expr:=0
 var bones:={}
-var artdir:="res://Pippi/scenes/monsters/chirou_lab/"
 var surfaces:={}
 var p:={}
 var signal_motion:="idle"
@@ -45,11 +44,6 @@ var _last_roll := Vector2i.ZERO
 var _last_expression := 0
 var _mesh_tile: Dictionary = {}
 var _costume := ShaderMaterial.new()
-
-func tex(path:String)->Texture2D:
-	if ResourceLoader.exists(path):return load(path)
-	var img:=Image.load_from_file(path)
-	return ImageTexture.create_from_image(img) if img and not img.is_empty() else null
 
 func tex_for(id:int)->Texture2D:
 	if id==6:return shaft_tex
@@ -73,7 +67,7 @@ func plane(name:String, box:Rect2i, step:int,z:int,texid:=0,atlas:=Vector2.ZERO)
 			var i:=y*(nx+1)+x
 			ids.append_array(PackedInt32Array([i,i+1,i+nx+2,i,i+nx+2,i+nx+1]))
 	var node:=MeshInstance2D.new();node.name=name;node.z_index=z;node.texture=tex_for(texid);add_child(node)
-	surfaces[name]=[pts,ids,uv,node,texid]
+	surfaces[name]=[pts,ids,uv,node,texid,nx+1]
 
 func patch(name:String,outline:PackedVector2Array,z:int):
 	var pts:=outline;var uv:=PackedVector2Array();for v in pts:uv.append(v/Vector2(sheet.get_size()))
@@ -81,10 +75,7 @@ func patch(name:String,outline:PackedVector2Array,z:int):
 func _ready():
 	_costume.shader = preload("res://Pippi/scenes/monsters/chirou_lab/costume.gdshader")
 	_costume.set_shader_parameter("art_scale", SCALE)
-	sheet=tex(PATH);packed_limbs=tex(artdir+"limbs.png");faces=tex(artdir+"faces.png")
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	upper=tex(artdir+"performer-upper.png");legs=tex(artdir+"performer-legs.png")
-	grip_tex=tex(artdir+"bachi-grips.png");shaft_tex=tex(artdir+"bachi-shaft.svg")
 	plane("RearLeg",Rect2i(363,608,118,204),6,-3,4)
 	plane("LeadLeg",Rect2i(235,608,101,204),6,-2,4)
 	plane("RearBoot",Rect2i(412,795,72,98),7,-1,4)
@@ -159,41 +150,47 @@ func skin_setup():
 			for tri in range(1,references.size()-1):
 				ids.append_array(PackedInt32Array([references[0],references[tri],references[tri+1]]))
 		var node:=MeshInstance2D.new();node.name=name;node.z_index=5 if leading else 3;node.texture=sheet;add_child(node)
-		surfaces[name]=[vs,ids,uv,node,0,wt,[a,e,cut]]
+		surfaces[name]=[vs,ids,uv,node,0,wt,_bind_arm(vs,wt,a,e,cut)]
 
-func skin(v:Vector2,weight:float,bind:Array,joints:Array,lead:bool)->Vector2:
-	var a:Vector2=bind[0];var e:Vector2=bind[1];var cut:Vector2=bind[2]
-	var u:Vector2=joints[1]-joints[0];var f:Vector2=joints[2]-joints[1]
-	var fore:Vector2=cut-e
-	var local:Vector2=v-e
-	var t:float=local.dot(fore.normalized())
-	# Keep material length and natural wrist taper; do not pull the hand in
-	# two directions at once. Slight overlap is inside the generated heel.
-	var fore_t:float=t/fore.length()
-	var blend:float=smoothstep(.72,1.,fore_t)*weight
-	local=fore.normalized()*t+(local-fore.normalized()*t)*(1.-.32*blend)
-	var ar:float=lerp_angle(u.angle()-(e-a).angle(),f.angle()-fore.angle(),weight)
-	var sc:float=lerpf(u.length()/a.distance_to(e),(f.length()+.7)/fore.length(),weight)
-	var q:Vector2=joints[1]+local.rotated(ar)*sc
-	# Ease the last part of the skin into the anatomical wrist seam, keeping
-	# the upstream elbow path, plotted wrist bone, palm pivot and stick fixed.
-	var grip:Dictionary=p.ng if lead else p.fg
-	var seat:Vector2=(grip.socket-joints[2])*smoothstep(.52,1.,fore_t)*smoothstep(.58,.99,weight)
-	if lead:return q+seat
-	# Reproject only pronounced excess around the rear elbow when the original
-	# deeply bent art is used relatively straight. Never scale the width of
-	# the arm based on sprite rotation or squeeze out its original midtone.
-	var a0:Vector2=joints[0];var a1:Vector2=joints[1];var a2:Vector2=joints[2]
-	var tu:float=clampf((q-a0).dot(u)/u.length_squared(),0.,1.)
-	var tf:float=clampf((q-a1).dot(f)/f.length_squared(),0.,1.)
-	var cu:Vector2=a0+tu*u;var cf:Vector2=a1+tf*f
-	var use_fore:bool=q.distance_squared_to(cf)<q.distance_squared_to(cu)
-	var c:Vector2=cf if use_fore else cu
-	var rad:float=lerpf(8.7,4.7,smoothstep(.14,1.,tf)) if use_fore else lerpf(9.1,7.0,smoothstep(.25,1.,tu))
-	var d:Vector2=q-c
-	var length:float=d.length();var soft:float=rad*.61
-	if length>soft:q=c+d/length*(soft+(rad-soft)*(1.-exp(-(length-soft)/(rad-soft))))
-	return q+seat
+# Material taper and wrist weighting only depend on the authored vertices.
+# Keep those in bind space and evaluate the two joint axes once per pose.
+func _bind_arm(vs:PackedVector2Array,weights:PackedFloat32Array,a:Vector2,e:Vector2,cut:Vector2)->Array:
+	var fore:=cut-e
+	var axis:=fore.normalized()
+	var local:=PackedVector3Array()
+	for i in vs.size():
+		var v:=vs[i]-e
+		var along:=v.dot(axis)
+		var u:=along/fore.length()
+		var taper:=smoothstep(.72,1.,u)*weights[i]
+		v=axis*along+(v-axis*along)*(1.-.32*taper)
+		local.append(Vector3(v.x,v.y,smoothstep(.52,1.,u)*smoothstep(.58,.99,weights[i])))
+	return [local,e-a,fore]
+
+func _pose_arm(vs:PackedVector2Array,weights:PackedFloat32Array,bind:Array):
+	var origin:Vector2=p.na[1]
+	var u:Vector2=origin-p.na[0]
+	var f:Vector2=p.na[2]-origin
+	var local:PackedVector3Array=bind[0]
+	var upper:Vector2=bind[1]
+	var fore:Vector2=bind[2]
+	var angle:=u.angle()-upper.angle()
+	var swing:=angle_difference(angle,f.angle()-fore.angle())
+	var us:=u.length()/upper.length()
+	var fs:=(f.length()+.7)/fore.length()
+	var seat:Vector2=p.ng.socket-p.na[2]
+	for i in vs.size():
+		var v:=local[i]
+		var w:=weights[i]
+		vs[i]=origin+Vector2(v.x,v.y).rotated(angle+swing*w)*lerpf(us,fs,w)+seat*v.z
+
+func _pose_leg(vs:PackedVector2Array,width:int,lead:bool,shoe:bool):
+	# Across one horizontal row the original leg mapping is affine. Preserve
+	# every mesh vertex and the exact boot seam, solving only the endpoints.
+	for first in range(0,vs.size(),width):
+		var a:=leg_skin(vs[first],lead,shoe)
+		var b:=leg_skin(vs[first+width-1],lead,shoe)
+		for j in width:vs[first+j]=a.lerp(b,float(j)/(width-1))
 
 func close_grip(lead:bool):
 	var a:Array=p.na if lead else p.fa
@@ -481,9 +478,9 @@ func pose(kind:String,t:float,clock:float,num:=1,series:=false):
 			for i in vs.size(): vs[i] = dst(vs[i])
 		elif name in ["RearLeg","LeadLeg","RearBoot","LeadBoot"]:
 			var lead:bool=name.begins_with("Lead");var shoe:bool=name.ends_with("Boot")
-			for i in vs.size():vs[i]=leg_skin(vs[i],lead,shoe)
+			_pose_leg(vs,z[5],lead,shoe)
 		elif name=="LeadSkin":
-			for i in vs.size():vs[i]=skin(vs[i],z[5][i],z[6],p.na,true)
+			_pose_arm(vs,z[5],z[6])
 		elif name in ["RearSkin","RearFore"]:
 			var rows:Array=rear_path
 			for i in vs.size():

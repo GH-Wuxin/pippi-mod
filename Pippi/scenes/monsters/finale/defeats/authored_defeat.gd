@@ -1,7 +1,6 @@
 extends Node2D
 
 const PATH := "res://Pippi/scenes/monsters/finale/defeats/"
-const Taiko := preload(PATH + "taiko/draw_track.gd")
 
 var _clip: Node2D
 var _player: AnimationPlayer
@@ -12,14 +11,14 @@ var _length: float
 var _idle_clock: float
 var _shadow_width := 68.0
 
-static func for_species(species: String) -> Node2D:
+static func for_species(species: String, track: GDScript = null) -> Node2D:
 	var view := new()
-	if view._configure(species):
+	if view._configure(species, track):
 		return view
 	view.free()
 	return null
 
-func _configure(species: String) -> bool:
+func _configure(species: String, track: GDScript) -> bool:
 	name = "AuthoredDefeat"
 	hide()
 	if species in ["guardd", "guardf", "guardj", "guardk"]:
@@ -40,7 +39,8 @@ func _configure(species: String) -> bool:
 				_clip = _sprite
 				_length = float(_sprite.sprite_frames.get_frame_count(&"defeat") - 1) / _sprite.sprite_frames.get_animation_speed(&"defeat")
 			"taiko":
-				_clip = Taiko.new()
+				if track == null: track = load(PATH + "taiko/draw_track.gd")
+				_clip = track.new()
 				_length = 5.3
 				_shadow_width = 0.0
 			_:
@@ -60,7 +60,7 @@ func _use_animation(path: String, animation: StringName, ground: Vector2, size: 
 
 func begin(idle_clock: float) -> void:
 	_idle_clock = idle_clock
-	if _clip is Taiko:
+	if _clip.has_method("take_pose"):
 		_clip.take_pose(get_parent().get_node_or_null("LiveBattleRig"))
 	if _player != null:
 		_player.play(_animation)

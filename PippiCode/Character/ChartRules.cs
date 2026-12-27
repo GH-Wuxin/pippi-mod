@@ -101,8 +101,6 @@ internal sealed partial class ChartRules(Player player)
         }
     }
     private bool _drewOtherChartThisTurn, _drawingOtherChart;
-    private bool _bigNote, _magnetUsed;
-    private CardModel? _magnetReturning;
     private CardType _previous, _penultimate;
     private Creature? _lastTarget;
     private bool _changedThisTurn, _multiple, _blocked, _blockedLast;
@@ -121,9 +119,7 @@ internal sealed partial class ChartRules(Player player)
         if (!Light || clearedChimera) RefreshNormalPreviews();
         _turnChanges = 0;
         _cards = _attacks = _bpmPayments = NextExtraHits = _doubleTime = 0;
-        _bigNote = _magnetUsed = false;
         _drewOtherChartThisTurn = _drawingOtherChart = false;
-        _magnetReturning = null;
         _penultimate = _previous = CardType.None;
         _lastTarget = null;
         _changedThisTurn = _multiple = false;
@@ -140,11 +136,6 @@ internal sealed partial class ChartRules(Player player)
     private bool Alternates(CardModel card) =>
         !IsDjGuest(card) && ((_previous == CardType.Attack && card.Type == CardType.Skill) ||
          (_previous == CardType.Skill && card.Type == CardType.Attack)) && HasGift<DonKat>();
-    private bool Magnet(CardModel card) =>
-        !_magnetUsed && card.Type == CardType.Attack && HasGift<MagneticSwitch>() &&
-        ((card is BeatmapCard && IsChanging(card)) || Alternates(card));
-    private bool BigBeat(CardModel card) =>
-        !_bigNote && card.Type == CardType.Attack && _previous == CardType.Attack && HasGift<BigNote>();
 
     internal void Begin(CardPlay play)
     {
@@ -165,12 +156,6 @@ internal sealed partial class ChartRules(Player player)
         if (!Light && (note.First || note.AfterSkill || play.Card.Type == CardType.Skill)) RefreshNormalPreviews();
         note.Sequence = play.Card.Type == CardType.Attack && _previous == CardType.Skill && _penultimate == CardType.Attack;
         note.Alternates = Alternates(play.Card);
-        bool echo = play.IsFirstInSeries && BigBeat(play.Card);
-        if (echo)
-        {
-            _bigNote = true;
-            player.GetRelic<BigNote>()!.Flash();
-        }
         _penultimate = _previous;
         _previous = play.Card.Type;
         bool attack = play.Card.Type == CardType.Attack;

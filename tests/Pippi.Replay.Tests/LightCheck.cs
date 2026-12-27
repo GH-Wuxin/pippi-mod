@@ -149,10 +149,10 @@ public static partial class ReplayCheck
                         desc,vars=card.DynamicVars.ToDictionary(x=>x.Key,x=>x.Value.BaseValue),keywords=card.Keywords.Select(k=>k.ToString()).ToArray()});
                 }
             }
-            Check("All 159 Light cards in base and upgraded forms",forms.Count,318);
+            Check("All 160 Ranked cards in base and upgraded forms",forms.Count,320);
             var pool = player.Character.CardPool;
-            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 152);
-            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 159);
+            Check("Solo Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.SingleplayerOnly).Count(), 153);
+            Check("Party Pippi pool", pool.GetUnlockedCards(UnlockState.all, CardMultiplayerConstraint.MultiplayerOnly).Count(), 160);
             Check("Warmup now exhausts",ModelDb.Card<Warmup>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,1);
             Check("Delete is distinct from Exhaust",ModelDb.Card<NoFailMod>().Keywords.Contains(CardKeyword.Exhaust) ? 1 : 0,0);
             File.WriteAllText(Report+".catalog.json",System.Text.Json.JsonSerializer.Serialize(forms));

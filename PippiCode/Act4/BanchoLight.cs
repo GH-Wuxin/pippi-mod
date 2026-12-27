@@ -68,6 +68,14 @@ public sealed partial class BanchoStats
 
 public sealed partial class BanchoHr
 {
+    public override async Task BeforeCombatStartLate()
+    {
+        if (!Reworked || IsMelted || !Owner.Creature.IsAlive) return;
+        Flash();
+        await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), Owner.Creature,
+            3 + Owner.RunState.Rng.CombatCardGeneration.NextInt(4), Owner.Creature, null);
+    }
+
     public override async Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
         decimal amount, Creature? applier, CardModel? cardSource)
     {
@@ -78,50 +86,25 @@ public sealed partial class BanchoHr
     }
 }
 
-public sealed partial class BanchoKick : ILightActiveRelic
+public sealed partial class BanchoKick
 {
-    private int _usedTurn;
-    private CardModel? _kicked;
-    internal bool IsDeleting(CardModel card) => card == _kicked;
-
+    private int _usedTurn = -1;
     public override Task BeforeCombatStart()
     {
-        _kicked = null;
-        _usedTurn = 0;
+        _usedTurn = -1;
         return Task.CompletedTask;
     }
 
-    private bool Eligible(CardModel card)
+    public override async Task AfterCardDrawnEarly(PlayerChoiceContext context, CardModel card, bool fromHandDraw)
     {
-        if (card.Owner != Owner || card.Pile?.Type != PileType.Exhaust ||
-            Owner.Creature.CombatState is not { } combat ||
-            card.TargetType == TargetType.AnyEnemy && combat.HittableEnemies.Count == 0) return false;
-        // Only waive energy. In particular, Yomi Yori still requires 100 Combo.
-        card.CanPlay(out var reason, out _);
-        return (reason & ~UnplayableReason.EnergyCostTooHigh) == 0 &&
-               Hook.ShouldPlay(combat, card, out _, AutoPlayType.Default);
-    }
-
-    public bool CanActivate => Reworked && Turn > 0 && _usedTurn != Turn && _kicked == null &&
-                               PileType.Exhaust.GetPile(Owner).Cards.Any(Eligible);
-
-    public async Task Activate(PlayerChoiceContext context)
-    {
-        if (!CanActivate) return;
-        var selected = (await CardSelectCmd.FromCombatPile(context, PileType.Exhaust.GetPile(Owner),
-            Owner, Choose(0, 1), Eligible)).SingleOrDefault();
-        if (selected == null || !CanActivate || !Eligible(selected)) return;
+        if (!Reworked || IsMelted || card.Owner != Owner || _usedTurn == Turn ||
+            card.Type is not (CardType.Status or CardType.Curse) || card.Pile?.Type != PileType.Hand) return;
         _usedTurn = Turn;
-        _kicked = selected;
         Flash();
-        try { await CardCmd.AutoPlay(context, selected, null); }
-        finally { _kicked = null; }
+        SongDeletion.Track(card, PileType.Hand);
+        await CardPileCmd.RemoveFromCombat(card);
+        await CardPileCmd.Draw(context, 2, Owner, fromHandDraw);
     }
-
-    // One native play series, one result location. No second exhaust event.
-    public override CardLocation ModifyCardPlayResultLocation(CardModel card, bool isAutoPlay, ResourceInfo resources,
-        CardLocation location) => card == _kicked && isAutoPlay
-            ? new CardLocation(Owner, PileType.None, CardPilePosition.Bottom) : location;
 }
 
 public sealed partial class BanchoRoll : ILightActiveRelic
@@ -154,13 +137,10 @@ public sealed partial class BanchoStart
         if (_started) return;
         _started = true;
         var draw = PileType.Draw.GetPile(Owner);
-        var hand = PileType.Hand.GetPile(Owner);
-        int count = Math.Min(3, Math.Min(draw.Cards.Count, LightHandLimit.For(Owner) - hand.Cards.Count));
-        if (count <= 0) return;
+        var powers = draw.Cards.Where(c => c.Type == CardType.Power).ToArray();
+        if (powers.Length == 0) return;
         Flash();
-        var selected = draw.Cards.Count == count ? draw.Cards.ToArray() :
-            (await CardSelectCmd.FromCombatPile(context, draw, Owner, Choose(count, count))).ToArray();
-        await CardPileCmd.Add(selected.Where(c => c.Pile == draw).ToArray(), PileType.Hand);
+        await CardPileCmd.Add(powers, PileType.Hand);
     }
 }
 
@@ -200,7 +180,7 @@ public sealed partial class BanchoMap : ILightActiveRelic
     private int _usedTurn;
 
     internal override bool CanOffer(Player player) =>
-        !LightHandLimit.Enabled(player) || player.Deck.Cards.Any(card => card is BeatmapCard && card.Type != CardType.Power);
+        !LightHandLimit.Enabled(player) || player.Deck.Cards.Any(card => RankedGifts.Chart(card) && card.Type != CardType.Power);
 
     public override Task BeforeCombatStart()
     {
@@ -210,7 +190,7 @@ public sealed partial class BanchoMap : ILightActiveRelic
 
     public bool CanActivate => Reworked && !IsMelted && Turn > 0 && Turn != _usedTurn &&
         PileType.Hand.GetPile(Owner).Cards.Count < LightHandLimit.For(Owner) &&
-        PileType.Discard.GetPile(Owner).Cards.Any(c => c is BeatmapCard);
+        PileType.Discard.GetPile(Owner).Cards.Any(c => RankedGifts.Chart(c));
 
     public async Task Activate(PlayerChoiceContext context)
     {
@@ -219,8 +199,8 @@ public sealed partial class BanchoMap : ILightActiveRelic
         var prompt = new CardSelectorPrefs(new LocString("relics", Id.Entry + ".lightPrompt"), 0, 1)
             { Cancelable = true, RequireManualConfirmation = true };
         var card = (await CardSelectCmd.FromCombatPile(context, discard, Owner,
-            prompt, c => c is BeatmapCard)).SingleOrDefault();
-        if (card is not BeatmapCard || card.Pile != discard || !CanActivate) return;
+            prompt, c => RankedGifts.Chart(c))).SingleOrDefault();
+        if (card == null || !RankedGifts.Chart(card) || card.Pile != discard || !CanActivate) return;
         _usedTurn = Turn;
         Flash();
         await CardPileCmd.Add(card, PileType.Hand);

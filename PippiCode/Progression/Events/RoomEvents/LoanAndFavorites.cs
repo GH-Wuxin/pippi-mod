@@ -19,6 +19,7 @@ namespace Pippi.PippiCode.Progression.Events;
 internal sealed class RelicLoan
 {
     public bool Light { get; set; }
+    public bool Trial { get; set; }
     public int Remaining { get; set; } = 2;
     public SerializableRelic? Collateral { get; set; }
     public int CollateralIndex { get; set; } = -1;
@@ -27,8 +28,8 @@ internal sealed class RelicLoan
 
 public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
 {
+    protected override bool HasRankedIntro => true;
     private RelicModel[] _candidates = [];
-    private RelicModel? _collateral;
 
     private static IEnumerable<RelicModel> Collateral(Player p, bool commonOnly) =>
         p.Relics.Where(r => r.Rarity == RelicRarity.Common || !commonOnly && r.Rarity == RelicRarity.Uncommon);
@@ -49,7 +50,6 @@ public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
             relic.GetType().GetMethod(name)?.DeclaringType != typeof(RelicModel).GetMethod(name)?.DeclaringType);
 
     private static bool CanBorrow(Player player, bool light) => RoomEventProgress.Get(player).Loan == null &&
-        (!light || Collateral(player, false).Any()) &&
         RoomRelics.Available(player, RelicRarity.Rare).Count(HasOngoingEffect) >= (light ? 2 : 3);
 
     public override bool IsAllowed(IRunState runState) => base.IsAllowed(runState) &&
@@ -62,9 +62,9 @@ public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
         if (_candidates.Length == 0)
             _candidates = RoomRelics.Roll(Player, Rng, RelicRarity.Rare, Light ? 2 : 3, HasOngoingEffect);
         var tips = _candidates.SelectMany(r => r.HoverTips).ToArray();
-        return [Light ? Choice("COLLATERAL", ChooseCollateral, tips: WithRules(tips))
-                : Choice("BORROW_TWO", Borrow, tips: WithRules(tips)),
-            Choice("RANKED", Ranked, tips: tips)];
+        if (Light) return [Choice("TRIAL", Borrow, tips: WithRules(tips)),
+            Choice("RANKED", Collateral(Player, false).Any() ? Ranked : null, tips: tips), Leave()];
+        return [Choice("BORROW_TWO", Borrow, tips: WithRules(tips)), Choice("RANKED", Ranked, tips: tips)];
     }
 
     private async Task Ranked()
@@ -91,17 +91,6 @@ public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
         Finish("RANKED_" + Mode);
     }
 
-    private async Task ChooseCollateral()
-    {
-        _collateral = await RelicSelectCmd.FromChooseARelicScreen(Player, Collateral(Player, false).ToArray());
-        if (_collateral == null)
-        {
-            Show("INTRO", GenerateInitialOptions());
-            return;
-        }
-        await Borrow();
-    }
-
     private async Task Borrow()
     {
         var offers = _candidates.Select(r => r.ToMutable()).ToList();
@@ -117,26 +106,41 @@ public sealed class Qualified() : RoomEvent("QUALIFIED", 2)
             selected.Add(relic);
             offers.Remove(relic);
         }
-        var loan = new RelicLoan { Light = Light };
-        if (_collateral != null && Light)
-        {
-            loan.Collateral = _collateral.ToSerializable();
-            loan.CollateralIndex = Array.IndexOf(Player.Relics.ToArray(), _collateral);
-            Player.RemoveRelicInternal(_collateral);
-        }
-        foreach (var relic in selected)
-        {
-            await RelicCmd.Obtain(relic, Player);
-            loan.Borrowed.Add(relic.Id);
-        }
+        var loan = new RelicLoan { Light = Light, Trial = Light, Remaining = Light ? 3 : 2 };
+        loan.Borrowed.AddRange(selected.Select(r => r.Id));
         RoomEventProgress.Get(Player).Loan = loan;
+        foreach (var relic in selected)
+            await RelicCmd.Obtain(relic, Player);
         RoomEventProgress.Store(Player);
         Finish($"{Mode}_BORROWED");
     }
 
-    internal static async Task AfterBattle(Player player)
+    internal static async Task AfterBattle(Player player, bool perfect)
     {
         var save = RoomEventProgress.Get(player);
+        if (save.Loan is { Trial: true } trial)
+        {
+            var item = player.Relics.FirstOrDefault(r => trial.Borrowed.Contains(r.Id));
+            if (item == null || perfect)
+            {
+                save.Loan = null;
+                if (item != null)
+                {
+                    player.RelicGrabBag.Remove(item.CanonicalInstance);
+                    player.RunState.SharedRelicGrabBag.Remove(item.CanonicalInstance);
+                    item.Flash();
+                    TrialBadge.Promote(item);
+                }
+            }
+            else if (--trial.Remaining <= 0)
+            {
+                save.Loan = null;
+                await RelicCmd.Remove(item);
+            }
+            else TrialBadge.Refresh(item);
+            RoomEventProgress.Store(player);
+            return;
+        }
         if (save.Loan is not { } loan || --loan.Remaining > 0)
             return;
         var borrowed = player.Relics.Where(r => loan.Borrowed.Contains(r.Id)).ToArray();
@@ -216,11 +220,16 @@ internal static class FavoriteHistory
     private static void Saw(CardReward reward, Viewing viewing)
     {
         var p = reward.Player;
-        if (p.RunState.CurrentRoom is not CombatRoom room)
-            return;
-        var fight = RoomEventProgress.Get(p).Favorites.LastOrDefault(f => f.Room == RoomEventProgress.Stamp(p.RunState, room));
+        var history = RoomEventProgress.Get(p).Favorites;
+        var stamp = p.RunState.CurrentRoom is CombatRoom room
+            ? RoomEventProgress.Stamp(p.RunState, room)
+            : $"reward-{p.RunState.CurrentActIndex}-{p.RunState.TotalFloor}";
+        var fight = history.LastOrDefault(f => f.Room == stamp);
         if (fight == null)
-            return;
+        {
+            fight = new FavoriteFight { Room = stamp };
+            history.Add(fight);
+        }
         foreach (var card in reward.Cards.Where(c => !viewing.Seen.ContainsKey(c)))
         {
             var saved = card.ToSerializable();
@@ -255,8 +264,12 @@ internal static class FavoriteHistory
         {
             var result = await original;
             foreach (var (card, entry) in viewing.Seen)
-                if (card.Pile?.Type == PileType.Deck)
+                if (!entry.Taken && card.Pile?.Type == PileType.Deck)
+                {
                     entry.Taken = true;
+                    if (reward.Player.GetRelic<Ancients.Stacking>() is { } stacking)
+                        await stacking.CopyReward(card);
+                }
             RoomEventProgress.Store(reward.Player);
             return result;
         }
@@ -279,6 +292,7 @@ internal static class FavoriteHistory
 
 public sealed class Favorites() : RoomEvent("FAVORITES", 0)
 {
+    protected override bool HasRankedIntro => true;
     private readonly record struct Offer(CardModel Card, FavoriteCard History);
     private List<Offer> _offers = [];
     private bool HasPp(int price) => Player.Character is PippiCharacter && PpWallet.Balance(Player) >= price;
@@ -317,29 +331,25 @@ public sealed class Favorites() : RoomEvent("FAVORITES", 0)
             await First(picked);
     }
 
+    internal static int GoldPrice(CardRarity rarity) => rarity switch
+    {
+        CardRarity.Rare => 90, CardRarity.Uncommon => 45, _ => 30
+    };
+
     private IReadOnlyList<EventOption> LightOptions(CardModel card)
     {
-        IHoverTip[] tips = [new CardHoverTip(card)];
-        List<EventOption> options = [Choice("GOLD", Player.Gold >= 40 ? () => TakeLight(card, false) : null,
-            Text("GOLD_RULE.LIGHT", ("Card", card.Title)), tips)];
+        var cost = PriceFor(Player, GoldPrice(card.Rarity));
+        List<EventOption> options = [Choice("BUY", cost.Affordable ? async () =>
+        {
+            if (!await PayPrice(Player, cost)) { Show("INTRO", LightOptions(card)); return; }
+            await Receive([card]);
+            FinishMode();
+        } : null, Text("BUY", ("Card", card.Title), ("Gold", cost.Gold), ("Pp", cost.Pp)), [new CardHoverTip(card)])];
         if (Player.Character is PippiCharacter)
-            options.Add(Choice("PP", HasPp(120) ? () => TakeLight(card, true) : null,
-                Text("PP_RULE.LIGHT", ("Card", card.Title)), tips));
-        if (_offers.Count > 1)
-            options.Add(Choice("RESELECT", () => Look(card)));
+            options.Add(CyclePayment(() => Show("INTRO", LightOptions(card))));
+        if (_offers.Count > 1) options.Add(Choice("RESELECT", () => Look(card)));
         options.Add(Leave());
         return options;
-    }
-
-    private async Task TakeLight(CardModel card, bool pp)
-    {
-        if (!await Pay(pp, 120))
-        {
-            Show("INTRO", LightOptions(card));
-            return;
-        }
-        await Receive([card]);
-        FinishMode();
     }
 
     private async Task First(IReadOnlyList<CardModel> picked)

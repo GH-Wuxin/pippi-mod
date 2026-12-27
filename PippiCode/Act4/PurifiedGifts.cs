@@ -1,3 +1,9 @@
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Runs;
+using Pippi.PippiCode.Ancients;
 using BaseLib.Utils;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
@@ -28,7 +34,8 @@ internal static class PurifiedGifts
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RelicModel, object> Offers = new();
     private static bool HasPenalty(RelicModel gift) =>
-        gift is BlessedAntler or BloodSoakedRose or WhisperingEarring or Fiddle or PreservedFog or SereTalon or DistinguishedCape;
+        gift is BlessedAntler or BloodSoakedRose or WhisperingEarring or Fiddle or PreservedFog or SereTalon or DistinguishedCape
+            or BiiigHug or SealOfGold or PrismaticGem or PumpkinCandle or ToastyMittens or PerformanceFee;
 
     internal static RelicModel Preview(RelicModel model)
     {
@@ -41,11 +48,15 @@ internal static class PurifiedGifts
     {
         Offers.Remove(gift);
         if (HasPenalty(gift))
-            Picked[owner] = gift.Id.Entry;
+        {
+            // A single id from an older save is also a valid one-element list.
+            var ids = (Picked[owner] ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
+            Picked[owner] = string.Join("|", ids.Append(gift.Id.Entry).Distinct(StringComparer.Ordinal));
+        }
     }
 
-    private static bool Clean(RelicModel relic) =>
-        relic.IsMutable && relic.Owner is { } owner && Picked[owner] == relic.Id.Entry;
+    internal static bool Clean(RelicModel relic) =>
+        relic.IsMutable && relic.Owner is { } owner && (Picked[owner] ?? "").Split('|').Contains(relic.Id.Entry, StringComparer.Ordinal);
 
     [HarmonyPatch(typeof(RelicModel), "Description", MethodType.Getter)]
     private static class Text
@@ -56,6 +67,64 @@ internal static class PurifiedGifts
                 __result = gift.Describe();
             else if (Offers.TryGetValue(__instance, out _) || Clean(__instance))
                 __result = new LocString("relics", "PIPPI_ACT4_PURE." + __instance.Id.Entry);
+        }
+    }
+
+    [HarmonyPatch(typeof(BiiigHug), nameof(BiiigHug.AfterShuffle))]
+    private static class NoSoot
+    {
+        private static bool Prefix(BiiigHug __instance, ref Task __result)
+        {
+            if (!Clean(__instance)) return true;
+            __result = Task.CompletedTask;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PrismaticGem), nameof(PrismaticGem.ModifyCardRewardCreationOptions))]
+    private static class KeepCardPool
+    {
+        private static bool Prefix(PrismaticGem __instance, CardCreationOptions options, ref CardCreationOptions __result)
+        {
+            if (!Clean(__instance)) return true;
+            __result = options;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PumpkinCandle), nameof(PumpkinCandle.AfterCombatEnd))]
+    private static class KeepFlame
+    {
+        private static bool Prefix(PumpkinCandle __instance, ref Task __result)
+        {
+            if (!Clean(__instance)) return true;
+            __result = Task.CompletedTask;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(SealOfGold), nameof(SealOfGold.AfterSideTurnStart))]
+    private static class NoGold
+    {
+        private static bool Prefix(SealOfGold __instance, IReadOnlyList<Creature> participants, ref Task __result)
+        {
+            if (!Clean(__instance)) return true;
+            __result = participants.Contains(__instance.Owner.Creature)
+                ? PlayerCmd.GainEnergy(__instance.DynamicVars.Energy.BaseValue, __instance.Owner) : Task.CompletedTask;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(ToastyMittens), nameof(ToastyMittens.AfterPlayerTurnStart))]
+    private static class NoExhaust
+    {
+        private static bool Prefix(ToastyMittens __instance, PlayerChoiceContext choiceContext, Player player, ref Task __result)
+        {
+            if (!Clean(__instance)) return true;
+            __result = player == __instance.Owner
+                ? PowerCmd.Apply<StrengthPower>(choiceContext, player.Creature, __instance.DynamicVars.Strength.BaseValue, player.Creature, null)
+                : Task.CompletedTask;
+            return false;
         }
     }
 

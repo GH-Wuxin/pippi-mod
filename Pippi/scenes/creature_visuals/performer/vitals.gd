@@ -4,6 +4,7 @@ extends RefCounted
 const Track=preload("res://Pippi/scenes/creature_visuals/performer/track.gd")
 const Silk=preload("res://Pippi/scenes/creature_visuals/performer/silk.gd")
 var fatigue:=0.0
+var brace_face:=0.0
 var time:=0.0
 var state:StringName=&"idle"
 var down:=0.0
@@ -12,14 +13,21 @@ var release:=0.0
 var flinch:=0.0
 var effort:=0.0
 var rested:=false
+var braced_hit:=false
+const REST_TIP:=Vector2(67,0)
 
 func advance(a,mode:StringName,frame:float,delta:float):
 	var next:=&"card" if a.play.active() else mode
 	if next!=state:
+		braced_hit=next==&"hurt" and state==&"idle" and a.worn and not a.heavy and a.idle_time>=24.0 and Vector2(a.d.nib).distance_squared_to(REST_TIP)<.01
 		state=next
 		time=0.0
 	time=fmod(time+delta,8192)
 	fatigue=move_toward(fatigue,1 if a.worn else 0,delta*3.1)
+	if state in [&"idle",&"hurt"]:
+		brace_face=move_toward(brace_face,fatigue,delta*6.)
+	else:
+		brace_face=move_toward(brace_face,0.,delta*11.)
 	down=0.0
 	hold=0.0
 	release=0.0
@@ -34,31 +42,42 @@ func advance(a,mode:StringName,frame:float,delta:float):
 		release=smoothstep(22,31,down)
 		effort=smoothstep(20,59,down)
 	if state==&"hurt":
+		if a.heavy:braced_hit=false
 		flinch=smoothstep(.0,4,frame)*(1.0-smoothstep(7,24,frame))
 
 func resting(a):
-	var k:=Track.key(0,"tired","low","heart")
-	var phase:float=a.face_frame*.081
-	var breathe:=sin(phase)+.23*sin(2*phase+.5)
-	var sigh:=pow(maxf(.0,-sin(.44*phase)),3)
-	k[Track.X]=-4.5
-	k[Track.DROP]=12.8+2.8*breathe+3*sigh
-	k[Track.LEAN]=15.5+2.7*breathe+3*sigh
-	k[Track.HEAD]=11+3.5*sin(phase-.31)+5*sigh
-	k[Track.GRIP_X]=-19-2*sigh
-	k[Track.GRIP_Y]=18+2.4*breathe
-	k[Track.ANGLE]=17.5+3.4*sin(phase-.8)
-	k[Track.TILT]=-12
-	k[Track.PIVOT]=40
-	k[Track.NEAR_X]=-29
-	k[Track.NEAR_Y]=-10
-	k[Track.FREE_X]=21
-	k[Track.FREE_Y]=-32+breathe
-	k[Track.FAR_X]=37
+	# The point is the fixed contact. The shoulders can sink independently
+	# of the hands. A short recovery reaches the floor before taking weight.
+	var k:=Track.key(0,"tired","low")
+	var phase:float=a.face_frame*.065
+	var breath:=sin(phase)+.19*sin(phase*2.0-.4)
+	var weight:=smoothstep(9.0,24.0,a.idle_time)
+	k[Track.X]=-9.0
+	k[Track.DROP]=15.0+weight*(9.0+2.6*breath)
+	k[Track.LEAN]=17.0+weight*(17.5+2.2*breath)
+	k[Track.HEAD]=1.0+weight*(4.5+2.2*sin(phase-.38))
+	k[Track.WIND]=1.5*sin(phase-.59)
+	k[Track.EFFORT]=.08
+	k[Track.NEAR_X]=29
+	k[Track.NEAR_Y]=0
+	k[Track.FAR_X]=43
 	k[Track.FAR_Y]=-10
-	k[Track.PALM]=-129
-	k[Track.WIND]=.8+1.7*sin(phase-.53)
-	a.rig.perform(k,a.idle_time)
+	k[Track.SPAN]=19
+	k[Track.TURN]=0
+	k[Track.PIVOT]=16
+	k[Track.ANGLE]=84.0+weight*(1.25+.53*sin(phase-.28))
+	k[Track.TILT]=-3.0
+	k[Track.GRIP_X]=65
+	# A light hit while planted goes through the elbows. Losing the grip
+	# on every tick of a multi-hit made the stylus sweep through her face.
+	if braced_hit:
+		var tuck:=smoothstep(3.,11.,time*60.)*(1.-smoothstep(12.,26.,time*60.))
+		k[Track.X]-=7.0*flinch
+		k[Track.DROP]+=4.0*tuck-2.0*flinch
+		k[Track.LEAN]+=7.0*tuck-8.0*flinch
+		k[Track.HEAD]+=6.0*tuck-10.0*flinch
+		k[Track.WIND]+=10.0*flinch
+	a.rig.perform(k,a.idle_time,REST_TIP)
 
 func recoil(a,frame:float):
 	var strong:bool=a.heavy
@@ -154,19 +173,39 @@ func fall(a):
 	rig.digits()
 
 func expression(a):
+	a.bandage=fatigue
+	a.strain=brace_face*.86
+	a.squint=brace_face*smoothstep(.73,.972,sin(a.face_frame*.0325+.66))*(1.-flinch)
 	if a.play.active():return
-	if state==&"idle" and fatigue>.001:
-		var breath:=.5+.5*sin(a.face_frame*.081)
-		a.mood.jaw+=fatigue*(.07+.18*breath)
-		a.mood.smile-=.48*fatigue
-		a.look.lids*=1.0-fatigue*(.18+.15*breath)
-		a.focus=-.61*fatigue
-		a.flush=.28*fatigue
-	elif state==&"hurt":
+	# A held effort and a short breath, using the shoulder clock. The
+	# target and flying pen always keep control of her eyes on a card.
+	if brace_face>.001 and state in [&"idle",&"hurt"]:
+		var phase:float=a.face_frame*.065
+		var exhale:=smoothstep(-.27,.94,sin(phase-.38))
+		var sink:=smoothstep(-.32,.95,sin(phase+.12))
+		var look_down:=sink*(.50+.34*sin(phase*.5-.7))
+		# The far eye squeezes shut on the deeper of two breaths. The
+		# near eye and both pupils still follow the normal blink and gaze.
+		a.strain=brace_face*(.86+.14*sink)
+		a.look.offset=Vector2(a.look.offset).lerp(Vector2(.1,6.4),look_down*brace_face)
+		a.look.lids*=1.-brace_face*(.075+.19*sink)
+		a.look.highlight=lerpf(a.look.highlight,.96-.14*sink,brace_face)
+		a.mood.jaw=lerpf(a.mood.jaw,.02+.19*exhale,brace_face)
+		a.mood.width=lerpf(a.mood.width,1.-.065*exhale,brace_face)
+		a.mood.smile=lerpf(a.mood.smile,-.28+.23*exhale,brace_face)
+		a.focus=-(.45+.21*sink)*brace_face
+		a.flush=(.41+.28*sink)*brace_face
+	if state==&"hurt":
 		a.look.lids*=1.0-flinch
-		a.mood.smile-=.8*flinch
-		a.mood.jaw=lerpf(a.mood.jaw,.32 if a.heavy else .22,flinch)
-		a.grit=flinch
+		if not a.worn:
+			a.mood.smile-=.8*flinch
+			a.mood.jaw=lerpf(a.mood.jaw,.32 if a.heavy else .22,flinch)
+			a.grit=flinch
+			return
+		a.mood.smile=lerpf(a.mood.smile,-.94,flinch)
+		a.mood.jaw=lerpf(a.mood.jaw,.32 if a.heavy else .11,flinch)
+		a.mood.width=lerpf(a.mood.width,1.03 if a.heavy else .86,flinch)
+		a.grit=flinch if a.heavy else .0
 	elif state in [&"die",&"revive"]:
 		var hard:=smoothstep(.7,5,down)
 		a.look.lids*=1-hard

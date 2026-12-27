@@ -17,36 +17,24 @@ public sealed class Chord : TwinRelic
 
     public override bool HasUponPickupEffect => true;
 
-    protected override IEnumerable<IHoverTip> ExtraHoverTips => Revised
-        ? Owner.Deck.Cards.Where(card => ChordLink.Slot(card) > 0)
-            .OrderBy(ChordLink.Slot)
-            .Select(card => (IHoverTip)new CardHoverTip(card))
-            .Prepend(new HoverTip(new LocString("enchantments", "PIPPI-CHORD_LINK.title"),
-                new LocString("enchantments", "PIPPI-CHORD_LINK.description")))
-        : [];
+    // Legacy copies keep their ChordLink enchantments.
 
     public override bool IsAllowedAtNeow(Player player) =>
         base.IsAllowedAtNeow(player) && (LightHandLimit.Enabled(player)
-            ? player.Deck.Cards.Count(ChordLink.CanBind) >= 2 : player.Creature.MaxHp > 6 &&
+            ? player.Creature.CurrentHp > 16 && player.Deck.Cards.Any(c => (c is Cards.Combo or Cards.HandSpeed) && c.IsUpgradable) : player.Creature.MaxHp > 6 &&
             player.Deck.Cards.Count(card => card.IsUpgradable) >= 2);
 
     public override async Task AfterObtained()
     {
-        if (Revised && Owner.Deck.Cards.Count(ChordLink.CanBind) < 2) return;
-        var pair = (Revised
-            ? await CardSelectCmd.FromDeckGeneric(Owner, new(new LocString("relics", Id.Entry + ".pairPrompt"), 2), ChordLink.CanBind)
-            : await CardSelectCmd.FromDeckForUpgrade(Owner, Choose(2, 2))).ToArray();
-        if (pair.Length != 2 || pair[0] == pair[1])
-            return;
-
         if (Revised)
         {
-            if (pair.Any(card => !Owner.Deck.Cards.Contains(card) || !ChordLink.CanBind(card))) return;
-            for (int i = 0; i < pair.Length; i++)
-                CardCmd.Enchant<ChordLink>(pair[i], i + 1);
+            await LoseHp(16);
+            CardCmd.Upgrade(Owner.Deck.Cards.Where(c => (c is Cards.Combo or Cards.HandSpeed) && c.IsUpgradable).ToArray(),
+                CardPreviewStyle.EventLayout);
             return;
         }
-
+        var pair = (await CardSelectCmd.FromDeckForUpgrade(Owner, Choose(2, 2))).ToArray();
+        if (pair.Length != 2 || pair[0] == pair[1]) return;
         await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, 6, null);
         for (int i = 0; i < pair.Length; i++)
             TwinDeckMarks.PairSlot[pair[i]] = i + 1;

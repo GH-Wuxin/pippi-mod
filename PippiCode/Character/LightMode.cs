@@ -4,10 +4,12 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -18,11 +20,25 @@ using Pippi.PippiCode.Monsters;
 
 namespace Pippi.PippiCode.Character;
 
-// A native run modifier travels in the host's start packet, saves, reconnects and replays.
+// Ranked keeps the original modifier ID for lobby packets, saves, reconnects and replays.
+// Loved runs continue to omit this modifier.
 public sealed class PippiLightRules : ModifierModel
 {
-    public override bool ShouldReceiveCombatHooks => true;
-    protected override string IconPath => MainFile.ResPath + "/images/ui/pippi_light.png";
+    // A new ModifierModel type changes the multiplayer model table, even if it is
+    // never saved. Only the top bar gets this detached copy of the existing model.
+    private bool _lovedBadge;
+
+    internal static PippiLightRules CreateLovedBadge()
+    {
+        var badge = (PippiLightRules)ModelDb.Modifier<PippiLightRules>().ToMutable();
+        badge._lovedBadge = true;
+        return badge;
+    }
+
+    public override bool ShouldReceiveCombatHooks => !_lovedBadge;
+    protected override string IconPath => MainFile.ResPath + (_lovedBadge ? "/images/ui/pippi_loved.svg" : "/images/ui/pippi_light.png");
+    public override LocString Title => _lovedBadge ? new("modifiers", "PIPPI_LOVED_RULES.title") : base.Title;
+    public override LocString Description => _lovedBadge ? new("modifiers", "PIPPI_LOVED_RULES.description") : base.Description;
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
@@ -49,6 +65,27 @@ internal static class LightMode
     private static readonly ConditionalWeakTable<Player, Choice> StartingPlayers = new();
     private static readonly AsyncLocal<bool?> Context = new();
     internal static bool Active(IRunState? run) => run?.Modifiers?.Any(m => m is PippiLightRules) == true;
+
+    [HarmonyPatch(typeof(NTopBar), nameof(NTopBar.Initialize))]
+    private static class ModeIndicator
+    {
+        // Native visibility and icon creation both read this list. Keep all other modifiers in order.
+        private static IReadOnlyList<ModifierModel> ForDisplay(IRunState run)
+        {
+            var modifiers = run.Modifiers;
+            if (Active(run))
+                return modifiers.Where(m => m is not PippiLightRules).ToArray();
+            if (run.Players.Any(p => p.Character is Pippi))
+                return [.. modifiers, PippiLightRules.CreateLovedBadge()];
+            return modifiers;
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+            instructions.MethodReplacer(
+                AccessTools.PropertyGetter(typeof(IRunState), nameof(IRunState.Modifiers)),
+                AccessTools.Method(typeof(ModeIndicator), nameof(ForDisplay)));
+    }
+
     internal static bool IsPippiConfig(ModifierModel modifier) => modifier is PippiLightRules or PippiAncientRules or PippiBossRules;
     private static bool CanStartWithPippi(StartRunLobby lobby) =>
         lobby.Players.Any(p => p.character is Pippi or RandomCharacter or RotatingCharacter);

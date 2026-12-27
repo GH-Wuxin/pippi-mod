@@ -486,5 +486,9 @@
   "PIPPI-GAP_CHORD_POWER.description.light": "每当你[gold]切歌[/gold]，对随机敌人造成{Amount}点伤害。",
   "PIPPI-GAP_CHORD_POWER.smartDescription.light": "每当你[gold]切歌[/gold]，对随机敌人造成{Amount}点伤害。",
   "PIPPI-MOD_FORM_POWER.upgradedDescription.light": "每回合开始时，将一张随机已升级的 Mod 牌加入手牌。它获得虚无和删除。",
-  "PIPPI-HIT_GUARD_POWER.upgradedDescription": "攻击牌每次命中敌人，获得1点[gold]格挡[/gold]。"
+  "PIPPI-HIT_GUARD_POWER.upgradedDescription": "攻击牌每次命中敌人，获得1点[gold]格挡[/gold]。",
+  "PIPPI-CUT_TIMER_POWER.title": "Cut Ver.",
+  "PIPPI-CUT_TIMER_POWER.description": "倒计时结束时，所有敌人脱离战斗。",
+  "PIPPI-CUT_TIMER_POWER.smartDescription": "[blue]{Amount}[/blue]回合后，所有敌人脱离战斗。",
+  "PIPPI-CUT_TIMER_POWER.last": "本轮敌方回合结束时，所有敌人脱离战斗。"
 }

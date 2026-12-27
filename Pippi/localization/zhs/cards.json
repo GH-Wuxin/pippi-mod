@@ -509,5 +509,9 @@
   "PIPPI-V7_TOP.selectionScreenPrompt": "可以将一张手牌放到抽牌堆顶。",
   "PIPPI-V7_SWAP.selectionScreenPrompt": "选择两张手牌交换耗能，或跳过。",
   "PIPPI-V7_BURN.selectionScreenPrompt": "选择一张手牌或弃牌堆中的牌消耗。",
-  "PIPPI-V7_STACK.selectionScreenPrompt": "选择一张牌放到抽牌堆顶。"
+  "PIPPI-V7_STACK.selectionScreenPrompt": "选择一张牌放到抽牌堆顶。",
+  "PIPPI-WIP.title": "WIP",
+  "PIPPI-WIP.description": "{IfUpgraded:show:变化为随机一张谱面牌|可升级}",
+  "PIPPI-BANANA.title": "香蕉",
+  "PIPPI-BANANA.description": "抽到时，[gold]删除[/gold]此牌并获得2点能量。"
 }

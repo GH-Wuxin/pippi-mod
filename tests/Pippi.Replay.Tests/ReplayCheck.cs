@@ -81,8 +81,10 @@ public static partial class ReplayCheck
             MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("combat_rules_ftue");
             MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.MarkFtueAsComplete("shuffle_ftue");
             var lightSetting = typeof(PippiCharacter).Assembly.GetType("Pippi.PippiCode.Settings.PippiAudioSettings")!.GetProperty("LightMode")!;
+            bool modeHud = suite.EndsWith("-mode-hud", StringComparison.Ordinal);
+            if (modeHud) VerifyModeMenu(suite.Contains("-english-"));
             if (suite == "light-catalog")
-                Check("Fresh settings enable Light", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
+                Check("Fresh settings select Ranked", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
             bool light = suite.StartsWith("light", StringComparison.Ordinal);
             bool opening = suite.EndsWith("-opening", StringComparison.Ordinal);
             bool twins = suite.EndsWith("-twins", StringComparison.Ordinal);
@@ -158,7 +160,7 @@ public static partial class ReplayCheck
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;
             }
-            if (suite.Contains("-menu-"))
+            if (suite.Contains("-menu-") && !suite.StartsWith("light-entry-", StringComparison.Ordinal))
             {
                 await VerifyMenu(game,light,suite.Split("-menu-")[1]);
                 ReportLine("DONE failures=" + failures);
@@ -269,12 +271,12 @@ public static partial class ReplayCheck
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);
                 return;
             }
-            var player = suite is "foreign-ooparts" or "light-music-mixed-host"
+            var player = suite is "foreign-ooparts" or "light-music-mixed-host" or "foreign-mode-hud"
                 ? Player.CreateForNewRun<MegaCrit.Sts2.Core.Models.Characters.Ironclad>(UnlockState.all, 1)
                 : Player.CreateForNewRun<PippiCharacter>(UnlockState.all, 1);
-            IReadOnlyList<ModifierModel> modifiers = suite == "light-custom-opening"
+            IReadOnlyList<ModifierModel> modifiers = suite is "light-custom-opening" or "normal-custom-mode-hud" or "light-custom-mode-hud"
                 ? [ModelDb.Modifier<MegaCrit.Sts2.Core.Models.Modifiers.AllStar>().ToMutable()] : [];
-            if (suite is "light-chart-pair" or "light-music-pair" or "light-music-relics-pair" or "normal-music-pair" or "normal-music-relics-pair" or "light-r3-potions-pair" or "normal-r3-potions-pair" or "light-pp-experience-pair" or "light-pp-experience-mixed" or "light-music-mixed-host" or "light-pair-guard-r3-bancho")
+            if (suite is "light-chart-pair" or "light-music-pair" or "light-music-relics-pair" or "normal-music-pair" or "normal-music-relics-pair" or "light-r3-potions-pair" or "normal-r3-potions-pair" or "light-pp-experience-pair" or "light-pp-experience-mixed" or "light-music-mixed-host" or "light-pair-guard-r3-bancho" or "light-145-ban")
             {
                 PrepareChartPair();
                 if (light)
@@ -289,6 +291,29 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite.StartsWith("light-145-"))
+            {
+                var picker = new Choices { Count = 1 };
+                using var selection = RunManager.Instance.CardSelectorStack.UseSelector(player, picker);
+                await new CombatCheck(player, picker).Check145(suite);
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (suite.Contains("-event-rework-"))
+            {
+                await VerifyEventRework(player, suite, light);
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
+            if (modeHud)
+            {
+                VerifyModeHud(player, light, suite.Contains("-english-"));
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.StartsWith("light-r3-trial"))
             {
                 await CheckDanR3(player, suite.EndsWith("-yes"));
@@ -334,7 +359,7 @@ public static partial class ReplayCheck
             if (opening)
             {
                 Check("Cached menu tip follows the current run",
-                    menuHint!.GetFormattedText().Contains(light ? "600" : "1000") ? 1 : 0, 1);
+                    menuHint!.GetFormattedText().Contains(light ? "600" : "150") ? 1 : 0, 1);
                 await VerifyOpening(player, light, modifiers.Count > 0);
                 ReportLine("DONE failures=" + failures);
                 ((SceneTree)Engine.GetMainLoop()).Quit(failures == 0 ? 0 : 1);

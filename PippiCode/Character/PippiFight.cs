@@ -241,7 +241,9 @@ internal sealed class PippiFight
             out List<(Player Player, List<CardModel> Sources, HashSet<CardModel> Upgrades)> __state)
         {
             __state = [];
-            if (combatState is null)
+            if (combatState is null || room.Encounter is global::Pippi.PippiCode.Progression.Events.SectionEncounter ||
+                global::Pippi.PippiCode.Progression.Events.RoomEventProgress.ForCombat(room.CombatState).CutTimedOut &&
+                combatState.Players.Any(LightMode.For))
                 return;
             var fights = Fights[combatState]!;
             foreach (var player in combatState.Players)
@@ -267,6 +269,12 @@ internal sealed class PippiFight
                     continue;
 
                 fight._scored = true;
+                if (light && fight.HealthLost == 0 && Ancients.LightHandLimit.Enabled(player) &&
+                    player.GetRelic<Ancients.JudgmentLine>() is { IsMelted: false } line)
+                {
+                    line.Flash();
+                    PpWallet.Grant(player, 50);
+                }
                 var result = PpResult.FromVictory(room.RoomType, combatState.RoundNumber, fight.HealthLost, light);
                 int gradeBonus = result.Points > 0 ? fight._gradePpBonus : 0;
                 int bonus = fight._cardPp + zenith + gradeBonus;
@@ -279,6 +287,8 @@ internal sealed class PippiFight
                     ? graded * (Ancients.DanTrial.IsRematch(player, room) ? 2m : 1m) * fight._ppMultiplier + bonus
                     : (result.Points + (decimal)bonus) * fight._ppMultiplier));
                 var payout = new PpResult(grade, points);
+                if (light)
+                    global::Pippi.PippiCode.Progression.Events.PersonalBest.Record(player, room, payout, fight.HealthLost);
                 if (payout.Points > 0)
                 {
                     var stamps = new List<PowerStyle>(4);

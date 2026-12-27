@@ -77,7 +77,7 @@ public static partial class ReplayCheck
                 await RelicCmd.Obtain<BanchoKick>(player);
                 await Fight();
                 Check("Normal start + DT energy", State.Energy, 17);
-                Yes("Normal kick is passive", !player.GetRelic<BanchoKick>()!.CanActivate);
+                Yes("Loved kick is passive", AccessTools.Property(typeof(BanchoKick), "CanActivate") == null);
                 var attack = await Play<StrikePippi>();
                 Check("Normal DT no replay", Plays(attack), 1);
                 return;
@@ -181,6 +181,7 @@ public static partial class ReplayCheck
                 Check("Freemod removes HR bonus HP", Enemy.MaxHp, 300);
                 Check("No old HR Strength granted", Enemy.GetPowerAmount<StrengthPower>(), 0);
                 int str = Owner.GetPowerAmount<StrengthPower>();
+                Yes("HR adds 3 through 6 Strength", str is >= 3 and <= 6);
                 await PowerCmd.Apply<StrengthPower>(_context, Enemy, 2, Enemy, null);
                 Check("HR matches positive Strength", Owner.GetPowerAmount<StrengthPower>(), str + 2);
                 await PowerCmd.ModifyAmount(_context, Enemy.GetPower<StrengthPower>()!, -1, Enemy, null);
@@ -310,12 +311,17 @@ public static partial class ReplayCheck
                 var template = run.CreateCard<YomiYori>(player);
                 CardCmd.Upgrade(template);
                 await CardPileCmd.Add(template, PileType.Deck);
+                for (int i = 0; i < 7; i++)
+                    await CardPileCmd.Add(run.CreateCard<HitSound>(player), PileType.Deck);
                 await RelicCmd.Obtain<BanchoStart>(player);
                 await RelicCmd.Obtain<BanchoMap>(player);
                 var map = player.GetRelic<BanchoMap>()!;
                 Yes("Chinese Map description", map.DynamicDescription.GetFormattedText().Contains("弃牌堆"));
                 await Fight();
-                Check("Start 3 + draw 5 only", State.Hand.Cards.Count, 8);
+                Check("Start brings in all Powers", State.Hand.Cards.Count(c => c is HitSound), 7);
+                Yes("Galaxy Collapse also joins the other Powers", State.Hand.Cards.Any(c => c is GalaxyCollapse));
+                Check("Opening draw uses enlarged cap", State.Hand.Cards.Count, 13);
+                foreach (var held in State.Hand.Cards.ToArray()) await CardPileCmd.Add(held, PileType.Draw);
                 Yes("No target", !map.CanActivate);
                 var first = await Add<YomiYori>(PileType.Discard, true);
                 var other = await Add<FuriosoMelodia>(PileType.Discard);
@@ -364,25 +370,14 @@ public static partial class ReplayCheck
             Check("Energy paid once", State.Energy, 1);
             Check("Combo paid once", ComboAmount, 30);
             Yes("Exhaust after both plays", yomi.Pile?.Type == PileType.Exhaust);
-            var kick = player.GetRelic<BanchoKick>()!;
-            await PlayerCmd.SetEnergy(0, player);
-            SetReviewedCombo(99);
-            Yes("Kick requires Combo", !kick.CanActivate);
-            SetReviewedCombo(100);
-            Yes("Kick ignores energy", kick.CanActivate);
-            choices.Preferred = yomi;
-            int earlierPlays = Plays(yomi);
-            int deleted=0;
-            void WatchDelete(Node node){if(node.Name=="PippiSongDelete")deleted++;}
-            var scene=(SceneTree)Engine.GetMainLoop();
-            scene.NodeAdded+=WatchDelete;
-            try { await Use(kick); } finally { scene.NodeAdded-=WatchDelete; }
-            Check("Kick animates its explicit delete once",deleted,1);
-            Check("Kick is a new series; Bancho DT already used this turn", Plays(yomi) - earlierPlays, 1);
-            Check("Recovered Kick play pays a fresh 100 Combo", ComboAmount, 15);
-            Yes("Kick deletes", yomi.Pile == null);
-            var spare = await Add<DefendPippi>(PileType.Exhaust);
-            Yes("Kick used", !kick.CanActivate);
+            await EmptyHand();
+            async Task<CardModel> Top<T>() where T : CardModel
+            {
+                var added = await Add<T>(PileType.Discard);
+                await CardPileCmd.Add(added, PileType.Draw, CardPilePosition.Top);
+                return added;
+            }
+            Yes("Kick leaves exhausted cards alone", yomi.Pile?.Type == PileType.Exhaust);
             var roll = player.GetRelic<BanchoRoll>()!;
             await EmptyHand();
             for (int i = 0; i < 3; i++) await Add<DefendPippi>();
@@ -396,12 +391,13 @@ public static partial class ReplayCheck
             Yes("Roll discarded original hand", old.All(c => c.Pile?.Type == PileType.Discard));
             Yes("Roll used", !roll.CanActivate);
             await AdvanceBalance();
-            Yes("Actives ready next turn", roll.CanActivate && kick.CanActivate);
-            choices.Preferred = spare;
-            spare.BaseReplayCount = 1;
-            await Use(kick);
-            Check("No DT renewal on turn start", Plays(spare), 2);
-            Yes("Delete after both", spare.Pile == null);
+            Yes("Roll ready next turn", roll.CanActivate);
+            await EmptyHand();
+            await Top<DefendPippi>();
+            await Top<DefendPippi>();
+            var nextCurse = await Top<MegaCrit.Sts2.Core.Models.Cards.AscendersBane>();
+            await CardPileCmd.Draw(_context, 1, player, false);
+            Yes("Kick resets for a Curse", nextCurse.Pile == null && State.Hand.Cards.Count == 2);
             await AdvanceBalance();
             await EmptyHand();
             await CreatureCmd.Damage(_context, new[] { Enemy }, 5000, ValueProp.Unblockable | ValueProp.Unpowered, Owner, null, null);

@@ -56,10 +56,15 @@ public static partial class ReplayCheck
         async Task Pause(double s)=>await tree.ToSignal(tree.CreateTimer(s),SceneTreeTimer.SignalName.Timeout);
         SaveManager.Instance.Progress.MarkFtueAsComplete("obtain_relic_ftue");
         SaveManager.Instance.Progress.MarkFtueAsComplete("map_select_ftue");
+        SaveManager.Instance.Progress.MarkFtueAsComplete("rest_site_ftue");
         if(flags.Contains("map"))new Harmony("pippi.check.festival.map").Patch(AccessTools.Method(typeof(RunManager),"GenerateRooms"),postfix:new HarmonyMethod(typeof(ReplayCheck),nameof(PinFestivalBosses)));
+        bool balloonFour=flags.Contains("balloonfour");
+        if(balloonFour)PrepareChartPair();
+        IReadOnlyList<ModifierModel> modifiers=balloonFour && light
+            ? [ModelDb.Modifier<Pippi.PippiCode.Character.PippiLightRules>().ToMutable()] : [];
         var player=Player.CreateForNewRun<PippiCharacter>(UnlockState.all,1);
         var run=await game.StartNewSingleplayerRun(player,false,
-            [ModelDb.Act<Overgrowth>(),ModelDb.Act<Hive>(),ModelDb.Act<Glory>()],[],"FESTIVAL",dread?GameMode.Dread:GameMode.Standard,false,flags.Contains("high")?10:0,null);
+            [ModelDb.Act<Overgrowth>(),ModelDb.Act<Hive>(),ModelDb.Act<Glory>()],modifiers,"FESTIVAL",dread?GameMode.Dread:GameMode.Standard,false,flags.Contains("high")?10:0,null);
         SaveManager.Instance.PrefsSave.FastMode=FastModeType.Normal;
         ModType("Settings.PippiAudioSettings").GetProperty("FastSolo")!.SetValue(null,!movie);
         await manager.EnterAct(act,false);
@@ -294,6 +299,38 @@ public static partial class ReplayCheck
         }
         if(flags.Contains("bosswords")){
             await CheckBossWords(manager,player,light,white,async name=>{room=name;await Finish();});
+            return;
+        }
+        int balloonBonus=(white?30:0)+(dread?18:0);
+        if(balloonFour){
+            // The extra seats have no local input to leave a multiplayer rest site.
+            if(run.VisitedMapCoords.Count==0)run.AddVisitedMapCoord(run.Map.StartingMapPoint.coord);
+            var drum=await Enter<TaikoFinalFight>("balloonfour");
+            Check("active seats",run.Players.Count,4);
+            if(light && dread && !white && flags.Contains("high"))Check("A10 boss HP",drum.MaxHp,3952);
+            var inflate=AccessTools.Method(typeof(Taikonator),"PreparePracticeBalloon");
+            int Hits()=>drum.Monster!.NextMove.Intents.OfType<AttackIntent>().Single().Repeats;
+            int Left(){
+                var values=Body(drum).Get("values").AsInt32Array();
+                return values[0]-values[1];
+            }
+            Task Hit(int seat,int damage)=>CreatureCmd.Damage(ctx,new[]{drum},damage,
+                ValueProp.Unpowered|ValueProp.Unblockable,run.Players[seat].Creature,null,null);
+            int[] perSeat=[T(96,168),T(114,198),T(132,228)];
+            for(int i=0;i<perSeat.Length;i++){
+                await CreatureCmd.SetCurrentHp(drum,drum.MaxHp*(3-i)/3);
+                await (Task)inflate.Invoke(drum.Monster,null)!;
+                await Force(drum,"CRUSH");
+                int goal=4*(perSeat[i]+balloonBonus);
+                Check($"gear {i+1} shared balloon",Left(),goal);
+                for(int seat=0;seat<4;seat++)await Hit(seat,goal/4-(seat==3?1:0));
+                Check($"remaining after {goal-1}",Left(),1);
+                Check($"punches at {goal-1}",Hits(),2);
+                await Hit(3,1);
+                Check($"remaining at {goal}",Left(),0);
+                Check($"punches at {goal}",Hits(),1);
+                Yes("balloon power removed",!drum.HasPower<DrumBalloonPower>());
+            }
             return;
         }
         foreach(string id in suite.Split('-')){
@@ -848,13 +885,17 @@ public static partial class ReplayCheck
                 case "taikonew":
                     b=await Enter<TaikoFinalFight>(id);
                     await Turn("PAIR");await CreatureCmd.SetCurrentHp(b,b.MaxHp*2/3);
-                    await Turn("ROLL");await Turn("BALLOON");await Turn("CRUSH");
+                    await Turn("ROLL");await Turn("BALLOON");
+                    Check("gear two balloon",Body(b).Get("values").AsInt32Array()[0],T(114,198)+balloonBonus);
+                    await Turn("CRUSH");
                     await CreatureCmd.SetCurrentHp(b,b.MaxHp/3);
                     await Turn("PAIR");await Turn("ROLL");
                     int pop=Body(b).Get("values").AsInt32Array()[0];
-                    Check("gear three balloon",pop,T(44,76)+(white?10:0)+(dread?6:0));
+                    Check("gear three balloon",pop,T(132,228)+balloonBonus);
+                    await CreatureCmd.Damage(ctx,new[]{b},pop-1,ValueProp.Unpowered|ValueProp.Unblockable,me,null,null);
+                    Yes("one point before pop",b.HasPower<DrumBalloonPower>());
                     await CreatureCmd.GainBlock(b,500,ValueProp.Unpowered,null,fast:true);
-                    for(int i=0;i<16 && b.HasPower<DrumBalloonPower>();i++)await Card<StrikePippi>(b);
+                    await Card<StrikePippi>(b);
                     Yes("balloon gone",!b.HasPower<DrumBalloonPower>());
                     Check("popped",Body(b).Get("values").AsInt32Array()[1],pop);
                     await Turn("CRUSH");Check("no recovery",b.Monster!.NextMove.Id=="PAIR_MOVE"?1:0,1);break;

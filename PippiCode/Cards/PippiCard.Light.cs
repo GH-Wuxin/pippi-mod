@@ -143,9 +143,7 @@ public abstract partial class PippiCard
     {
         private static void Postfix(CardModel __instance, ref LocString __result)
         {
-            if (__instance is StrikePippi { RiceActive: true } strike)
-                __result = new LocString("cards", strike.Id.Entry + ".riceDescription");
-            else if (__instance is PippiCard { Light: true } card && LightCardValues.All.ContainsKey(card.GetType()))
+            if (__instance is PippiCard { Light: true } card && LightCardValues.All.ContainsKey(card.GetType()))
                 __result = new LocString("cards", card.Id.Entry + ".lightDescription");
         }
     }

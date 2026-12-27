@@ -23,81 +23,12 @@ namespace Pippi.PippiCode.Ancients;
 public sealed class FourKey : TwinRelic
 {
     public override bool HasUponPickupEffect => !Revised;
-    private int _count;
-    private bool _inCombat;
-    private CardPlay? _fourth;
-    public override bool ShowCounter => Revised && (_inCombat || CombatManager.Instance.IsInProgress);
-    public override int DisplayAmount => _count;
 
-    public override Task BeforeCombatStart()
+    public override async Task AfterCombatVictory(CombatRoom room)
     {
-        _inCombat = Revised;
-        ResetCounter();
-        return Task.CompletedTask;
-    }
-
-    public override Task AfterCombatEnd(CombatRoom room)
-    {
-        if (Revised)
-        {
-            _inCombat = false;
-            ResetCounter();
-        }
-        return Task.CompletedTask;
-    }
-
-    private void ResetCounter()
-    {
-        _count = 0;
-        _fourth = null;
-        if (!Revised) return;
-        Status = RelicStatus.Normal;
-        InvokeDisplayAmountChanged();
-    }
-    public override Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side,
-        IReadOnlyList<Creature> participants, ICombatState combat)
-    {
-        if (Revised && side == CombatSide.Player && participants.Contains(Owner.Creature))
-        {
-            ResetCounter();
-            PippiFight.RefreshHandCosts(Owner);
-        }
-        return Task.CompletedTask;
-    }
-
-    public override Task BeforeCardPlayed(CardPlay play)
-    {
-        if (Revised && play.Player == Owner)
-        {
-            _count++;
-            InvokeDisplayAmountChanged();
-            if (_count == 3) Status = RelicStatus.Active;
-            if (_count == 4)
-            {
-                _fourth = play;
-                Flash();
-            }
-            if (_count is 3 or 4) PippiFight.RefreshHandCosts(Owner);
-        }
-        return Task.CompletedTask;
-    }
-
-    public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
-    {
-        if (ReferenceEquals(play, _fourth))
-        {
-            _fourth = null;
-            Status = RelicStatus.Normal;
-        }
-        return Task.CompletedTask;
-    }
-
-    public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)
-    {
-        modifiedCost = originalCost;
-        if (!Revised || card.Owner != Owner || _count != 3 || originalCost <= 0 || card.EnergyCost.CostsX) return false;
-        modifiedCost = Math.Max(0, originalCost - 1);
-        return true;
+        if (!Revised || room.RoomType != RoomType.Elite || !RankedGifts.Counts(room)) return;
+        Flash();
+        await CreatureCmd.GainMaxHp(Owner.Creature, 4);
     }
 
     private static IEnumerable<CardModel> Candidates(Player player)
@@ -129,7 +60,7 @@ public sealed class FourKey : TwinRelic
     }
 }
 
-public sealed class Rice : TwinRelic
+public sealed partial class Rice : TwinRelic
 {
     public override bool HasUponPickupEffect => !Revised;
 
@@ -141,8 +72,7 @@ public sealed class Rice : TwinRelic
 
     public override bool IsAllowedAtNeow(Player player)
     {
-        if (LightHandLimit.Enabled(player)) return base.IsAllowedAtNeow(player) &&
-            player.Deck.Cards.Any(c => c is Cards.StrikePippi);
+        if (LightHandLimit.Enabled(player)) return base.IsAllowedAtNeow(player);
         int count = LightMode.For(player) ? 1 : 2;
         return base.IsAllowedAtNeow(player) &&
             player.Deck.Cards.Count(card => IsBasic(card, CardTag.Strike) && card.IsRemovable) >= count &&
@@ -171,9 +101,9 @@ public sealed class LongNote : TwinRelic
     private bool _used;
 
     public override bool HasUponPickupEffect => !Revised;
-    public override bool ShowCounter => IsMutable && !Revised && Light && !Used;
+    public override bool ShowCounter => IsMutable && Light && !Used;
     public override int DisplayAmount => Used ? 0 : 1;
-    public override bool IsUsedUp => IsMutable && !Revised && Light && Used;
+    public override bool IsUsedUp => IsMutable && Light && Used;
 
     [SavedProperty]
     public bool Used
@@ -190,36 +120,6 @@ public sealed class LongNote : TwinRelic
 
     protected override bool IsAllowedInternal(IRunState runState) =>
         !LightMode.Active(runState) || runState.Players.Count == 1 || runState.Players.Any(LightHandLimit.Enabled);
-
-    private CardModel? _retained;
-    public override Task BeforeCombatStart()
-    {
-        _retained = null;
-        if (Revised) Status = RelicStatus.Normal;
-        return Task.CompletedTask;
-    }
-
-    public override Task BeforeSideTurnEnd(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (Revised && side == CombatSide.Player && participants.Contains(Owner.Creature))
-        {
-            _retained = PileType.Hand.GetPile(Owner).Cards.LastOrDefault();
-            _retained?.GiveSingleTurnRetain();
-        }
-        return Task.CompletedTask;
-    }
-
-    public override Task BeforeHandDraw(Player player, PlayerChoiceContext ctx, ICombatState combat)
-    {
-        if (player != Owner || !Revised) return Task.CompletedTask;
-        if (_retained is { } card && card.Pile?.Type == PileType.Hand && !card.EnergyCost.CostsX)
-        {
-            card.EnergyCost.AddThisTurn(-1);
-            Flash();
-        }
-        _retained = null;
-        return Task.CompletedTask;
-    }
 
     private static IEnumerable<CardModel> Candidates(Player player) =>
         GiftCards(player, CardType.Skill)
@@ -248,6 +148,12 @@ public sealed class LongNote : TwinRelic
 
     public override Task AfterRoomEntered(AbstractRoom room)
     {
+        if (Revised && !Used && room is MerchantRoom)
+        {
+            Used = true;
+            Flash();
+            return PlayerCmd.GainGold(Owner.RunState.TotalFloor * 15, Owner);
+        }
         if (ShouldAllowFreeTravel() && Owner.RunState is RunState run && run.CurrentRoomCount <= 1 &&
             run.VisitedMapCoords.Count >= 2 && run.Map.GetPoint(run.VisitedMapCoords[^2]) is { } previous &&
             run.CurrentMapPoint is { } current && !previous.Children.Contains(current))
@@ -261,22 +167,40 @@ public sealed class LongNote : TwinRelic
 public sealed class PracticeTicket : TwinRelic
 {
     public override bool HasUponPickupEffect => !Revised;
-    private bool _checked;
-    public override Task BeforeCombatStart() { _checked = false; return Task.CompletedTask; }
+    private readonly List<CardModel> _finishers = [];
+    [SavedProperty] public int PracticeUpgrades { get; set; }
+    public override bool ShowCounter => Revised && PracticeUpgrades < 3;
+    public override int DisplayAmount => 3 - PracticeUpgrades;
+    public override bool IsUsedUp => Revised && PracticeUpgrades >= 3;
 
-    // Play-pile entry precedes both the result-pile choice and OnPlay. Upgrades
-    // that remove Exhaust must already be present when the game chooses the pile.
-    public override Task AfterCardChangedPiles(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
+    public override Task BeforeCombatStart()
     {
-        if (Revised && !_checked && card.Owner == Owner && card.Pile?.Type == PileType.Play)
+        _finishers.Clear();
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
+        bool wasRemovalPrevented, float deathAnimLength)
+    {
+        if (Revised && !IsUsedUp && !wasRemovalPrevented && creature.Side == CombatSide.Enemy &&
+            source is { Type: CardType.Attack, DeckVersion: { } original } && source.Owner == Owner &&
+            original.IsUpgradable && !_finishers.Contains(original))
+            _finishers.Add(original);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterCombatVictory(CombatRoom room)
+    {
+        if (!Revised || !RankedGifts.Counts(room)) return Task.CompletedTask;
+        var cards = _finishers.Where(c => c.IsUpgradable && Owner.Deck.Cards.Contains(c)).Take(3 - PracticeUpgrades).ToArray();
+        if (cards.Length > 0)
         {
-            _checked = true;
-            if (card.IsUpgradable)
-            {
-                CardCmd.Upgrade(card, CardPreviewStyle.None);
-                Flash();
-            }
+            PracticeUpgrades += cards.Length;
+            CardCmd.Upgrade(cards, CardPreviewStyle.None);
+            Flash();
+            InvokeDisplayAmountChanged();
         }
+        _finishers.Clear();
         return Task.CompletedTask;
     }
 
@@ -304,7 +228,8 @@ public sealed class MissingKeys : TwinRelic
     {
         if (!base.IsAllowedAtNeow(player)) return false;
         if (LightHandLimit.Enabled(player))
-            return player.Deck.Cards.Any(c => IsBasic(c,CardTag.Strike)) && player.Deck.Cards.Any(c => IsBasic(c,CardTag.Defend));
+            return player.Creature.CurrentHp > 34 && new[] { CardTag.Strike, CardTag.Defend }
+                .All(tag => player.Deck.Cards.Count(c => c.IsRemovable && IsBasic(c, tag)) >= 2);
         if (LightMode.For(player)) return player.Creature.CurrentHp > 12;
         return player.Creature.MaxHp > 31 && GiftCards(player, CardType.Attack).Count() >= 3 &&
             GiftCards(player, CardType.Skill).Count() >= 3;
@@ -314,17 +239,16 @@ public sealed class MissingKeys : TwinRelic
     {
         if (Revised)
         {
-            foreach (var tag in new[] { CardTag.Strike, CardTag.Defend })
-            {
-                var key = tag == CardTag.Strike ? ".strikePrompt" : ".defendPrompt";
-                var selected = await CardSelectCmd.FromDeckGeneric(Owner,
-                    new(new LocString("relics", Id.Entry + key), 1), card => IsBasic(card, tag));
-                foreach (var chosen in selected)
-                {
-                    TwinDeckMarks.MakeMissingKey(chosen);
-                    CardCmd.Preview(chosen);
-                }
-            }
+            var originals = new[] { CardTag.Strike, CardTag.Defend }.SelectMany(tag =>
+                Owner.Deck.Cards.Where(c => c.IsRemovable && IsBasic(c, tag)).Take(2)).ToArray();
+            if (originals.Length != 4) return;
+            var choices = Cards.Wip.Songs(Owner).Where(c => c.Type != CardType.Power &&
+                c.Rarity is CardRarity.Common or CardRarity.Uncommon);
+            var replacements = RollCards(new Rng(Owner, Id), choices, 4);
+            if (replacements.Count != 4) return;
+            await LoseHp(34);
+            for (int i = 0; i < originals.Length; i++)
+                await CardCmd.Transform(originals[i], replacements[i], CardPreviewStyle.EventLayout);
             return;
         }
         var basics = Owner.Deck.Cards.Where(card => card.IsRemovable &&
