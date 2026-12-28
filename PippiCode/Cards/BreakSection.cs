@@ -15,7 +15,7 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class BreakSection() : PippiCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    public override bool GainsBlock => true;
+    public override bool GainsBlock => !Light;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars => [new GrowthBlockVar(24)];
 

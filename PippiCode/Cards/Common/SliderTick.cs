@@ -1,3 +1,4 @@
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -7,6 +8,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SliderTick() : PippiCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    protected override bool IsPlayable => !Light || CombatState is null || CurrentCombo >= 150;
+    public override bool ShouldPlay(CardModel card, AutoPlayType mode) => card != this || IsPlayable;
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(6, MegaCrit.Sts2.Core.ValueProps.ValueProp.Move)];
 

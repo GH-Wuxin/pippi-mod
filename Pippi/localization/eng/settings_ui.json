@@ -27,5 +27,7 @@
   "PIPPI-PLAY_MODE.title": "Pippi Mode",
   "PIPPI-PLAY_MODE.Ranked": "Ranked",
   "PIPPI-PLAY_MODE.Loved": "Loved",
-  "PIPPI-PLAY_MODE.hover.desc": "Ranked is the default. Loved makes Pippi exceptionally powerful. Gaining Combo draws cards and BPM can cover Energy costs. Applies to new runs. The host chooses in multiplayer."
+  "PIPPI-PLAY_MODE.hover.desc": "Ranked is the default. Loved makes Pippi exceptionally powerful. Gaining Combo draws cards and BPM can cover Energy costs. Applies to new runs. The host chooses in multiplayer.",
+  "PIPPI-EXCLUDE_PIPPI_EVENTS.title": "Exclude Pippi Mod events",
+  "PIPPI-EXCLUDE_PIPPI_EVENTS.hover.desc": "Remove Pippi events from the first three acts of new runs. The host decides in multiplayer."
 }

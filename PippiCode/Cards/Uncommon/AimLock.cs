@@ -16,9 +16,13 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class AimLock() : PippiCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
+    public override CardType Type => Light ? CardType.Skill : base.Type;
+    public override TargetType TargetType => Light ? TargetType.Self : base.TargetType;
+    protected override bool IsPlayable => !Light || CombatState is null || CurrentCombo > 0;
+    public override bool ShouldPlay(CardModel card, AutoPlayType mode) => card != this || IsPlayable;
     protected override IEnumerable<DynamicVar> StandardVars => [new PeakDamageVar(18, 8)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        Light ? [] : [HoverTipFactory.FromPower<ArtifactPower>()];
+        [HoverTipFactory.FromPower<ArtifactPower>()];
 
     protected override Task OnPlay(PlayerChoiceContext context, CardPlay play) =>
         Light ? Character.ChartRules.For(play.Player).Play(context, play) : PlayStandard(context, play);

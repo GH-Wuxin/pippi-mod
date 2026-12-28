@@ -17,11 +17,26 @@ const MOVES = {
 		[6,"listen","rest"], [13,"study","close","take"], [20,"nod","sketch","pick"],
 		[27,"show","bar","wide"], [35,"proud","bar","wide"], [43,"sway","sketch","two"],
 		[53,"listen","across","relax"], [63,"still","close"]]],
-	"aim_lock": [70, 26, "target", "cards", [
-		[7,"inhale","close"], [14,"aim","mark"], [21,"aim","guard"],
-		[26,"scan","straight"], [30,"scan","push"], [36,"show","lead","pinch"],
-		[42,"left","offer","take"], [48,"write","offer","pick"], [55,"proud","carry","fold"],
-		[63,"listen","lock"]]],
+	"aim_lock": [76, 32, "hand", "seal", [
+		[7,"study","close"], [14,"aim","mark"], [23,"base","guard"],
+		[32,"brace","wall"], [39,"proud","sketch","one"], [48,"listen","across","fold"],
+		[58,"soft","carry","clasp"], [69,"still","close"]]],
+	"kiai_time": [92, 39, "stage", "clear", [
+		[7,"check","draw"], [16,"inhale","low"], [24,"coil","sketch","closed"],
+		[32,"brace","guard"], [39,"proud","fan","wide"], [47,"stretch","lead","wave"],
+		[58,"sway","sketch","spread"], [69,"relief","down","hold"], [84,"still","close"]]],
+	"genryuu_kaiko": [82, 35, "target", "silence", [
+		[7,"study","draw"], [14,"aim","mark"], [24,"coil","set"],
+		[30,"base","level"], [35,"scan","straight"], [42,"scan","push"],
+		[51,"pause","edge"], [65,"inhale","lock"], [74,"still","close"]]],
+	"sidetracked_day": [82, 34, "hand", "detour", [
+		[8,"study","draw"], [16,"listen","across","take"], [26,"left","down","pick"],
+		[34,"right","offer","track"], [42,"show","carry_high","two"],
+		[54,"sway","sketch","relax"], [71,"still","close"]]],
+	"skip_intro": [74, 29, "hand", "retrieve", [
+		[7,"check","draw"], [15,"study","low","pick"], [23,"aim","mark","take"],
+		[29,"proud","bar","one"], [39,"show","offer","hold"],
+		[50,"listen","across","fold"], [65,"still","close"]]],
 	"pen_defense": [75, 25, "target", "return", [
 		[6,"check","draw"], [12,"base","brace"], [20,"absorb","roof"],
 		[25,"brace","wall"], [30,"absorb","guard"], [36,"coil","set"],

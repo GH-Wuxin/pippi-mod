@@ -30,6 +30,7 @@ public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, Ta
     }
     public override TargetType TargetType =>
         this is ThroughTheFireAndFlames ? (Light ? TargetType.RandomEnemy : TargetType.AllEnemies) :
+        Light && this is GenryuuKaiko ? TargetType.AnyEnemy :
         !Light && this is AscensionToHeaven ? TargetType.AllEnemies : base.TargetType;
     public override bool GainsBlock =>
         this is TearRain or TowerOfHeaven or AngeDuBlancPur or Lionheart ||
@@ -38,6 +39,9 @@ public abstract class SetlistCard(int cost, CardType type, CardRarity rarity, Ta
     {
         Quaver => ChartRules.CanPay(Owner, Light ? 20 : DynamicVars["Bpm"].IntValue),
         TearRain when Light => ChartRules.CanPay(Owner, 30),
+        KyouranHeyKids when Light => CurrentCombo >= 300,
+        GenryuuKaiko when Light => ChartRules.CanPay(Owner, 50),
+        AscensionToHeaven when Light => CurrentCombo >= 30,
         Down when Light => CurrentCombo >= 45,
         BassdropFreaks when Light => CurrentCombo >= 50,
         Lionheart => !Light || CurrentCombo >= 30,

@@ -6,14 +6,14 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[在创意工坊订阅 1.4.7](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.4.7](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.4.7/Pippi-1.4.7.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.4.8](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.4.8](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.4.8/Pippi-1.4.8.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
-> **Ranked（默认）** 的角色强度参考蕾忍。**Loved** 模式极度超模，不保证游戏平衡。开局前可在模组设置的「Pippi 模式」中选择，联机时由房主决定。
+> **Ranked（默认）** 的角色强度参考蕾忍。**Loved** 模式极度超模，不保证游戏平衡。开局前可在游戏设置的 Pippi 页选择模式，联机时由房主决定。
 
 原 **Light** 模式现称 **Ranked**，原普通模式现称 **Loved**。升级后会保留你已有的设置和存档。历史更新日志沿用当时的名称。
 
-**1.4.7**　Ranked 移除 ppy 的 Ready，调整转盘，重做第四阶段和部分先古遗物。调整 ppy 的联机血量，新增建筑师对话，重画香蕉卡面，修复怪物退场时遮挡结算界面的问题。[查看详细改动](docs/CHANGELOG-1.4.7.md)
+**1.4.8**　调整 Ranked 的 17 张牌和香蕉。新增局内播放器、独立设置页和 5 种待机动作，重做部分卡牌演出。[查看详细改动](docs/CHANGELOG-1.4.8.md)
 
 **1.4.5**　重做 Ranked 前三幕的部分事件，调整四幕先古遗物，新增 WIP、「自动」附魔和先古对话。更新残血动作，优化四场首领战。[查看详细改动](docs/CHANGELOG-1.4.5.md)
 
@@ -37,7 +37,7 @@
 
 ## 安装
 
-模组 **1.4.7 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.4.8 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
 - **手动安装**　[GitHub Releases](https://github.com/GH-Wuxin/pippi-mod/releases) 中如有对应版本的 `Pippi-版本号.zip`，将其中的 `Pippi` 文件夹解压到游戏的 `mods` 目录。也可以按[构建说明](docs/BUILD.md)自行编译。
@@ -54,7 +54,7 @@ pippi 有 **159 张角色卡牌**，其中 **7 张仅在联机时出现**。打�
 
 用初始牌 **new beginnings** 和 **circles!** 就能体验切歌。首次开歌不算切歌。之后换到另一首时，Ranked 获得 1 点格挡，Loved 抽 1 张牌。Loved 中首次切到一首新歌还会获得 1 点能量。
 
-两种模式下，锁歌只锁定你听到的音乐。打出其他谱面照常切歌，解锁后立即跟随当前曲目。
+点击左侧播放器的粉色圆圈，随时点播永久牌组里的谱面。手动点歌从头开始，离开房间后继续播放。解除锁定后，音乐跟随当前谱面。打出其他谱面照常切歌，手动点歌不触发切歌效果。联机时可以在播放器里切换音源。
 
 两种模式下，「删除」都会将牌移出本场战斗，不计作消耗。
 
@@ -97,7 +97,7 @@ pippi 有 **159 张角色卡牌**，其中 **7 张仅在联机时出现**。打�
 | 第二幕 | 6 场，包括果怪群、巨鼓兽与同伴、两只旧谱幽灵 | 贪食果盘、幽灵光标 | <img src="Pippi/images/monsters/finale/map_chirou.png" width="42" alt=""> Chirou |
 | 第三幕 | 4 场，包括音符虫群、校时术士、节奏兽群 | 四键守卫、一本木龙太、Agent J | <img src="Pippi/images/monsters/finale/map_taiko.png" width="42" alt=""> Taikonator 3000 |
 
-模组设置可以指定前三幕的先古之民和首领。以下两项对所有角色生效。
+游戏设置的 Pippi 页可以指定前三幕的先古之民和首领，也可以关闭前三幕的 Pippi 随机事件。以下两项对所有角色生效。
 
 - **只出现 Pippi 模组的先古之民**　前三幕依次遇到 Mani 和 Mari、mocha、Yuzu。
 - **必定遇到 Pippi Mod Boss**　前三幕固定遇到表中的首领。A10 第三幕第一战照常抽取，第二战固定为 Taikonator 3000。队伍中没有 pippi 时，这个开关只加入三位首领。

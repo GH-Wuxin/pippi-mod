@@ -116,8 +116,7 @@ internal sealed partial class ChartRules
                 await CardPileCmd.Draw(ctx,1,player);
                 break;
             case SidetrackedDay:
-                await Block();
-                if (changed) await Top(ctx,card,PileType.Discard,c => Ancients.RankedGifts.Chart(c));
+                await ExhaustStatuses(ctx,V("ExhaustCount"));
                 break;
             case CycleHit:
                 if (target?.IsHittable != true) return;
@@ -125,8 +124,9 @@ internal sealed partial class ChartRules
                 await PowerCmd.Apply<WeakPower>(ctx,target,V("Weak"),Self,card);
                 break;
             case SaveMe:
+                if (!await SpendBpm(ctx,card,65,play)) break;
                 await Block();
-                if (changed) await RetainOne(ctx,card);
+                await PowerCmd.Apply<SaveMePower>(ctx,Self,1,Self,card);
                 break;
             case Padoru:
                 var pool = ModelDb.CardPool<PippiCardPool>().AllCards.OfType<BeatmapCard>()
@@ -170,8 +170,7 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage(),Info(play).First ? 2 : 1);
                 break;
             case KyouranHeyKids:
-                await Hit(ctx,play,Damage());
-                if (Live && changed) await CardPileCmd.Draw(ctx,1,player);
+                if (await SpendCombo(ctx,300,play)) await Hit(ctx,play,Damage());
                 break;
             case NoTitle:
                 await CardPileCmd.ShuffleIfNecessary(ctx,player);
@@ -200,8 +199,8 @@ internal sealed partial class ChartRules
                 finally { if (added) _djGuests.Remove(guest); }
                 break;
             case GenryuuKaiko:
-                foreach (var c in discard.Cards.Take(V("Cards")).ToArray())
-                    if (c.Pile == discard) await CardPileCmd.Add(c,PileType.Hand);
+                if (target != null && await SpendBpm(ctx,card,50,play))
+                    await PowerCmd.Remove<StrengthPower>(target);
                 break;
             case RuleCut:
                 await Burn(ctx,card);
@@ -211,7 +210,8 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage());
                 break;
             case AscensionToHeaven:
-                await Hit(ctx,play,Damage(),AscentHits(Amount<BpmPower>()));
+                int count = await EmptyCombo(play) / 30;
+                if (count > 0) await Hit(ctx,play,Damage(),count);
                 break;
             case BassdropFreaks:
                 if (await SpendCombo(ctx,50,play)) await Hit(ctx,play,Damage(),V("Hits"));

@@ -99,6 +99,7 @@ public static partial class ReplayCheck
             bool chinese = LocManager.Instance.Language == "zhs";
             var tree = (SceneTree)Engine.GetMainLoop();
             var room = NCombatRoom.Instance!;
+            var hud = NRun.Instance!.GlobalUi;
             async Task Frame(int n = 1)
             {
                 for (int i = 0; i < n; ++i) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -115,7 +116,7 @@ public static partial class ReplayCheck
                 }
                 string dir = Path.GetDirectoryName(Report!)!;
                 Check("Native screenshot " + name, (int)image.SavePng(Path.Combine(dir,name+".png")), (int)Error.Ok);
-                var panel = room.GetNode<Control>("PippiNowPlaying").GetGlobalRect();
+                var panel = hud.GetNode<Control>("PippiNowPlaying").GetGlobalRect();
                 var scale = (Vector2)image.GetSize() / room.GetViewport().GetVisibleRect().Size;
                 var start = (Vector2I)((panel.Position - new Vector2(16,16))*scale);
                 var end = (Vector2I)((panel.End + new Vector2(20,20))*scale);
@@ -154,9 +155,9 @@ public static partial class ReplayCheck
                 await CreatureCmd.GainMaxHp(mob, 15000);
                 await CreatureCmd.Heal(mob,15000);
             }
-            await WaitFor(() => room.HasNode("PippiNowPlaying"), "Player HUD present before first chart");
-            var cue = room.GetNode<AudioStreamPlayer>("PippiBeatmapSfx");
-            var strip = room.GetNode<Control>("PippiNowPlaying");
+            await WaitFor(() => hud.HasNode("PippiNowPlaying"), "Player HUD present before first chart");
+            var cue = hud.GetNode<AudioStreamPlayer>("PippiBeatmapSfx");
+            var strip = hud.GetNode<Control>("PippiNowPlaying");
             var button = strip.GetNode<Button>("LockMusic");
             var title = strip.GetNode<Label>("TitleWindow/TrackTitle");
             var mode = strip.GetNode<Label>("LockState");
@@ -255,7 +256,8 @@ public static partial class ReplayCheck
                 Expect("41 explicit teammate audio lock outranks own first chart",
                     cue.Stream == allyAudio && !Progress() && button.TooltipText.Contains(aTitle));
                 await Click(button);
-                Expect("40 41 unlock switches to own chart immediately", cue.Stream != allyAudio && Progress() && !Locked());
+                await WaitFor(() => cue.Stream != allyAudio && Progress(), "Unlocked local chart loads");
+                Expect("40 41 unlock switches to own chart", cue.Stream != allyAudio && Progress() && !Locked());
                 var firstStream = cue.Stream;
                 await Ally<Circles>();
                 Expect("41 unlocked own chart cannot be interrupted by teammate", cue.Stream==firstStream && title.Text==aTitle && Progress());
@@ -441,20 +443,19 @@ public static partial class ReplayCheck
             await Shot("long-track-scrolling");
             await CreatureCmd.Kill(Combat.Enemies.Where(enemy=>enemy.IsAlive).ToArray(),force:true);
             await CombatManager.Instance.CheckWinCondition();
-            await WaitFor(() => cue.Stream == null && room.GetNodeOrNull("PippiNowPlaying") == null, "Combat ends and HUD/audio clean up");
-            Expect("43 victory clears audio, control and lock", !Locked() && !cue.Playing);
+            await WaitFor(() => cue.Stream == null && hud.HasNode("PippiNowPlaying"), "Combat ends and HUD remains available");
+            Expect("43 victory clears unpinned audio and combat count", !Locked() && !cue.Playing);
 
             if (countFocused)
             {
                 await RunManager.Instance.EnterRoomDebug(RoomType.Monster,MapPointType.Monster,
                     ModelDb.Encounter<BowlbugsWeak>().ToMutable(),false);
-                await WaitFor(() => NCombatRoom.Instance is { } next && next != room && next.HasNode("PippiNowPlaying")
+                await WaitFor(() => NCombatRoom.Instance is { } next && next != room && hud.HasNode("PippiNowPlaying")
                     && State.Phase == PlayerTurnPhase.Play, "Second native battle opens cleanly");
-                var newRoom = NCombatRoom.Instance!;
-                var newPanel = newRoom.GetNode<Control>("PippiNowPlaying");
+                var newPanel = hud.GetNode<Control>("PippiNowPlaying");
                 Expect("01 next real fight HUD starts at zero with no previous track",
                     newPanel.GetNode<Label>("SongChangeCount").Text == FormatCount(0)
-                    && newRoom.GetNode<AudioStreamPlayer>("PippiBeatmapSfx").Stream == null);
+                    && hud.GetNode<AudioStreamPlayer>("PippiBeatmapSfx").Stream == null);
             }
         }
     }

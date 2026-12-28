@@ -28,7 +28,7 @@ using PippiCharacter = Pippi.PippiCode.Character.Pippi;
 public static partial class ReplayCheck
 {
     private static readonly string[] Exclusions =
-        ["ExcludePippiAncients", "ExcludePippiMonsters", "ExcludePippiElites", "ExcludePippiBosses", "ExcludePpy"];
+        ["ExcludePippiAncients", "ExcludePippiMonsters", "ExcludePippiElites", "ExcludePippiBosses", "ExcludePpy", "ExcludePippiEvents"];
 
     private static PropertyInfo Option(string key) => ModType("Settings.PippiAudioSettings").GetProperty(key)!;
 
@@ -84,7 +84,7 @@ public static partial class ReplayCheck
         ConfigureExclusions(0);
         config.Load();
         config.ConfigReloaded();
-        Check("Reload restores all exclusions",Exclusions.Count(k=>Box(k).IsTicked),5);
+        Check("Reload restores all exclusions",Exclusions.Count(k=>Box(k).IsTicked),6);
         Check("Reload locks both force switches",!Box("PippiBossesOnly").IsEnabled && !Box("PippiAncientsOnly").IsEnabled ? 1 : 0,1);
         AccessTools.Method(typeof(ModConfig),"RestoreDefaultsNoConfirm").Invoke(config,null);
         Check("Reset unlocks both",Box("PippiAncientsOnly").IsEnabled && Box("PippiBossesOnly").IsEnabled &&
@@ -94,7 +94,7 @@ public static partial class ReplayCheck
 
     private static void VerifyExclusionWire()
     {
-        foreach(var mask in new[]{0,1,2,4,8,16,21,31})
+        foreach(var mask in new[]{0,1,2,4,8,16,21,31,32,42,63})
         {
             ConfigureExclusions(mask);
             var service=DispatchProxy.Create<INetHostGameService,LightLobbyProxy>();
@@ -119,7 +119,7 @@ public static partial class ReplayCheck
             var reader=new PacketReader(); reader.Reset(writer.Buffer);
             var incoming=new LobbyBeginRunMessage();incoming.Deserialize(reader);
             role=NetGameType.Client;
-            ConfigureExclusions(31 ^ mask);
+            ConfigureExclusions(63 ^ mask);
             var remote=DispatchProxy.Create<INetClientGameService,LightLobbyProxy>();
             ((LightLobbyProxy)(object)remote).OnCall=net.OnCall;
             var client=new StartRunLobby(GameMode.Dread,false,remote,listener,4);
@@ -152,7 +152,7 @@ public static partial class ReplayCheck
         {
             foreach(var mode in new[]{GameMode.Standard,GameMode.Dread})
             foreach(bool underdocks in new[]{false,true})
-            for(int mask=0;mask<32;mask++)
+            for(int mask=0;mask<64;mask++)
             {
                 ConfigureExclusions(mask);
                 ActModel first=underdocks?ModelDb.Act<Underdocks>():ModelDb.Act<Overgrowth>();
@@ -160,9 +160,10 @@ public static partial class ReplayCheck
                 var state=RunState.CreateForNewRun([player],[first.ToMutable(),ModelDb.Act<Hive>().ToMutable(),
                     ModelDb.Act<Glory>().ToMutable()],[],mode,false,10,"EXCLUDE"+cases);
                 set.Invoke(manager,[state]);
-                ConfigureExclusions(31 ^ mask);
+                ConfigureExclusions(63 ^ mask);
                 manager.GenerateRooms();
                 if(ExclusionMask(state)!=mask) failuresInPools++;
+                if((mask&32)!=0 && ModelDb.Event<Pippi.PippiCode.Progression.Events.F2>().IsAllowed(state)) leaks++;
                 foreach(var act in state.Acts)
                 {
                     void Pool(IEnumerable<EncounterModel> pool, int bit, Func<EncounterModel,bool> category)
@@ -209,7 +210,7 @@ public static partial class ReplayCheck
             }
         }
         finally { set.Invoke(manager,[old]); }
-        Check("Both modes and Act I variants, all 32 combinations",cases,128);
+        Check("Both modes and Act I variants, all 64 combinations",cases,256);
         Check("Exact weak, regular, elite and boss pools",failuresInPools,0);
         Check("No excluded encounters drawn",leaks,0);
         Check("Allowed Pippi ancients still appear",allowedAncients.Count,3);
@@ -219,7 +220,7 @@ public static partial class ReplayCheck
     {
         VerifyExclusionControls();
         VerifyExclusionWire();
-        int mask=skip?31:15;
+        int mask=skip?63:47;
         ConfigureExclusions(mask);
         SaveManager.Instance.Progress.MarkFtueAsComplete("map_select_ftue");
         var player=Player.CreateForNewRun<PippiCharacter>(UnlockState.all,1);
@@ -230,7 +231,7 @@ public static partial class ReplayCheck
         Check("A10 still has two distinct bosses",run.Acts[2].SecondBossEncounter is {} b &&
             b.Id!=run.Acts[2].BossEncounter.Id && !IsPartyModEncounter(b) && !IsPartyModEncounter(run.Acts[2].BossEncounter)?1:0,1);
         VerifyExclusionMatrix();
-        ConfigureExclusions(31 ^ mask);
+        ConfigureExclusions(63 ^ mask);
         var save=manager.ToSave(null);
         Check("Native restore keeps exclusions",ExclusionMask(RunState.FromSerializable(save)),mask);
         var packet=new PacketWriter(); save.Serialize(packet);

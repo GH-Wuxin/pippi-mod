@@ -13,11 +13,12 @@ internal enum ExcludedEncounter
     Monsters = 2,
     Elites = 4,
     Bosses = 8,
-    Ppy = 16
+    Ppy = 16,
+    Events = 32
 }
 
 // Only used in the host's begin-run packet. The run stores one value, without
-// adding five visible modifiers or changing Neow's gifts.
+// adding visible modifiers or changing Neow's gifts.
 public sealed class PippiEncounterSelection : ModifierModel
 {
     [SavedProperty]
@@ -35,6 +36,7 @@ internal static class EncounterSettings
         (PippiAudioSettings.ExcludePippiMonsters ? ExcludedEncounter.Monsters : 0) |
         (PippiAudioSettings.ExcludePippiElites ? ExcludedEncounter.Elites : 0) |
         (PippiAudioSettings.ExcludePippiBosses ? ExcludedEncounter.Bosses : 0) |
+        (PippiAudioSettings.ExcludePippiEvents ? ExcludedEncounter.Events : 0) |
         (PippiAudioSettings.ExcludePpy ? ExcludedEncounter.Ppy : 0);
 
     internal static void Start(RunState run, ExcludedEncounter excluded)

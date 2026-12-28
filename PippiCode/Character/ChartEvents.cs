@@ -58,18 +58,7 @@ internal sealed partial class ChartRules
                 await CardPileCmd.Add(uta,PileType.Hand);
                 if (uta.Pile?.Type == PileType.Hand) PippiCardFolio.Echo(Self,"uta");
             }
-        if (!Light) return;
-        // AfterCardExhausted fires once per actual exhaust, regardless of the source pile.
-        var exhaust = Pile(PileType.Exhaust);
-        foreach (var kiai in exhaust.Cards.OfType<KiaiTime>().ToArray())
-        {
-            if (card == kiai || kiai.Pile != exhaust) continue;
-            if (!Live || !Combat.HittableEnemies.Any()) break;
-            var target = player.RunState.Rng.CombatTargets.NextItem(Combat.HittableEnemies);
-            if (target == null) continue;
-            PippiCardFolio.Echo(target,"kiai_time",Self);
-            await CreatureCmd.Damage(ctx,target,kiai.DynamicVars["Echo"].IntValue,ValueProp.Unpowered,Self);
-        }
+
     }
 
     private async Task DrawOtherSong(PlayerChoiceContext ctx, CardModel played)
@@ -103,6 +92,12 @@ internal sealed partial class ChartRules
         if (!Light) { await NormalLibrary(ctx,play); return; }
         if (!Live) return;
         if (Info(play).DrawOtherSong) await DrawOtherSong(ctx, play.Card);
+        if (!Live) return;
+        foreach (var enemy in Combat.HittableEnemies.ToArray())
+        {
+            int pulse = enemy.Powers.OfType<MarginMarkPower>().Where(p => p.Applier == Self).Sum(p => p.Amount);
+            if (pulse > 0 && enemy.IsHittable) await CreatureCmd.Damage(ctx, enemy, pulse, ValueProp.Unpowered, Self);
+        }
         if (!Live) return;
         Self.GetPower<SwapCostPower>()?.ShuffleCosts();
         if (play.Card.Type == CardType.Attack && _redirected.Remove(play.Card))
@@ -183,13 +178,6 @@ internal sealed partial class ChartRules
             await RegisterAttackHits(ctx, play, hits.Length);
             if (play.Card is AFoolMoonNight && hits.Length > 0)
                 await ComboGain(ctx, play.Card, 15 * hits.Length);
-            if (note.CompletedHits == attack.Results.Count() && hits.Length > 0)
-                foreach (var other in Combat.HittableEnemies.ToArray())
-                {
-                    if (!hits.Any(hit=>hit.OriginalTarget!=other)) continue;
-                    int pulse = other.Powers.OfType<MarginMarkPower>().Where(p=>p.Applier==Self).Sum(p=>p.Amount);
-                    if (pulse>0 && other.IsHittable) await CreatureCmd.Damage(ctx,other,pulse,ValueProp.Unpowered,Self);
-                }
             return;
         }
         if (!Light || attack.Attacker is not { Side: CombatSide.Enemy } enemy) return;
@@ -245,6 +233,7 @@ internal sealed partial class ChartRules
             Fight.Combo >>= Math.Min(30, _comboHalvings);
             _comboHalvings = 0;
             Self.GetPower<ComboPower>()?.NotifyComboChanged(Fight.Combo - before);
+            await ComboDividendPower.Lost(Self, before - Fight.Combo, defer: true);
             RefreshLightPreviews();
         }
         int doubles=_doubleBlock;

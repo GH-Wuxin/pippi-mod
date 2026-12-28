@@ -36,6 +36,7 @@ public abstract class RoomEvent(string key, int act) : CustomEventModel
     };
 
     public override bool IsAllowed(IRunState runState) =>
+        !Settings.EncounterSettings.Blocks(runState, Settings.ExcludedEncounter.Events) &&
         runState.CurrentActIndex < 3 && (act == 0 || runState.CurrentActIndex + 1 == act);
 
     protected LocString Text(string key, params (string Name, object Value)[] variables)

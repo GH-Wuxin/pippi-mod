@@ -5,8 +5,7 @@ using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 
 namespace Pippi.PippiCode.Character;
 
-// Local presentation only. The transparent native lock hit area is part of the
-// pill's trailing edge; the hit circle and song title never intercept the game.
+// Local presentation only. Only the disc and the lock receive input.
 internal sealed partial class LightBeatmapPlayerStrip : Control
 {
     private const float Width = 318f;
@@ -62,7 +61,7 @@ internal sealed partial class LightBeatmapPlayerStrip : Control
     private float _travel;
     private double _refresh;
 
-    internal void Attach(AudioStreamPlayer player, Action toggle)
+    internal void Attach(AudioStreamPlayer player, Action toggle, Action browse)
     {
         _player = player;
         MouseFilter = MouseFilterEnum.Ignore;
@@ -106,6 +105,12 @@ internal sealed partial class LightBeatmapPlayerStrip : Control
         _button.ButtonDown += UpdateActionVisual;
         _button.ButtonUp += UpdateActionVisual;
         AddChild(_button);
+        var open = new Button { Name = "OpenLibrary", Position = new(4, 4), Size = new(48, 50),
+            TooltipText = Local("library"), AccessibilityName = Local("library"), ShortcutFeedback = false };
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            open.AddThemeStyleboxOverride(state, clear);
+        open.Pressed += browse;
+        AddChild(open);
     }
 
     public override void _Ready()
@@ -197,8 +202,10 @@ internal sealed partial class LightBeatmapPlayerStrip : Control
     }
 
     internal void ShowChart(string chartTitle, string audioTitle, string? allyName, bool titleMatchesAudio,
-        bool locked, bool canAct)
+        bool locked, bool canAct, bool battle)
     {
+        _count.Visible = battle;
+        _caption.Text = Local(battle ? "caption" : "library");
         _locked = locked;
         _canAct = canAct;
         _replay = canAct && !_player.Playing && !locked;
@@ -215,7 +222,7 @@ internal sealed partial class LightBeatmapPlayerStrip : Control
                 remote.Add("Track", audioTitle);
                 title = remote.GetFormattedText();
             }
-            else title = Local("no_chart");
+            else title = audioTitle.Length > 0 ? audioTitle : Local(battle ? "no_chart" : "browse");
         }
 
         string action = Local(!_canAct ? "no_audio" : _replay ? "replay" : locked ? "unlock" : "lock");

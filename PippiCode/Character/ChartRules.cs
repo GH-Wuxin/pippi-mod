@@ -43,7 +43,7 @@ internal sealed partial class ChartRules(Player player)
     internal sealed class SeriesPayments
     {
         // Zero means the first resolution did not pay (including a failed attempt).
-        internal int BpmPaid, ComboPaid;
+        internal int BpmPaid, ComboPaid, ComboCleared;
         internal bool NewComboGain;
     }
 
@@ -237,7 +237,7 @@ internal sealed partial class ChartRules(Player player)
             player.GetRelic<Tuning>()!.Flash();
             await Tempo(ctx, play.Card, amount);
         }
-        await BonusBlock(Amount<BreakGuardPower>());
+        if (!Light) await BonusBlock(Amount<BreakGuardPower>());
         return true;
     }
 
@@ -407,7 +407,8 @@ internal sealed partial class ChartRules(Player player)
             new CardSelectorPrefs(new LocString("cards",src switch
             {
                 Miss => "PIPPI-V7_BURN.selectionScreenPrompt",
-                SkipIntro or SightRead or SidetrackedDay or DiscoPrince when Light => "PIPPI-V7_STACK.selectionScreenPrompt",
+                SkipIntro when Light => "PIPPI-SKIP_INTRO.recoverPrompt",
+                SightRead or DiscoPrince when Light => "PIPPI-V7_STACK.selectionScreenPrompt",
                 _ => src.Id.Entry + ".selectionScreenPrompt"
             }),1))).FirstOrDefault();
     }

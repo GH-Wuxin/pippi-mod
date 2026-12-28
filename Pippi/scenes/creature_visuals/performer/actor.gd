@@ -18,6 +18,11 @@ var relay:=Relay.new()
 var inputs:=Inputs.new()
 var play:=Playback.new()
 var idle_time:=0.0
+var next_flourish:=1
+var idle_lifted:=false
+const FLOAT_LENGTH:=[26.,118.,98.,88.,108.,72.]
+const FLOAT_ORDER:=[1,3,0,2,5,4]
+var float_index:=0
 var last_state:StringName=&"idle"
 var transition:Dictionary={}
 var transition_age:=0.0
@@ -68,6 +73,8 @@ func _ready():
 	super._ready()
 	add_to_group(PERFORMERS)
 	rest_phase=REST_INTERVAL*phase_slot/3.0
+	float_index=phase_slot
+	next_flourish=FLOAT_ORDER[float_index]
 	phase_slot=(phase_slot+1)%3
 	finish_pose()
 
@@ -265,10 +272,33 @@ func common_body(state:StringName,frame:float,variant:int,dt:float):
 				if transition.is_empty():start_transition(.24)
 				idle_time=0
 				vitals.rested=worn
-			# A long idle must not replay the initial slump every 336 frames.
-			idle_time=minf(30.,idle_time+dt*60.0) if worn else fmod(idle_time+dt*60.0,336.0)
-			if worn:vitals.resting(self)
-			else:rig.classic(0,idle_time)
+			if worn:
+				idle_time=minf(30.,idle_time+dt*60.0)
+				vitals.resting(self)
+			else:relaxed_pose(dt)
+
+func relaxed_pose(delta:float):
+	if idle_time<=0.0:
+		rig.flourish=next_flourish
+		idle_lifted=false
+	var length:float=FLOAT_LENGTH[rig.flourish]
+	var end_tick:=336.+length-26.
+	idle_time+=delta*60.
+	if idle_time>=end_tick:
+		idle_time=fmod(idle_time,end_tick)
+		rig.flourish=next_flourish
+		idle_lifted=false
+		length=FLOAT_LENGTH[rig.flourish]
+	if idle_time>=rig.LET_GO and not idle_lifted:
+		# Interrupting a flight should not make her repeat it next time.
+		float_index=(float_index+1)%FLOAT_ORDER.size()
+		next_flourish=FLOAT_ORDER[float_index]
+		idle_lifted=true
+	var elapsed:=idle_time-rig.SPIN_START
+	var tick:=idle_time
+	if elapsed>=0.0:
+		tick=rig.SPIN_START+minf(1.,elapsed/length)*26.+maxf(0.,elapsed-length)
+	rig.classic(0,tick)
 
 func card_body(toss):
 	var tick:=play.tick
@@ -395,6 +425,18 @@ func _draw():
 	if not play.active() and gesture_fx:
 		if vitals.state==&"block":Direction.Guard.parry(self,rig.t-19,false)
 		vitals.details(self)
+	if not marked and gesture_fx and rig.afloat and rig.clip==0 and not worn and transition.is_empty():
+		var glimmer:float=rig.rise*rig.opened
+		var nib:Vector2=d.nib
+		var pulse:=sin(face_frame*.103)
+		if rig.flourish==3 and glimmer>.95:
+			var phase:=TAU*smoothstep(rig.SPIN_START,rig.SPIN_END,rig.t)
+			var ripple:=smoothstep(.43,1.,absf(sin(phase)))
+			var at:=nib+Vector2(0,3.)
+			draw_set_transform(at,0,Vector2(1,.34))
+			draw_arc(Vector2.ZERO,6.+10*ripple,0,TAU,28,Color(Ink.BLUE,.68*ripple),1.8,true)
+			draw_set_transform(Vector2.ZERO)
+		Ink.diamond(self,nib,glimmer*(2.7+.7*pulse),glimmer*.88,Ink.ROSE)
 	if marked:
 		Ink.front(self)
 		direction.draw_front(self)

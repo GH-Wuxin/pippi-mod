@@ -27,5 +27,7 @@
   "PIPPI-PLAY_MODE.title": "Pippi 模式",
   "PIPPI-PLAY_MODE.Ranked": "Ranked",
   "PIPPI-PLAY_MODE.Loved": "Loved",
-  "PIPPI-PLAY_MODE.hover.desc": "默认使用 Ranked。Loved 模式下可用 BPM 抵费，累计获得 Combo 可抽牌，角色强度极高。新局生效，联机由房主选择。"
+  "PIPPI-PLAY_MODE.hover.desc": "默认使用 Ranked。Loved 模式下可用 BPM 抵费，累计获得 Combo 可抽牌，角色强度极高。新局生效，联机由房主选择。",
+  "PIPPI-EXCLUDE_PIPPI_EVENTS.title": "不会遇到 Pippi Mod 事件",
+  "PIPPI-EXCLUDE_PIPPI_EVENTS.hover.desc": "前三幕不出现 Pippi 事件。新局生效，联机由房主决定。"
 }

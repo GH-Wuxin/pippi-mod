@@ -79,11 +79,7 @@ internal sealed partial class ChartRules
                 await PowerCmd.Apply<WeakPower>(ctx,target,1,Self,card);
                 break;
             case DeleteBeatmap:
-                if (!Hand.Any(c => c != card)) break;
-                var toBurn = (await CardSelectCmd.FromHand(ctx,player,new CardSelectorPrefs(
-                    CardSelectorPrefs.ExhaustSelectionPrompt,1),c=>c!=card,card)).FirstOrDefault();
-                if (toBurn != null && (await CardCmd.Exhaust(ctx,toBurn))?.success == true)
-                    await Draw(V("Cards"));
+                if (await Burn(ctx,card,count:V("ExhaustCount")) > 0) await Draw(1);
                 break;
             case TempoBrake:
                 if (await SpendBpm(ctx,card,V("Bpm"),play)) await Block();
@@ -139,15 +135,19 @@ internal sealed partial class ChartRules
                 if (Live) await ComboGain(ctx,card,30);
                 break;
             case SliderTick:
-                await Hit(ctx,play,Damage());
-                if (Live && Pile(PileType.Draw).Cards.FirstOrDefault() is { Type: CardType.Attack } attack)
-                    await Auto(ctx,play,attack);
+                if (await SpendCombo(ctx,150,play)) await Hit(ctx,play,Damage(),6);
                 break;
             case HighAr:
                 await Hit(ctx,play,CurrentDamage(card, Damage()));
                 break;
             case KiaiTime:
-                await Hit(ctx,play,Damage());
+                await EmptyCombo(play);
+                if (Self.GetPower<BpmPower>() is { } bpm)
+                {
+                    int rest = Self.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : 0;
+                    if (bpm.Amount > rest) await PowerCmd.ModifyAmount(ctx, bpm, rest - bpm.Amount, Self, card);
+                }
+                await ExhaustStatuses(ctx);
                 break;
             case SpeedChange:
                 await Tempo(ctx,card,40);
@@ -158,27 +158,24 @@ internal sealed partial class ChartRules
                 await Buff<ParryInkPower>(V("Counter"));
                 break;
             case BreakSection:
-                await Block((int)RetainedBlock(card,V("Block")));
+                await Buff<BufferPower>(1);
+                await Buff<WeakPower>(V("Weak"));
                 break;
             case Bookmark:
-                await PowerCmd.Apply<VulnerablePower>(ctx,target,V("Vulnerable"),Self,card);
                 await PowerCmd.Apply<MarginMarkPower>(ctx,target,V("Hit"),Self,card);
                 break;
             case Doubletap:
                 await Buff<DoubletapPower>(1);
                 break;
             case SongSelect:
-                var preferred = Pile(PileType.Draw).Cards.Where(c => Ancients.RankedGifts.Chart(c) && c.GetType()!=_song).Take(2).ToList();
-                foreach (var c in preferred.AsEnumerable().Reverse()) await CardPileCmd.Add(c,PileType.Draw,CardPilePosition.Top);
-                await Draw(2);
+                await TakeIntoHand(ctx,card,PileType.Exhaust, c => Ancients.RankedGifts.Chart(c));
                 break;
             case SalvageCombo:
                 await Block();
                 _doubleBlock++;
                 break;
             case SkipIntro:
-                await Block();
-                await Top(ctx,card,PileType.Draw,c=>c.Type==CardType.Attack);
+                await TakeIntoHand(ctx,card,PileType.Exhaust, c => c.Type == CardType.Attack);
                 break;
             case HitThreeHundred:
                 await Block();
@@ -203,18 +200,13 @@ internal sealed partial class ChartRules
                 if (await SpendCombo(ctx,groups*50,play)) await Tempo(ctx,card,V("Bpm")*groups);
                 break;
             case MapEditor:
-                await Block();
-                if (await Recover(c => Ancients.RankedGifts.Chart(c)) is { } edited)
-                {
-                    if (edited.IsUpgradable) CardCmd.Upgrade(edited);
-                    if (card.IsUpgraded && !edited.Keywords.Contains(CardKeyword.Retain)) edited.AddKeyword(CardKeyword.Retain);
-                    PippiCardFolio.Echo(Self,"map_editor");
-                }
+                await EditHand();
                 break;
             case FingerSwitch:
                 await Hit(ctx,play,Damage(),note.Sequence ? 4 : 2);
                 break;
             case SideToSide:
+                if (!await SpendCombo(ctx,150,play)) break;
                 var ends = PippiFight.EnemiesFromLeft(Combat).Where(e=>e.IsHittable).ToArray();
                 if (ends.Length == 0) break;
                 var left=ends[0]; var right=ends[^1];
@@ -223,8 +215,8 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,Damage(),1,right);
                 break;
             case AimLock:
-                await Hit(ctx,play,Damage());
-                if (note.Previous!=null && note.Previous!=target && Live) await Draw(2);
+                if (await SpendCombo(ctx,(Fight.Combo + 1) / 2,play))
+                    await PippiArtifactDisplay.Gain(ctx, Self, card, 1);
                 break;
             case MapBounty:
                 await Hit(ctx,play,Damage());
@@ -288,7 +280,7 @@ internal sealed partial class ChartRules
             case BpFifty: await Buff<ExhaustPpPower>(V("Pp")); break;
             case Burst: await Buff<CrescendoPower>(V("Step")); break;
             case SlashAlt: await Buff<AltDrawPower>(V("Cards")); break;
-            case ComboBreak: await Buff<BreakGuardPower>(V("Guard")); break;
+            case ComboBreak: await Buff<ComboDividendPower>(V("Threshold")); break;
             case SpunOutMod: await Buff<SpinWavePower>(V("Hit")); break;
             case HitSound: await Buff<HitGuardPower>(V("Guard")); break;
             case MuscleMemory: await Buff<MuscleTopPower>(1); break;

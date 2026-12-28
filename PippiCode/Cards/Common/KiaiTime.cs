@@ -8,6 +8,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class KiaiTime() : PippiCard(2, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
+    public override CardType Type => Light ? CardType.Skill : base.Type;
+    public override TargetType TargetType => Light ? TargetType.Self : base.TargetType;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DamageVar(18, ValueProp.Move)];

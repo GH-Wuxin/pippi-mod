@@ -71,6 +71,21 @@ internal sealed class PippiAudioSettings : SimpleModConfig
     public static bool ExcludePpy { get; set; }
 
     [ConfigHoverTip(true)]
+    public static bool ExcludePippiEvents { get; set; }
+
+    public override bool VisibleInModList() => false;
+    internal static void AdjustVolume(double value) => ModConfigRegistry.Get<PippiAudioSettings>()?.SetFromSlider(value);
+    internal static void NextListeningMode()
+    {
+        BeatmapListening = (BeatmapListeningMode)(((int)BeatmapListening + 1) % 3);
+        if (ModConfigRegistry.Get<PippiAudioSettings>() is { } settings)
+        {
+            settings.Changed();
+            settings.SaveDebounced();
+        }
+    }
+
+    [ConfigHoverTip(true)]
     public static bool FastSolo { get; set; }
 
     [ConfigHoverTip(true)]

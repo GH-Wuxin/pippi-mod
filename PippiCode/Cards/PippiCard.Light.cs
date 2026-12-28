@@ -27,7 +27,7 @@ public abstract partial class PippiCard
             ? ChartRules.For(Owner).Highlights(this)
             : base.ShouldGlowGoldInternal;
 
-    public override bool GainsBlock => this is (Replay or SkipIntro) && Light;
+    public override bool GainsBlock => this is Replay && Light;
 
     public override CardRarity Rarity => !Light ? base.Rarity : this switch
     {
@@ -54,7 +54,8 @@ public abstract partial class PippiCard
         OperationZenithfall or YuuakuNoInori or FreedomDive => [BeatmapCard.Beatmap],
         KyuKurarin or Padoru or Down => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         DaidaiGenome or NoTitle or HeatAbnormal or DiscoPrince => [BeatmapCard.Beatmap, Delete],
-        TrueDjMag or GenryuuKaiko or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        GenryuuKaiko => [BeatmapCard.Beatmap, Delete],
+        TrueDjMag or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
         SaveMe or AngeDuBlancPur => [BeatmapCard.Beatmap, CardKeyword.Retain],
         Warmup or Miss or PenLift or NewCombo => [CardKeyword.Exhaust],
@@ -62,17 +63,17 @@ public abstract partial class PippiCard
         KiaiTime or AddToCollection or SongSelect or CampOvertime => [CardKeyword.Exhaust],
         HitThreeHundred or PracticeLoop or MapBounty or DoubleTimeMod => [CardKeyword.Exhaust],
         RelaxMod or CinemaMod or CommunityRhythmGame => [CardKeyword.Exhaust],
-        AutoMod or ComboX2 => [Delete],
+        AutoMod or ComboX2 or Bookmark or BreakSection or MapEditor => [Delete],
         FlashlightMod => [CardKeyword.Exhaust],
         CountIn or Replay or Stack or Flow => [],
         LowAr or GripTape or TempoBrake or HitWindow => [],
         GuideRing or Jump or RepeatSlider or global::Pippi.PippiCode.Cards.Stream => [],
         FarmPp or SnapStop or Accelerando or OffBeat => [],
         FollowPoints or DoubleNote or SliderTick or HighAr => [],
-        SpeedChange or PenDefense or BreakSection or Bookmark => [],
+        SpeedChange or PenDefense => [],
         SalvageCombo => [Delete],
         Vibro or Doubletap or SkipIntro or SightRead => [],
-        OffsetShift or ScorePush or MapEditor or FingerSwitch => [],
+        OffsetShift or ScorePush or FingerSwitch => [],
         PenPry or SideToSide or AimLock or Fingerlock => [],
         CrossScreen or Reupload or FullScreenJump => [],
         Overaim or TouchDeviceMod or ChordSnap or BurningHeart => [],

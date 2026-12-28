@@ -98,7 +98,8 @@ internal static class PippiCardFolio
     // ongoing power feedback still use their regular world-space paths.
     internal static bool HasCardProps(Node? rig, CardModel card) =>
         rig is not null && rig.HasMethod("has_card_props") &&
-        rig.Call("has_card_props", card.Id.Entry.RemovePrefix().ToLowerInvariant()).AsBool();
+        (card is KiaiTime { Light: true } ||
+         rig.Call("has_card_props", card.Id.Entry.RemovePrefix().ToLowerInvariant()).AsBool());
 
     private static bool FollowsReceiver(PippiCard card) =>
         card.TargetType != TargetType.AllEnemies || card is SideToSide;
@@ -129,7 +130,7 @@ internal static class PippiCardFolio
                 return;
             if (!body.HasMethod("set_card_visual_context")) return;
             int hand = play.Player.PlayerCombatState?.Hand.Cards.Count(c => c != card) ?? 0;
-            int recoverable = card is GenryuuKaiko
+            int recoverable = card is GenryuuKaiko { Light: false }
                 ? Math.Min(PileType.Discard.GetPile(play.Player).Cards.Count, Math.Max(0, CardPile.MaxCardsInHand - hand))
                 : 0;
             body.Call("set_card_visual_context", key, PippiFight.For(actor)?.Combo ?? 0,

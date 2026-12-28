@@ -620,6 +620,7 @@ public sealed partial class Ppy : CustomMonsterModel
                     int old = fight.Combo;
                     fight.Combo = 0;
                     combo.NotifyComboChanged(-old);
+                    await ComboDividendPower.Lost(target, old);
                     PippiFight.RefreshHandCosts(player);
                     break;
                 case BpmPower bpm:

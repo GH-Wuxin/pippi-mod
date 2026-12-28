@@ -28,7 +28,7 @@ internal sealed partial class ChartRules
             yield return (card, v.Name) switch
             {
                 (HighAr or EndingSpike or SnapStop, "Damage") => new ContextDamageVar(v.BaseValue),
-                (BreakSection or MyLove, "Block") => new ContextBlockVar(v.BaseValue),
+                (MyLove, "Block") => new ContextBlockVar(v.BaseValue),
                 _ => v,
             };
     }
@@ -58,9 +58,7 @@ internal sealed partial class ChartRules
         public override void UpdateCardPreview(CardModel card, CardPreviewMode mode, Creature? target, bool hooks)
         {
             var chart = ForPreview(card);
-            decimal value = chart == null ? BaseValue : card is MyLove
-                ? BaseValue + (chart._turnChanges + (chart.WillChangeSong(card) ? 1 : 0)) * card.DynamicVars["PerChange"].IntValue
-                : chart.RetainedBlock(card, BaseValue);
+            decimal value = chart == null ? BaseValue : BaseValue + (chart._turnChanges + (chart.WillChangeSong(card) ? 1 : 0)) * card.DynamicVars["PerChange"].IntValue;
             if (value == BaseValue)
             {
                 base.UpdateCardPreview(card, mode, target, hooks);
@@ -81,7 +79,6 @@ internal sealed partial class ChartRules
     };
 
     private int RetainedOthers(CardModel card) => Hand.Count(c => c != card && c.ShouldRetainThisTurn);
-    private decimal RetainedBlock(CardModel card, decimal printed) => printed + 3 * RetainedOthers(card);
     private bool CompletesSequence(CardModel card) =>
         card.Type == CardType.Attack && _previous == CardType.Skill && _penultimate == CardType.Attack;
     private bool WillChangeSong(CardModel card) => (Ancients.RankedGifts.Chart(card) && IsChanging(card)) || Alternates(card);
@@ -130,7 +127,8 @@ internal sealed partial class ChartRules
         BassdropFreaks when !Light => 1,
         ThroughTheFireAndFlames when !Light => 1 + _normalExhausts,
         BassdropFreaks or TheBigBlack or Cards.Stream => card.DynamicVars["Hits"].IntValue,
-        AscensionToHeaven => AscentHits(BpmOnNextChart(card)),
+        AscensionToHeaven => Light ? Fight.Combo / 30 : AscentHits(BpmOnNextChart(card)),
+        SliderTick when Light => 6,
         FirstStorm => _cards == 0 ? 2 : 1,
         RepeatSlider when Light => _multiple ? 3 : 2,
         FingerSwitch when Light => CompletesSequence(card) ? 4 : 2,
@@ -272,7 +270,7 @@ internal sealed partial class ChartRules
             if (!CombatManager.Instance.IsInProgress || player.PlayerCombatState is null || !Self.IsAlive)
                 return;
             foreach (var card in Hand.Where(c => (attackBonus && c.Type == CardType.Attack) ||
-                (c is PippiCard p && (p is OperationZenithfall or HighAr or BreakSection or TempoBrake or StreamAttack ||
+                (c is PippiCard p && (p is OperationZenithfall or HighAr or TempoBrake or StreamAttack ||
                     HasContextText(p)))).ToArray())
                 NCard.FindOnTable(card, PileType.Hand)?.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
         }).CallDeferred();
@@ -293,9 +291,9 @@ internal sealed partial class ChartRules
     internal bool Highlights(PippiCard card) => card switch
     {
         EndingSpike or FingerSwitch or Gumbarlzo => CompletesSequence(card),
-        SidetrackedDay => WillChangeSong(card) && Pile(PileType.Discard).Cards.Any(c => Ancients.RankedGifts.Chart(c)),
-        SaveMe => WillChangeSong(card) && Hand.Any(c => c != card && !c.ShouldRetainThisTurn),
-        KyouranHeyKids => WillChangeSong(card) && CardsToDraw(),
+        SidetrackedDay => StatusCards().Any(),
+        SaveMe => CanPay(player,65),
+        KyouranHeyKids => Fight.Combo >= 300,
         MyLove => _turnChanges > 0 || WillChangeSong(card),
         OperationZenithfall => _turnChanges > 0 || WillChangeSong(card),
         Flow => _previous == CardType.Attack && CardsToDraw(),
@@ -306,17 +304,17 @@ internal sealed partial class ChartRules
         HighAr or SpeedChange => _bpmPayments > 0,
         FullScreenJump => Fight.Combo >= FullScreenJump.LightThreshold,
         Stack => _blockedLast,
-        BreakSection or SliderTail => RetainedOthers(card) > 0,
+        SliderTail => RetainedOthers(card) > 0,
         Reupload => ReuploadHits() > 1,
         GuideRing => HasTargets(card, t => t.HasPower<WeakPower>()),
         OffBeat => Combat.HittableEnemies.Count > 1 && HasTargets(card, t => t.HasPower<VulnerablePower>()),
         ChordSnap => HasTargets(card, t => DistinctDebuffs(t) > 0),
-        AimLock => _lastTarget is not null && HasTargets(card, t => t != _lastTarget) && CardsToDraw(),
+        AimLock => Fight.Combo >= 1,
         Overaim => HasTargets(card, t => NextEnemy(t) is not null),
-        SliderTick => Pile(PileType.Draw).Cards.FirstOrDefault()?.Type == CardType.Attack,
+        SliderTick => Fight.Combo >= 150,
         TempoBrake => CanPay(player, 50),
         HitThreeHundred => Fight.HealthLost > 0 && Self.CurrentHp < Self.MaxHp,
-        DeleteBeatmap => Hand.Any(c => c != card && Ancients.RankedGifts.Chart(c)) && CardsToDraw(),
+        DeleteBeatmap => Hand.Any(c => c.Type is CardType.Status or CardType.Curse),
         ComboX2 => Fight.Combo > 0,
         _ => false,
     };

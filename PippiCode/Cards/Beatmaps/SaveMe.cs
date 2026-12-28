@@ -15,6 +15,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SaveMe() : BeatmapCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    protected override bool IsPlayable => !Light || CombatState is null || ChartRules.CanPay(Owner, 65);
+    public override bool ShouldPlay(CardModel card, AutoPlayType mode) => card != this || IsPlayable;
     public override bool GainsBlock => true;
 
     protected override IEnumerable<CardKeyword> AdditionalKeywords => [CardKeyword.Retain, Delete];

@@ -68,5 +68,19 @@
   "PIPPI_PP.liveTip": "Turn {Round} · {Loss} HP lost\nSS: Lose no HP and win by the end of turn 5.\nS: Lose no HP and win on turn 6 or later.\nA: Lose 1–9 HP.\nB: Lose 10–19 HP.\nC: Lose 20–29 HP.\nD: Lose 30 or more HP.\nPlay Hidden or Flashlight this combat to turn SS into SSH or S into SH, adding 5% to the base pp.\nVoluntary HP loss counts. Healing does not undo it. Base pp estimate only.",
   "PIPPI_PP.trialVote": "Fight this Elite again? Everyone must agree.\n{Seats}\nDeclining preserves this Act’s chance.",
   "PIPPI_PP.trialGroup": "Seats {Seats} get regular rewards and base pp ×{Multiplier}",
-  "PIPPI_PP.trialSeat": "P{Seat} {Name}: regular rewards ×{Multiplier}, base pp ×{Multiplier}"
+  "PIPPI_PP.trialSeat": "P{Seat} {Name}: regular rewards ×{Multiplier}, base pp ×{Multiplier}",
+  "PIPPI_PLAYER.library": "osu!   /   Music Player",
+  "PIPPI_PLAYER.browse": "Play a song from your deck",
+  "PIPPI_PLAYER.prev": "Prev",
+  "PIPPI_PLAYER.next": "Next",
+  "PIPPI_PLAYER.deck": "Beatmaps in your deck",
+  "PIPPI_PLAYER.volume": "Vol.",
+  "PIPPI_PLAYER.pause": "Pause",
+  "PIPPI_PLAYER.play": "Play",
+  "PIPPI_PLAYER.pin": "Lock",
+  "PIPPI_PLAYER.unpin": "Unlock",
+  "PIPPI_PLAYER.OwnOnly": "Audio  ·  Only me",
+  "PIPPI_PLAYER.PreferOwn": "Audio  ·  Prefer me",
+  "PIPPI_PLAYER.Everyone": "Audio  ·  Everyone",
+  "PIPPI_PLAYER.empty": "No beatmaps in your deck yet"
 }

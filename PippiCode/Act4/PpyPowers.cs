@@ -464,7 +464,7 @@ public sealed class PpyComboDrainPower : PpyPhasePower
         player.Creature.GetPower<ComboPower>()?.NotifyComboChanged(-loss);
         PpyPresentation.ComboDrain((Ppy)Owner.Monster!, player.Creature);
         Flash();
-        return Task.CompletedTask;
+        return ComboDividendPower.Lost(player.Creature, loss);
     }
 }
 

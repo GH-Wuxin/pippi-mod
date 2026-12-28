@@ -16,6 +16,8 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class SideToSide() : PippiCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AllEnemies)
 {
+    protected override bool IsPlayable => !Light || CombatState is null || CurrentCombo >= 150;
+    public override bool ShouldPlay(CardModel card, AutoPlayType mode) => card != this || IsPlayable;
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new PeakDamageVar(18, 4)];
 

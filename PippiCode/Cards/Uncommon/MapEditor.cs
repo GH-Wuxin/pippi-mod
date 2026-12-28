@@ -10,7 +10,6 @@ namespace Pippi.PippiCode.Cards;
 
 public sealed class MapEditor() : PippiCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    public override bool GainsBlock => Light;
     protected override IEnumerable<CardKeyword> StandardKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> StandardVars =>
         [new DynamicVar("Edits", 2)];

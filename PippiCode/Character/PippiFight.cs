@@ -115,17 +115,18 @@ internal sealed class PippiFight
         _farmTicket |= points > 0;
     }
 
-    internal Task<int> LoseCombo(Creature creature, int amount)
+    internal async Task<int> LoseCombo(Creature creature, int amount)
     {
         int lost = Math.Clamp(amount, 0, Combo);
         if (lost <= 0)
-            return Task.FromResult(0);
+            return 0;
         Combo -= lost;
         if (creature.Player?.PlayerCombatState is { } state && !LightMode.For(creature.Player))
             PippiTurnBonuses.For(state).RefundableCombo += lost;
         ComboSpent = (int)Math.Min(int.MaxValue, (long)ComboSpent + lost);
         creature.GetPower<ComboPower>()?.NotifyComboChanged(-lost);
-        return Task.FromResult(lost);
+        await ComboDividendPower.Lost(creature, lost);
+        return lost;
     }
 
     internal Task ApplyInjury(Creature creature, int hpLost)
@@ -140,7 +141,7 @@ internal sealed class PippiFight
         Combo = next;
         if (change != 0)
             creature.GetPower<ComboPower>()?.NotifyComboChanged(change);
-        return Task.CompletedTask;
+        return ComboDividendPower.Lost(creature, -change);
     }
     internal int RestDiscount => _restDiscount;
 

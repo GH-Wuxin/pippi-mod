@@ -82,6 +82,9 @@ const LET_GO:=215.0
 const SPIN_START:=225.0
 const SPIN_END:=251.0
 const CATCH:=261.0
+# Shared launch / landing contacts. The free interval can be stretched
+# independently of the body track without slowing the hands on a catch.
+var flourish:=0
 var afloat:=false
 var opened:=0.0
 var rise:=0.0
@@ -561,20 +564,46 @@ func float_stylus():
 	data.elbowN=elbow
 	data.wristN=wrist
 
-	# The hand does not follow the stylus. Translate the centre to the
-	# outside of the silhouette, spin about it once, retrace the approach.
+	# Project a single rigid stylus. Orbit and tilt act on the centre,
+	# never on the hand sockets or elbow chain.
 	var rest:=lerp_angle(pen_angle,deg_to_rad(-34),steady)
 	var f:=clampf((t-SPIN_START)/(SPIN_END-SPIN_START),0,1)
-	spin=TAU*(f-sin(TAU*f)*.64/TAU)
+	var phase:=TAU*smoothstep(0,1,f)
+	var place:=Vector2(116,-88)
+	var pitch:=-31.
+	match flourish:
+		1: # An easy horizontal balance over the open palm.
+			place=Vector2(101+6*sin(phase),-59-8*sin(phase*2.0))
+			spin=rise*deg_to_rad(29+5*cos(phase))
+			pitch=-14+4*sin(phase)
+		2: # Lead with the nib, follow a figure eight.
+			place=Vector2(122+23*sin(phase),-75-14*sin(phase*2.))
+			spin=rise*deg_to_rad(4+18*cos(phase*2.))
+			pitch=-23+12*sin(phase)
+		3: # Turn upright, then nod towards two invisible hit circles.
+			var tap:=pow(sin(phase),4.)
+			place=Vector2(101+18*cos(phase),-77+19*tap)
+			spin=rise*deg_to_rad(113+8*cos(phase))
+			pitch=-19-8*tap
+		4: # A lazy half-roll out and back, over the far shoulder.
+			var drift:=.5-.5*cos(phase)
+			place=Vector2(121+14*drift,-66-43*drift)
+			spin=rise*deg_to_rad(11)-PI*drift
+			pitch=-23-23*drift
+		5: # A light toss over a held, level palm.
+			place=Vector2(114+13*sin(phase),-57-56*pow(sin(phase*.5),2.))
+			spin=rise*deg_to_rad(30)+TAU*smoothstep(.14,.86,f)
+			pitch=-14-22*sin(phase*.5)
+		_:spin=TAU*(f-sin(TAU*f)*.64/TAU)
 	pen_angle=rest+spin
 	pen_axis=Vector2.from_angle(pen_angle)
 	pen_up=pen_axis.rotated(-PI*.5)
-	tilt=lerpf(tilt,deg_to_rad(-10.0-21.0*rise),steady)
+	tilt=lerpf(tilt,deg_to_rad(lerpf(-10.,pitch,rise)),steady)
 	projection=cos(tilt)
 	direction=Vector3(pen_axis.x*projection,pen_axis.y*projection,sin(tilt))
 	pivot=lerpf(pivot,27.0,steady)
 	var carry:=hand+Vector2.from_angle(rest)*(LENGTH*.5-pivot)*projection
-	var center:=carry.lerp(waist+Vector2(116,-88),rise)
+	var center:=carry.lerp(waist+place,rise)
 	center.y-=sin(PI*rise)*16.0
 	var z:=maxf(26.0,BODY_PLANE+RADIUS+AIR+maxf(pivot*direction.z,-(LENGTH-pivot)*direction.z))
 	near_depth=lerpf(near_depth,z,steady)

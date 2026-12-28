@@ -337,7 +337,8 @@ public sealed class BananaShower : YuzuRelic
         if (!Reworked || card.Owner != Owner || card is not Cards.Banana || card.Pile?.Type != PileType.Hand) return;
         SongDeletion.Track(card, PileType.Hand);
         await CardPileCmd.RemoveFromCombat(card);
-        await PlayerCmd.GainEnergy(2, Owner);
+        await CardPileCmd.Draw(context, Owner);
+        await PlayerCmd.GainEnergy(1, Owner);
     }
 
     public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)

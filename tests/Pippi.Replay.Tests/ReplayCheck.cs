@@ -85,6 +85,13 @@ public static partial class ReplayCheck
             if (modeHud) VerifyModeMenu(suite.Contains("-english-"));
             if (suite == "light-catalog")
                 Check("Fresh settings select Ranked", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
+            if(suite=="light-visual-148-settings")
+            {
+                await Settings148();
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             bool light = suite.StartsWith("light", StringComparison.Ordinal);
             bool opening = suite.EndsWith("-opening", StringComparison.Ordinal);
             bool twins = suite.EndsWith("-twins", StringComparison.Ordinal) || suite.EndsWith("-portraits", StringComparison.Ordinal);
@@ -417,7 +424,8 @@ public static partial class ReplayCheck
             var choices = new Choices();
             using var scope = RunManager.Instance.CardSelectorStack.UseSelector(player, choices);
             var fixture = new CombatCheck(player, choices);
-            if (suite.StartsWith("light-r2-victory"))
+            if (suite.Contains("-148-")) await fixture.Verify148(suite,light);
+            else if (suite.StartsWith("light-r2-victory"))
                 await fixture.CheckVictoryR2(suite,perfect!,zenith!,farewell!);
             else if (suite.Contains("-pp-experience-")) await fixture.VerifyPpExperience(suite, light);
             else if (suite.Contains("-r3-gifts-")) await fixture.VerifyR3Gifts(suite);

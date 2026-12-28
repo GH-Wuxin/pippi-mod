@@ -79,8 +79,8 @@ func prepare(play):
 	stow=0
 	if not play.active():return
 	id=play.id
-	free=id in FREE or (play.light and id==&"combo_x2")
-	if not free and id not in HELD and id not in ACCENTS:return
+	free=(id in FREE and not (play.light and id==&"genryuu_kaiko")) or (play.light and id in [&"combo_x2",&"kiai_time"])
+	if not free and id not in HELD and id not in ACCENTS and id!=&"genryuu_kaiko":return
 	t=play.tick
 	length=play.track.duration
 	var contact:float=play.track.contact
@@ -145,6 +145,25 @@ func pose(k:PackedFloat32Array):
 		if id in [&"sudden_death_mod",&"the_unforgiving",&"no_fail_mod",&"blue_zenith",&"perfect_mod",&"tsukinami",&"ange_du_blanc_pur",&"nightcore_mod",&"new_combo",&"autopilot_mod"]:
 			mix_to(Track.X,0)
 			mix_to(Track.DROP,0)
+	if light:
+		match id:
+			&"aim_lock":
+				far("pinch",55+9*swing,-34-12*swing)
+				facing(4-7*lift,6*reach)
+				look_at=Vector2(91,-190)
+			&"kiai_time":
+				facing(9-14*action+6*give,7-15*lift)
+				near(-5-28*action,-6-25*lift,-28,.8)
+				far("spread",38+34*action,-12-39*lift,-20)
+				look_at=Vector2(115,-182-35*lift)
+			&"genryuu_kaiko":
+				facing(6+7*lift,1-6*lift)
+			&"skip_intro":
+				far("take",41+22*lift,7-43*action,-15)
+				look_at=Vector2(105,-103-79*action)
+		if id in [&"aim_lock",&"kiai_time",&"genryuu_kaiko",&"skip_intro"]:
+			key=PackedFloat32Array()
+			return
 	match id:
 		&"marathon":
 			var recovery:=smoothstep(3,23,beat)

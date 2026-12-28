@@ -58,7 +58,7 @@ func begin(card:StringName,mode:bool,upgraded:bool,at:Vector2,anchor:CanvasItem=
 	track=Catalog.score(card,mode)
 	light=mode
 	plus=upgraded
-	attack=Catalog.attack(card) and not (mode and card==&"combo_x2")
+	attack=Catalog.attack(card) and not (mode and card in [&"combo_x2",&"kiai_time",&"aim_lock"])
 	beat=-1
 	tick=0
 	age=0
