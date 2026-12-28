@@ -26,6 +26,9 @@ public sealed class ManiMari : CustomAncientModel
     private const string MapArtworkPath = MainFile.ResPath + "/images/ancients/mani_mari_map.png";
     private const string MapOutlinePath = MainFile.ResPath + "/images/ancients/mani_mari_map_outline.png";
     private const string AudioRoot = MainFile.ResPath + "/audio/ancients/";
+    internal const string ManiCue = AudioRoot + "mani_reply.wav";
+    internal const string MariCue = AudioRoot + "mari_reply.wav";
+    internal const string TwinsCue = AudioRoot + "twins_reply.wav";
     private AudioStreamPlayer? _roomCue;
 
     public override string CustomScenePath => MainFile.ResPath + "/scenes/ancients/mani_mari.tscn";
@@ -38,8 +41,8 @@ public sealed class ManiMari : CustomAncientModel
 
     protected override AncientDialogueSet DefineDialogues() => new()
     {
-        FirstVisitEverDialogue = new AncientDialogue(AudioRoot + "mani_reply.wav"),
-        AgnosticDialogues = [new AncientDialogue(AudioRoot + "mari_reply.wav") { IsRepeating = true }],
+        FirstVisitEverDialogue = new AncientDialogue(ManiCue),
+        AgnosticDialogues = [new AncientDialogue(MariCue) { IsRepeating = true }],
         // BaseLib fills the character-specific variants from the localization table.
         CharacterDialogues = [],
     };
@@ -66,6 +69,50 @@ public sealed class ManiMari : CustomAncientModel
             return;
         cue.Stream = GD.Load<AudioStream>(path);
         cue.Play();
+    }
+
+    // The base game gives each Ancient a single portrait. Frame the speaking twin
+    // inside the original rim, leaving shared replies and run history untouched.
+    [HarmonyPatch(typeof(NAncientDialogueLine), nameof(NAncientDialogueLine._Ready))]
+    private static class SpeakerPortrait
+    {
+        private static Shader? _portrait;
+        private static ShaderMaterial? _mani, _mari;
+
+        private static void Postfix(NAncientDialogueLine __instance, AncientEventModel ____ancient, AncientDialogueLine ____line)
+        {
+            if (____ancient is not ManiMari || ____line.Speaker != AncientDialogueSpeaker.Ancient)
+                return;
+            var cue = ____line.GetSfxOrFallbackPath();
+            if (cue is not (ManiCue or MariCue) || __instance.GetNodeOrNull<TextureRect>("%AncientIcon/Icon") is not { } icon)
+                return;
+            icon.Material = cue == ManiCue
+                ? _mani ??= Frame(new Vector2(0.306f, 0.41f))
+                : _mari ??= Frame(new Vector2(0.700f, 0.418f));
+        }
+
+        private static ShaderMaterial Frame(Vector2 center)
+        {
+            _portrait ??= new Shader
+            {
+                Code = """
+                    shader_type canvas_item;
+                    uniform vec2 face_center;
+                    varying vec4 tint;
+                    void vertex() { tint = COLOR; }
+                    void fragment() {
+                        vec2 p = UV - vec2(0.49);
+                        vec4 pair = texture(TEXTURE, UV);
+                        vec3 face = texture(TEXTURE, face_center + p * 0.45).rgb;
+                        float rim = smoothstep(0.409, 0.417, length(p));
+                        COLOR = vec4(mix(face, pair.rgb, rim), pair.a) * tint;
+                    }
+                    """
+            };
+            var material = new ShaderMaterial { Shader = _portrait };
+            material.SetShaderParameter("face_center", center);
+            return material;
+        }
     }
 
     // The native dialogue layout calls this when the line actually appears.

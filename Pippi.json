@@ -3,7 +3,7 @@
   "name": "Pippi",
   "author": "Wuxin",
   "description": "osu! Standard 模式吉祥物 pippi\n默认使用 Ranked 模式，强度参考蕾忍。Loved 模式极度超模，无对标。\n可在模组设置中切换，联机由房主选择。\n适用于游戏 Beta 分支。",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "min_game_version": "0.115.0",
   "has_pck": true,
   "has_dll": true,

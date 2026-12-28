@@ -87,7 +87,7 @@ public static partial class ReplayCheck
                 Check("Fresh settings select Ranked", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
             bool light = suite.StartsWith("light", StringComparison.Ordinal);
             bool opening = suite.EndsWith("-opening", StringComparison.Ordinal);
-            bool twins = suite.EndsWith("-twins", StringComparison.Ordinal);
+            bool twins = suite.EndsWith("-twins", StringComparison.Ordinal) || suite.EndsWith("-portraits", StringComparison.Ordinal);
             MegaCrit.Sts2.Core.Localization.LocString? menuHint = null;
             if (opening)
             {
@@ -291,6 +291,13 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite.StartsWith("light-146-") || suite.StartsWith("normal-146-"))
+            {
+                await CheckAncientFixes(player, suite);
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.StartsWith("light-145-"))
             {
                 var picker = new Choices { Count = 1 };

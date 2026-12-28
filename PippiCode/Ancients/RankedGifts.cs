@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Odds;
@@ -18,6 +20,13 @@ internal static class RankedGifts
 {
     internal static bool Counts(CombatRoom room) => room.Encounter is not SectionEncounter &&
         !RoomEventProgress.ForCombat(room.CombatState).CutTimedOut;
+
+    internal static Task<RelicModel> GiveRareRelic(Player player)
+    {
+        // The grab bag returns a shared template. Only a mutable copy can belong to a player.
+        var gift = RelicFactory.PullNextRelicFromFront(player, RelicRarity.Rare);
+        return RelicCmd.Obtain(gift.ToMutable(), player);
+    }
 
     internal static bool Chart(CardModel c) => c is BeatmapCard || TwinDeckMarks.IsChart(c);
 

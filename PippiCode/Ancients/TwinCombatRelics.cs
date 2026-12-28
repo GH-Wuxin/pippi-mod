@@ -1,6 +1,4 @@
 using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Saves.Runs;
 using MegaCrit.Sts2.Core.Random;
@@ -165,8 +163,7 @@ public sealed class SevenKey : TwinRelic
         InvokeDisplayAmountChanged();
         if (WinsForSeven != 7) return;
         Flash();
-        var gift = RelicFactory.PullNextRelicFromFront(Owner, RelicRarity.Rare);
-        await RelicCmd.Obtain(gift, Owner);
+        await RankedGifts.GiveRareRelic(Owner);
     }
 
     public override bool IsAllowedAtNeow(Player player) =>

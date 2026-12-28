@@ -216,7 +216,7 @@ public static partial class ReplayCheck
                 Yes("Second shuffle does not upgrade new cards", !next.IsUpgraded);
                 return;
             }
-            if (suite == "light-145-chat")
+            if (suite is "light-145-chat" or "light-145-english-chat")
             {
                 var progress = SaveManager.Instance.Progress;
                 var prefix = AccessTools.Method(ModType("Ancients.AncientChats"), "Prefix");
@@ -245,7 +245,7 @@ public static partial class ReplayCheck
                         continue;
                     }
                     var second = Dialogue();
-                    Check("Second visit " + ancient.Id, second.Length, ancient is ManiMari ? 2 : 3);
+                    Check("Second visit " + ancient.Id, second.Length, 3);
                     stats.IncrementWin(player.Character.Id);
                     var third = Dialogue();
                     ReportLine("Dialogue " + ancient.Id + " " + string.Join(" / ", third));

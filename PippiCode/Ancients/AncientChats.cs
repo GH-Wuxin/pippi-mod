@@ -51,6 +51,9 @@ internal static class AncientChats
     private static int Visits(AncientEventModel a) =>
         SaveManager.Instance.Progress.GetStatsForAncient(a.Id)?.GetVisitsAs(a.Owner!.Character.Id) ?? 0;
 
+    // PippiGreetingHistory supplies the original greeting first. Keep the chosen
+    // return visit from depending on Harmony's discovery order.
+    [HarmonyPriority(Priority.Low)]
     private static void Prefix(AncientEventModel ____ancientEvent, ref IReadOnlyList<AncientDialogueLine> lines)
     {
         var a = ____ancientEvent;
@@ -61,9 +64,12 @@ internal static class AncientChats
         {
             if (visits == 1)
             {
-                var intro = a is ManiMari ? new AncientDialogue(Root + "mari_reply.wav", "") : new AncientDialogue(
-                    a is Yuzu ? Root + "yuzu_tick.wav" : Root + "mocha_rim.wav", "",
-                    a is Yuzu ? Root + "yuzu_tick.wav" : Root + "mocha_hit.wav");
+                var intro = a switch
+                {
+                    ManiMari => new AncientDialogue(ManiMari.MariCue, "", ManiMari.ManiCue),
+                    Yuzu => new AncientDialogue(Root + "yuzu_tick.wav", "", Root + "yuzu_tick.wav"),
+                    _ => new AncientDialogue(Root + "mocha_rim.wav", "", Root + "mocha_hit.wav")
+                };
                 intro.PopulateLines(a.Id.Entry, p.Character.Id.Entry, 1);
                 // PopulateLines resolves speakers. DialogueSet normally attaches the button labels.
                 for (int i = 0; i < intro.Lines.Count - 1; i++)
@@ -100,12 +106,17 @@ internal static class AncientChats
             if (p.RunState.Players.Count > 1) pool.Add("two");
             if (a.CurrentOptions.Any(o => o.Relic is BananaShower)) pool.Add("rain");
         }
-        string chat = Choose(a, pool);
+        lines = Compose(Choose(a, pool));
+    }
+
+    private static AncientDialogueLine[] Compose(string chat)
+    {
         string cast = Voices[chat];
-        lines = cast.Select((actor, i) => new AncientDialogueLine(actor switch
+        return cast.Select((actor, i) => new AncientDialogueLine(actor switch
         {
-            'm' or 't' => Root + "mani_reply.wav",
-            'r' => Root + "mari_reply.wav",
+            'm' => ManiMari.ManiCue,
+            'r' => ManiMari.MariCue,
+            't' => ManiMari.TwinsCue,
             'd' => Root + (i == 0 ? "mocha_rim.wav" : "mocha_hit.wav"),
             'y' => Root + "yuzu_tick.wav",
             _ => ""

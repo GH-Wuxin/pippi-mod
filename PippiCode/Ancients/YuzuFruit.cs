@@ -7,8 +7,6 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Map;
@@ -163,7 +161,7 @@ public sealed partial class Harvest
         Flash();
         InvokeDisplayAmountChanged();
         if (PippiBerries % 3 == 0)
-            await RelicCmd.Obtain(RelicFactory.PullNextRelicFromFront(Owner, RelicRarity.Rare), Owner);
+            await RankedGifts.GiveRareRelic(Owner);
     }
 }
 
