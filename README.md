@@ -6,12 +6,14 @@
 
 把 osu!standard 的吉祥物 **pippi** 带进《杀戮尖塔 2》。打出谱面换歌，提速、连击，争取一场 FC。现在，连 osu! 的主菜单也会出现在首领房。
 
-[在创意工坊订阅 1.4.5](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
+[在创意工坊订阅 1.4.7](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) · [下载 1.4.7](https://github.com/GH-Wuxin/pippi-mod/releases/download/v1.4.7/Pippi-1.4.7.zip) · [更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3842414269) · [反馈问题](https://github.com/GH-Wuxin/pippi-mod/issues)
 
 > [!WARNING]
 > **Ranked（默认）** 的角色强度参考蕾忍。**Loved** 模式极度超模，不保证游戏平衡。开局前可在模组设置的「Pippi 模式」中选择，联机时由房主决定。
 
 原 **Light** 模式现称 **Ranked**，原普通模式现称 **Loved**。升级后会保留你已有的设置和存档。历史更新日志沿用当时的名称。
+
+**1.4.7**　Ranked 移除 ppy 的 Ready，调整转盘，重做第四阶段和部分先古遗物。调整 ppy 的联机血量，新增建筑师对话，重画香蕉卡面，修复怪物退场时遮挡结算界面的问题。[查看详细改动](docs/CHANGELOG-1.4.7.md)
 
 **1.4.5**　重做 Ranked 前三幕的部分事件，调整四幕先古遗物，新增 WIP、「自动」附魔和先古对话。更新残血动作，优化四场首领战。[查看详细改动](docs/CHANGELOG-1.4.5.md)
 
@@ -35,7 +37,7 @@
 
 ## 安装
 
-模组 **1.4.1 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
+模组 **1.4.7 正式版** 适配游戏的 **public-beta** 分支，最低游戏版本为 **0.115.0**。需要 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) **3.4.9 或更高版本**。支持简体中文、英文、单人和多人联机。
 
 - **工坊安装**　订阅 [Pippi](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269) 和 [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127)，在游戏中启用两者。
 - **手动安装**　[GitHub Releases](https://github.com/GH-Wuxin/pippi-mod/releases) 中如有对应版本的 `Pippi-版本号.zip`，将其中的 `Pippi` 文件夹解压到游戏的 `mods` 目录。也可以按[构建说明](docs/BUILD.md)自行编译。

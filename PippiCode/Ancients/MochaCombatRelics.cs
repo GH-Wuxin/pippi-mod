@@ -144,24 +144,13 @@ public sealed class DrumRoll : MochaRelic
 public sealed class Kiai : MochaRelic
 {
     public override bool HasUponPickupEffect => !Revised;
-    private int _kiaiTurn = -1, _trigger, _changes;
-    public override Task BeforeCombatStart()
-    {
-        _kiaiTurn = -1;
-        return Task.CompletedTask;
-    }
 
-    internal Task Changed()
+    internal async Task Changed(PlayerChoiceContext context)
     {
-        if (_kiaiTurn != Turn)
-        {
-            _kiaiTurn = Turn;
-            _changes = 0;
-            _trigger = 1 + Owner.RunState.Rng.CombatCardGeneration.NextInt(3);
-        }
-        if (++_changes != _trigger) return Task.CompletedTask;
+        if (Owner.RunState.Rng.CombatCardGeneration.NextInt(10) != 0) return;
         Flash();
-        return PlayerCmd.GainEnergy(2, Owner);
+        await PlayerCmd.GainEnergy(1, Owner);
+        await CardPileCmd.Draw(context, 1, Owner);
     }
 
     internal override bool CanOffer(Player player) => LightHandLimit.Enabled(player) || player.Creature.MaxHp > (LightMode.For(player) ? 5 : 8);

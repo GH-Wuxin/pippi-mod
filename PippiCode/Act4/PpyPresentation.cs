@@ -154,16 +154,20 @@ internal static class PpyPresentation
         if (power.Icon is { } texture) stage.Call("lift_effect", texture, origin, spin);
     }
 
-    internal static void Lock(Ppy ppy, Creature target)
-    {
-        if (target.GetCreatureNode() is { } node && Stage(ppy) is { } stage)
-            stage.Call("lock_attack", stage.ToLocal(node.VfxSpawnPosition));
-    }
-
     internal static void ComboDrain(Ppy ppy, Creature player) => Send(ppy, player, "drain");
 
     internal static void Cue(Ppy ppy, string cue, int? count = null) =>
         Stage(ppy)?.Call("cue", cue, count ?? (ppy.IsSpinning ? ppy.SpinCircles : 0));
+
+    internal static void GrowMaxHp(Ppy ppy, int gain)
+    {
+        if (Stage(ppy) is not { } stage) return;
+        var target = Vector2.Zero;
+        if (Difficulty.HiddenBlockHud.BarFor(ppy.Creature) is { } bar && bar.IsVisibleInTree())
+            target = stage.GetGlobalTransformWithCanvas().AffineInverse() *
+                (bar.GetGlobalTransformWithCanvas() * new Vector2(bar.Size.X * .5f, 0));
+        stage.Call("grow_max_hp", gain, target);
+    }
 
     internal static void React(Ppy ppy, bool blocked)
     {

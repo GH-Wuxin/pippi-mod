@@ -12,7 +12,6 @@ internal static class LightText
         ["card_keywords"] = new(StringComparer.Ordinal) { "PIPPI-BEATMAP.description" },
         ["powers"] = new(StringComparer.Ordinal)
         {
-            "PIPPI-PPY_LIFE_POWER.description",
             "PIPPI-PPY_SPINNER_POWER.description",
             "PIPPI-NO_FAIL_MOD_POWER.description",
             "PIPPI-NO_FAIL_MOD_POWER.smartDescription",

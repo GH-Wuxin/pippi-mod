@@ -5,13 +5,18 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Animation;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Ancients;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Events;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models.Events;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
+using Pippi.PippiCode.Act4;
+using Pippi.PippiCode.Ancients;
 
 namespace Pippi.PippiCode.Character;
 
@@ -25,6 +30,83 @@ internal static class PippiArchitectAnimations
         AccessTools.AsyncMoveNext(AccessTools.DeclaredMethod(typeof(TheArchitect), name));
 
     private static IEnumerable<MethodBase> TargetMethods() => [PlayerSequence, CounterSequence];
+
+    [HarmonyPatch(typeof(TheArchitect), "LoadDialogue")]
+    private static class ReturnVisits
+    {
+        private static void Postfix(TheArchitect __instance, ref AncientDialogue? ____dialogue)
+        {
+            if (__instance.Owner is not { Character: Pippi } player || !LocalContext.IsMe(player) ||
+                ____dialogue is not { IsRepeating: true }) return;
+
+            // Keep both introductions and let the native repeat selection occasionally stand.
+            List<string> pool = ["original", "page", "challenge", "name", "look", "book"];
+            if (player.RunState.Acts.Any(a => a is PippiFourthAct)) pool.Add("escaped");
+            if (player.Creature.GetHpPercentRemaining() <= 0.25) pool.Add("rest");
+            if (player.RunState.Players.Count > 1) pool.Add("friends");
+            if (!LightMode.For(player)) pool.Add("loved");
+            string chat = AncientChats.Choose(__instance, pool);
+            if (chat == "original") return;
+
+            string cast = chat switch
+            {
+                "escaped" or "name" => "papa",
+                "rest" => "paa",
+                _ => "pa"
+            };
+            var dialogue = new AncientDialogue(Enumerable.Repeat("", cast.Length).ToArray())
+            {
+                StartAttackers = ArchitectAttackers.None,
+                EndAttackers = chat is "look" or "loved" ? ArchitectAttackers.Architect : ArchitectAttackers.Both
+            };
+            for (int i = 0; i < cast.Length; i++)
+            {
+                var line = dialogue.Lines[i];
+                line.Speaker = cast[i] == 'p' ? AncientDialogueSpeaker.Character : AncientDialogueSpeaker.Ancient;
+                line.LineText = new LocString("ancients", $"PIPPI.chat.summit.{chat}.{i}");
+                if (i + 1 < cast.Length)
+                    line.NextButtonText = new LocString("ancients", cast[i + 1] == 'p' ? "PIPPI.chat.answer" : "PIPPI.chat.next");
+            }
+            ____dialogue = dialogue;
+        }
+    }
+
+    [HarmonyPatch(typeof(TheArchitect), "CreateOptionForCurrentLine")]
+    private static class StrikeBeforeReply
+    {
+        private static readonly Func<TheArchitect, ArchitectAttackers, Task<bool>> Strike =
+            AccessTools.DeclaredMethod(typeof(TheArchitect), "AnimPlayerAttackIfNecessary")
+                .CreateDelegate<Func<TheArchitect, ArchitectAttackers, Task<bool>>>();
+        private static readonly Func<TheArchitect, Task> Advance =
+            AccessTools.DeclaredMethod(typeof(TheArchitect), "AdvanceDialogue").CreateDelegate<Func<TheArchitect, Task>>();
+        private static readonly AccessTools.FieldRef<TheArchitect, NSpeechBubbleVfx?> Bubble =
+            AccessTools.FieldRefAccess<TheArchitect, NSpeechBubbleVfx?>("_speechBubble");
+
+        private static bool Prefix(TheArchitect __instance, AncientDialogue ____dialogue, int ____currentLineIndex,
+            ref EventOption __result)
+        {
+            if (____currentLineIndex != 0 || __instance.Owner?.Character is not Pippi ||
+                ____dialogue.Lines[0].LineText?.LocEntryKey is not ("PIPPI.chat.summit.look.0" or "PIPPI.chat.summit.loved.0"))
+                return true;
+
+            // Use the normal Continue click for the player's attack. WinRun still owns the counter and victory.
+            __result = new EventOption(__instance, () => StrikeThenAdvance(__instance),
+                ____dialogue.Lines[0].NextButtonText!, new LocString("events", "PIPPI_ACT4_EMPTY"),
+                __instance.Id.Entry + ".dialogue.0", []).ThatWontSaveToChoiceHistory();
+            return false;
+        }
+
+        private static async Task StrikeThenAdvance(TheArchitect encounter)
+        {
+            if (Bubble(encounter) is { } bubble)
+            {
+                Bubble(encounter) = null;
+                _ = TaskHelper.RunSafely(bubble.AnimOut());
+            }
+            await Strike(encounter, ArchitectAttackers.Player);
+            await Advance(encounter);
+        }
+    }
 
     [HarmonyPatch(typeof(TheArchitect), "WinRun")]
     private static class FinishDialogue

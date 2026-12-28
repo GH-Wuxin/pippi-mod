@@ -1,7 +1,7 @@
 extends Node2D
 
-# A fully procedural, local-space osu! playfield for ppy.
-# No chart, texture, score, player input, clock or random state is read.
+# Local-space osu! playfield for ppy. The Developer's mirror ball uses
+# the same cell as Disco Prince. Presentation never advances game RNG.
 # Original beat/contact callbacks remain the ONLY clocks for actual impacts.
 const ROSE := Color("#ff68ac")
 const SKY := Color("#66e7ff")
@@ -17,6 +17,10 @@ const FIELD := Vector2(-275,-229)
 const AXIS := Vector2(-267,-224)
 const ROOT := Vector2(0,-184)
 const CAPS := ["strike","drive","drop","orbit","collapse","accelerate","cash_out"]
+const DISCO_ATLAS := preload("res://Pippi/images/vfx/performance/lightpieces.png")
+const MIRROR_CELL := Rect2(51,26,530,530)
+const SPECTRUM := [Color("ff597e"),Color("ff985c"),SUN,Color("a8ef61"),SKY,Color("638eff"),LILAC]
+const DISCO_RADIUS := 209.0
 
 class Mark:
 	var tag: String
@@ -1684,6 +1688,85 @@ func _transport() -> void:
 		draw_texture_rect(item.icon,Rect2(pos-Vector2.ONE*r,Vector2.ONE*2.0*r),false,Color(PAPER,fade))
 		_shine(to,27.0*sin(PI*smoothstep(.63,1.0,f)),color,.96)
 
+# The ball writes a seven-band arc. At the downbeat, its reflected lights
+# travel from the dance floor to the health bar. The ordinary heal uses "restore".
+func grow_max_hp(gain: int, bar: Vector2) -> void:
+	_mark("max_hp",1.48,Vector2(0,-208),bar,ROSE,gain)
+
+func _disco_ball(center: Vector2,t: float) -> Vector2:
+	return center+Vector2.from_angle(PI+PI*smoothstep(.035,.49,t))*DISCO_RADIUS
+
+func _disco_tile(i: int) -> Vector2:
+	var x := (i-3)*54.0
+	return Vector2(x,-6.0-0.00055*x*x)
+
+func draw_disco_lights(canvas: Node2D) -> void:
+	for m in _marks:
+		if m.tag != "max_hp": continue
+		var t := (_clock-m.start)/m.span
+		var a := smoothstep(0,.09,t)*(1.0-smoothstep(.45,.69,t))
+		if a < .005: continue
+		var ball := _disco_ball(m.a,t)
+		for i in 7:
+			var hue: Color = SPECTRUM[i]
+			var tile := _disco_tile(i)
+			var foot := tile+Vector2(sin(13*t+i*1.17)*28,0)
+			var l := Vector2(26,0)
+			var beam := PackedVector2Array([ball-Vector2(4,0),ball+Vector2(4,0),foot+l,foot-l])
+			canvas.draw_polygon(beam,PackedColorArray([_ink(hue,a*.48),_ink(hue,a*.48),
+				_ink(hue,a*.03),_ink(hue,a*.03)]))
+			var shift := Vector2(-tile.x*.09,-12)
+			var quad := PackedVector2Array([tile-l,tile+l,tile+l+shift,tile-l+shift])
+			var flash := pow(maxf(0.0,cos(t*18.0-i*.86)),3.0)
+			canvas.draw_colored_polygon(quad,_ink(hue,a*(.36+flash*.55)))
+			canvas.draw_line(tile-l,tile+l,_ink(hue.lightened(.35),a),2.2,true)
+
+func _disco_growth(m: Mark,t: float) -> void:
+	var ball := _disco_ball(m.a,t)
+	var a := smoothstep(0,.075,t)*(1.0-smoothstep(.48,.61,t))
+	var end := PI+PI*smoothstep(.035,.49,t)
+	var start := PI+PI*smoothstep(.29,.62,t)
+	if a>.004:
+		_arc(m.a,DISCO_RADIUS,start,end,PAPER,33,a*.42)
+		for i in 7:
+			_arc(m.a,DISCO_RADIUS+(3-i)*4.4,start,end,SPECTRUM[i],4.6,a)
+		var r := 39.0*a*(1.0+.09*sin(9.0*PI*t))
+		_halo(ball,94,SKY,a*.84)
+		draw_set_transform(ball,TAU*t*1.35)
+		draw_texture_rect_region(DISCO_ATLAS,Rect2(-Vector2.ONE*r,Vector2.ONE*r*2.0),MIRROR_CELL,_ink(PAPER,a))
+		draw_set_transform(Vector2.ZERO)
+		for j in 5:
+			var phase := fposmod(t*2.1+.21*j,1.0)
+			_shine(ball+Vector2((phase-.5)*1.25,(j-2)*.26)*r,10.5*sin(PI*phase),SUN,a)
+	# Each track converges just above the bar. Avoid covering current HP or the intent.
+	var anchor := m.b+Vector2(0,-15)
+	for i in 7:
+		var u := clampf((t-.335-.023*i)/.255,0,1)
+		if u<=0.0 or u>=1.0: continue
+		var p := _disco_tile(i)
+		var elbow := p+Vector2((i-3)*19,-131+9*abs(i-3))
+		var q := p.bezier_interpolate(elbow,anchor+Vector2((i-3)*13,-38),anchor,u)
+		var tail := p.bezier_interpolate(elbow,anchor+Vector2((i-3)*13,-38),anchor,maxf(0,u-.052))
+		var glow := sin(PI*u)
+		_ln(tail,q,SPECTRUM[i],4.5,glow)
+		_shine(q,13*glow,SPECTRUM[i],glow)
+	var open := smoothstep(.54,.655,t)
+	var alpha := open*(1.0-smoothstep(.85,1,t))
+	if alpha<.005: return
+	var lift := _ease((t-.54)/.46)
+	var hit := sin(PI*smoothstep(.55,.78,t))
+	var pos := anchor+Vector2(0,-12-38*lift)
+	var label := "MAX +%d" % m.n
+	var half := _bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5
+	var emblem := pos-Vector2(half+6,0)
+	_halo(emblem,66,ROSE,alpha*.8)
+	_heart(emblem,14.0*open+5.0*hit,ROSE,alpha)
+	_shine(emblem+Vector2(-7,-6),8.0*hit,SUN,alpha)
+	_txt(label,pos+Vector2(21,0),25,PAPER,alpha,true,7)
+	for side: float in [-1.0,1.0]:
+		var q := pos+Vector2(6+side*(half+38),4-18*lift)
+		_shine(q,14*hit,SKY if side>0 else GOLD,alpha)
+
 func _draw() -> void:
 	if _glow == null:
 		return
@@ -1718,6 +1801,8 @@ func _draw() -> void:
 			continue
 		var alpha := 1.0-smoothstep(.32,1.0,f)
 		match m.tag:
+			"max_hp":
+				_disco_growth(m,f)
 			"lock_attack":
 				_lock_seal(m.a,f,alpha)
 			"hit","pop","cut","spark","star","land","miss","judge":

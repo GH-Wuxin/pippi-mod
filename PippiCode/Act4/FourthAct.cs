@@ -1,9 +1,11 @@
+using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using BaseLib.Abstracts;
 using BaseLib.Utils;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Map;
@@ -90,12 +92,40 @@ public sealed class PippiFourthAct() : CustomActModel(4, autoAdd: false)
         }
     }
 
+    // The initial spawn and each new ppy bar both scale from the solo HP here.
+    [HarmonyPatch(typeof(Creature), nameof(Creature.ScaleHpForMultiplayer))]
+    private static class FourthActBossHealth
+    {
+        private static readonly MethodInfo ScalingMethod = AccessTools.DeclaredMethod(
+            typeof(MultiplayerScalingModel), nameof(MultiplayerScalingModel.GetMultiplayerScaling));
+
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(decimal hp, EncounterModel? encounter, int playerCount, int actIndex,
+            MethodBase __originalMethod, bool __runOriginal, ref decimal __result)
+        {
+            if (!__runOriginal || actIndex != 3 || encounter is not PpyEncounter || playerCount <= 1)
+                return;
+
+            // Only replace the vanilla Act III boss fallback. Check both hooks at runtime
+            // so even a later-loaded mod that deliberately uses 1.30 keeps its multiplier.
+            if (__result != hp * playerCount * 1.30m ||
+                HasOtherPatch(__originalMethod) || HasOtherPatch(ScalingMethod))
+                return;
+
+            __result = hp * playerCount * 1.35m;
+        }
+
+        private static bool HasOtherPatch(MethodBase method) =>
+            Harmony.GetPatchInfo(method)?.Owners.Any(owner => owner != MainFile.ModId) == true;
+    }
+
     [HarmonyPatch(typeof(MultiplayerScalingModel), nameof(MultiplayerScalingModel.GetMultiplayerScaling))]
     private static class FourthActMultiplayerScaling
     {
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(EncounterModel? encounter, ref int actIndex)
         {
-            // Fourth-act fights and the native Architect dialogue use Act III's scaling.
+            // Give other prefixes the real act first. Vanilla only handles indices 0–2.
             if (actIndex == 3 && (encounter is PpyEncounter or PpyDialogueEncounter ||
                 RunManager.Instance.DebugOnlyGetState()?.Act is PippiFourthAct))
                 actIndex = 2;

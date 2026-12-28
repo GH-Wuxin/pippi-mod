@@ -84,7 +84,7 @@ func cue(which: String, count: int) -> void:
 	score.cue(which, count)
 
 func _draw_rear() -> void:
-	pass
+	score.draw_disco_lights(rear)
 
 func _draw() -> void:
 	if _pad > .001:

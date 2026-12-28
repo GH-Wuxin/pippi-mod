@@ -65,11 +65,11 @@ public static partial class ReplayCheck
         var boss=combat.Enemies.Single();
         var ctx=new ThrowingPlayerChoiceContext();
         int round=0;
-        int Hp(int solo)=>(int)(solo*seats*(chirou?1.2m:1.3m));
-        int Guard(int solo)=>seats==2?solo*2:Hp(solo);
+        int Hp(int solo)=>(int)(solo*seats*(chirou?1.2m:1.35m));
+        int Guard(int solo)=>seats==2?solo*2:(int)(solo*seats*(chirou?1.2m:1.3m));
         Check("roster",combat.Players.Count,seats);
         Check("act index",run.CurrentActIndex,chirou?1:3);
-        Check("native boss health",boss.MaxHp,Hp(chirou?416:300));
+        Check("boss health",boss.MaxHp,Hp(chirou?416:300));
 
         async Task Turn(string move)
         {
@@ -191,7 +191,7 @@ public static partial class ReplayCheck
             Check("spinner max HP",boss.MaxHp,Hp(500));
             Check("no numeric hint",boss.GetPower<PpySpinnerPower>()!.DisplayAmount,0);
             await Turn("SPIN_ACCELERATE");
-            int threshold = seats switch { 2 => 18, 3 => 30, 4 => 50, 5 => 70, 6 => 90, 7 => 110, 8 => 130,
+            int threshold = seats switch { 2 => 25, 3 => 40, 4 => 55, 5 => 70, 6 => 85, 7 => 100, 8 => 115,
                 _ => throw new ArgumentOutOfRangeException(nameof(seats)) };
             int Laps() => (int)AccessTools.Property(typeof(Ppy), "SpinCircles").GetValue(boss.Monster)!;
             int Degrees() => (int)AccessTools.Property(typeof(Ppy), "SpinDegrees").GetValue(boss.Monster)!;
@@ -216,18 +216,18 @@ public static partial class ReplayCheck
                     Check("Combo meter survives",run.Players[i].Creature.GetPower<ComboPower>()?.DisplayAmount??-1,0);
             }
             // Temporarily change liveness without eliminating a network peer mid-test.
-            // Half a lap at full strength must still be half a lap after losing allies.
-            for(int i=0;i<threshold/2;i++)await Hurt(dealer,1);
-            Check("Halfway through the second lap",Degrees(),540);
+            // Two fifths of a lap is exact for every supported player count.
+            for(int i=0;i<threshold*2/5;i++)await Hurt(dealer,1);
+            Check("Two fifths through the second lap",Degrees(),504);
             var allies=run.Players.Skip(1).Select(p=>(p.Creature,p.Creature.CurrentHp)).ToArray();
             try
             {
                 foreach(var ally in allies)ally.Creature.SetCurrentHpInternal(0);
                 Check("One survivor",run.Players.Count(p=>p.Creature.IsAlive),1);
-                for(int i=0;i<3;i++)await Hurt(dealer,1);
-                Check("Earlier progress preserved",Degrees(),675);
+                for(int i=0;i<5;i++)await Hurt(dealer,1);
+                Check("Earlier progress preserved",Degrees(),684);
                 await Hurt(dealer,1);
-                Check("Survivor finishes half a lap in four",Laps(),2);
+                Check("Survivor finishes the remaining three fifths in six",Laps(),2);
             }
             finally
             {
@@ -240,17 +240,16 @@ public static partial class ReplayCheck
             await Turn("RISE");await Turn("DEV_STREAM");
             await Hurt(dealer,Hp(200));
             int before=boss.CurrentHp;
+            int max=boss.MaxHp;
+            int rate=seats switch { 2=>8, 3=>9, 4=>12, _=>15 };
             await Turn("DEV_RECOVER");
-            Check("single shared heal",boss.CurrentHp-before,(int)Math.Ceiling(boss.MaxHp*.15m));
+            Check("single shared heal",boss.CurrentHp-before,(int)Math.Ceiling(max*.30m));
+            Check("Developer grows once per party",boss.MaxHp,(int)Math.Ceiling(max*(100m+rate)/100m));
             Check("Artifact scales once",boss.GetPowerAmount<ArtifactPower>(),6*seats);
-            Check("Ritual stays at one",boss.GetPowerAmount<RitualPower>(),1);
+            Check("Strength is shared",boss.GetPowerAmount<StrengthPower>(),2);
+            Check("No Ritual",boss.GetPowerAmount<RitualPower>(),0);
             await Turn("DEV_HEAVY");
-            Check("Developer clears third bar progress",Degrees(),0);
-            Check("Developer spinner active",boss.HasPower<PpySpinnerPower>()?1:0,1);
-            for(int i=0;i<threshold-1;i++)await Hurt(dealer,1);
-            Check("Developer waits for hit "+threshold,Laps(),0);
-            await Hurt(dealer,1);
-            Check("Developer lap on hit "+threshold,Laps(),1);
+            Check("No fourth bar spinner",boss.HasPower<PpySpinnerPower>()?1:0,0);
         }
         await barrier("passed");
     }

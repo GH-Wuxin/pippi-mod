@@ -36,7 +36,7 @@ public sealed partial class Ppy
 
     internal void StartRecording(CardPlay play)
     {
-        if (BanchoBan.Blocks(play.Player, 2)) return;
+        if (Phase > 1 || BanchoBan.Blocks(play.Player, 2)) return;
         if (!_tapes.TryGetValue(play.Player, out var tape))
             _tapes[play.Player] = tape = new Tape();
         if (play.IsFirstInSeries && play.Card.Type == CardType.Power)

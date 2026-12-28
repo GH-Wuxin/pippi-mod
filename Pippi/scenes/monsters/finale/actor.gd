@@ -167,6 +167,8 @@ func hurt():
 func fall():
     if dead:return
     dead=true
+    # An interrupted attack must release its foreground layer before any exit pose.
+    z_index=0
     stage_event.emit("fall",0)
     if live_body!=null:live_body.hide()
     if live_shadow!=null:live_shadow.hide()
@@ -177,7 +179,6 @@ func fall():
     sound("exit_"+("guard" if species.begins_with("guard") else species),-1.5)
     if authored_defeat!=null:
         echoes.clear()
-        z_index=0
         authored_defeat.begin(clock+y_phase)
         queue_redraw()
 var idle_age:=0.0

@@ -168,7 +168,7 @@ internal static class AncientChats
         };
     }
 
-    private static string Choose(AncientEventModel a, List<string> pool)
+    internal static string Choose(EventModel a, List<string> pool)
     {
         var saves = SaveManager.Instance;
         var section = a.Id.Entry;

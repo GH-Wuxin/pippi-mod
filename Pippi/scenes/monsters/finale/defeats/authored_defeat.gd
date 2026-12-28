@@ -10,6 +10,26 @@ var _animation: StringName
 var _length: float
 var _idle_clock: float
 var _shadow_width := 68.0
+var _plates: Array[Sprite2D] = []
+var _cutout_uv: Dictionary[Polygon2D, PackedVector2Array] = {}
+
+# Keep the animated hierarchy intact: the mage keys sprite properties by path
+# and the guards replace and detach parts. Their authored Z is local draw order.
+func _prepare_plates() -> void:
+	var layers := {}
+	for plate: Sprite2D in _clip.find_children("*", "Sprite2D", true, false):
+		if not layers.has(plate.z_index):
+			layers[plate.z_index] = []
+		layers[plate.z_index].append(plate)
+	# The mage's trim script transfers the face, hands and watch to child
+	# polygons. Polygon2D stores pixel UVs, but draw_polygon uses normalized UVs.
+	for ink: Polygon2D in _clip.find_children("*", "Polygon2D", true, false):
+		_cutout_uv[ink] = Transform2D.IDENTITY.scaled(Vector2.ONE / ink.texture.get_size()) * ink.uv
+	var order := layers.keys()
+	order.sort()
+	for depth in order:
+		_plates.append_array(layers[depth])
+	_clip.hide()
 
 static func for_species(species: String, track: GDScript = null) -> Node2D:
 	var view := new()
@@ -45,6 +65,8 @@ func _configure(species: String, track: GDScript) -> bool:
 				_shadow_width = 0.0
 			_:
 				return false
+	if _guard or species == "mage":
+		_clip.ready.connect(_prepare_plates, CONNECT_ONE_SHOT)
 	add_child(_clip)
 	return true
 
@@ -78,6 +100,8 @@ func sample(age: float) -> bool:
 		_clip.call("sample", time, _idle_clock)
 	else:
 		_clip.call("sample", time)
+	if not _plates.is_empty():
+		queue_redraw()
 	return age >= _length
 
 func _draw() -> void:
@@ -85,3 +109,22 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2(0, 1), 0.0, Vector2(_shadow_width, 10))
 	draw_circle(Vector2.ZERO, 1.0, Color(0, 0, 0, 0.33))
+	if _plates.is_empty():
+		return
+	var inverse := global_transform.affine_inverse()
+	for plate in _plates:
+		if not plate.visible:
+			continue
+		var tint := plate.modulate * plate.self_modulate
+		if not plate.texture:
+			for child in plate.get_children():
+				var ink := child as Polygon2D
+				if ink and ink.visible:
+					draw_set_transform_matrix(inverse * ink.global_transform)
+					draw_polygon(ink.polygon, PackedColorArray([tint * ink.color]), _cutout_uv[ink], ink.texture)
+			continue
+		draw_set_transform_matrix(inverse * plate.global_transform)
+		if plate.region_enabled:
+			draw_texture_rect_region(plate.texture, plate.get_rect(), plate.region_rect, tint, false, plate.region_filter_clip_enabled)
+		else:
+			draw_texture_rect(plate.texture, plate.get_rect(), false, tint)

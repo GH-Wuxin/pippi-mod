@@ -13,6 +13,8 @@ using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Rooms;
@@ -50,8 +52,13 @@ public sealed partial class FreshBox
 
 public sealed partial class CatcherPlatter
 {
-    private sealed record Fruit(string Icon);
-    private static readonly Fruit[] Fruits = [new("fruit_apple"), new("fruit_grape"), new("fruit_cherry")];
+    private sealed record Fruit(string Icon, Color Tint);
+    private static readonly Fruit[] Fruits =
+    [
+        new("fruit_apple", new Color("ff8058")),
+        new("fruit_grape", new Color("bd92ff")),
+        new("fruit_cherry", new Color("ff659e"))
+    ];
     private static readonly ConditionalWeakTable<CardModel, Fruit> Markers = new();
     private bool _assigned;
 
@@ -74,14 +81,55 @@ public sealed partial class CatcherPlatter
         return Task.CompletedTask;
     }
 
-    internal static string? FruitIcon(CardModel? card) =>
-        card != null && Markers.TryGetValue(card, out var fruit) ? fruit.Icon : null;
+    internal static string? FruitIcon(CardModel? card)
+    {
+        if (card == null) return null;
+        if (InspectionSources.TryGetValue(card, out var source)) card = source;
+        return Markers.TryGetValue(card, out var fruit) ? fruit.Icon : null;
+    }
+
+    // Inspect uses a fresh clone for each upgrade toggle. Only the live card owns the reward.
+    private static readonly ConditionalWeakTable<CardModel, CardModel> InspectionSources = new();
+
+    [HarmonyPatch(typeof(NCard), nameof(NCard.UpdateVisuals))]
+    private static class InspectFruit
+    {
+        private static readonly AccessTools.FieldRef<NInspectCardScreen, List<CardModel>?> Cards =
+            AccessTools.FieldRefAccess<NInspectCardScreen, List<CardModel>?>("_cards");
+        private static readonly AccessTools.FieldRef<NInspectCardScreen, int> Index =
+            AccessTools.FieldRefAccess<NInspectCardScreen, int>("_index");
+
+        private static void Prefix(NCard __instance)
+        {
+            if (__instance.GetParent() is not NInspectCardScreen screen || __instance.Model is not { } copy ||
+                Cards(screen) is not { } cards || (uint)Index(screen) >= (uint)cards.Count) return;
+            var source = cards[Index(screen)];
+            if (Markers.TryGetValue(source, out _)) InspectionSources.AddOrUpdate(copy, source);
+        }
+    }
+
+    // Decorate only the combat instance, without modifying its keywords or permanent enchantment.
+    [HarmonyPatch]
+    private static class FruitText
+    {
+        private static IEnumerable<System.Reflection.MethodBase> TargetMethods() =>
+            typeof(CardModel).GetMethods().Where(m => m.Name is
+                nameof(CardModel.GetDescriptionForPile) or nameof(CardModel.GetDescriptionForUpgradePreview));
+
+        private static void Postfix(CardModel __instance, ref string __result)
+        {
+            if (FruitIcon(__instance) is not { } icon) return;
+            string line = new LocString("relics", "PIPPI-CATCHER_PLATTER." + icon).GetFormattedText();
+            __result = string.IsNullOrEmpty(__result) ? line : __result + "\n" + line;
+        }
+    }
 
     public override async Task AfterCardPlayed(PlayerChoiceContext context, CardPlay play)
     {
         var card = play.Card;
         if (!Reworked || card.Owner != Owner || IsMelted || !Markers.TryGetValue(card, out var fruit)) return;
         Markers.Remove(card);
+        FruitDisplay.Catch(card, fruit.Icon, fruit.Tint);
         Flash();
         if (fruit == Fruits[0]) await PlayerCmd.GainEnergy(1, Owner);
         else if (fruit == Fruits[1]) await CardPileCmd.Draw(context, 2, Owner);
@@ -167,7 +215,64 @@ public sealed partial class Harvest
 
 internal static class FruitDisplay
 {
-    private static void Set(Node parent, string? icon, Vector2 position, float size)
+    private const float CardFruitSize = 60f;
+    // The card body is centered at the origin. Let the fruit rest on the top rim.
+    private static readonly Vector2 CardFruitPosition = new(-CardFruitSize / 2,
+        -NCard.defaultSize.Y / 2 - CardFruitSize + 10f);
+
+    internal static void Catch(CardModel card, string icon, Color tint)
+    {
+        Node2D? burst = null;
+        try
+        {
+            if (!LocalContext.IsMe(card.Owner) || NCombatRoom.Instance?.Ui is not { } ui || !ui.IsInsideTree()) return;
+            // The played card can leave the table before the last frame of the effect.
+            var face = NCard.FindOnTable(card, PileType.Hand);
+            var marker = face?.Body?.GetNodeOrNull<TextureRect>("PippiFruit");
+            var texture = marker?.Texture ?? GD.Load<Texture2D>($"res://Pippi/images/ui/{icon}.png");
+            if (texture == null) return;
+            Vector2 origin = marker is { Visible: true } && marker.IsVisibleInTree()
+                ? ui.GetGlobalTransformWithCanvas().AffineInverse() *
+                    (marker.GetGlobalTransformWithCanvas() * (marker.Size * .5f))
+                : ui.Size * new Vector2(.5f, .6f);
+            marker?.Hide();
+            burst = new Node2D { Name = "PippiFruitCatch", Position = origin, ZIndex = 50 };
+            ui.AddChild(burst);
+            var scale = Vector2.One * (CardFruitSize / Math.Max(texture.GetWidth(), texture.GetHeight()));
+            var sprite = new Sprite2D { Texture = texture, Scale = scale };
+            burst.AddChild(sprite);
+            var tween = burst.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tween.TweenProperty(sprite, "position:y", -46f, .24);
+            tween.TweenProperty(sprite, "scale", scale * 1.23f, .10);
+            tween.TweenProperty(sprite, "scale", Vector2.Zero, .16).SetDelay(.11).SetEase(Tween.EaseType.In);
+            tween.TweenProperty(sprite, "modulate:a", 0f, .09).SetDelay(.19);
+            for (int i = 0; i < 6; i++)
+            {
+                var dir = Vector2.Up.Rotated(Mathf.Tau * (i + .25f) / 6);
+                var spark = new Polygon2D
+                {
+                    Polygon = [new(0, -10), new(4, 0), new(0, 10), new(-4, 0)],
+                    Color = i % 2 == 0 ? tint : tint.Lightened(.65f),
+                    Position = Vector2.Up * 39f + dir * 12f, Rotation = dir.Angle() + Mathf.Pi / 2,
+                    Scale = Vector2.Zero
+                };
+                burst.AddChild(spark);
+                tween.TweenProperty(spark, "position", spark.Position + dir * (i % 2 == 0 ? 53 : 39), .23).SetDelay(.13);
+                tween.TweenProperty(spark, "scale", Vector2.One, .07).SetDelay(.13);
+                tween.TweenProperty(spark, "scale", Vector2.Zero, .17).SetDelay(.21);
+            }
+            tween.Chain().TweenCallback(Callable.From(burst.QueueFree));
+            if (face?.Model == card && face.IsInsideTree())
+                face.UpdateVisuals(face.DisplayingPile, CardPreviewMode.Normal);
+        }
+        catch (Exception ex)
+        {
+            burst?.QueueFree();
+            MainFile.Logger.Warn($"Fruit effect unavailable: {ex.Message}");
+        }
+    }
+
+    private static void Set(Node parent, string? icon, Vector2 position, float size, int zIndex = 0)
     {
         if (icon == null && !parent.HasMeta("pippi_fruit")) return;
         var marker = parent.GetNodeOrNull<TextureRect>("PippiFruit");
@@ -182,7 +287,7 @@ internal static class FruitDisplay
             {
                 Name = "PippiFruit", MouseFilter = Control.MouseFilterEnum.Ignore,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                Size = Vector2.One * size, Position = position, ZIndex = 2
+                Size = Vector2.One * size, Position = position, ZIndex = zIndex
             };
             parent.AddChild(marker);
             parent.SetMeta("pippi_fruit", true);
@@ -197,7 +302,7 @@ internal static class FruitDisplay
         private static void Postfix(NCard __instance)
         {
             if (__instance.Body is { } body)
-                Set(body, CatcherPlatter.FruitIcon(__instance.Model), new Vector2(57, -145), 60);
+                Set(body, CatcherPlatter.FruitIcon(__instance.Model), CardFruitPosition, CardFruitSize);
         }
     }
 
@@ -209,7 +314,7 @@ internal static class FruitDisplay
             var harvest = LocalContext.GetMe(____runState)?.GetRelic<Harvest>();
             if (harvest == null) return;
             foreach (var (coord, node) in ____mapPointDictionary)
-                Set(node, harvest.Marked(coord) ? "strawberry_marker" : null, new Vector2(9, -49), 43);
+                Set(node, harvest.Marked(coord) ? "strawberry_marker" : null, new Vector2(9, -49), 43, zIndex: 2);
         }
     }
 }

@@ -55,23 +55,17 @@ public sealed partial class Ppy : CustomMonsterModel
     internal bool ForcedTurn => _forcedTurn;
     internal bool LightBoss => Light && !Whitecar;
     private decimal _spinDegrees;
-    // Keep fractional degrees across hits. Correct repeating fractions (e.g. five players)
+    // Keep fractional degrees across hits. Correct repeating fractions (e.g. four players)
     // only when reading the dial so the animation and the lap share the same boundary.
     private int SpinDegrees => (int)decimal.Round(_spinDegrees, 12);
-    private static int HitsPerLap(int alive) => alive switch
-    {
-        <= 1 => 8,
-        2 => 18,
-        3 => 30,
-        _ => 50 + 20 * (alive - 4)
-    };
+    private static int HitsPerLap(int alive) => 10 + 15 * Math.Max(0, alive - 1);
     internal int SpinCircles => LightBoss ? SpinDegrees / 360 : Math.Min(4, (int)(_spinDamage / SpinUnit));
     internal int SpinLeft => LightBoss ? 0 : (int)Math.Max(0, (SpinCircles < 3 ? 3 : 4) * SpinUnit - _spinDamage);
     internal bool Light => LightMode.Current;
     internal int SpinPercent => Whitecar ? 12 : 15;
     private int SpinUnit => Math.Max(1, (int)Math.Ceiling(Creature.MaxHp * SpinPercent / 100m));
     internal bool Whitecar => PippiChallengeModes.Whitecar(RunManager.Instance.DebugOnlyGetState());
-    internal int ReadyFloor => Whitecar ? Creature.MaxHp - Creature.MaxHp / 10 : Light ? Creature.MaxHp - Creature.MaxHp / 2 : 1;
+    internal int ReadyFloor => Whitecar ? Creature.MaxHp - Creature.MaxHp / 10 : LightBoss ? 0 : 1;
     private int OpeningDamage => Whitecar ? 108 : Light ? 24 : 32;
     private int FinishDamage => Whitecar ? 72 : Light ? 12 : 20;
     private int SpinHeavy => Whitecar ? 180 : Light ? 58 : 100;
@@ -83,6 +77,9 @@ public sealed partial class Ppy : CustomMonsterModel
     private int TimingHeavy => Whitecar ? 160 : Light ? 42 : 80;
     private int StatusCount => Whitecar ? 10 : 5;
     private int AccelerateDamage => Whitecar ? 100 : Light ? 38 : 70;
+    private const int DeveloperStreamDamage = 1;
+    private const int DeveloperStreamHits = 12;
+    private const int DeveloperHeavyDamage = 75;
     private int RankDamage => Whitecar ? 5 : Light ? 6 : 4;
     private int RankHits => Whitecar ? 16 : Light ? 8 : 12;
     private decimal HeavyBase
@@ -127,7 +124,7 @@ public sealed partial class Ppy : CustomMonsterModel
         _executor = RunManager.Instance.ActionExecutor;
         _executor.AfterActionExecuted += FinishBannedTurn;
         if (CombatState.Encounter is PpyEncounter) Banter.Start();
-        await Grant<PpyLifePower>(1);
+        if (!LightBoss) await Grant<PpyLifePower>(1);
         if (Whitecar) await StartBan();
         else if (LightBoss) await Grant<PpyReadingPower>(1);
         else await Grant<PpyTimingPower>(1);
@@ -245,27 +242,27 @@ public sealed partial class Ppy : CustomMonsterModel
                         await AddCards(player, CardType.Status, 3);
                         await AddCards(player, CardType.Curse, 2);
                     }
-                    await Attack(t, 3, 12);
-                }, new ShuffleIntent(5, "DEV_STREAM"), new MultiAttackIntent(3, () => 12)),
+                    await Attack(t, DeveloperStreamDamage, DeveloperStreamHits);
+                }, new ShuffleIntent(5, "DEV_STREAM"), new MultiAttackIntent(DeveloperStreamDamage, () => DeveloperStreamHits)),
                 Move("DEV_RECOVER", async _ =>
                 {
                     PpyPresentation.Cue(this, "restore");
-                    await CreatureCmd.Heal(Creature, Math.Ceiling(Creature.MaxHp * 0.15m));
+                    await CreatureCmd.Heal(Creature, Math.Ceiling(Creature.MaxHp * 0.30m));
                     await Cleanse();
                     await Grant<ArtifactPower>(6 * CombatState.Players.Count);
-                    await Grant<RitualPower>(1);
+                    await Grant<StrengthPower>(2);
                 }, new HealIntent(), new BuffIntent()),
                 Move("DEV_HEAVY", async t =>
                 {
-                    await Attack(t, 100, heavy: true);
+                    await Attack(t, DeveloperHeavyDamage, heavy: true);
                     if (Rising || Creature.IsDead) return;
                     foreach (var target in t.Where(x => x.IsAlive))
                     {
-                        await Give<VulnerablePower>(target, 2);
-                        await Give<WeakPower>(target, 2);
-                        await Give<FrailPower>(target, 2);
+                        await Give<VulnerablePower>(target, 4);
+                        await Give<WeakPower>(target, 4);
+                        await Give<FrailPower>(target, 4);
                     }
-                }, new SingleAttackIntent(100), new DebuffIntent())
+                }, new SingleAttackIntent(DeveloperHeavyDamage), new DebuffIntent())
             ];
             timingOpening = phase2[0];
             rankOpening = phase4[0];
@@ -297,7 +294,7 @@ public sealed partial class Ppy : CustomMonsterModel
             await perform(targets);
             bool unlock = !PhaseActed;
             PhaseActed = true;
-            if (unlock) HiddenBlockHud.Refresh(Creature);
+            if (unlock && !LightBoss) HiddenBlockHud.Refresh(Creature);
             _forcedTurn = false;
         }, intents);
 
@@ -565,6 +562,7 @@ public sealed partial class Ppy : CustomMonsterModel
                 PpyPresentation.Cue(this, "deck_rewind");
                 break;
             case 2:
+                _tapes.Clear();
                 _spinWindow = 1;
                 _spinDegrees = 0;
                 await Grant<PpySpinnerPower>(1);
@@ -578,38 +576,8 @@ public sealed partial class Ppy : CustomMonsterModel
                 break;
             case 3:
                 _spinDegrees = 0;
-                foreach (var tape in _tapes.Values) tape.Plays = 0;
-                await Grant<PpyDeveloperPower>(1);
-                break;
-        }
-    }
-
-    internal async Task RotateDeveloper(int turn)
-    {
-        if (turn <= 1 || Rising || !Creature.IsAlive) return;
-        if (Creature.GetPower<PpyReadingPower>() is { } read) await PowerCmd.Remove(read);
-        if (Creature.GetPower<PpyRewindPower>() is { } rewind) await PowerCmd.Remove(rewind);
-        if (Creature.GetPower<PpySpinnerPower>() is { } spin)
-        {
-            _spinWindow = 0;
-            PpyPresentation.Cue(this, "spin_end");
-            await PowerCmd.Remove(spin);
-        }
-        switch ((turn - 2) % 3)
-        {
-            case 0:
-                await Grant<PpyReadingPower>(1);
-                PpyPresentation.Cue(this, "deck_read");
-                break;
-            case 1:
-                await Grant<PpyRewindPower>(1);
-                var me = MegaCrit.Sts2.Core.Context.LocalContext.GetMe(CombatState);
-                PpyPresentation.Cue(this, "deck_rewind", me == null ? 0 : Progress(me));
-                break;
-            case 2:
-                _spinWindow = 1;
-                await Grant<PpySpinnerPower>(1);
-                PpyPresentation.Cue(this, "spin_resume", SpinDegrees);
+                if (!CombatState.Players.Any(player => BanchoBan.Blocks(player, 4)))
+                    await Grant<PpyDeveloperPower>(1);
                 break;
         }
     }
@@ -621,7 +589,7 @@ public sealed partial class Ppy : CustomMonsterModel
     // stable ordering must select the same effect on every client.
     private async Task StepLightSpinner()
     {
-        // Both the third bar and Developer count the living party on each hit.
+        // Count the living party on each hit.
         // Deaths and revivals only affect the next step, never past progress.
         int players = CombatState.Players.Count(p => p.Creature.IsAlive);
         int before = SpinDegrees / 360;
@@ -947,8 +915,8 @@ public sealed partial class Ppy : CustomMonsterModel
             (1, "ENERGY_DOWN") when LightBoss => (16, 1),
             (2, "SPIN_ACCELERATE") when LightBoss => (32, 1),
             (2, "SPIN_WILD") => (5, 6),
-            (3, "DEV_STREAM") => (3, 12),
-            (3, "DEV_HEAVY") => (100, 1),
+            (3, "DEV_STREAM") => (DeveloperStreamDamage, DeveloperStreamHits),
+            (3, "DEV_HEAVY") => (DeveloperHeavyDamage, 1),
             (2, "SPIN_HEAVY") => (SpinHeavy, 1),
             (3, "RANK_STREAM") => (RankDamage, RankHits),
             (3, "RANK_HEAVY") => (HeavyBase, 1),
@@ -975,7 +943,7 @@ public sealed partial class Ppy : CustomMonsterModel
         try
         {
             // The native command calls BeforeDamage once per hit, even in a party.
-            // PpyLifePower sends each receiver its impact on that same damage pass.
+            // BeforeDamageReceived sends each receiver its impact on that same damage pass.
             int index = 0;
             var attack = DamageCmd.Attack(amount).FromMonster(this).WithHitCount(hits).WithNoAttackerAnim();
             if (custom)

@@ -31,23 +31,12 @@ public abstract class PpyPhasePower : PippiPower
 public sealed class PpyLifePower : PpyPhasePower
 {
     protected override string IconFile => "ready";
-    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" :
-        IsMutable && Owner?.Monster is Ppy { LightBoss: true } ? Id.Entry + ".description.light" : base.SmartDescriptionLocKey;
+    protected override string SmartDescriptionLocKey => Whitecar ? Id.Entry + ".whitecar" : base.SmartDescriptionLocKey;
     private Ppy Boss => (Ppy)Owner.Monster!;
 
     public override bool ShouldPowerBeRemovedAfterOwnerDeath() => false;
-    public override Task BeforeCombatStartLate()
-    {
-        if (Owner.CombatState?.Encounter is PpyEncounter) PpyDialogue.Meet(Boss);
-        return Task.CompletedTask;
-    }
-
-    public override bool ShouldStopCombatFromEnding() => IsMutable && (Boss.Phase < 3 || Boss.Rising);
     public override bool ShouldPowerBeRemovedOnDeath(PowerModel power) =>
         !(power.Owner == Owner && Whitecar && Boss.Phase < 3 && power is ArtifactPower or RitualPower);
-    public override bool ShouldCreatureBeRemovedFromCombatAfterDeath(Creature creature) =>
-        creature != Owner; // The final defeat also needs the live actor until the exit finishes.
-    public override bool ShouldAllowHitting(Creature creature) => creature != Owner || !Boss.Rising;
     public override bool ShouldDieLate(Creature creature) => creature != Owner || Boss.PhaseActed;
     public override Task AfterPreventingDeath(Creature creature) =>
         creature == Owner && creature.IsDead ? CreatureCmd.SetCurrentHp(creature, Boss.ReadyFloor) : Task.CompletedTask;
@@ -55,60 +44,76 @@ public sealed class PpyLifePower : PpyPhasePower
     public override decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
         Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) =>
         target == Owner && !Boss.PhaseActed ? Math.Min(amount, Math.Max(0, Owner.CurrentHp - Boss.ReadyFloor)) : amount;
+}
+
+// CombatState dispatches hooks to the monster even when it has no powers.
+// All four bars and the final exit must work independently of Ready.
+public sealed partial class Ppy
+{
+    public override Task BeforeCombatStartLate()
+    {
+        if (Creature.CombatState?.Encounter is PpyEncounter) PpyDialogue.Meet(this);
+        return Task.CompletedTask;
+    }
+
+    public override bool ShouldStopCombatFromEnding() => IsMutable && (Phase < 3 || Rising);
+    public override bool ShouldCreatureBeRemovedFromCombatAfterDeath(Creature creature) =>
+        creature != Creature; // The final defeat also needs the live actor until the exit finishes.
+    public override bool ShouldAllowHitting(Creature creature) => creature != Creature || !Rising;
 
     public override Task AfterDeath(PlayerChoiceContext context, Creature creature, CardModel? source,
         bool wasRemovalPrevented, float deathAnimLength) =>
-        creature == Owner && !wasRemovalPrevented ? Boss.Fallen(source) : Task.CompletedTask;
+        creature == Creature && !wasRemovalPrevented ? Fallen(source) : Task.CompletedTask;
 
     public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
-        Boss.Banter.Played(cardPlay.Card);
-        if (Boss.LightBoss) Boss.StartRecording(cardPlay);
-        else Boss.CapturePlay(cardPlay);
+        Banter.Played(cardPlay.Card);
+        if (LightBoss) StartRecording(cardPlay);
+        else CapturePlay(cardPlay);
         return Task.CompletedTask;
     }
 
     public override Task AfterCardPlayed(PlayerChoiceContext context, CardPlay cardPlay)
     {
-        if (Boss.LightBoss) return Boss.FinishRecording(context, cardPlay);
-        Boss.RecordPlay(cardPlay);
+        if (LightBoss) return FinishRecording(context, cardPlay);
+        RecordPlay(cardPlay);
         return Task.CompletedTask;
     }
 
     public override Task AfterPowerAmountChanged(PlayerChoiceContext context, PowerModel power,
         decimal amount, Creature? applier, CardModel? cardSource)
     {
-        if (Boss.LightBoss && amount > 0 && cardSource is { Type: CardType.Power })
-            Boss.RecordEffect(cardSource, power, (int)amount);
+        if (LightBoss && amount > 0 && cardSource is { Type: CardType.Power })
+            RecordEffect(cardSource, power, (int)amount);
         return Task.CompletedTask;
     }
 
     public override Task BeforeDamageReceived(PlayerChoiceContext context, Creature target, decimal amount,
         ValueProp props, Creature? dealer, CardModel? cardSource)
     {
-        if (dealer == Owner && target.Side != Owner.Side)
-            PpyPresentation.Contact(Boss, target);
+        if (dealer == Creature && target.Side != Creature.Side)
+            PpyPresentation.Contact(this, target);
         return Task.CompletedTask;
     }
 
     public override Task AfterDamageReceived(PlayerChoiceContext context, Creature target, DamageResult result,
         ValueProp props, Creature? dealer, CardModel? cardSource)
     {
-        if (target == Owner) return Boss.RecordHit(result, cardSource, dealer);
-        if (dealer == Owner) Boss.Banter.HitPlayer(target, result);
+        if (target == Creature) return RecordHit(result, cardSource, dealer);
+        if (dealer == Creature) Banter.HitPlayer(target, result);
         return Task.CompletedTask;
     }
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState) =>
-        side == CombatSide.Enemy ? Boss.EnemyTurn() : Task.CompletedTask;
+        side == CombatSide.Enemy ? EnemyTurn() : Task.CompletedTask;
 
     public override bool TryModifyPowerAmountReceived(PowerModel canonicalPower, Creature target, decimal amount,
         Creature? applier, out decimal modifiedAmount)
     {
         modifiedAmount = amount;
-        if (target != Owner || amount <= 0 || canonicalPower is HardenedShellPower ||
-            canonicalPower.GetTypeForAmount(amount) != PowerType.Buff || !BanchoCombat.HasKick(Owner.CombatState))
+        if (target != Creature || amount <= 0 || canonicalPower is HardenedShellPower ||
+            canonicalPower.GetTypeForAmount(amount) != PowerType.Buff || !BanchoCombat.HasKick(Creature.CombatState))
             return false;
 
         modifiedAmount = Math.Ceiling(amount / 2);
@@ -376,38 +381,42 @@ public sealed class PpyRewindPower : PpyPhasePower
 
 public sealed class PpyDeveloperPower : PpyPhasePower
 {
+    private const int Interval = 3;
+    private int _remaining = Interval;
     protected override string IconFile => "rank";
-    private Dictionary<Player, int> _turns = [];
-    private int _cycle;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Growth", 10)];
+    public override int DisplayAmount => _remaining;
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
-        _turns = [];
-        _cycle = 0;
+        _remaining = Interval;
+        DynamicVars["Growth"].BaseValue = CombatState.Players.Count switch
+        {
+            1 => 10,
+            2 => 8,
+            3 => 9,
+            4 => 12,
+            _ => 15
+        };
         return Task.CompletedTask;
     }
 
-    private bool Locked(Player player) => !BanchoBan.Blocks(player, 4) && _turns.TryGetValue(player, out int n) && n % 2 == 0;
-    protected override string SmartDescriptionLocKey =>
-        IsMutable && Owner.CombatState is { } combat && LocalContext.GetMe(combat.RunState) is { } me && Locked(me)
-            ? Id.Entry + ".locked" : base.SmartDescriptionLocKey;
-
-    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+    public override async Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState combatState)
     {
-        if (side != CombatSide.Player) return Task.CompletedTask;
-        foreach (var target in participants)
+        if (side != CombatSide.Player || !Owner.IsAlive) return;
+        if (--_remaining == 0)
         {
-            if (target.Player is not { } player) continue;
-            _turns[player] = _turns.GetValueOrDefault(player) + 1;
-            if (Locked(player)) PpyPresentation.Lock((Ppy)Owner.Monster!, target);
+            _remaining = Interval;
+            // One shared HP bar. Grow from its current maximum without also healing.
+            int before = Owner.MaxHp;
+            decimal next = Math.Ceiling(before * (100m + DynamicVars["Growth"].BaseValue) / 100m);
+            await CreatureCmd.SetMaxHp(Owner, Math.Min(int.MaxValue, next));
+            if (Owner.MaxHp > before && Owner.Monster is Ppy boss && Owner.IsAlive)
+                PpyPresentation.GrowMaxHp(boss, Owner.MaxHp - before);
         }
         InvokeDisplayAmountChanged();
-        return ((Ppy)Owner.Monster!).RotateDeveloper(++_cycle);
     }
-
-    public override bool ShouldPlay(CardModel card, AutoPlayType autoPlayType) =>
-        card.Type != CardType.Attack || !card.IsMutable || !Locked(card.Owner);
 }
 
 public sealed class PpySpinnerPower : PpyPhasePower

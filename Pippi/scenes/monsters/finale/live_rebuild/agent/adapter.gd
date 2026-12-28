@@ -14,7 +14,7 @@ var total := 1
 var opening := ""
 
 func setup(_species: String) -> void:
-	body.live_mic = mic
+	body.mic_mount = mic
 	add_child(body)
 	mic.texture = Microphone
 	mic.centered = false

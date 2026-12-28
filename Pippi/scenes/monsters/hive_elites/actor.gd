@@ -234,7 +234,7 @@ func fall():
     death_age=0
     motion="idle"
     echo_age=9
-    z_index=4
+    z_index=0
     play({"plate":"shatter","cursor":"vanish","cherry":"pick"}[species],-4.2)
 
 func _process(dt:float):

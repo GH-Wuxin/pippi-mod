@@ -160,7 +160,7 @@ func fall():
     motion="idle"
     echo_age=9
     other=null
-    z_index=4
+    z_index=0
     play(OUT.get(species,"keyfall"),-4.9,1.05 if alt else 1.0)
 
 func republish():

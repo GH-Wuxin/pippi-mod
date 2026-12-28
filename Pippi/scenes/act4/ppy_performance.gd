@@ -449,6 +449,11 @@ func lock_attack(target: Vector2) -> void:
 			_last_detail = _clock
 			sound.emit("rank_stamp")
 
+func grow_max_hp(gain: int, bar: Vector2) -> void:
+	_fx.score.grow_max_hp(gain, bar)
+	sound.emit("rank_grant")
+
+
 func cue(which: String, count: int) -> void:
 	if which == "ban" and not _lead and not _attack and not _grounded:
 		_move = "ban"

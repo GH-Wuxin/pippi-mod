@@ -1,5 +1,6 @@
 using Godot;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -18,6 +19,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.MonsterMoves.Intents;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Events;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
@@ -118,7 +120,8 @@ public static partial class ReplayCheck
         Check("Bancho shows one gift from each of three pools", bancho.CurrentOptions.Count, 3);
         var gifts = ModelDb.All.OfType<BanchoGift>().ToArray();
         var statuses = ModelDb.All.OfType<PpyPhasePower>().ToArray();
-        Check("Nine distinct Bancho gift sprites", gifts.Select(r => r.PackedIconPath).Distinct().Count(), 9);
+        Check("Bancho catalogue including !mp ban", gifts.Length, 10);
+        Check("Every Bancho gift has distinct art", gifts.Select(r => r.PackedIconPath).Distinct().Count(), gifts.Length);
         Check("Eleven distinct ppy status sprites", statuses.Select(p => p.CustomPackedIconPath).Distinct().Count(), 11);
         foreach (var gift in gifts)
         {
@@ -244,16 +247,16 @@ public static partial class ReplayCheck
         var encounter = ModelDb.Encounter<PpyEncounter>();
         var architect = ModelDb.Encounter<TheArchitectEventEncounter>();
         int baseHp = light ? 300 : 800;
-        for (int partySize = 2; partySize <= 4; partySize++)
+        for (int partySize = 2; partySize <= 5; partySize++)
         {
-            int nativeBossHp = (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 2);
-            Check($"Act 4 HP uses native boss scaling for {partySize} players",
-                (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 3), nativeBossHp);
+            Check($"Act 4 ppy HP for {partySize} players",
+                (int)Creature.ScaleHpForMultiplayer(baseHp, encounter, partySize, 3), (int)(baseHp * partySize * 1.35m));
             Check($"The Architect dialogue loads at Act 4 with {partySize} players",
                 (int)Creature.ScaleHpForMultiplayer(100, architect, partySize, 3),
                 (int)Creature.ScaleHpForMultiplayer(100, architect, partySize, 2));
         }
 
+        if (job.Contains("-compat-")) CheckExternalScaling(encounter);
         await manager.EnterMapCoord(points[3].coord);
         await manager.EnterMapCoord(points[4].coord);
         var spoken = new List<string>();
@@ -324,10 +327,20 @@ public static partial class ReplayCheck
         Check("Opening !ban scope", boss.HasPower<PpyBanPower>() ? 1 : 0, wc ? 1 : 0);
         if (revised) Check("Light opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 24);
         if (wc) Check("Whitecar opening damage", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 108);
-        await Hurt(100000);
-        Check("Opening HP floor", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : revised ? (boss.MaxHp + 1) / 2 : 1);
-        await CreatureCmd.Kill(boss);
-        Check("Instant kill respects Ready", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : revised ? (boss.MaxHp + 1) / 2 : 1);
+        if (revised)
+        {
+            Check("No Ready in Ranked", boss.HasPower<PpyLifePower>() ? 1 : 0, 0);
+            await Hurt(boss.CurrentHp - 1);
+            Check("Opening hit reaches one HP", boss.CurrentHp, 1);
+            Check("No Ranked lock icon", boss.GetCreatureNode()!.FindChild("PippiReadyLock", true, false) is null ? 1 : 0, 1);
+        }
+        else
+        {
+            await Hurt(100000);
+            Check("Opening HP floor", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : 1);
+            await CreatureCmd.Kill(boss);
+            Check("Instant kill respects Ready", boss.CurrentHp, wc ? boss.MaxHp * 9 / 10 : 1);
+        }
         var performance = boss.GetCreatureNode()!.Visuals.GetNode<Node>("Visuals/PpyPerformance");
         var punchFrame = CaptureFourthFrame("06-ppy-strike", "jab4");
         await MoveTo("CALIBRATE");
@@ -464,70 +477,100 @@ public static partial class ReplayCheck
             }
             await reel.Cue("accelerate", .48);
             await MoveTo("SPIN_WILD");
-            for (int i = 0; i < 3; i++) await Hurt(1);
-            Check("Seven hits are short of a lap", Laps(), 0);
+            for (int i = 0; i < 5; i++) await Hurt(1);
+            Check("Nine hits are short of a lap", Laps(), 0);
             await reel.Cue("lap", .52);
             string[] Effects() => player.Creature.Powers.Select(p => p.Id.Entry + "=" + p.DisplayAmount).ToArray();
             var effects = Effects();
             await Hurt(1);
-            Check("Eighth hit completes a lap", Laps(), 1);
+            Check("Tenth hit completes a lap", Laps(), 1);
             await reel.Cue("purge", .88);
             Check("One effect cleared across turns", effects.Except(Effects()).Count(), 1);
             Check("Six hits while out of control", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 6);
             await MoveTo("SPIN_HEAVY");
             Check("Third phase finisher", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 58);
             await MoveTo("SPIN_ACCELERATE");
-            Check("No spinner healing", boss.CurrentHp, 393);
+            Check("No spinner healing", boss.CurrentHp, 391);
             await Hurt(100000);
             await MoveTo("DEV_STREAM");
             await reel.Cue("developer", .93);
             Check("Last bar", boss.MaxHp, 600);
             Check("Developer replaces ranking", boss.HasPower<PpyDeveloperPower>() && !boss.HasPower<PpyRankingPower>() ? 1 : 0, 1);
-            Check("Twelve hits", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 12);
+            var stream = ppy.NextMove.Intents.OfType<AttackIntent>().Single();
+            Check("Twelve hits", stream.Repeats, 12);
+            Check("Stream base per hit", (int)stream.DamageCalc!(), 1);
             bool CanUse(CardModel card, AutoPlayType type = AutoPlayType.None) => Hook.ShouldPlay(combat, card, out _, type);
-            int Mode() => (boss.HasPower<PpyReadingPower>() ? 1 : 0) + (boss.HasPower<PpyRewindPower>() ? 2 : 0) +
-                (boss.HasPower<PpySpinnerPower>() ? 4 : 0);
-            Check("No borrowed mechanic on first turn", Mode(), 0);
+            bool Borrowed() => boss.HasPower<PpyReadingPower>() || boss.HasPower<PpyRewindPower>() || boss.HasPower<PpySpinnerPower>();
             Check("First turn open", CanUse(preview) ? 1 : 0, 1);
             await PlayStrike(5);
             await reel.Cue("stream", .6);
             await MoveTo("DEV_RECOVER");
-            await reel.Cue("locked", .9);
-            Check("Reading alone on second turn", Mode(), 1);
-            Check("Second turn forbids attacks", CanUse(preview) || CanUse(preview, AutoPlayType.Default) ? 1 : 0, 0);
-            Check("Skills remain playable", CanUse(x) ? 1 : 0, 1);
-            await Hurt(150);
+            Check("Second turn open", CanUse(preview) && CanUse(preview, AutoPlayType.Default) ? 1 : 0, 1);
+            Check("No Reading", Borrowed() ? 1 : 0, 0);
+            Check("No early growth", boss.MaxHp, 600);
+            await Hurt(200);
             int lostHp = boss.CurrentHp;
             await PowerCmd.Apply<WeakPower>(context, boss, 3, player.Creature, null);
             await reel.Cue("heal", .45);
-            await MoveTo("DEV_HEAVY");
+            if (job.Contains("-visual-"))
+            {
+                var captureTree = (SceneTree)Engine.GetMainLoop();
+                var folder = Path.GetDirectoryName(Report!)!;
+                var oldSpeed = Engine.TimeScale;
+                Engine.TimeScale = 1;
+                var card = NCard.Create(combat.CreateCard<Pippi.PippiCode.Cards.Banana>(player))!;
+                captureTree.Root.AddChild(card);
+                card.UpdateVisuals(PileType.Draw, CardPreviewMode.Normal);
+                card.Scale = Vector2.One * 1.6f;
+                card.Position = new Vector2(460, 520) - card.Size * .5f;
+                double[] times = [.27, .57, .94, 1.34, 1.75, 2.15];
+                int frame = 0;
+                ulong began = 0;
+                void Snapshot()
+                {
+                    if (boss.MaxHp != 660 || frame == times.Length) return;
+                    if (began == 0) began = Time.GetTicksMsec();
+                    if ((Time.GetTicksMsec() - began) * .001 < times[frame]) return;
+                    using var shot = captureTree.Root.GetTexture().GetImage();
+                    Check("Developer frame " + frame, (int)shot.SavePng(Path.Combine(folder, $"growth-{frame++}.png")), 0);
+                    if (frame == 1) card.Hide();
+                }
+                RenderingServer.FramePostDraw += Snapshot;
+                try
+                {
+                    await MoveTo("DEV_HEAVY");
+                    await WaitFor(() => frame == times.Length, "Developer and Banana preview");
+                }
+                finally
+                {
+                    RenderingServer.FramePostDraw -= Snapshot;
+                    Engine.TimeScale = oldSpeed;
+                    card.QueueFreeSafely();
+                }
+            }
+            else await MoveTo("DEV_HEAVY");
             await reel.Cue("heavy", 1.10);
-            Check("Restores 15 percent of max HP", boss.CurrentHp-lostHp, 90);
+            Check("Recover uses the pre-growth maximum", boss.CurrentHp - lostHp, 180);
+            Check("Third turn growth", boss.MaxHp, 660);
             Check("Cleanse Weak", boss.HasPower<WeakPower>() ? 1 : 0, 0);
             Check("Recovery Artifact", boss.GetPowerAmount<ArtifactPower>(), 6);
-            Check("Recovery Ritual", boss.GetPowerAmount<RitualPower>(), 1);
-            Check("Rewind alone on third turn", Mode(), 2);
-            await PlayStrike(1);
-            Check("Third turn open", CanUse(preview) ? 1 : 0, 1);
-            Check("Heavy hit base", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 100);
+            Check("Recovery Strength", boss.GetPowerAmount<StrengthPower>(), 2);
+            Check("Recovery grants no Ritual", boss.GetPowerAmount<RitualPower>(), 0);
+            Check("No Rewind", Borrowed() ? 1 : 0, 0);
+            Check("Heavy hit base", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 75);
             await MoveTo("DEV_STREAM");
             await reel.Cue("heavyDone", 1.1);
-            Check("Spinner alone on fourth turn", Mode(), 4);
-            await Hurt(1);
-            await reel.Cue("wheelReturn", .85);
             reel.Dispose();
-            Check("Fourth turn locked", CanUse(preview) ? 1 : 0, 0);
+            Check("No Spinner", Borrowed() ? 1 : 0, 0);
+            Check("Fourth turn open", CanUse(preview) ? 1 : 0, 1);
             await MoveTo("DEV_RECOVER");
-            Check("Fifth turn open", CanUse(preview) ? 1 : 0, 1);
-            Check("Back to Reading", Mode(), 1);
+            await Hurt(220);
+            lostHp = boss.CurrentHp;
             await MoveTo("DEV_HEAVY");
-            Check("Resume partial tape", boss.GetPower<PpyRewindPower>()!.DisplayAmount, 1);
+            Check("Second recovery uses grown HP", boss.CurrentHp - lostHp, 198);
+            Check("Sixth turn compounds", boss.MaxHp, 726);
+            Check("Strength stacks per recovery", boss.GetPowerAmount<StrengthPower>(), 4);
             await MoveTo("DEV_STREAM");
-            Check("Spinner again", Mode(), 4);
-            for (int i = 0; i < 6; i++) await Hurt(1);
-            Check("Developer still short on seventh hit", Laps(), 0);
-            await Hurt(1);
-            Check("Resume partial disc on eighth hit", Laps(), 1);
         }
         else
         {
@@ -537,12 +580,6 @@ public static partial class ReplayCheck
                 Check("Second Ready floor", boss.CurrentHp, boss.MaxHp * 9 / 10);
                 Check("Only unspent Artifact survives", boss.GetPowerAmount<ArtifactPower>(), 127);
                 Check("Ritual persists into bar two", boss.GetPowerAmount<RitualPower>(), 4);
-                await CreatureCmd.Heal(boss, boss.MaxHp);
-            }
-            if (revised)
-            {
-                await Hurt(100000);
-                Check("Second Ready floor", boss.CurrentHp, 200);
                 await CreatureCmd.Heal(boss, boss.MaxHp);
             }
             await MoveTo("TIMING_STREAM");
@@ -758,6 +795,26 @@ public static partial class ReplayCheck
             }
         }
     }
+
+    private static void CheckExternalScaling(EncounterModel encounter)
+    {
+        var other = new HarmonyLib.Harmony("pippi.test.thirdparty.scaling");
+        var hp = HarmonyLib.AccessTools.Method(typeof(Creature), nameof(Creature.ScaleHpForMultiplayer));
+        var scale = HarmonyLib.AccessTools.Method(typeof(MultiplayerScalingModel), nameof(MultiplayerScalingModel.GetMultiplayerScaling));
+        int Scaled() => (int)Creature.ScaleHpForMultiplayer(300m, encounter, 2, 3);
+        foreach (var target in new[] { hp, scale })
+        {
+            try
+            {
+                other.Patch(target, postfix: new HarmonyLib.HarmonyMethod(typeof(ReplayCheck), nameof(DoubleForTest)));
+                Check("External scaling takes precedence " + target.Name, Scaled(), 1560);
+            }
+            finally { other.Unpatch(target, HarmonyLib.HarmonyPatchType.Postfix, other.Id); }
+            Check("Pippi scaling resumes after unpatch", Scaled(), 810);
+        }
+    }
+
+    private static void DoubleForTest(ref decimal __result) => __result *= 2;
 
     private sealed class FourthActCapture : IDisposable
     {

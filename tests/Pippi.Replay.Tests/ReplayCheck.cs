@@ -291,6 +291,13 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite.EndsWith("-defeat-layers"))
+            {
+                await VerifyDefeatLayers(player, suite.Contains("-visual-"));
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.StartsWith("light-146-") || suite.StartsWith("normal-146-"))
             {
                 await CheckAncientFixes(player, suite);

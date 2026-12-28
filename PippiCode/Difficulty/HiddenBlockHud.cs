@@ -26,10 +26,14 @@ internal static class HiddenBlockHud
     private static readonly AccessTools.FieldRef<NHealthBar, Creature> Owner =
         AccessTools.FieldRefAccess<NHealthBar, Creature>("_creature");
 
+    internal static NHealthBar? BarFor(Creature creature) =>
+        Bars.TryGetValue(creature, out var handle) && handle.TryGetTarget(out var bar) &&
+        GodotObject.IsInstanceValid(bar) && bar.IsNodeReady() && bar.IsInsideTree() && Owner(bar) == creature
+            ? bar : null;
+
     internal static void Refresh(Creature creature)
     {
-        if (Bars.TryGetValue(creature, out var handle) && handle.TryGetTarget(out var bar) &&
-            GodotObject.IsInstanceValid(bar) && bar.IsNodeReady() && bar.IsInsideTree() && Owner(bar) == creature)
+        if (BarFor(creature) is { } bar)
         {
             PaintBlock(bar);
             PaintText(bar);
@@ -51,7 +55,7 @@ internal static class HiddenBlockHud
     {
         private static void Postfix(NHealthBar __instance, Creature ____creature)
         {
-            if (____creature?.Monster is not Act4.Ppy boss) return;
+            if (____creature?.Monster is not Act4.Ppy { LightBoss: false } boss) return;
             var mark = __instance.GetNodeOrNull<TextureRect>("PippiReadyLock");
             bool show = !boss.PhaseActed && !boss.Rising && ____creature.IsAlive &&
                 ____creature.CurrentHp <= boss.ReadyFloor && !(boss.Whitecar && FlashlightDisplay.MaskIntent(____creature));

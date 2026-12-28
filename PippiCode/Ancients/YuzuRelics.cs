@@ -23,6 +23,7 @@ using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.ValueProps;
 using Pippi.PippiCode.Character;
 using Pippi.PippiCode.Relics;
+using VoidCard = MegaCrit.Sts2.Core.Models.Cards.Void;
 
 namespace Pippi.PippiCode.Ancients;
 
@@ -313,13 +314,22 @@ public sealed class EmptyPlatter : YuzuRelic
 
 public sealed class BananaShower : YuzuRelic
 {
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => (IsMutable ? Reworked : Light)
+        ? [new CardHoverTip(ModelDb.Card<VoidCard>()), new CardHoverTip(ModelDb.Card<Cards.Banana>())]
+        : [];
+
     public override async Task AfterShuffle(PlayerChoiceContext context, Player shuffler)
     {
         if (!Reworked || shuffler != Owner || Owner.Creature.CombatState is not { } battle ||
             IsMelted || CombatManager.Instance.IsOverOrEnding) return;
         Flash();
-        var bananas = Enumerable.Range(0, 3).Select(_ => battle.CreateCard(ModelDb.Card<Cards.Banana>(), Owner)).ToArray();
-        await CardPileCmd.AddGeneratedCardsToCombat(bananas, PileType.Draw, Owner, CardPilePosition.Random);
+        var cards = new CardModel[6];
+        for (int i = 0; i < 3; i++)
+        {
+            cards[i] = battle.CreateCard(ModelDb.Card<VoidCard>(), Owner);
+            cards[i + 3] = battle.CreateCard(ModelDb.Card<Cards.Banana>(), Owner);
+        }
+        await CardPileCmd.AddGeneratedCardsToCombat(cards, PileType.Draw, Owner, CardPilePosition.Random);
     }
 
     public override async Task AfterCardDrawnEarly(PlayerChoiceContext context, CardModel card, bool fromHandDraw)

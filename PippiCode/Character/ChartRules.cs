@@ -300,7 +300,7 @@ internal sealed partial class ChartRules(Player player)
         if (note.ChangeResolved) return;
         note.Changed = note.ChangeResolved = true;
         if (note.Alternates) player.GetRelic<DonKat>()?.Flash();
-        if (HasGift<Kiai>()) await player.GetRelic<Kiai>()!.Changed();
+        if (HasGift<Kiai>()) await player.GetRelic<Kiai>()!.Changed(ctx);
         Changes++;
         if (Light) _turnChanges++;
         BeatmapCue.ShowChangeCount(player, Combat, Changes);

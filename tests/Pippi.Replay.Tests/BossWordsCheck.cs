@@ -68,7 +68,8 @@ public static partial class ReplayCheck
             if(owner.GetPower<T>()==null)await PowerCmd.Apply<T>(ctx,owner,amount,boss,null);
             return owner.GetPower<T>()!;
         }
-        Read(boss.GetPower<PpyLifePower>()!,white?"90%":light?"50%":"1点");
+        if(light && !white) Check("Ranked has no Ready tooltip",boss.HasPower<PpyLifePower>()?1:0,0);
+        else Read(boss.GetPower<PpyLifePower>()!,white?"90%":"1点");
         Check("challenge-only ban",boss.HasPower<PpyBanPower>()?1:0,white?1:0);
         var timing=await Ensure<PpyTimingPower>(boss);
         if(timing.DisplayAmount==0)await timing.AfterPlayerTurnStartLate(ctx,player);
@@ -79,7 +80,7 @@ public static partial class ReplayCheck
             Read(await Ensure<PpySpinnerPower>(boss),"受到伤害","随机一个效果");
             Read(await Ensure<PpyReadingPower>(boss),"第一张牌","增加1点");
             Read(await Ensure<PpyRewindPower>(boss),"5","能力牌","放回手牌");
-            Read(await Ensure<PpyDeveloperPower>(boss),"每两个回合","无法打出攻击牌");
+            Read(await Ensure<PpyDeveloperPower>(boss),"每3个回合","最大生命值","10%");
         }
         else Read(await Ensure<PpySpinnerPower>(boss),"取消治疗","重击");
         Read(await Ensure<PpySpinBonusPower>(boss),"50%");

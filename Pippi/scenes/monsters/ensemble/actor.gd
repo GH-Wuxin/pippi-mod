@@ -159,6 +159,7 @@ func shed(removed: int) -> void:
 func fall() -> void:
     if dead: return
     dead=true
+    z_index=0
     ticket+=1
     death_age=0
 

@@ -20,10 +20,10 @@ var start_angle:=0.
 var detach_grip:=Vector2.ZERO
 var detach_angle:=0.
 func _ready():
-	body.name="ArticulatedPerformance";add_child(body)
 	hand.name="MicHandSocket";floor_props.name="ReleasedProps";microphone.name="MicrophoneRigidBody";mic_image.name="OriginalGrilleAndShaft"
-	hand.z_index=12;floor_props.z_index=16
-	add_child(hand);add_child(floor_props);hand.add_child(microphone);microphone.add_child(mic_image)
+	body.mic_mount=hand
+	body.name="ArticulatedPerformance";add_child(body)
+	add_child(floor_props);hand.add_child(microphone);microphone.add_child(mic_image)
 	mic_image.texture=Mic;mic_image.centered=false;mic_image.scale=Vector2.ONE*.305;mic_image.position=Vector2(-108.,-37.)*.305
 func begin(grip:Vector2,heading:float):
 	start_grip=grip;start_angle=heading;body.old_grip=grip

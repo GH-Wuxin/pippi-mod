@@ -28,7 +28,7 @@ public sealed class FourKey : TwinRelic
     {
         if (!Revised || room.RoomType != RoomType.Elite || !RankedGifts.Counts(room)) return;
         Flash();
-        await CreatureCmd.GainMaxHp(Owner.Creature, 4);
+        await CreatureCmd.GainMaxHp(Owner.Creature, 6);
     }
 
     private static IEnumerable<CardModel> Candidates(Player player)
@@ -152,7 +152,7 @@ public sealed class LongNote : TwinRelic
         {
             Used = true;
             Flash();
-            return PlayerCmd.GainGold(Owner.RunState.TotalFloor * 15, Owner);
+            return PlayerCmd.GainGold(Owner.RunState.TotalFloor * 12, Owner);
         }
         if (ShouldAllowFreeTravel() && Owner.RunState is RunState run && run.CurrentRoomCount <= 1 &&
             run.VisitedMapCoords.Count >= 2 && run.Map.GetPoint(run.VisitedMapCoords[^2]) is { } previous &&

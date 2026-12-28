@@ -128,7 +128,7 @@ public abstract class BanchoGift : TwinRelic
         bool light = LightMode.For(owner);
         string suffix = this switch
         {
-            BanchoBan ban when Reworked && ban.Banned > 0 => ".ban" + ban.Banned,
+            BanchoBan ban when Reworked && ban.Banned > 0 => ".ban" + ban.EffectiveBan,
             BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) == BanchoMod.Hr => ".lightHrGift",
             BanchoFreemod when Reworked && BanchoCombat.Chosen(owner!) != BanchoMod.None =>
                 "." + BanchoCombat.Chosen(owner!).ToString().ToLowerInvariant() + "Description",
