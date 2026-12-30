@@ -141,13 +141,7 @@ internal sealed partial class ChartRules
                 await Hit(ctx,play,CurrentDamage(card, Damage()));
                 break;
             case KiaiTime:
-                await EmptyCombo(play);
-                if (Self.GetPower<BpmPower>() is { } bpm)
-                {
-                    int rest = Self.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : 0;
-                    if (bpm.Amount > rest) await PowerCmd.ModifyAmount(ctx, bpm, rest - bpm.Amount, Self, card);
-                }
-                await ExhaustStatuses(ctx);
+                await ExhaustStatuses(ctx, includeCurses: true);
                 break;
             case SpeedChange:
                 await Tempo(ctx,card,40);
@@ -268,9 +262,8 @@ internal sealed partial class ChartRules
                 if (found!=null) await CardPileCmd.Add(found,PileType.Hand);
                 break;
             case DoubleTimeMod:
-                await Tempo(ctx,card,60);
-                if (card.IsUpgraded) _doubleTime++;
-                else NextExtraHits++;
+                await Tempo(ctx,card,V("Bpm"));
+                NextExtraHits += V("BonusHits");
                 break;
             case CinemaMod:
                 await Block();

@@ -32,10 +32,11 @@ public abstract partial class PippiCard
     public override CardRarity Rarity => !Light ? base.Rarity : this switch
     {
         SidetrackedDay or CycleHit or SaveMe => CardRarity.Common,
-        WaitForApproach or KiaiTime or DiscoPrince => CardRarity.Uncommon,
+        WaitForApproach or DiscoPrince => CardRarity.Uncommon,
+        Composure or AutopilotMod or NightcoreMod or CinemaMod or DoubleTimeMod => CardRarity.Uncommon,
         MyLove or SpeedChange or PenDefense or BreakSection => CardRarity.Uncommon,
         CrossScreen or FullScreenJump or TouchDeviceMod or SpunOutMod => CardRarity.Uncommon,
-        BoxSelect or EzPower or KeySequence or RestSlider or SoundChimera => CardRarity.Rare,
+        BoxSelect or EzPower or KeySequence or KiaiTime or SoundChimera => CardRarity.Rare,
         _ => base.Rarity
     };
 
@@ -56,14 +57,14 @@ public abstract partial class PippiCard
         DaidaiGenome or NoTitle or HeatAbnormal or DiscoPrince => [BeatmapCard.Beatmap, Delete],
         GenryuuKaiko => [BeatmapCard.Beatmap, Delete],
         TrueDjMag or RuleCut => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
-        CapriccioInBlue or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
-        SaveMe or AngeDuBlancPur => [BeatmapCard.Beatmap, CardKeyword.Retain],
+        CapriccioInBlue => [BeatmapCard.Beatmap, CardKeyword.Exhaust],
+        SaveMe or AngeDuBlancPur or YomiYori => [BeatmapCard.Beatmap, CardKeyword.Retain],
         Warmup or Miss or PenLift or NewCombo => [CardKeyword.Exhaust],
         BonusPp or DeleteBeatmap or Opener or EndingSpike => [CardKeyword.Exhaust],
-        KiaiTime or AddToCollection or SongSelect or CampOvertime => [CardKeyword.Exhaust],
+        AddToCollection or SongSelect or CampOvertime => [CardKeyword.Exhaust],
         HitThreeHundred or PracticeLoop or MapBounty or DoubleTimeMod => [CardKeyword.Exhaust],
         RelaxMod or CinemaMod or CommunityRhythmGame => [CardKeyword.Exhaust],
-        AutoMod or ComboX2 or Bookmark or BreakSection or MapEditor => [Delete],
+        AutoMod or ComboX2 or Bookmark or BreakSection or MapEditor or KiaiTime => [Delete],
         FlashlightMod => [CardKeyword.Exhaust],
         CountIn or Replay or Stack or Flow => [],
         LowAr or GripTape or TempoBrake or HitWindow => [],

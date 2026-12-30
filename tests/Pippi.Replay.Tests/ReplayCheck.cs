@@ -85,7 +85,7 @@ public static partial class ReplayCheck
             if (modeHud) VerifyModeMenu(suite.Contains("-english-"));
             if (suite == "light-catalog")
                 Check("Fresh settings select Ranked", (bool)lightSetting.GetValue(null)! ? 1 : 0, 1);
-            if(suite=="light-visual-148-settings")
+            if (suite is "light-visual-148-settings" or "light-visual-english-148-settings")
             {
                 await Settings148();
                 ReportLine("DONE failures=" + failures);
@@ -298,6 +298,13 @@ public static partial class ReplayCheck
                 [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()], modifiers,
                 opening || twins ? OpeningSeed(twins || modifiers.Count > 0) : "REPLAYCHECK",
                 (twins && !light) || suite.EndsWith("-balance",StringComparison.Ordinal) ? GameMode.Standard : GameMode.Dread, false, 10, null);
+            if (suite == "light-visual-148-settings-run")
+            {
+                await RunSettings148();
+                ReportLine("DONE failures=" + failures);
+                sceneTree.Quit(failures == 0 ? 0 : 1);
+                return;
+            }
             if (suite.EndsWith("-defeat-layers"))
             {
                 await VerifyDefeatLayers(player, suite.Contains("-visual-"));

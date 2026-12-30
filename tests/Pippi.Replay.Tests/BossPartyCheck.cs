@@ -195,6 +195,8 @@ public static partial class ReplayCheck
                 _ => throw new ArgumentOutOfRangeException(nameof(seats)) };
             int Laps() => (int)AccessTools.Property(typeof(Ppy), "SpinCircles").GetValue(boss.Monster)!;
             int Degrees() => (int)AccessTools.Property(typeof(Ppy), "SpinDegrees").GetValue(boss.Monster)!;
+            foreach(var member in run.Players)
+                await PowerCmd.Apply<ChimeraPower>(ctx,member.Creature,2,member.Creature,null);
             string[] Effects(Player p)=>p.Creature.Powers.Select(power=>power.Id.Entry+"="+power.DisplayAmount).ToArray();
             var counts=run.Players.Select(Effects).ToArray();
             for(int i=0;i<threshold-1;i++)await Hurt(run.Players[i%seats].Creature,1);
@@ -209,11 +211,10 @@ public static partial class ReplayCheck
                 var after=Effects(run.Players[i]);
                 ReportLine($"SPIN {i} [{string.Join(",",counts[i])}] -> [{string.Join(",",after)}]");
                 var changed=counts[i].Except(after).ToArray();
-                Check("shared lap removes or resets one effect per player "+i,changed.Length,1);
-                if(changed.Any(s=>s.StartsWith("PIPPI-BPM_POWER=")))
-                    Check("BPM meter survives",run.Players[i].Creature.GetPowerAmount<BpmPower>(),120);
-                if(changed.Any(s=>s.StartsWith("PIPPI-COMBO_POWER=")))
-                    Check("Combo meter survives",run.Players[i].Creature.GetPower<ComboPower>()?.DisplayAmount??-1,0);
+                Check("shared lap keeps all stacks "+i,changed.Length,0);
+                var paused=run.Players[i].Creature.Powers.Where(p=>!combat.IterateHookListeners().Contains(p)).ToArray();
+                Check("One paused effect per player "+i,paused.Length,1);
+                Check("No resource paused "+i,paused.Count(p=>p is BpmPower or ComboPower),0);
             }
             // Temporarily change liveness without eliminating a network peer mid-test.
             // Two fifths of a lap is exact for every supported player count.

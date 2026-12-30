@@ -65,7 +65,7 @@ public static partial class ReplayCheck
                     await Spend(race,2);
                     Yes("Marathon exhaust",race.Pile?.Type==PileType.Exhaust);
                     int Duration() => light?Owner.GetPowerAmount<MarathonBlockPower>():Owner.GetPowerAmount<MarathonPower>();
-                    int duration=light?4:2;
+                    int duration=light?6:2;
                     Check("Marathon duration",Duration(),duration);
                     Check("No instant Block",Owner.Block-startBlock,0);
                     Check("No instant draw",State.Hand.Cards.Count,0);

@@ -25,7 +25,7 @@ internal static class ScoreV2ExtraTurn
     private static void Postfix(Player player, bool __runOriginal, ref AbstractModel? source, ref bool __result)
     {
         if (!__runOriginal || __result || player.Creature.IsDead ||
-            player.Creature.GetPower<ScoreV2Power>() is not { Amount: > 0 } pending) return;
+            player.Creature.ActivePower<ScoreV2Power>() is not { Amount: > 0 } pending) return;
         source = pending;
         __result = true;
     }

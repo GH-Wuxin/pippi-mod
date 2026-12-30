@@ -1,8 +1,8 @@
 # 构建 Pippi
 
-只想游玩时，请使用 [发行附件](https://github.com/GH-Wuxin/pippi-mod/releases/tag/v1.1.0) 或[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269)。
+只想游玩时，请使用 [发行附件](https://github.com/GH-Wuxin/pippi-mod/releases/latest) 或[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842414269)。
 
-玩法代码在 `PippiCode/`，游戏资源和简中、英文文本在 `Pippi/`。本目录中标明早期版本的设计记录保留了当时的数值。1.1.0 的规则见[项目首页](../README.md)和当前代码。
+玩法代码在 `PippiCode/`，游戏资源和简中、英文文本在 `Pippi/`。本目录中标明早期版本的设计记录保留了当时的数值。当前规则见[项目首页](../README.md)和当前代码。
 
 ## 不向游戏安装 Mod 的检查
 
@@ -17,7 +17,7 @@ dotnet run --project tests/Pippi.Balance.Tests/Pippi.Balance.Tests.csproj -c Rel
 
 ## 构建可游玩版本
 
-1. 准备《杀戮尖塔 2》public-beta、本机的 BaseLib、支持 C# 的 MegaDot 4.5.1.m.14 和对应导出模板。1.1.0 使用游戏 0.115.0 的程序集构建。
+1. 准备《杀戮尖塔 2》public-beta、本机的 BaseLib、支持 C# 的 MegaDot 4.5.1.m.14 和对应导出模板。1.4.81 使用游戏 0.115.0 的程序集构建。
 2. 在仓库根目录创建本地 `Directory.Build.props`，将示例路径替换为自己的游戏目录和 MegaDot 控制台程序。此文件已被 Git 忽略。
 3. 用 MegaDot 打开 `project.godot`，等待导入完成。如果之前用过引用模式，先用正常参数重新构建程序集。
 4. 关闭游戏，再执行下方的发布命令。默认会写入所选游戏目录的 `mods/Pippi`。想保留现有安装时，请先备份或通过命令行指定另一个 `ModsPath`，路径末尾保留斜杠。
@@ -38,6 +38,22 @@ dotnet publish Pippi.csproj -c Release
 ```
 
 普通 `dotnet build` 会复制程序集和清单。上面的 `publish` 还会用 `BasicExport` 导出资源包。手动分发时保留 `Pippi/Pippi.dll`、`Pippi/Pippi.pck` 和 `Pippi/Pippi.json`。正常构建会根据实际还原的 BaseLib 版本写入清单，请核对依赖版本。
+
+## 生成精简资源包
+
+在独立的临时工程里导出。将仓库复制到临时目录，跳过 .git、.godot、art_source、docs、bin 和 obj。在原仓库运行下列命令，将路径替换为自己的目录。需要 Python 3.10 或更新版本、soundfile 和支持 libvorbis 的 FFmpeg。系统没有 FFmpeg 时也可以安装 imageio-ffmpeg。
+
+~~~powershell
+python -B art_source/audio/prepare_compact.py --stage "$stage" --songs "$songs" --osz "$archives"
+if ($LASTEXITCODE) { throw "素材准备失败" }
+& $godot --headless --path "$stage" --import
+if ($LASTEXITCODE) { throw "导入失败" }
+& $godot --headless --path "$stage" --export-pack BasicExport "$output/Pippi.pck"
+~~~
+
+脚本只改临时副本。大卡面和事件插画用 WebP 质量 96，大型怪物贴图和场景用 92。小卡面、图标、Pippi 动作、特效和音效保留原设置。
+
+完整曲从本机 Songs 或 .osz 读取，依照 light_v7.tsv 校验谱面及音源，编码为 44.1 kHz 双声道 Vorbis Q0。Save Me 和 The Unforgiving 沿用已有节选。缺少音源或采样帧数变化会中止构建。所有曲目都在 Songs 中时可以省略 --osz。
 
 ## 进一步测试
 

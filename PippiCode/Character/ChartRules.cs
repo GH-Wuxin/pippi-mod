@@ -88,7 +88,7 @@ internal sealed partial class ChartRules(Player player)
     private int _turnChanges;
     private int _wootingSpent;
     private int _cards, _attacks, _bpmPayments, _comboHalvings, _heat, _doubleBlock;
-    private int _extraHits, _doubleTime;
+    private int _extraHits;
     private int PendingAttackHits => NextExtraHits + (Light ? 0 : _normalChimeraHits);
     private int NextExtraHits
     {
@@ -118,7 +118,7 @@ internal sealed partial class ChartRules(Player player)
         SetQuaver(false);
         if (!Light || clearedChimera) RefreshNormalPreviews();
         _turnChanges = 0;
-        _cards = _attacks = _bpmPayments = NextExtraHits = _doubleTime = 0;
+        _cards = _attacks = _bpmPayments = NextExtraHits = 0;
         _drewOtherChartThisTurn = _drawingOtherChart = false;
         _penultimate = _previous = CardType.None;
         _lastTarget = null;
@@ -159,7 +159,6 @@ internal sealed partial class ChartRules(Player player)
         _penultimate = _previous;
         _previous = play.Card.Type;
         bool attack = play.Card.Type == CardType.Attack;
-        if (Light && attack && play.IsFirstInSeries) _doubleTime = 0;
         if (!attack) return;
         note.FirstAttack = _attacks++ == 0;
         note.Previous = _lastTarget;
@@ -172,7 +171,7 @@ internal sealed partial class ChartRules(Player player)
     private CardPile Pile(PileType type) => type.GetPile(player);
     private IReadOnlyList<CardModel> Hand => Pile(PileType.Hand).Cards;
     private bool Live => !CombatManager.Instance.IsOverOrEnding && Self.IsAlive;
-    private int Amount<T>() where T : PowerModel => Self.GetPowerAmount<T>();
+    private int Amount<T>() where T : PowerModel => Self.ActivePower<T>()?.Amount ?? 0;
     private Task BonusBlock(int amount) => amount > 0
         ? CreatureCmd.GainBlock(Self, amount, ValueProp.Unpowered, null, fast:true)
         : Task.CompletedTask;
@@ -194,7 +193,7 @@ internal sealed partial class ChartRules(Player player)
         if (payments is not null && !play!.IsFirstInSeries) return payments.BpmPaid > 0;
         if (!CanPay(player, amount) || Self.GetPower<BpmPower>() is not { } bpm) return false;
         if (payments is not null) payments.BpmPaid += amount;
-        int charged = Light && Self.HasPower<FreedomDivePower>()
+        int charged = Light && Self.ActivePower<FreedomDivePower>() != null
             ? Math.Min(amount, Math.Max(0, bpm.Amount - FreedomDivePower.Floor)) : amount;
         if (charged > 0) await PowerCmd.ModifyAmount(ctx, bpm, -charged, Self, card);
         // A payment against FREEDOM DiVE's floor still triggers spend effects exactly once.
@@ -366,7 +365,7 @@ internal sealed partial class ChartRules(Player player)
             }
             if (last.Length > 0) PippiCardFolio.Echo(Self,"yuuaku_no_inori");
         }
-        int draw = Self.Powers.OfType<SupporterPower>().Count();
+        int draw = Self.Powers.OfType<SupporterPower>().Count(SpinnerPause.Active);
         if (Light && draw > 0 && Live) await CardPileCmd.Draw(ctx, draw, player);
     }
 

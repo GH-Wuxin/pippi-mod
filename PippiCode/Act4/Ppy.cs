@@ -582,12 +582,9 @@ public sealed partial class Ppy : CustomMonsterModel
         }
     }
 
-    private static int MeterFloor(Creature target) =>
-        target.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : BpmPower.StartingBpm;
-
     // Use the model's visibility, never the local HUD. The same stream and
     // stable ordering must select the same effect on every client.
-    private async Task StepLightSpinner()
+    private void StepLightSpinner()
     {
         // Count the living party on each hit.
         // Deaths and revivals only affect the next step, never past progress.
@@ -604,32 +601,14 @@ public sealed partial class Ppy : CustomMonsterModel
         {
             var target = player.Creature;
             if (target.IsDead || BanchoBan.Blocks(player, 3)) continue;
-            var fight = PippiFight.For(target);
-            var choices = target.Powers.Where(p => VisibleBuff(p) && p switch
-            {
-                ComboPower => fight is { Combo: > 0 },
-                BpmPower => p.Amount > MeterFloor(target),
-                _ => p.TypeForCurrentAmount is PowerType.Buff or PowerType.Debuff
-            }).OrderBy(p => p.Id.Entry, StringComparer.Ordinal).ToArray();
+            var choices = target.Powers.Where(p => p is not (ComboPower or BpmPower) &&
+                p.TypeForCurrentAmount is PowerType.Buff or PowerType.Debuff &&
+                VisibleBuff(p) && SpinnerPause.Active(p))
+                .OrderBy(p => p.Id.Entry, StringComparer.Ordinal).ToArray();
             if (choices.Length == 0) continue;
             var power = choices[RunRng.MonsterAi.NextInt(choices.Length)];
             PpyPresentation.Lift(this, power, true);
-            switch (power)
-            {
-                case ComboPower combo when fight != null:
-                    int old = fight.Combo;
-                    fight.Combo = 0;
-                    combo.NotifyComboChanged(-old);
-                    await ComboDividendPower.Lost(target, old);
-                    PippiFight.RefreshHandCosts(player);
-                    break;
-                case BpmPower bpm:
-                    await PowerCmd.ModifyAmount(new ThrowingPlayerChoiceContext(), bpm, MeterFloor(target) - bpm.Amount, Creature, null);
-                    break;
-                default:
-                    await PowerCmd.Remove(power);
-                    break;
-            }
+            SpinnerPause.Start(CombatState, power);
         }
     }
 
@@ -810,7 +789,7 @@ public sealed partial class Ppy : CustomMonsterModel
         if (LightBoss)
         {
             if (IsSpinning && !Rising && Creature.IsAlive && Creature.HasPower<PpySpinnerPower>())
-                await StepLightSpinner();
+                StepLightSpinner();
             return;
         }
         if (BanActive && Creature.IsAlive)

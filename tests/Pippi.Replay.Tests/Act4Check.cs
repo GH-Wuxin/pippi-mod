@@ -481,11 +481,13 @@ public static partial class ReplayCheck
             Check("Nine hits are short of a lap", Laps(), 0);
             await reel.Cue("lap", .52);
             string[] Effects() => player.Creature.Powers.Select(p => p.Id.Entry + "=" + p.DisplayAmount).ToArray();
+            await PowerCmd.Apply<ChimeraPower>(context,player.Creature,2,player.Creature,null);
             var effects = Effects();
             await Hurt(1);
             Check("Tenth hit completes a lap", Laps(), 1);
             await reel.Cue("purge", .88);
-            Check("One effect cleared across turns", effects.Except(Effects()).Count(), 1);
+            Check("All stacks kept across turns", effects.Except(Effects()).Count(), 0);
+            Check("One effect paused", player.Creature.Powers.Count(p=>!combat.IterateHookListeners().Contains(p)), 1);
             Check("Six hits while out of control", ppy.NextMove.Intents.OfType<AttackIntent>().Single().Repeats, 6);
             await MoveTo("SPIN_HEAVY");
             Check("Third phase finisher", (int)ppy.NextMove.Intents.OfType<AttackIntent>().Single().DamageCalc!(), 58);

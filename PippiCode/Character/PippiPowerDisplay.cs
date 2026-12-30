@@ -514,6 +514,7 @@ internal sealed class PippiPowerDisplay
             {
                 Icons.Remove(model);
                 Icons.Add(model, __instance);
+                SpinnerPause.RefreshIcon(model);
             }
         }
     }

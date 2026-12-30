@@ -134,7 +134,7 @@ internal sealed class PippiFight
         if (creature.Player?.PlayerCombatState == null || !LightMode.For(creature.Player) ||
             Peppy.Active(creature.Player) || Combo == 0)
             return Task.CompletedTask;
-        if (creature.GetPower<GripTapePower>() is { } tape)
+        if (creature.ActivePower<GripTapePower>() is { } tape)
             return tape.PreventComboLoss();
         int next = (int)Math.Max(0, Combo - 5L * hpLost);
         int change = next - Combo;
@@ -227,7 +227,7 @@ internal sealed class PippiFight
             fight.HealthLost += loss;
             PippiPowerDisplay.Refresh(__instance);
             // Combo loss is handled by the HP-change hook, including paid life.
-            if (__instance.GetPower<SuddenDeathModPower>() is { } suddenDeath)
+            if (__instance.ActivePower<SuddenDeathModPower>() is { } suddenDeath)
             {
                 PippiPowerDisplay.Signal(__instance, PowerStyle.SuddenDeath, PowerBeat.Spent);
                 _ = TaskHelper.RunSafely(PowerCmd.Remove(suddenDeath));

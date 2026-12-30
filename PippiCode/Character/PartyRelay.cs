@@ -23,6 +23,9 @@ internal static class PartyRelay
     }
     private static readonly ConditionalWeakTable<ICombatState, Relay> Relays = new();
 
+    private static bool TryActive(ICombatState combat, out Relay relay) =>
+        Relays.TryGetValue(combat, out relay!) && relay.Starter.Creature.ActivePower<TagCoOpPower>() != null;
+
     internal static void Start(ICombatState combat, Player player)
     {
         Relays.Remove(combat);
@@ -46,14 +49,14 @@ internal static class PartyRelay
     [HarmonyPostfix, HarmonyPatch(typeof(Hook), nameof(Hook.ShouldDraw))]
     private static void LimitDraw(ICombatState __0, bool __2, ref AbstractModel? __3, ref bool __result)
     {
-        if (!__result || __2 || !Relays.TryGetValue(__0, out var relay) || !LightMode.For(relay.Starter)) return;
+        if (!__result || __2 || !TryActive(__0, out var relay) || !LightMode.For(relay.Starter)) return;
         __3 = relay.Starter.Creature.GetPower<TagCoOpPower>();
         __result = false;
     }
 
     internal static Player? Current(ICombatState combat)
     {
-        if (!Relays.TryGetValue(combat, out var relay) || relay.Ending) return null;
+        if (!TryActive(combat, out var relay) || relay.Ending) return null;
         return Eligible(relay.Current) ? relay.Current : Next(combat, relay.Current);
     }
 
@@ -72,7 +75,7 @@ internal static class PartyRelay
         return null;
     }
 
-    private static void Refresh(ICombatState combat)
+    internal static void Refresh(ICombatState combat)
     {
         foreach (var player in combat.Players)
             if (player.PlayerCombatState is { } state)
@@ -91,7 +94,7 @@ internal static class PartyRelay
     private static void TurnGate(ICombatState combatState, AutoPlayType autoPlayType, CardModel card,
         ref AbstractModel? preventer, ref bool __result)
     {
-        if (!__result || autoPlayType != AutoPlayType.None || !Relays.TryGetValue(combatState, out var relay) ||
+        if (!__result || autoPlayType != AutoPlayType.None || !TryActive(combatState, out var relay) ||
             Current(combatState) == card.Owner) return;
         preventer = relay.Starter.Creature.GetPower<TagCoOpPower>();
         __result = false;
@@ -104,7 +107,7 @@ internal static class PartyRelay
     [HarmonyPrefix, HarmonyPatch(typeof(CardModel), nameof(CardModel.OnPlayWrapper))]
     private static void Begin(CardModel __instance, bool isAutoPlay, out Play? __state)
     {
-        __state = !isAutoPlay && __instance.CombatState is { } combat && Relays.TryGetValue(combat, out var relay)
+        __state = !isAutoPlay && __instance.CombatState is { } combat && TryActive(combat, out var relay)
             ? new Play(combat, relay, __instance.Owner) : null;
     }
 
@@ -117,7 +120,7 @@ internal static class PartyRelay
     private static async Task Pass(Task previous, Play play)
     {
         await previous;
-        if (!Relays.TryGetValue(play.Combat, out var relay) || relay != play.Relay || relay.Ending ||
+        if (!TryActive(play.Combat, out var relay) || relay != play.Relay || relay.Ending ||
             CombatManager.Instance.IsOverOrEnding) return;
         relay.Current = Next(play.Combat, play.Player) ?? play.Player;
         Refresh(play.Combat);
@@ -129,7 +132,7 @@ internal static class PartyRelay
     [HarmonyPrefix, HarmonyPatch(typeof(PlayerCmd), nameof(PlayerCmd.EndTurn))]
     private static void LockEnd(Player player, ref bool canBackOut)
     {
-        if (player.Creature.CombatState is { } combat && Relays.TryGetValue(combat, out _))
+        if (player.Creature.CombatState is { } combat && TryActive(combat, out _))
             canBackOut = false;
     }
 
@@ -137,7 +140,7 @@ internal static class PartyRelay
     private static void End(Player player)
     {
         if (player.Creature.CombatState is { CurrentSide: CombatSide.Player } combat && Eligible(player) &&
-            Relays.TryGetValue(combat, out var relay) && !relay.Ending)
+            TryActive(combat, out var relay) && !relay.Ending)
             EndOthers(combat, relay);
     }
 
@@ -150,12 +153,12 @@ internal static class PartyRelay
     }
 
     private static bool Free(CardModel card) => card.IsMutable && card.CombatState is { } combat &&
-        Relays.TryGetValue(combat, out _);
+        TryActive(combat, out _);
 
     [HarmonyPostfix, HarmonyPriority(Priority.Last), HarmonyPatch(typeof(Hook), nameof(Hook.ModifyEnergyCostInCombat))]
     private static void Energy(ICombatState combatState, ref decimal __result)
     {
-        if (__result > 0 && Relays.TryGetValue(combatState, out _)) __result = 0;
+        if (__result > 0 && TryActive(combatState, out _)) __result = 0;
     }
 
     [HarmonyPostfix, HarmonyPriority(Priority.Last), HarmonyPatch(typeof(CardEnergyCost), nameof(CardEnergyCost.GetAmountToSpend))]

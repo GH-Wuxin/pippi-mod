@@ -44,6 +44,13 @@ public static partial class ReplayCheck
                     State.Phase == PlayerTurnPhase.Play, "Bancho R3 play phase");
             }
 
+            if (suite == "light-spinner-r3-bancho")
+            {
+                await Fight();
+                await CheckSpinnerPause();
+                return;
+            }
+
             async Task Use(RelicModel relic)
             {
                 var index = (uint)player.Relics.ToList().IndexOf(relic);
@@ -362,6 +369,7 @@ public static partial class ReplayCheck
             SetReviewedCombo(100);
             // Keep the payment check independent of the initial Weak.
             await PowerCmd.Remove<WeakPower>(Owner);
+            var exhaustedSample = await Add<DefendPippi>(PileType.Exhaust);
             var yomi = await Add<YomiYori>();
             int before = Enemy.CurrentHp;
             await ManualBalance(yomi);
@@ -369,7 +377,7 @@ public static partial class ReplayCheck
             Check("Four hits of 28", before - Enemy.CurrentHp, 112);
             Check("Energy paid once", State.Energy, 1);
             Check("Combo paid once", ComboAmount, 30);
-            Yes("Exhaust after both plays", yomi.Pile?.Type == PileType.Exhaust);
+            Yes("Discard after both plays", yomi.Pile?.Type == PileType.Discard);
             await EmptyHand();
             async Task<CardModel> Top<T>() where T : CardModel
             {
@@ -377,7 +385,7 @@ public static partial class ReplayCheck
                 await CardPileCmd.Add(added, PileType.Draw, CardPilePosition.Top);
                 return added;
             }
-            Yes("Kick leaves exhausted cards alone", yomi.Pile?.Type == PileType.Exhaust);
+            Yes("Kick leaves exhausted cards alone", exhaustedSample.Pile?.Type == PileType.Exhaust);
             var roll = player.GetRelic<BanchoRoll>()!;
             await EmptyHand();
             for (int i = 0; i < 3; i++) await Add<DefendPippi>();

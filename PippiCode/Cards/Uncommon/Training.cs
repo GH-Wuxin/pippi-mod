@@ -20,7 +20,7 @@ public sealed class Marathon() : PippiCard(0, CardType.Skill, CardRarity.Uncommo
         if (x <= 0) return;
         if (Light)
         {
-            var guard = await PowerCmd.Apply<MarathonBlockPower>(context, Owner.Creature, 2 * x, Owner.Creature, this);
+            var guard = await PowerCmd.Apply<MarathonBlockPower>(context, Owner.Creature, 3 * x, Owner.Creature, this);
             if (guard != null) guard.DynamicVars["TurnBlock"].BaseValue = DynamicVars["TurnBlock"].IntValue;
             return;
         }

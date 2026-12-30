@@ -77,7 +77,7 @@ public static partial class ReplayCheck
         Read(timing,timing.DisplayAmount==1&&!white?"现在打出":"第"+timing.DisplayAmount+"张牌","20%");
         if(light && !white)
         {
-            Read(await Ensure<PpySpinnerPower>(boss),"受到伤害","随机一个效果");
+            Read(await Ensure<PpySpinnerPower>(boss),"受到伤害","随机增益或减益","失效3回合");
             Read(await Ensure<PpyReadingPower>(boss),"第一张牌","增加1点");
             Read(await Ensure<PpyRewindPower>(boss),"5","能力牌","放回手牌");
             Read(await Ensure<PpyDeveloperPower>(boss),"每3个回合","最大生命值","10%");

@@ -207,7 +207,7 @@ public sealed class OperationZenithfall() : SetlistCard(2, CardType.Attack, Card
 {
     private const int BaseHits = 2;
 
-    internal int LightHits(int changes) => BaseHits + changes;
+    internal int LightHits(int changes) => BaseHits + 2 * changes;
 
     protected override void AddExtraArgsToDescription(LocString description)
     {

@@ -113,7 +113,7 @@ public sealed partial class ComboPower : PippiPower
         {
             // A meter reset replaces this card's normal type payout. Separate
             // relic and power triggers can still start building a new meter.
-            if (cardPlay.Card is Cards.KiaiTime or Cards.AscensionToHeaven) return;
+            if (cardPlay.Card is Cards.AscensionToHeaven) return;
             if (cardPlay.Card.Type == CardType.Attack)
             {
                 // Keep the original after-play timing even if the card performed several attacks.

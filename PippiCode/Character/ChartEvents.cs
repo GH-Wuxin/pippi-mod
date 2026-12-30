@@ -99,7 +99,7 @@ internal sealed partial class ChartRules
             if (pulse > 0 && enemy.IsHittable) await CreatureCmd.Damage(ctx, enemy, pulse, ValueProp.Unpowered, Self);
         }
         if (!Live) return;
-        Self.GetPower<SwapCostPower>()?.ShuffleCosts();
+        Self.ActivePower<SwapCostPower>()?.ShuffleCosts();
         if (play.Card.Type == CardType.Attack && _redirected.Remove(play.Card))
             PippiCardFolio.Echo(Self,"muscle_memory");
     }
@@ -110,12 +110,12 @@ internal sealed partial class ChartRules
         if (autoPlay) _auto.Add(card); else _auto.Remove(card);
         if (card.Type != CardType.Attack || location.pileType != PileType.Discard ||
             location.player != player) return location;
-        if (!autoPlay || !Self.HasPower<MuscleTopPower>()) return location;
+        if (!autoPlay || Self.ActivePower<MuscleTopPower>() == null) return location;
         _redirected.Add(card);
         return new CardLocation(player,PileType.Draw,CardPilePosition.Top);
     }
-    internal int Replays(CardModel card) => card.Type == CardType.Attack
-        ? _doubleTime + (_auto.Contains(card) ? Amount<AutoEchoPower>() : 0) : 0;
+    internal int Replays(CardModel card) => card.Type == CardType.Attack && _auto.Contains(card)
+        ? Amount<AutoEchoPower>() : 0;
     internal void Attacking(AttackCommand attack)
     {
         if (attack.CardPlay is { } play && play.Player == player)
@@ -201,7 +201,7 @@ internal sealed partial class ChartRules
 
     internal async Task ComboGainedForNumberOne(PlayerChoiceContext ctx, int gained)
     {
-        if (Self.GetPower<CrossHundredPower>() is not { Amount: > 0 } power || gained <= 0) return;
+        if (Self.ActivePower<CrossHundredPower>() is not { Amount: > 0 } power || gained <= 0) return;
         int procs = power.RecordGain(gained);
         for (int i = 0; i < procs && Live; i++)
         {
@@ -222,7 +222,7 @@ internal sealed partial class ChartRules
         }
         for (int i=0; i<_heat && Self.GetPower<BpmPower>() is { } bpm; i++)
         {
-            int drain = Math.Max(0,bpm.Amount - Math.Max(bpm.Amount/2,Self.HasPower<FreedomDivePower>()?222:0));
+            int drain = Math.Max(0,bpm.Amount - Math.Max(bpm.Amount/2,Self.ActivePower<FreedomDivePower>() != null?222:0));
             if (drain>0) await PowerCmd.ModifyAmount(ctx,bpm,-drain,Self,null);
         }
         _heat=0;
@@ -241,6 +241,6 @@ internal sealed partial class ChartRules
         if (doubles>0) PippiCardFolio.Echo(Self,"salvage_combo");
         for (int i=0; i<doubles && Self.Block>0; i++) await BonusBlock(Self.Block);
         if (!Light) SetQuaver(false);
-        NextExtraHits = _doubleTime = 0;
+        NextExtraHits = 0;
     }
 }

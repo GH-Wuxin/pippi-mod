@@ -26,7 +26,7 @@ public sealed class BpmPower : PippiPower
         {
             if (IsMutable && Owner?.Player != null && !LightMode.For(Owner.Player))
                 DynamicVars["Credit"].BaseValue = PippiBalanceRules.AvailableEnergy(Amount,
-                    Owner.HasPower<FreedomDivePower>() ? FreedomDivePower.Floor : 0);
+                    Owner.ActivePower<FreedomDivePower>() != null ? FreedomDivePower.Floor : 0);
             return base.SmartDescriptionLocKey;
         }
     }
@@ -72,7 +72,7 @@ public sealed class BpmPower : PippiPower
             int current = target.GetPowerAmount<BpmPower>();
             if (__result > 0)
                 __result = Math.Min(__result, Math.Max(0, Cap(target) - current));
-            else if (__result < 0 && target.HasPower<FreedomDivePower>())
+            else if (__result < 0 && target.ActivePower<FreedomDivePower>() != null)
                 __result = Math.Max(__result, Math.Min(current, FreedomDivePower.Floor) - current);
         }
     }
@@ -97,7 +97,7 @@ public sealed class BpmPower : PippiPower
             if (__instance is not BpmPower bpm)
                 return;
             amount = Math.Clamp(amount, 0, Cap(bpm.Owner));
-            if (amount < bpm.Amount && bpm.Owner.HasPower<FreedomDivePower>())
+            if (amount < bpm.Amount && bpm.Owner.ActivePower<FreedomDivePower>() != null)
                 amount = Math.Max(amount, Math.Min(bpm.Amount, FreedomDivePower.Floor));
         }
     }
@@ -108,7 +108,7 @@ public sealed class BpmPower : PippiPower
         private static bool Prefix(PowerModel power, ref Task __result)
         {
             if (power is not BpmPower || power.Owner is not { IsAlive: true, CombatState: not null } owner ||
-                CombatManager.Instance.IsOverOrEnding || !owner.HasPower<FreedomDivePower>())
+                CombatManager.Instance.IsOverOrEnding || owner.ActivePower<FreedomDivePower>() == null)
                 return true;
             __result = power.Amount <= FreedomDivePower.Floor ? Task.CompletedTask :
                 PowerCmd.ModifyAmount(new ThrowingPlayerChoiceContext(), power, FreedomDivePower.Floor - power.Amount, owner, null, silent: true);

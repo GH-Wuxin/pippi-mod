@@ -104,9 +104,59 @@ public sealed partial class Ppy
         return Task.CompletedTask;
     }
 
-    public override Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
-        IReadOnlyList<Creature> participants, ICombatState combatState) =>
-        side == CombatSide.Enemy ? EnemyTurn() : Task.CompletedTask;
+    public override async Task BeforeSideTurnStart(PlayerChoiceContext context, CombatSide side,
+        IReadOnlyList<Creature> participants, ICombatState combatState)
+    {
+        if (side == CombatSide.Enemy) await EnemyTurn();
+        else foreach (var power in SpinnerPause.Timers(combatState))
+        {
+            if (power is SaveMePower or NoFailModPower or TaintedPower)
+                await power.BeforeSideTurnStart(context, side, participants, combatState);
+        }
+    }
+
+    // Paused listeners cannot grant their benefit or deal damage. Advance
+    // their expiry separately, reusing duration-only hooks where possible.
+    public override async Task AfterSideTurnStart(CombatSide side, IReadOnlyList<Creature> participants,
+        ICombatState combatState)
+    {
+        foreach (var power in SpinnerPause.Timers(combatState))
+            if (power is BlurPower or ClarityPower or ReflectPower or PlatingPower or ConductorsBatonPower)
+                await power.AfterSideTurnStart(side, participants, combatState);
+    }
+
+    public override async Task BeforeHandDraw(Player player, PlayerChoiceContext context, ICombatState combatState)
+    {
+        foreach (var power in SpinnerPause.Timers(combatState))
+        {
+            if (power.Owner.Player != player) continue;
+            if (power is MarathonBlockPower or LightningRodPower or RadiancePower)
+                await PowerCmd.Decrement(power);
+            else if (power is NightcoreReservePower or DrawCardsNextTurnPower or EnergyNextTurnPower or
+                     StarNextTurnPower or SummonNextTurnPower or ForegoneConclusionPower or NightmarePower)
+                await PowerCmd.Remove(power);
+        }
+    }
+
+    public override async Task AfterSideTurnEnd(PlayerChoiceContext context, CombatSide side,
+        IEnumerable<Creature> participants)
+    {
+        foreach (var power in SpinnerPause.Timers(CombatState))
+        {
+            // In particular, keep the game's SkipNextDurationTick and temporary stat bookkeeping.
+            if (power is WeakPower or FrailPower or VulnerablePower or IntangiblePower or DoubleDamagePower or
+                NoBlockPower or NoDrawPower or NoEnergyGainPower or RetainHandPower or DebilitatePower or
+                TemporaryStrengthPower or TemporaryDexterityPower or TemporaryFocusPower or TemporaryThornsPower or
+                RagePower or FlameBarrierPower or ReboundPower or BurstPower or DuplicationPower or OneTwoPunchPower or
+                KnockdownPower or RingingPower or TangledPower or ShadowmeldPower or ConquerorPower or ShrinkPower or
+                AmnesiaPower or BorrowedTimePower or CoveredPower or InterceptPower or EncorePower or FlankingPower or
+                SaveMePower or SwapCostPower or DoubletapPower or SpectatePower or PenDefensePower or AimLockPower or
+                HarumachiCloverPower)
+                await power.AfterSideTurnEnd(context, side, participants);
+            else if (power is RegenPower or TheBombPower && participants.Contains(power.Owner))
+                await PowerCmd.Decrement(power);
+        }
+    }
 
     public override bool TryModifyPowerAmountReceived(PowerModel canonicalPower, Creature target, decimal amount,
         Creature? applier, out decimal modifiedAmount)

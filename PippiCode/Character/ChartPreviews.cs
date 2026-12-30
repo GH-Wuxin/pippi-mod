@@ -279,7 +279,7 @@ internal sealed partial class ChartRules
     private bool HasTargets(CardModel card, Func<Creature, bool> condition) =>
         card.CurrentTarget is { IsHittable: true } target ? condition(target) : Combat.HittableEnemies.Any(condition);
     private bool CardsToDraw() => (Pile(PileType.Draw).Cards.Count != 0 || Pile(PileType.Discard).Cards.Count != 0)
-        && !Self.HasPower<NoDrawPower>();
+        && Self.ActivePower<NoDrawPower>() == null;
     internal static int DistinctDebuffs(Creature target) =>
         target.Powers.Where(p => p.TypeForCurrentAmount == PowerType.Debuff).Select(p => p.Id).Distinct().Count();
     private Creature? NextEnemy(Creature target) =>

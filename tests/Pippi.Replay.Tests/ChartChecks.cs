@@ -18,7 +18,7 @@ public static partial class ReplayCheck
         {
             await WaitFor(() => State.Phase == PlayerTurnPhase.Play, "setlist turn");
             var all=ModelDb.All.OfType<PippiCard>().OrderBy(c=>c.Id.Entry).ToArray();
-            Check("registered cards",all.Length,160);
+            Check("registered cards",all.Length,161);
             Check("beatmaps",all.OfType<BeatmapCard>().Count(),49);
             Check("new songs",all.OfType<SetlistCard>().Count(),32);
             Check("starting deck",player.Deck.Cards.OfType<PippiCard>().Count(),12);
@@ -36,14 +36,14 @@ public static partial class ReplayCheck
             }
             if (light)
             {
-                foreach(var (rank,count,music) in new[]{(CardRarity.Common,43,15),(CardRarity.Uncommon,65,17),(CardRarity.Rare,43,15)})
+                foreach(var (rank,count,music) in new[]{(CardRarity.Common,43,15),(CardRarity.Uncommon,70,17),(CardRarity.Rare,38,15)})
                 {
                     Check("Count "+rank,all.Count(c=>c.Rarity==rank),count);
                     Check("Songs "+rank,all.OfType<BeatmapCard>().Count(c=>c.Rarity==rank),music);
                 }
                 Check("single reward cards", all.Count(c=>c is not PartyCard && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare),144);
-                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),52);
-                Check("skills",all.Count(c=>c.Type==CardType.Skill),71);
+                Check("cards by type",all.Count(c=>c.Type==CardType.Attack),50);
+                Check("skills",all.Count(c=>c.Type==CardType.Skill),73);
                 Check("powers",all.Count(c=>c.Type==CardType.Power),36);
             }
             if (suite.EndsWith("forms"))

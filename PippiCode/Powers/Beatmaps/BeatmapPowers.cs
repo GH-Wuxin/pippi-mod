@@ -47,7 +47,8 @@ public sealed class BlueZenithPower : RareBuff
 public sealed class GalaxyCollapsePower : RareBuff, IMaxHandSizeModifier
 {
     public int ModifyMaxHandSizeLate(Player player, int currentMaxHandSize) =>
-        player == Owner.Player ? currentMaxHandSize + (LightMode.For(player) ? 2 : 3) * Amount : currentMaxHandSize;
+        player == Owner.Player && SpinnerPause.Active(this)
+            ? currentMaxHandSize + (LightMode.For(player) ? 2 : 3) * Amount : currentMaxHandSize;
 
     private int _drawnThisTurn;
     private int _normalDraws;
@@ -128,13 +129,14 @@ public sealed class HarumachiCloverPower : InstancedPippiPower
         if (!participants.Contains(Owner) || Owner.IsDead || Owner.Player?.PlayerCombatState?.TurnNumber == _playedOn)
             return;
         var owner = Owner;
-        PippiPowerDisplay.Signal(owner, PowerStyle.Harumachi, PowerBeat.Spent, value: Amount);
+        bool active = SpinnerPause.Active(this);
+        if (active) PippiPowerDisplay.Signal(owner, PowerStyle.Harumachi, PowerBeat.Spent, value: Amount);
         if (Amount > 1)
             await PowerCmd.Decrement(this);
         else
         {
             await PowerCmd.Remove(this);
-            await CreatureCmd.Kill(owner);
+            if (active) await CreatureCmd.Kill(owner);
         }
     }
 }

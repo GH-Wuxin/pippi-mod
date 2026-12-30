@@ -20,7 +20,7 @@ public sealed class ComboDividendPower : InstancedPippiPower
         if (lost <= 0 || actor.Player is not { PlayerCombatState: { } state } owner) return;
         foreach (var power in actor.Powers.OfType<ComboDividendPower>().ToArray())
         {
-            if (power.Amount <= 0) continue;
+            if (power.Amount <= 0 || !SpinnerPause.Active(power)) continue;
             int earned = (power._remainder + lost) / power.Amount;
             power._remainder = (power._remainder + lost) % power.Amount;
             if (earned == 0) continue;

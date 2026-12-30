@@ -247,7 +247,7 @@ public sealed partial class BanchoAbort
     // HP loss previews must spend one *shared* Block pool over a multi-hit move.
     private static bool Lethal(Creature target, Creature dealer, IEnumerable<decimal> hits, ValueProp props)
     {
-        if (target.HasPower<NoFailModPower>()) return false;
+        if (target.ActivePower<NoFailModPower>() != null) return false;
         var combat = dealer.CombatState!;
         int hp = target.CurrentHp;
         int spent = 0;

@@ -18,14 +18,14 @@ internal sealed partial class ChartRules
         return payments.ComboCleared;
     }
 
-    private IEnumerable<CardModel> StatusCards() =>
+    private IEnumerable<CardModel> StatusCards(bool includeCurses = false) =>
         CardPile.GetCards(player, PileType.Hand, PileType.Draw, PileType.Discard)
-            .Where(c => c.Type == CardType.Status);
+            .Where(c => c.Type == CardType.Status || (includeCurses && c.Type == CardType.Curse));
 
-    private async Task ExhaustStatuses(PlayerChoiceContext ctx, int? randomLimit = null)
+    private async Task ExhaustStatuses(PlayerChoiceContext ctx, int? randomLimit = null, bool includeCurses = false)
     {
         // Commit the entire choice before exhaustion can draw or recycle a card.
-        var pool = StatusCards().ToList();
+        var pool = StatusCards(includeCurses).ToList();
         var batch = new List<CardModel>();
         if (randomLimit is not int limit || pool.Count <= limit) batch = pool;
         else while (batch.Count < limit)
